@@ -54,6 +54,12 @@ assert.equal(isIndexedTool('HoneyBook'),true);
  for(const kept of facts)assert.ok(out.includes(kept),'business fact kept: '+kept);
  for(const gone of ['Dana','Rivera','@example.com','555-0134','7946','555.0188'])assert.ok(!out.includes(gone),'removed: '+gone);
 
+ // A web address keeps only its host; a login, path or query (where a token sits) is never sent.
+ const tok='abc123secretvalue',hex='0123456789abcdef'.repeat(2);
+ const links=scrubText(`We book at https://app.example.com/i/${tok}?token=${tok}#${tok}, sync via postgres://admin:${tok}@db.example.net/x, also book.example.org/go?key=${tok} and key ${hex}.`);
+ assert.ok(!links.includes(tok)&&!links.includes(hex),'credential removed: '+links);
+ for(const kept of ['app.example.com','db.example.net','book.example.org','We book at','sync via'])assert.ok(links.includes(kept),'business fact kept: '+kept);
+
  const intake=intakeText({
   contact_name:'Dana Rivera',email:'dana@example.com',phone:'415 555 0134',
   business_name:'Riverbend Fitness',
@@ -182,7 +188,7 @@ try{
   const out=await liveToolResearch(PAID,{
    contact_name:'Dana Rivera',email:'dana@example.com',phone:'(415) 555-0134',
    tools:'Google Workspace, Slack',
-   workflows:'Dana Rivera wants to sell a monthly membership to 300 members on a $3,000 budget; account 12345678; dana@example.com'
+   workflows:'Dana Rivera wants to sell a monthly membership to 300 members on a $3,000 budget; account 12345678; dana@example.com; signup at https://app.example.com/?token=abc123secretvalue'
   },NOW);
   assert.equal(out.targets.planned,'model');
   assert.equal(out.items.length,12,'every job looked up, no cap');
@@ -194,7 +200,7 @@ try{
   const plan=sent[0].user;
   for(const kept of ['300 members','$3,000 budget','account 12345678','Google Workspace, Slack'])assert.ok(plan.includes(kept),'kept: '+kept);
   for(const s of sent){
-   for(const gone of ['Dana','Rivera','@example.com','555-0134'])assert.ok(!s.raw.includes(gone),'never sent: '+gone);
+   for(const gone of ['Dana','Rivera','@example.com','555-0134','abc123secretvalue'])assert.ok(!s.raw.includes(gone),'never sent: '+gone);
    assert.ok(!s.url.includes(TEST_KEY),'key never in the URL');
    assert.equal(s.headers['x-goog-api-key'],TEST_KEY);
    assert.ok(s.url.includes('generativelanguage.googleapis.com'));
@@ -315,6 +321,17 @@ try{
   assert.ok(out.live_tool_notes[0].includes('Practice Better (live-checked 2026-12-06'));
   assert.ok(asked.some(p=>p.includes('spry_contacts')&&p.includes(assessment.client_id)),'the buyer\'s own stored name is read');
   assert.ok(sent.length&&sent.every(s=>!/Dana|Rivera/.test(s.raw)),'stored name never sent');
+
+  // An index-only tool the research model names (no scrape rule reads it) reaches E1-E3 and the saved snapshot.
+  const booking={client_id:assessment.client_id,answers:{tools:'Instagram, Venmo',workflows:'Clients message to book sessions'}};
+  mock({planner:planOf([{job:'Booking',category:'scheduling',need:'booking',candidates:['Calendly']}]),lookup:()=>reply(jobReply('Booking',{pick:'TrueCoach',compared:[{product:'Trainerize',price:'USD 25 a month',why:'also fits'}]}))});
+  const later=Date.parse(VENDOR_PRICES.find(e=>e.product==='Calendly').checked_at)+86400000;
+  const booked=await durableAssessmentResearch({...PAID},call,booking,job,later);
+  const cal=booked.evidence.find(e=>e.product==='Calendly');
+  assert.ok(cal&&cal.price_lines.length&&cal.buy_or_build&&cal.data_handling,'Calendly reaches the writer with price, verdict and data handling');
+  assert.ok(saved.some(r=>r.product==='Calendly'),'and is in the saved snapshot');
+  const live=await liveToolResearch({...PAID},booking.answers,NOW);
+  assert.deepEqual([...live.named].sort(),['Calendly','Trainerize','TrueCoach'],'the pick, the candidates and the compared tools are all named');
 
   unreadable=true;
   mock({planner:planOf(jobsNamed(1))});

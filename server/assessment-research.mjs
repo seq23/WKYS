@@ -5,7 +5,7 @@ import {catalog,hash,researchOne,config} from './commercial.mjs';
 import {intakeFacts} from './assessment-structure.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
-import {priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
+import {VENDOR_PRICES,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
 import {parseCostField,pricedItems} from './assessment-financial.mjs';
@@ -29,7 +29,24 @@ const intents=[
 ];
 const factsText=answers=>{const f=intakeFacts(answers);return [f.tools,f.workflows,f.goals,f.friction,f.constraints].filter(Boolean).join('\n');};
 export function selectedVendors(answers){const f=intakeFacts(answers);const text=[f.tools,f.workflows,f.constraints].filter(Boolean).join('\n');const personal=answers?.automation_scope==='personal';return Object.keys(aliases).filter(k=>{if(personal&&k==='Google Workspace')return /\bgoogle\s+workspace\b/i.test(text);return aliases[k].test(text);}).slice(0,limits.vendors);}
-export function discoveryPlan(answers){const text=factsText(answers),explicit=selectedVendors(answers),matched=intents.filter(x=>x.rx.test(text));const aiExplicit=explicit.filter(v=>AI_SEAT_VENDORS.has(v)),aiMatched=matched.filter(x=>x===intents[0]).flatMap(x=>x.vendors).filter(v=>AI_SEAT_VENDORS.has(v));const pool=[...new Set([...aiExplicit,...aiMatched,...explicit,...matched.flatMap(x=>x.vendors)])];return {explicit,query:matched[0]?.query||null,queries:[...new Set(matched.map(x=>x.query))],candidates:pool.slice(0,limits.vendors),pool};}
+// A priced tool no rule above can look up (Calendly, Wave, Trainerize) reaches the pool only by name: named by the
+// research model for one of the buyer's jobs, or listed by the buyer as a tool they use.
+const RESEARCHED=new Set([...Object.keys(aliases),...intents.flatMap(x=>x.vendors)]);
+function listedTool(name){
+ const n=String(name||'').replace(/\([^)]*\)/g,'').trim();
+ const listed=priceListEntry(n)||priceListEntry(VENDOR_PRICES.find(e=>e.product.toLowerCase()===n.toLowerCase())?.product);
+ return listed?.product||null;
+}
+const buyerListed=answers=>String(intakeFacts(answers).tools||'').split(/[,;\n/+&()]|\band\b/i);
+export function discoveryPlan(answers,named=[]){
+ const text=factsText(answers),explicit=selectedVendors(answers),matched=intents.filter(x=>x.rx.test(text));
+ const aiExplicit=explicit.filter(v=>AI_SEAT_VENDORS.has(v)),aiMatched=matched.filter(x=>x===intents[0]).flatMap(x=>x.vendors).filter(v=>AI_SEAT_VENDORS.has(v));
+ const first=[...new Set([...aiExplicit,...aiMatched,...explicit])],own=[...new Set([...first,...matched.flatMap(x=>x.vendors)])];
+ const byName=[...named,...buyerListed(answers)].map(listedTool).filter(p=>p&&!RESEARCHED.has(p));
+ // One of the evidence slots is always theirs; the AI seats and the buyer's own tools keep the others.
+ const pool=[...new Set([...first.slice(0,limits.vendors-1),...byName,...own])];
+ return {explicit,query:matched[0]?.query||null,queries:[...new Set(matched.map(x=>x.query))],candidates:own.slice(0,limits.vendors),pool};
+}
 const lines=text=>text.split(/\r?\n/).map(s=>s.trim()).filter(s=>s.length>=3&&s.length<=240&&!/[<>\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(s));
 // Search results are discovery hints only; no customer text or unapproved URL is fetched.
 export function discoveryHints(results){
@@ -201,9 +218,9 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
   rows=await readCache(call,selected,Date.now());
   if(observation&&rows.length<limits.vendors)rows.push(observation);
  }
- rows=await withPriceList(rows,plan.pool,now);
- const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
  const live=await buyerToolResearch(env,call,a,now);
+ rows=await withPriceList(rows,discoveryPlan(a.answers,live.named).pool,now);
+ const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
  const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:live.notes,rows};
 }
 // The buyer's name is removed from the intake before it reaches the research model. If the name cannot be read, no
@@ -299,8 +316,10 @@ export async function withPriceList(rows,pool=[],now=Date.now()){
  const out=[];
  for(const r of rows){const e=priceListEntry(r.product);out.push(e&&listFresh(e,now)&&!explicitPriceLines(r.evidence).length?await priceListRow(e):r);}
  for(const product of pool){
-  if(out.length>=limits.vendors)break;const e=priceListEntry(product);
+  const e=priceListEntry(product);
   if(e&&listFresh(e,now)&&!out.some(r=>r.product===product||new URL(r.source_url).origin===new URL(e.source_url).origin))out.push(await priceListRow(e));
  }
- const origins=new Set();return out.filter(r=>{const o=new URL(r.source_url).origin;if(origins.has(o))return false;origins.add(o);return true;});
+ // The pool's order decides who keeps a slot, so a row read earlier for a later tool never crowds out an earlier one.
+ out.sort((x,y)=>pool.indexOf(x.product)-pool.indexOf(y.product));
+ const origins=new Set();return out.filter(r=>{const o=new URL(r.source_url).origin;if(origins.has(o))return false;origins.add(o);return true;}).slice(0,limits.vendors);
 }
