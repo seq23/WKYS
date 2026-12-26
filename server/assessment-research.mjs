@@ -85,7 +85,7 @@ export function discoveryPlan(answers,named=[]){
  const held=new Set(explicit.map(productOf));
  const theirs=planTier(answers,buyerListed(answers).filter(p=>!held.has(p)));
  const byName=named.map(listedTool).filter(p=>p&&!RESEARCHED.has(p));
- const mine=new Set([...explicit,...theirs,...byName].map(productOf));
+ const mine=new Set([...explicit,...theirs].map(productOf));
  const seen=new Set();
  const pool=withoutLeftOut(answers,[...first,...theirs,...byName,...own].filter(n=>{const p=productOf(n);return !seen.has(p)&&seen.add(p);}),mine);
  const inPool=new Set(pool.map(productOf));

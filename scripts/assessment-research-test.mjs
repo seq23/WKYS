@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {assessmentResearch,selectedVendors,explicitPriceLines,validateResearchCosts,researchAppendix} from '../server/assessment-research.mjs';
+import {limits,assessmentResearch,selectedVendors,explicitPriceLines,validateResearchCosts,researchAppendix} from '../server/assessment-research.mjs';
 import {hash,catalog} from '../server/commercial.mjs';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 const now=Date.parse('2026-11-30T00:00:00Z');const evidence='Public vendor pricing description. '.repeat(5)+'\nPlan USD 20 per month\n$30 per month\nUSD 40\n';const row={product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:new Date(now-1000).toISOString(),evidence,evidence_hash:await hash(evidence)};
@@ -9,7 +9,7 @@ assert.deepEqual(await assessmentResearch(()=>{throw Error('no query expected')}
 const d=structureFixture();validateResearchCosts(d,e);d.sections['Cost assumptions'][0].recurring_cost='E1: Plan USD 20 per month';validateResearchCosts(d,e);d.sections['Cost assumptions'][0].recurring_cost='E1: Plan USD 21 per month';assert.throws(()=>validateResearchCosts(d,e),/Unsupported/);d.sections['Cost assumptions'][0].recurring_cost='Unknown but $500';assert.throws(()=>validateResearchCosts(d,e),/Unsupported/);console.log('A3 cache research tests passed: relevance, privacy, freshness, integrity, source allowlist, explicit USD units and unsupported cost rejection.');
 const {discoveryPlan}=await import('../server/assessment-research.mjs');
 const mixed=discoveryPlan({...answersFixture,workflows:'Invoice spreadsheet and newsletter email campaigns and application database hosting'});
-assert(mixed.pool.includes('Resend'));assert(mixed.pool.includes('Supabase'));assert(mixed.candidates.length<=3);assert(!mixed.query.includes('Gmail'));
+assert(mixed.pool.includes('Resend'));assert(mixed.pool.includes('Supabase'));assert(mixed.candidates.length<=limits.vendors);assert(!mixed.query.includes('Gmail'));
 // Broader approved vendor selection stays within the original call ceilings.
 assert.deepEqual(selectedVendors({tools:'HubSpot CRM and Zendesk'}),['HubSpot','Zendesk']);
 assert(discoveryPlan({workflows:'Customer support tickets'}).pool.includes('Zendesk'));
@@ -66,7 +66,7 @@ const {unverifiedCandidates,limits:leanLimits}=await import('../server/assessmen
 const leanCandidates=unverifiedCandidates(discoveryHints([{url:'https://new-vendor.com/pricing'},{url:'https://new-vendor.com/docs'},{url:catalog['Google Workspace']},{url:'https://127.0.0.1'}]));
 assert.deepEqual(leanCandidates,[{origin:'https://new-vendor.com',status:'unverified_candidate'}]);
 assert.throws(()=>validateEvidenceIndex(leanCandidates),/identity/);
-assert.equal(unverifiedCandidates(discoveryHints(['one','two','three','four'].map(x=>({url:`https://${x}-vendor.com/pricing`})))).length,leanLimits.vendors);
+assert.equal(unverifiedCandidates(discoveryHints(['one','two','three','four'].map(x=>({url:`https://${x}-vendor.com/pricing`})))).length,leanLimits.live);
 
 const {discoveredVendor,observedVendor}=await import('../server/assessment-research.mjs');
 const candidate=discoveredVendor({url:'https://synthetic-vendor.com/pricing',title:'Pricing | Synthetic Vendor'});

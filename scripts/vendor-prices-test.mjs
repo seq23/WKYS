@@ -15,10 +15,10 @@ for(const e of VENDOR_PRICES){
  assert.ok(/^https:\/\//.test(e.source_url)&&Number.isFinite(Date.parse(e.checked_at)),e.product+': page and date');
 }
 assert.equal(PRICE_LIST_MAX_AGE_DAYS,95);
-// V2 no rows: the pool's listed vendors fill the evidence (three at most), each with a unique origin and a valid index.
+// V2 no rows: every listed vendor in the pool fills the evidence (no three-row cap), each with a unique origin and a valid index.
 const pool=['ChatGPT Business','Claude Team','Google Workspace','Zapier'];
 const rows=await withPriceList([],pool,now);
-assert.deepEqual(rows.map(r=>r.product),['ChatGPT Business','Claude Team','Google Workspace']);
+assert.deepEqual(rows.map(r=>r.product),pool);
 const index=rows.map((r,i)=>({id:'E'+(i+1),product:r.product,source_url:r.source_url,checked_at:r.checked_at,evidence_hash:r.evidence_hash,price_lines:explicitPriceLines(r.evidence),capability_lines:explicitCapabilityLines(r.evidence),provenance:publicProvenance(r.provenance)}));
 validateEvidenceIndex(index);
 assert.ok(index.every(e=>e.price_lines.length>0&&e.capability_lines.length===0),'prices, and no page furniture read as a capability');
@@ -39,8 +39,8 @@ assert.match(researchAppendix(index,{x:'E1'}),/Source type: our dated price list
 // V7 publication re-checks the stored snapshot: fresh is served, stale asks for regeneration, an altered row is refused.
 const snapshot=at=>async(path)=>path.includes('spry_assessment_research_snapshots')?[{id:'11111111-1111-4111-8111-111111111111',client_id:'22222222-2222-4222-8222-222222222222',source_records:rows}]:[];
 const a={status:'review',revision:1,client_id:'22222222-2222-4222-8222-222222222222'};
-assert.equal((await publicationResearch(snapshot(),a,now)).evidence.length,3);
-assert.equal((await publicationResearch(snapshot(),a,listed+20*day)).evidence.length,3,'a 20-day-old list entry is still fresh (the 7-day page cache rule does not apply)');
+assert.equal((await publicationResearch(snapshot(),a,now)).evidence.length,pool.length);
+assert.equal((await publicationResearch(snapshot(),a,listed+20*day)).evidence.length,pool.length,'a 20-day-old list entry is still fresh (the 7-day page cache rule does not apply)');
 await assert.rejects(publicationResearch(snapshot(),a,listed+(PRICE_LIST_MAX_AGE_DAYS+1)*day),/stale or altered/);
 await assert.rejects(publicationResearch(async p=>p.includes('snapshots')?[{id:'11111111-1111-4111-8111-111111111111',client_id:a.client_id,source_records:[{...rows[0],evidence:rows[0].evidence.replace('USD 20','USD 2')}]}]:[],a,now),/stale or altered/);
 // V8 AI seat vendors are prioritized ahead of baseline tools when AI work is present.
@@ -48,11 +48,12 @@ assert.deepEqual(discoveryPlan({tools:'Outlook and Excel',workflows:'Drafting re
 // V9 the durable research path (the one a paid Blueprint runs) saves and returns the dated prices.
 {let saved=null;const call=async(path,method,body)=>{if(path.endsWith('/rpc/spry_save_assessment_research')){saved=body.p_records;return '33333333-3333-4333-8333-333333333333';}return [];};
  const out=await durableAssessmentResearch({},call,{answers:{tools:'Outlook and Excel',workflows:'Drafting replies to client emails'}},{id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'},now);
- assert.deepEqual(saved.map(r=>r.product),['ChatGPT Business','Claude Team','Microsoft 365'],'the snapshot saves the dated rows');
+ assert.deepEqual(saved.map(r=>r.product),['ChatGPT Business','Claude Team','Microsoft 365','Google Workspace','HubSpot','Zapier','Make'],'the snapshot saves the dated rows');
  assert.ok(out.evidence.every(e=>e.price_lines.length&&e.provenance?.source_type==='dated_price_list'),'the writer is given their price lines');}
-// V10 Round 5: 3 baseline tools never push AI seats out of the 3-vendor slot, and "Copilot" matches Microsoft 365 Copilot (excluding GitHub Copilot).
+// V10 Round 5: baseline tools never push the AI seats down, and "Copilot" matches Microsoft 365 Copilot (excluding GitHub Copilot).
 {const ownerPlan=discoveryPlan({tools:'Google Workspace, QuickBooks Online, RingCentral',workflows:'Drafting customer follow-up emails and summarizing service calls'});
- assert.deepEqual(ownerPlan.candidates,['ChatGPT Business','Claude Team','Google Workspace'],'AI seats stay ahead of baseline tools');
+ assert.deepEqual(ownerPlan.candidates.slice(0,3),['ChatGPT Business','Claude Team','Google Workspace'],'AI seats stay ahead of baseline tools');
+ assert.ok(['QuickBooks','RingCentral'].every(p=>ownerPlan.candidates.includes(p)),'and every tool the buyer named is still researched');
  const copilotPlan=discoveryPlan({tools:'Microsoft 365, Teams, Power BI, Copilot',workflows:'Drafting appeal letters in Word'});
  assert.equal(copilotPlan.candidates[0],'Microsoft 365 Copilot','bare Copilot matches Microsoft 365 Copilot first');
  const ghPlan=discoveryPlan({tools:'GitHub Copilot and Slack',workflows:'Code review assistance'});
@@ -69,9 +70,9 @@ assert.deepEqual(discoveryPlan({tools:'Outlook and Excel',workflows:'Drafting re
  assert.ok(!(await written({...coach,tools:'Venmo',workflows:'I wave new clients in at the front door'})).some(e=>e.product==='Wave'),'a plain word in a sentence is not a listed tool');
  // The AI seats keep the first two slots; a cached page for a later tool does not crowd the named one out.
  const drafting={tools:'Outlook and Excel',workflows:'Drafting replies to client emails'},plan=discoveryPlan(drafting,['Calendly']);
- assert.deepEqual((await written(drafting,['Calendly'])).map(e=>e.product),['ChatGPT Business','Claude Team','Calendly']);
+ assert.deepEqual((await written(drafting,['Calendly'])).map(e=>e.product),['ChatGPT Business','Claude Team','Microsoft 365','Calendly','Google Workspace','HubSpot','Zapier','Make']);
  const cached=await priceListRow(VENDOR_PRICES.find(e=>e.product==='Microsoft 365'));
- assert.deepEqual((await withPriceList([cached],plan.pool,now)).map(r=>r.product),['ChatGPT Business','Claude Team','Calendly']);
+ assert.deepEqual((await withPriceList([cached],plan.pool,now)).map(r=>r.product),['ChatGPT Business','Claude Team','Microsoft 365','Calendly','Google Workspace','HubSpot','Zapier','Make']);
  assert.deepEqual(plan.candidates,discoveryPlan(drafting).candidates,'pages scraped are unchanged');
  // A tool whose price-list name is longer ("QuickBooks Online") keeps its place in the order and is not added twice.
  assert.deepEqual((await withPriceList([],['AWS Bedrock','QuickBooks','Notion'],now)).map(r=>r.product),['AWS Bedrock','QuickBooks Online','Notion Business']);
