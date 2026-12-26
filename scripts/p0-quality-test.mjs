@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {profiles,profileById,profileAnswers,releaseProfiles} from './activation/p0-quality-profiles.mjs';
 import {inspectReport,inspectActualReceipt,inspectUsage,reviewTemplate,verifyReview,verifySuite,rubric} from './activation/p0-quality-rubric.mjs';
+import {limits} from '../server/assessment-research.mjs';
 import {missingIntake} from '../assets/assessment-questions.js';
 import {discoveryPlan} from '../server/assessment-research.mjs';
 import {createLocalAcceptanceEnvironment,checkoutReady,isLocalAcceptance} from '../server/checkout-mode.mjs';
@@ -15,7 +16,10 @@ try{
  assert.equal(profiles.length,5);assert.equal(rubric.length,7);assert.throws(()=>profileById('unknown'));
  const run=spawnSync(process.execPath,['scripts/blueprint-sample-acceptance.mjs',dir,'--role-profiles'],{encoding:'utf8',timeout:20000});assert.equal(run.status,0,run.stderr);
  const receipts=JSON.parse(readFileSync(join(dir,'receipt.json')));assert.ok(receipts.every(r=>r.live_ai===false&&r.commercial_acceptance===false));
- const proofs=[];for(const p of profiles){const answers=profileAnswers(p);assert.deepEqual(missingIntake(answers),[]);assert.ok(discoveryPlan(answers).candidates.length>=1);const doc=JSON.parse(readFileSync(join(dir,p.id,'blueprint.json')));const checked=inspectReport(doc,answers,[]);assert.equal(checked.scenarios,3);assert.equal(checked.sourceCount,0);assert.throws(()=>inspectReport({...doc,report:doc.report+'tampered'},answers,[]));assert.throws(()=>inspectReport({...doc,financial_model:{...doc.financial_model,status:'invalid'}},answers,[]));assert.throws(()=>inspectReport(doc,profileAnswers(profiles.find(x=>x.id!==p.id)),[]));assert.throws(()=>inspectActualReceipt(join(dir,'receipt.json'),'a'.repeat(64)));proofs.push({profileId:p.id,sourceSha256:'a'.repeat(64),manifestSha256:'b'.repeat(64),runId:sha(p.id).slice(0,24),receiptSha256:sha('mock receipt '+p.id),reportSha256:doc.report_sha256,report:doc,reservedMicrousd:100,approvedMicrousd:200});}
+ const proofs=[];for(const p of profiles){const answers=profileAnswers(p);assert.deepEqual(missingIntake(answers),[]);assert.ok(discoveryPlan(answers).candidates.length>=1);const doc=JSON.parse(readFileSync(join(dir,p.id,'blueprint.json')));const checked=inspectReport(doc,answers,[]);
+  // A report may hold one source per priced tool (15), not the old three: at the limit the count passes and the next check speaks.
+  assert.throws(()=>inspectReport(doc,answers,Array(limits.vendors+1).fill({})),/more sources than one report may hold/);assert.throws(()=>inspectReport(doc,answers,Array(limits.vendors).fill({})),e=>!/more sources than/.test(e.message));assert.equal(limits.vendors,15);
+  assert.equal(checked.scenarios,3);assert.equal(checked.sourceCount,0);assert.throws(()=>inspectReport({...doc,report:doc.report+'tampered'},answers,[]));assert.throws(()=>inspectReport({...doc,financial_model:{...doc.financial_model,status:'invalid'}},answers,[]));assert.throws(()=>inspectReport(doc,profileAnswers(profiles.find(x=>x.id!==p.id)),[]));assert.throws(()=>inspectActualReceipt(join(dir,'receipt.json'),'a'.repeat(64)));proofs.push({profileId:p.id,sourceSha256:'a'.repeat(64),manifestSha256:'b'.repeat(64),runId:sha(p.id).slice(0,24),receiptSha256:sha('mock receipt '+p.id),reportSha256:doc.report_sha256,report:doc,reservedMicrousd:100,approvedMicrousd:200});}
  // The suite is judged on her eleven buyer types (10 Dec 2026), not the five sample companies: the sample reports stand in
  // for each buyer type's run so aggregation is exercised on the real required set.
  assert.deepEqual(releaseProfiles.map(p=>p.buyer).sort(),['ai_leader','champion','combined','division','functional','individual','multi_venture','owner','pe','solo','technology']);

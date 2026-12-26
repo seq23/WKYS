@@ -11,7 +11,7 @@ import {profiles,profileById,profileAnswers,releaseProfiles} from './p0-quality-
 import {calculateFinancialModel} from '../../assets/assessment-financial.js';
 import {publicationDetails} from '../../server/assessment-qa.mjs';
 import {withoutReturns} from '../../server/assessment-exports.mjs';
-import {discoveryPlan,evidenceClaimMap,evidenceIdentity,projectEvidence} from '../../server/assessment-research.mjs';
+import {discoveryPlan,evidenceClaimMap,evidenceIdentity,limits,projectEvidence} from '../../server/assessment-research.mjs';
 import {priceListEntry,priceListEvidence} from '../../server/vendor-prices.mjs';
 import {parseReview} from '../../server/assessment-review.mjs';
 export const RUBRIC_VERSION='P0.4-v1';
@@ -31,7 +31,7 @@ const stable=v=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x
 function regular(path){assert.ok(lstatSync(path).isFile(),'Expected regular evidence file');return readFileSync(path);}
 function json(path){return JSON.parse(regular(path));}
 export function inspectReport(report,answers,rawSources){
- assert.equal(report.format,'structured');assert.equal(digest(report.report),report.report_sha256);assert.ok(Array.isArray(rawSources)&&rawSources.length<=3);
+ assert.equal(report.format,'structured');assert.equal(digest(report.report),report.report_sha256);assert.ok(Array.isArray(rawSources));assert.ok(rawSources.length<=limits.vendors,'more sources than one report may hold: '+rawSources.length);
  assert.equal(rawSources.length,report.evidence.length);
  // A source row is one of the engine's own three kinds, each checked against its own record (14 Dec 2026: this rule knew only
  // the first, so every report that cites our dated price list was refused, good or bad): a cataloged vendor's page; our
