@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // The build/buy switch in the setup kit: the recommended way is ticked, every listed way has its own steps.
 import assert from 'node:assert/strict';
-import {pickRows,pickSection,pickList,splitByLabel} from '../server/kit-picks.mjs';
+import {pickRows,pickSection,pickList,splitByLabel,priceNote} from '../server/kit-picks.mjs';
+import {setupFacts,yourSetupPage,alwaysOn} from '../server/your-setup.mjs';
+import {firstSteps} from '../server/handoff-zip.mjs';
+import {laneAnswers} from '../server/blueprint-lanes.mjs';
 import {readFileSync} from 'node:fs';
 import {handoffZipFiles,intakeAnswers} from '../server/handoff-zip.mjs';
 import {buildV2Answers} from '../server/intake-v2-save.mjs';
@@ -106,4 +109,46 @@ assert.match(health[Object.keys(health).find(f=>f.endsWith('/AGENTS.md'))],/Clie
 assert.deepEqual(JSON.parse(phone['your-answers.json']),JSON.parse(JSON.stringify(save(onlyPhone))),'the answers file is the stored intake, unchanged');
 const sides={cb1_business:'Shop',i2_computer:'mac',i_bills:['rent'],cb1_personal:['home'],daily_how_personal:['text'],c11_personal:'x'};
 assert.deepEqual(Object.keys(intakeAnswers({v2:sides},'business')).sort(),['cb1_business','i2_computer','v2'],'a business kit takes no personal answer');
+// One AI for the whole kit: the plan the Blueprint prices, else the one its workflows run on. Top and workflows agree.
+const seats=[{usd_month:80,product:'4 ChatGPT Business seats at $20 each'}];
+const pricedAi=setupFacts({device:'phone'},{newTools:seats,workflowTools:['Claude']});
+assert.equal(pricedAi.ai.name,'ChatGPT Business','the priced plan wins over a workflow tool name');
+assert.equal(pricedAi.newCost,80,'one monthly cost: no $20 Claude added beside a priced plan');
+assert.equal(setupFacts({},{workflowTools:['ChatGPT']}).ai.name,'ChatGPT','unpriced: the AI the workflows run on');
+assert.equal(setupFacts({},{}).ai.name,'Claude');
+const invWf=approved.sections['Workflow inventory'][0].workflow_id;
+const pricedKit=handoffZipFiles({...approved,sections:{...approved.sections,'Cost assumptions':[{workflow_id:invWf,recurring_cost:'USD 80 a month: 4 ChatGPT Business seats at $20 each, source E1'}]}},save(onlyPhone),{preparedFor:'Sample'}).files;
+const top=pricedKit['YOUR-SETUP.md'];
+assert.match(top,/ChatGPT Business, 4 seats/,'the top of the kit names the priced AI');
+assert.ok(top.includes('$80')&&!/Claude (?:Pro )?(?:about )?\$20|\$20 a month/.test(top),'the top shows the Blueprint\'s one cost');
+
+// A company employee is never told to connect their own email.
+const employee=setupFacts({},{inside:true,family:'individual'});
+assert.deepEqual(employee.sides.map(x=>x[0]),['company']);
+assert.ok(!/For you personally|your real email/i.test(yourSetupPage(employee,{})),'no personal connect line inside a company');
+
+// The first step is short steps, without the dated opening.
+const dated=firstSteps('Operations (weeks 1-2): Do nothing new over Christmas. Open the calendar. Turn on the booking page.',{holidays:[{moves:'Do nothing new over Christmas',live:''}]});
+assert.deepEqual(dated,{steps:['Open the calendar.','Turn on the booking page.'],dated:true});
+
+// Phone only: records stay in approved tools, never "on your computer".
+const phoneRegulated=setupFacts({device:'phone',c7b:['hipaa']},{});
+assert.equal(phoneRegulated.phone,true,'premise');
+assert.match(alwaysOn(phoneRegulated).at(-1),/approved for them/);
+assert.ok(!/computer/i.test(alwaysOn(phoneRegulated).at(-1)));
+
+// A division head's roll-out order is in YOUR-SETUP, not only rollout.md.
+const ordered=handoffZipFiles({...approved,sections:{...approved.sections,'For your situation':[{kind:'unit_sequencing',title:'Texas plant first',body:'Texas plant first, then Georgia and Ohio.'}]}},save(onlyPhone),{preparedFor:'Sample'}).files;
+assert.match(ordered['YOUR-SETUP.md'],/## Team roll-out order[\s\S]*then Georgia and Ohio/);
+
+// A combined buyer's business answers carry no personal answer, at any depth.
+const mixed={device:'mac',v2:{cb1_business:'Shop',cb1_personal:['MARK-PERSONAL'],daily_how_personal:['MARK-PERSONAL'],c11_personal:'MARK-PERSONAL',suggested:['cb1_personal'],items:[{lane:'personal',text:'MARK-PERSONAL'},{lane:'business',text:'kept'}]},cb1_personal:'MARK-PERSONAL'};
+const business=JSON.stringify(laneAnswers(mixed,'business'));
+assert.ok(business.includes('Shop')&&business.includes('kept'),'business answers stay');
+assert.ok(!/MARK-PERSONAL|cb1_personal|daily_how_personal|c11_personal/.test(business),'no personal answer in the business kit');
+
+// A cost the Blueprint left unverified is filled from the dated tool list, or explained.
+assert.match(priceNote('cost is a written quote from ServiceTitan, not yet verified'),/From our dated tool list\. .*written quote/);
+assert.match(priceNote('cost is a vendor quote not yet verified'),/Nobody has confirmed this price/);
+assert.equal(priceNote('cost is a monthly fee'),'');
 console.log('kit your-setup switch: ok');

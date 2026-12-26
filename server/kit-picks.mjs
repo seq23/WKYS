@@ -2,6 +2,7 @@
 // or vice versa ---the handoff kit should handle that"). Kit-only: it reads the approved Blueprint's own option rows,
 // ticks the recommended one, and gives each other listed option its own steps. It never names a product itself.
 import {APPROACHES,recommendedApproach} from './assessment-structure.mjs';
+import {VENDOR_LIBRARY,vendorFact} from './vendor-prices.mjs';
 import {capLine} from './your-setup.mjs';
 
 const LABEL=/(?:^|(?<=[.;:!?)\]"'’”])\s+|\n\s*)(BUY|CONFIGURE|BUILD|HYBRID):\s+/g;
@@ -90,6 +91,15 @@ export function pickSection(row,f){
   ...[row.rec,...row.listed.filter(a=>a!==row.rec)].map(block)].join('\n\n');
 }
 
+// A cost the Blueprint left "not yet verified" is filled from the dated tool list when its own cost sentence names a
+// tool we hold a price or a quote rule for, and explained in plain words when it does not.
+export function priceNote(cost,{now=Date.now()}={}){
+ if(!/not yet verified/i.test(cost))return '';
+ const named=VENDOR_LIBRARY.map(r=>r.product).filter(p=>cost.includes(p));
+ const facts=[...new Set(named)].map(p=>vendorFact(p,{now,short:true,feature:'this job'})).filter(f=>f.priced||f.quote_only);
+ return facts.length?`From our dated tool list. ${facts.map(f=>f.text.replace(/\n/g,'; ')).join('; ')}`:'Nobody has confirmed this price. Get it in writing from the seller before you say yes.';
+}
+
 // The tick list in YOUR-SETUP.md: the one place the pick is recorded.
 export function pickList(rows,{names,wfFile}){
  const list=rows.filter(switchable);
@@ -97,5 +107,5 @@ export function pickList(rows,{names,wfFile}){
  return ['## Build or buy: your pick for each job',
   `The way your Blueprint recommends is already ticked. To take another, say "switch ${list[0].id} to ${list[0].listed.find(a=>a!==list[0].rec)}" to your AI, or move the tick yourself. The steps follow the tick. A product you buy adds its own price to the monthly cost above.`,
   ...list.map(row=>[`**${row.id}: ${names[row.id]}** (steps: ${wfFile(row.id)})`,
-   [row.rec,...row.listed.filter(a=>a!==row.rec)].map(a=>{const cost=costOf(row.trade[a]);return `- [${a===row.rec?'x':' '}] ${a}, ${PLAIN[a]}${a===row.rec?' (recommended)':''}${cost?`: ${cost}`:''}`;}).join('\n')].join('\n\n'))];
+   [row.rec,...row.listed.filter(a=>a!==row.rec)].map(a=>{const cost=costOf(row.trade[a]),note=priceNote(cost);return `- [${a===row.rec?'x':' '}] ${a}, ${PLAIN[a]}${a===row.rec?' (recommended)':''}${cost?`: ${cost}`:''}${note?`\n  ${note}`:''}`;}).join('\n')].join('\n\n'))];
 }
