@@ -4,6 +4,8 @@
 import LIBRARY from '../data/vendor-library.json' with {type:'json'};
 import TOOL_INDEX from '../data/tool-index.json' with {type:'json'};
 import {line} from './line-sets.mjs';
+// The tool index's "not worth buying" verdicts; assessment-research.mjs turns them into what a plan never lists.
+export const LEFT_OUT=Object.freeze(TOOL_INDEX.left_out);
 export const PRICE_LIST_MAX_AGE_DAYS=95;
 export const PRICE_LIST_MAX_AGE_MS=PRICE_LIST_MAX_AGE_DAYS*86400000;
 const D='2026-12-06T12:00:00.000Z';

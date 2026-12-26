@@ -5,11 +5,14 @@ import {catalog,hash,researchOne,config} from './commercial.mjs';
 import {intakeFacts} from './assessment-structure.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
-import {VENDOR_PRICES,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
+import {VENDOR_PRICES,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS,LEFT_OUT} from './vendor-prices.mjs';
+import {soloBuyer} from './buyer-voice.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
 import {parseCostField,pricedItems} from './assessment-financial.mjs';
-export const limits=Object.freeze({vendors:3,rows:10,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
+// vendors: every tool the plan needs gets a priced row (several priced tools are fine, her ruling); the ceiling is one per
+// workflow (WORKFLOW_MAX). live: the paid page reads per order stay at three; the rest come from the dated price list.
+export const limits=Object.freeze({vendors:15,live:3,rows:60,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
 const aliases={'ChatGPT Plus':/\bchatgpt\s+plus\b/i,'ChatGPT Business':/\bchatgpt(?:\s+(?:business|team|enterprise))?\b(?!\s+plus\b)/i,'Claude Pro':/\bclaude\s+pro\b/i,'Claude Team':/\bclaude(?:\s+(?:team|enterprise))?\b(?!\s+pro\b)/i,'AWS Bedrock':/\b(?:aws|amazon)\s+bedrock\b/i,'GitHub Copilot':/\bgithub\s*copilot\b/i,'GitHub Enterprise':/\bgithub\s+enterprise\b/i,'Microsoft 365 Copilot':/\b(?:microsoft\s*365\s*copilot|m365\s*copilot|(?<!(?:github|zendesk|freddy\s+ai)\s+)copilot)\b/i,'Microsoft 365':/\b(microsoft\s*365|office\s*365|m365|o365|outlook|sharepoint|teams)\b/i,'Perplexity Pro':/\bperplexity\b/i,'Cursor':/\bcursor\b/i,'Fathom':/\bfathom\b/i,'Fireflies.ai':/\bfireflies\b/i,'OpenAI':/\bopenai\b/i,'Anthropic':/\banthropic\b/i,'Supabase':/\bsupabase\b/i,'Cloudflare':/\bcloudflare\b/i,'Resend':/\bresend\b/i,'Zapier':/\bzapier\b/i,'Make':/\bmake\.com\b/i,'n8n':/\bn8n\b/i,'Notion':/\bnotion\b/i,'Slack':/\bslack\b/i,'Google Workspace':/\b(google workspace|google sheets|gmail|google docs)\b/i,'Airtable':/\bairtable\b/i,'Monday.com':/\bmonday\.com\b/i,'Linear':/\blinear\b/i,'Jira Service Management':/\bjira\s+service\s+management\b/i,'Jira':/\bjira\b(?!\s+service\s+management\b)/i,'Confluence':/\bconfluence\b/i,'Adobe Acrobat':/\badobe\s+acrobat\b/i,'Okta':/\bokta\b/i,'PagerDuty':/\bpagerduty\b/i,'HoneyBook':/\bhoneybook\b/i,'Microsoft Power Automate':/\b(power automate|power platform)\b/i,'Power BI Pro':/\bpower\s*bi\b/i,'Coupler.io':/\bcoupler\.io\b|\blooker\s*studio\b/i,'Supermetrics':/\bsupermetrics\b/i,'HubSpot':/\bhubspot\b/i,'Pipedrive':/\bpipedrive\b/i,'Apollo.io':/\bapollo\.io\b/i,'Klaviyo':/\bklaviyo\b/i,'Beehiiv':/\bbeehiiv\b/i,'Circle':/\bcircle\.so\b/i,'Asana':/\basana\b/i,'QuickBooks':/\bquickbooks\b/i,'Xero':/\bxero\b/i,'Dext':/\bdext\b/i,'Bill.com':/\bbill\.com\b/i,'Jobber':/\bjobber\b/i,'Housecall Pro':/\bhousecall\s*pro\b/i,'RingCentral':/\bringcentral\b/i,'Shopify':/\bshopify\b/i,'Zendesk':/\bzendesk\b/i,'Intercom':/\bintercom\b/i,'Freshdesk':/\bfreshdesk\b/i,'Gorgias':/\bgorgias\b/i};
 // AI seat/add-on vendors are prioritized ahead of baseline tools (QuickBooks, RingCentral, Slack, Google Workspace)
 // so a plan's new AI purchase is never pushed out of the 3-vendor evidence slot.
@@ -28,7 +31,15 @@ const intents=[
  {rx:/\b(automation|workflow|integration|process)\b/i,query:'business workflow automation integration official pricing',vendors:['Zapier','Make','n8n','Microsoft Power Automate']}
 ];
 const factsText=answers=>{const f=intakeFacts(answers);return [f.tools,f.workflows,f.goals,f.friction,f.constraints].filter(Boolean).join('\n');};
-export function selectedVendors(answers){const f=intakeFacts(answers);const text=[f.tools,f.workflows,f.constraints].filter(Boolean).join('\n');const personal=answers?.automation_scope==='personal';return Object.keys(aliases).filter(k=>{if(personal&&k==='Google Workspace')return /\bgoogle\s+workspace\b/i.test(text);return aliases[k].test(text);}).slice(0,limits.vendors);}
+export function selectedVendors(answers){const f=intakeFacts(answers);const text=[f.tools,f.workflows,f.constraints].filter(Boolean).join('\n');const personal=answers?.automation_scope==='personal';return planTier(answers,Object.keys(aliases).filter(k=>{if(personal&&k==='Google Workspace')return /\bgoogle\s+workspace\b/i.test(text);return aliases[k].test(text);})).slice(0,limits.vendors);}
+// A solo or individual buyer gets the one-person plan, never a team seat (both are on the dated price list). A team plan
+// the buyer names by its own name is what they already pay for, so it stays.
+const PERSONAL_PLAN={'ChatGPT Business':['ChatGPT Plus',/\bchatgpt\s+(?:business|team|enterprise)\b/i],'Claude Team':['Claude Pro',/\bclaude\s+(?:team|enterprise)\b/i]};
+function planTier(answers,names){
+ if(!soloBuyer(answers))return names;
+ const text=factsText(answers);
+ return [...new Set(names.map(n=>{const s=PERSONAL_PLAN[n];return s&&!s[1].test(text)?s[0]:n;}))];
+}
 // A priced tool no rule above can look up (Calendly, Wave, Trainerize) reaches the pool only by name: named by the
 // research model for one of the buyer's jobs, or listed by the buyer as a tool they use.
 // Compared by price-list product, so "QuickBooks" the buyer typed is not a second tool beside "QuickBooks Online".
@@ -38,15 +49,47 @@ function listedTool(name){
  const listed=priceListEntry(n)||priceListEntry(VENDOR_PRICES.find(e=>e.product.toLowerCase()===n.toLowerCase())?.product);
  return listed?.product||null;
 }
-const buyerListed=answers=>String(intakeFacts(answers).tools||'').split(/[,;\n/+&()]|\band\b/i);
+// "Stripe for payments" names Stripe: when the whole entry is no listed tool, its leading capitalised words are tried.
+function buyerTool(entry){
+ const words=String(entry||'').trim().split(/\s+/);let lead=0;
+ while(lead<words.length&&/^[A-Z0-9]/.test(words[lead]))lead++;
+ for(let n=words.length;n>0;n=Math.min(n-1,lead)){const p=listedTool(words.slice(0,n).join(' '));if(p)return p;}
+ return null;
+}
+const buyerListed=answers=>String(intakeFacts(answers).tools||'').split(/[,;\n/+&()]|\s-\s|\b(?:and|plus(?=\s+[A-Z]))\b/i).map(buyerTool).filter(Boolean);
+const productOf=name=>priceListEntry(name)?.product||name;
+// Each "left_out" verdict in data/tool-index.json that names listed tools, as the rule that keeps them out of a plan.
+// A tool the buyer names is theirs and always stays. A rule runs only while its verdict is still in the index.
+const ASSISTANTS=['ChatGPT Plus','ChatGPT Business','Claude Pro','Claude Team','Claude Max','Google AI Pro','Microsoft 365 Copilot'];
+export const LEFT_OUT_RULES=Object.freeze({
+ 'A second AI writing subscription for a solo or very small team':(answers,list,mine)=>{
+  if(!soloBuyer(answers))return [];
+  const assistants=list.filter(n=>ASSISTANTS.includes(productOf(n))).map(productOf);
+  const theirs=assistants.filter(n=>mine.has(n)),kept=theirs.length?theirs:assistants.slice(0,1);
+  return [...ASSISTANTS.filter(n=>!kept.includes(n)),'Jasper','Grammarly','Superhuman'];
+ },
+ 'A separate AI note-taker when your meeting tool already summarises':answers=>/\b(?:zoom|google\s+meet|microsoft\s+teams)\b/i.test(String(intakeFacts(answers).tools||''))?['Otter.ai','tl;dv','Read.ai','Fathom','Fireflies.ai']:[],
+});
+// The other verdicts name kinds of product the price list holds no row for, so there is nothing to exclude.
+export const LEFT_OUT_NOT_PRICED=Object.freeze(['Prompt packs and prompt marketplaces','Chatbot resellers that wrap a general model','Paid AI business-name and domain generators','Lifetime-deal AI apps with a single one-time payment','Paid AI news digests','Tools that sell automated engagement or bulk unsolicited messages']);
+function withoutLeftOut(answers,list,mine){
+ const out=new Set(LEFT_OUT.flatMap(v=>LEFT_OUT_RULES[v.product]?.(answers,list,mine)||[]));
+ return list.filter(n=>mine.has(productOf(n))||!out.has(productOf(n)));
+}
 export function discoveryPlan(answers,named=[]){
  const text=factsText(answers),explicit=selectedVendors(answers),matched=intents.filter(x=>x.rx.test(text));
  const aiExplicit=explicit.filter(v=>AI_SEAT_VENDORS.has(v)),aiMatched=matched.filter(x=>x===intents[0]).flatMap(x=>x.vendors).filter(v=>AI_SEAT_VENDORS.has(v));
- const first=[...new Set([...aiExplicit,...aiMatched,...explicit])],own=[...new Set([...first,...matched.flatMap(x=>x.vendors)])];
- const byName=[...named,...buyerListed(answers)].map(listedTool).filter(p=>p&&!RESEARCHED.has(p));
- // One of the evidence slots is always theirs; the AI seats and the buyer's own tools keep the others.
- const pool=[...new Set([...first.slice(0,limits.vendors-1),...byName,...own])];
- return {explicit,query:matched[0]?.query||null,queries:[...new Set(matched.map(x=>x.query))],candidates:own.slice(0,limits.vendors),pool};
+ const first=planTier(answers,[...new Set([...aiExplicit,...aiMatched,...explicit])]),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])]);
+ // Every tool the buyer names that the price list holds gets a place, researched catalog or not. A name a model read out
+ // of their words is added only when the researched catalog does not already cover it.
+ const held=new Set(explicit.map(productOf));
+ const theirs=planTier(answers,buyerListed(answers).filter(p=>!held.has(p)));
+ const byName=named.map(listedTool).filter(p=>p&&!RESEARCHED.has(p));
+ const mine=new Set([...explicit,...theirs].map(productOf));
+ const seen=new Set();
+ const pool=withoutLeftOut(answers,[...first,...theirs,...byName,...own].filter(n=>{const p=productOf(n);return !seen.has(p)&&seen.add(p);}),mine);
+ const inPool=new Set(pool.map(productOf));
+ return {explicit,query:matched[0]?.query||null,queries:[...new Set(matched.map(x=>x.query))],candidates:own.filter(n=>inPool.has(productOf(n))).slice(0,limits.vendors),pool};
 }
 const lines=text=>text.split(/\r?\n/).map(s=>s.trim()).filter(s=>s.length>=3&&s.length<=240&&!/[<>\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(s));
 // Search results are discovery hints only; no customer text or unapproved URL is fetched.
@@ -187,7 +230,7 @@ export function candidateFromURL(raw){
  return Object.keys(catalog).find(p=>u.origin===new URL(catalog[p]).origin)||null;
 }
 // Candidate discovery is intentionally separate from the verified evidence contract.
-export function unverifiedCandidates(hints){return hints.filter(h=>!h.product).slice(0,limits.vendors).map(h=>({origin:h.origin,status:"unverified_candidate"}));}
+export function unverifiedCandidates(hints){return hints.filter(h=>!h.product).slice(0,limits.live).map(h=>({origin:h.origin,status:"unverified_candidate"}));}
 // saved: the research an earlier attempt of this job already did (server/writer-steps.mjs): its records are snapshotted
 // again for this attempt (publication binds the attempt's own snapshot) and no search or scrape is paid for twice.
 export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),saved=null){
@@ -205,7 +248,7 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
   const candidate=discoveredResults.map(discoveredVendor).find(Boolean);
   let remaining=limits.liveScrapeCalls;
   // Enable dynamic destinations only after provider public-network and redirect controls are accepted.
-  if(env.SPRY_DYNAMIC_VENDOR_RETRIEVAL_ENABLED==='true'&&candidate&&rows.length<limits.vendors&&plan.explicit.length<limits.vendors){
+  if(env.SPRY_DYNAMIC_VENDOR_RETRIEVAL_ENABLED==='true'&&candidate&&rows.length<limits.live&&plan.explicit.length<limits.live){
    remaining--;
    try{
     const {data}=await meteredRemote(call,{provider:'firecrawl',purpose:'assessment_research',job},'https://api.firecrawl.dev/v2/scrape',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_FIRECRAWL_KEY,'Content-Type':'application/json'},body:JSON.stringify({url:candidate.source_url,formats:['markdown'],onlyMainContent:true})});
@@ -213,7 +256,7 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
    }catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;}
   }
   if(observation)selected=selected.slice(0,limits.vendors-1);
-  for(const product of selected.filter(p=>!rows.some(r=>r.product===p)).slice(0,remaining)){
+  for(const product of selected.slice(0,observation?limits.live-1:limits.live).filter(p=>!rows.some(r=>r.product===p)).slice(0,remaining)){
    try{await researchOne(env,call,product,job);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;}
   }
   rows=await readCache(call,selected,Date.now());
@@ -239,7 +282,7 @@ export async function publicationResearch(call,a,now=Date.now()){
  else if(a.revision>0)row=(await rest(call,'spry_assessment_research_snapshots',{client_id:'eq.'+a.client_id,draft_revision:'eq.'+(a.revision-1),order:'attempt.desc',limit:'1'}))?.[0];
  if(!row)return {id:null,evidence:[]};
  need(uuid.test(row.id||'')&&row.client_id===a.client_id&&Array.isArray(row.source_records)&&row.source_records.length<=limits.vendors,409,'Research snapshot integrity failure.');
- const seen=new Set(),origins=new Set();for(const r of row.source_records){need(await validRow(r,r.product,now,a.status!=='published'),409,'Research source is stale or altered. Regenerate before publishing.');const name=r.product.toLowerCase(),origin=new URL(r.source_url).origin;need(!seen.has(name)&&!origins.has(origin),409,'Duplicate research vendor identity.');seen.add(name);origins.add(origin);}
+ const seen=new Set(),origins=new Set();for(const r of row.source_records){need(await validRow(r,r.product,now,a.status!=='published'),409,'Research source is stale or altered. Regenerate before publishing.');const name=productOf(r.product).toLowerCase(),origin=readOrigin(r);need(!seen.has(name)&&!origins.has(origin),409,'Duplicate research vendor identity.');seen.add(name);if(origin)origins.add(origin);}
  return {id:row.id,evidence:project(row.source_records)};
 }
 // Evidence identifiers are unique within a snapshot and cannot be reassigned.
@@ -247,7 +290,7 @@ export function validateEvidenceIndex(evidence){
  need(Array.isArray(evidence)&&evidence.length<=limits.vendors,502,'Invalid research evidence index.');
  const ids=new Set(),products=new Set();
  for(const e of evidence){
-  need(e&&/^E[1-3]$/.test(e.id||'')&&!ids.has(e.id)&&evidenceIdentity(e)&&!products.has(e.product)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid or duplicate research source identity.');
+  need(e&&/^E(?:[1-9]|1[0-5])$/.test(e.id||'')&&!ids.has(e.id)&&evidenceIdentity(e)&&!products.has(e.product)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid or duplicate research source identity.');
   for(const [field,extract,max] of [['price_lines',explicitPriceLines,limits.priceLines],['capability_lines',explicitCapabilityLines,limits.capabilityLines]]){
    const fragments=e[field];need(Array.isArray(fragments)&&fragments.length<=max&&new Set(fragments).size===fragments.length&&fragments.every(v=>typeof v==='string'&&extract(v).includes(v)),502,'Invalid research evidence fragments.');
   }
@@ -281,8 +324,8 @@ export function holderOf(doc,row,key,evidence,{strictBasis=true}={}){
 }
 export function validateResearchCosts(doc,evidence,{strictBasis=true}={}){for(const r of doc.sections['Cost assumptions'])for(const key of ['setup_cost','recurring_cost']){const v=r[key];if(/^Unknown(?: pending (?:scope|provider verification))?$/i.test(v))continue;
  // The head and every Plus tail are each cited on their own (several priced tools on one record, her ruling 19 Dec 2026).
- const c=parseCostField(v);if(c){for(const item of pricedItems(v)){const one={...r,[key]:item};if(!costCitation(doc,one,key,evidence,{strictBasis})){const holder=holderOf(doc,one,key,evidence,{strictBasis});need(false,502,'Unsupported assessment cost evidence or vendor mismatch: Cost assumptions '+key+' '+String(r.workflow_id).slice(0,3)+' must be a supplied price line of '+parseCostField(item).source+' times the seat count, for a vendor the plan uses.'+(holder?' '+holder+' holds that price.':''));}}continue;}const m=/^(E[1-3]): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
-export function validatedCapability(doc,heading,row,key,evidence){if(heading!=='Technology alternatives'||key!=='verification')return false;const m=/^(E[1-3]): (.+)$/.exec(row[key]);return !!m&&evidence.some(e=>e.id===m[1]&&e.capability_lines?.includes(m[2])&&vendorNamed(e,[row.option,row.alternative].join(' ')));}
+ const c=parseCostField(v);if(c){for(const item of pricedItems(v)){const one={...r,[key]:item};if(!costCitation(doc,one,key,evidence,{strictBasis})){const holder=holderOf(doc,one,key,evidence,{strictBasis});need(false,502,'Unsupported assessment cost evidence or vendor mismatch: Cost assumptions '+key+' '+String(r.workflow_id).slice(0,3)+' must be a supplied price line of '+parseCostField(item).source+' times the seat count, for a vendor the plan uses.'+(holder?' '+holder+' holds that price.':''));}}continue;}const m=/^(E(?:[1-9]|1[0-5])): (.+)$/.exec(v);need(m&&(!strictBasis||priceBasis(m[2])===(key==='setup_cost'?'setup':'recurring'))&&evidence.some(e=>e.id===m[1]&&e.price_lines?.includes(m[2])&&vendorMatches(doc,r,e)),502,'Unsupported assessment cost evidence or vendor mismatch.');}}
+export function validatedCapability(doc,heading,row,key,evidence){if(heading!=='Technology alternatives'||key!=='verification')return false;const m=/^(E(?:[1-9]|1[0-5])): (.+)$/.exec(row[key]);return !!m&&evidence.some(e=>e.id===m[1]&&e.capability_lines?.includes(m[2])&&vendorNamed(e,[row.option,row.alternative].join(' ')));}
 // A derived claim index maps each exact cited field to its source. No model can
 // invent additional metadata, and the source fragment must be the admitted one.
 export function evidenceClaimMap(doc,evidence,{strictBasis=true}={}){
@@ -293,7 +336,7 @@ export function evidenceClaimMap(doc,evidence,{strictBasis=true}={}){
   const items=heading==='Cost assumptions'&&parseCostField(row[field])?pricedItems(row[field]):[row[field]];
   for(const item of items){
   const cited=heading==='Cost assumptions'?costCitation(doc,{...row,[field]:item},field,evidence,{strictBasis}):null;
-  const match=cited?[null,cited.e.id,cited.fragment]:/^(E[1-3]): (.+)$/.exec(item);if(!match)continue;
+  const match=cited?[null,cited.e.id,cited.fragment]:/^(E(?:[1-9]|1[0-5])): (.+)$/.exec(item);if(!match)continue;
   const e=evidence.find(x=>x.id===match[1]);
   need(e&&typeof e.source_url==='string'&&evidenceIdentity(e)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid claim source identity.');
   if(heading==='Technology alternatives')need(validatedCapability(doc,heading,row,field,evidence),502,'Unsupported capability evidence.');
@@ -313,16 +356,18 @@ export function researchAppendix(all,sections){const evidence=citedEvidence(all,
 // no row, takes its dated price-list entry while that entry is fresh (vendor-prices.mjs). No entry, or a stale one:
 // the row stays as it is and the Blueprint reads "Quote needed" for that cost, out of every total.
 export async function priceListRow(e){const evidence=priceListEvidence(e);return {product:e.product,source_url:e.source_url,evidence,evidence_hash:await hash(evidence),checked_at:e.checked_at,provenance:{version:4,source_type:'dated_price_list',origin:new URL(e.source_url).origin}};}
+// A page read for this order stands for one vendor; a dated price-list row is already one row per product.
+const readOrigin=r=>r.provenance?.source_type==='dated_price_list'?null:new URL(r.source_url).origin;
 export async function withPriceList(rows,pool=[],now=Date.now()){
  const out=[];
  for(const r of rows){const e=priceListEntry(r.product);out.push(e&&listFresh(e,now)&&!explicitPriceLines(r.evidence).length?await priceListRow(e):r);}
  for(const product of pool){
   const e=priceListEntry(product);
-  if(e&&listFresh(e,now)&&!out.some(r=>r.product===product||new URL(r.source_url).origin===new URL(e.source_url).origin))out.push(await priceListRow(e));
+  if(e&&listFresh(e,now)&&!out.some(r=>productOf(r.product)===e.product))out.push(await priceListRow(e));
  }
  // The pool's order decides who keeps a slot, so a row read earlier for a later tool never crowds out an earlier one.
  // Both sides by price-list product: a row reads "QuickBooks Online" where the pool says "QuickBooks".
- const key=name=>priceListEntry(name)?.product||name,order=pool.map(key);
- out.sort((x,y)=>order.indexOf(key(x.product))-order.indexOf(key(y.product)));
- const origins=new Set();return out.filter(r=>{const o=new URL(r.source_url).origin;if(origins.has(o))return false;origins.add(o);return true;}).slice(0,limits.vendors);
+ const order=pool.map(productOf);
+ out.sort((x,y)=>order.indexOf(productOf(x.product))-order.indexOf(productOf(y.product)));
+ const origins=new Set();return out.filter(r=>{const o=readOrigin(r);if(!o)return true;if(origins.has(o))return false;origins.add(o);return true;}).slice(0,limits.vendors);
 }

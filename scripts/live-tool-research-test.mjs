@@ -315,7 +315,7 @@ try{
   mock({planner:planOf([{job:'Proposals',category:'client management',need:'proposals',candidates:['Practice Better']}]),lookup:()=>reply(jobReply('Proposals',{pick:'Practice Better',source_url:'https://practicebetter.io/pricing'}))});
   const out=await durableAssessmentResearch({...PAID},call,assessment,job,NOW);
   validateEvidenceIndex(out.evidence);
-  assert.ok(out.evidence.length>=1&&out.evidence.length<=3,'E1-E3 evidence intact');
+  assert.ok(out.evidence.length>=1&&out.evidence.length<=15,'every evidence row intact');
   assert.ok(!saved.some(r=>r.product==='Practice Better'),'Live tool notes do not pollute E1-E3 snapshot records');
   assert.equal(out.live_tool_notes.length,1);
   assert.ok(out.live_tool_notes[0].includes('Practice Better (live-checked 2026-12-06'));
