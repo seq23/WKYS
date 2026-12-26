@@ -12,7 +12,7 @@ export default [
     eyebrow: 'QUESTIONS',
     h1: 'The cheapest Squarespace alternative is one you own',
     answer: 'A website on your own accounts can cost $0 a month to host, on Cloudflare\'s $0 plan, within its terms and limits. You still pay about $12 a year for a .com domain, and your AI subscription is separate. Squarespace\'s US plans list at $19 to $139 a month. Wix, Shopify and WordPress hosting on your own domain still charge every month or year.',
-    blueprintLine: 'The Blueprint picks the right home for your site and, from the plan price you give it, shows the math in your own numbers. Compare $1,500, once, to one year of your Squarespace bill and the hours your weekly tasks take.',
+    blueprintLine: 'The Blueprint picks the right home for your site and, from the plan price you give it, shows the math in your own numbers. Compare {assessment}, once, to one year of your Squarespace bill and the hours your weekly tasks take.',
     sections: [
       { h2: 'What does each choice cost?', p: ['US prices read 26 December 2026, before tax.'], table: { head: ['What you pay for', 'On Squarespace', 'On your own accounts'], rows: [
         ['Hosting', '$19 to $139 a month, depending on plan and billing ([Squarespace](https://www.squarespace.com/pricing))', '$0 a month on [Cloudflare\'s $0 plan](https://www.cloudflare.com/plans/), within its [terms](https://www.cloudflare.com/terms/) and limits'],
@@ -328,7 +328,7 @@ export default [
     eyebrow: 'QUESTIONS',
     h1: 'What does it cost to run an AI agent around the clock?',
     answer: 'Hosting for the agent can be $0 a month on a Mac you already own, on GitHub or on Cloudflare. The main cost is your AI subscription, from $20 a month for Claude Pro, which is separate. A domain, if you use one, is a yearly cost. Some providers charge their own monthly fee on top, so ask what it covers.',
-    blueprintLine: 'One-time $1,500 for the Blueprint. Hosting for the agents can be $0 a month after that, and your AI subscription is separate.',
+    blueprintLine: 'One-time {assessment} for the Blueprint. Hosting for the agents can be $0 a month after that, and your AI subscription is separate.',
     sections: [
       { h2: 'What are the parts of the bill?', table: { head: ['Part', 'Cost', 'How often'], rows: [
         ['Where it runs: your Mac, GitHub or Cloudflare', '$0 in new hosting, within their terms and limits; your AI subscription is separate', 'Monthly'],
