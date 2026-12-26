@@ -207,6 +207,11 @@ export const VENDOR_PRICES=Object.freeze([...READ,...INDEXED]);
 // Buy, or configure/build instead: the verdict on one tool, from its V row or its own index row.
 export function verdictOf(product,index=TOOL_INDEX){const v=index.verdicts?.[product]||index.rows.find(r=>r.product===product);
  return v?.buy_when?{buy_when:v.buy_when,instead_when:v.instead_when,hard_to_rebuild:v.hard_to_rebuild,lock_in:v.lock_in,free_tier:v.free_tier}:null;}
+// Where a tool keeps the buyer's data, whether it trains on it, how it comes out and single sign-on: only what the
+// vendor's own page says, and a part no page stated is said to be unstated, never filled in.
+export const HANDLING=Object.freeze(['residency','training','export','sso']);
+export function dataHandlingOf(product,index=TOOL_INDEX){const d=index.data_handling?.[product];if(!d)return null;
+ return {checked_on:d.checked_on,...Object.fromEntries(HANDLING.map(k=>[k,d[k]?{vendor_says:d[k].says,source_url:d[k].source_url}:'not stated on the vendor page we read']))};}
 // The newest row of a product wins: imported priced rows first, then the hand rows they do not replace, then rows with
 // no price (quote-only, or facts only) for products the hand list does not hold.
 export const VENDOR_LIBRARY=Object.freeze([...priced,...HAND_ROWS.filter(e=>!priced.some(r=>r.product===e.product)),
