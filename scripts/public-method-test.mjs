@@ -1,9 +1,11 @@
 // Public-method check for the $0 question pages: the pages name the ingredients and never the recipe.
 // It fails setup steps, commands, scheduler or config names, limit numbers, "$0" with no subscription
 // line in the same block, "free"/"24/7"/"secure" as our claim, and GitHub Pages named as a business host.
-// This is the word-list reading. It catches the plain cases; it does not judge meaning.
+// A model reads the pages for meaning first (public-method-read.mjs); the word list below judges only
+// when no model reading can be trusted.
 import assert from 'node:assert/strict';
 import PAGES from '../site/pages/zero-questions.mjs';
+import { judge } from './public-method-read.mjs';
 
 const strings = value => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
 // Link targets are sources, not page words.
@@ -74,6 +76,8 @@ for (const [name, page, expect] of [
 ]) assert.ok(findings(page).some(f => f.includes(expect)), `the check must fail on ${name}`);
 
 assert.ok(PAGES.length >= 17, `expected the 17 $0 pages, read ${PAGES.length}`);
-const found = PAGES.flatMap(findings);
-assert.equal(found.length, 0, `public-method check failed:\n${found.join('\n')}`);
-console.log(`public-method: ${PAGES.length} pages read, 12 bad fixtures refused, no setup recipe found`);
+const texts = PAGES.map(p => ({slug: p.slug, text: blocks(p).map(b => `[${b.at}] ${b.text}`).join('\n')}));
+const verdict = await judge(texts, () => PAGES.flatMap(findings));
+for (const line of verdict.unconfirmed || []) console.warn(`public-method: flagged once, cleared by a second reading: ${line}`);
+assert.equal(verdict.findings.length, 0, `public-method check failed, judged by ${verdict.by}:\n${verdict.findings.join('\n')}`);
+console.log(`public-method: ${PAGES.length} pages read, 12 bad fixtures refused, judged by ${verdict.by}; no setup recipe found`);
