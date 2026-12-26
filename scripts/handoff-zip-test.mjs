@@ -154,6 +154,11 @@ assert.equal(recommendMode({buyer_family:'owner',ai_mode:'desktop'}).mode,'deskt
 {const k=handoffZipFiles(data,{...answers,buyer_family:'technology'},{});assert.ok(k.files['your-ai-system/SETUP.md'].indexOf('## Terminal mode')<k.files['your-ai-system/SETUP.md'].indexOf('## Web mode'),'terminal first for technology');}
 {const k=handoffZipFiles(data,{...answers,i2_computer:'none'},{});assert.match(k.files['START-HERE.md'],/tap the zip in your Files app/);assert.doesNotMatch(k.files['START-HERE.md'],/Extract All/);}
 
+// A buyer under a data rule gets the client-data section, naming the rule they told us, before anything is set up.
+{const k=handoffZipFiles(data,{...answers,c7b:['hipaa']},{});
+ assert.match(k.files['GATHER-FIRST.md'],/## Client data/,'a regulated buyer gets the client-data section');
+ assert.match(k.files['GATHER-FIRST.md'],/HIPAA \(health records\)/,'the rule they told us is named');}
+
 // Z10 the file name never carries quotes, slashes or line breaks from the company field (header injection).
 assert.equal(handoffZipName('Smith & Co. "CPA" / Tax\r\nX-Evil: 1'),'SPRY-AI-Kit-Smith-Co-CPA-Tax-X-Evil-1.zip');
 assert.equal(handoffZipName(''),'SPRY-AI-Kit-Blueprint.zip');assert.equal(handoffZipName('Café Zoë'),'SPRY-AI-Kit-Cafe-Zoe.zip');
