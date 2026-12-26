@@ -23,6 +23,10 @@ function world({job={id:'n1n1n1n1-0000-4000-8000-000000000001',lease:'l1l1l1l1-0
   if(path==='/rest/v1/rpc/spry_blueprint_urgent_details'){assert.deepEqual(body,{p_id:job.id,p_lease:job.lease},'details are lease-bound');return details;}
   if(path.startsWith('/rest/v1/spry_wl_notifications?')&&method==='PATCH'){const q=new URLSearchParams(path.split('?')[1]);assert.equal(q.get('lease'),'eq.'+job.lease);assert.equal(q.get('state'),'eq.running');finished.push(body.state);return [{id:job.id}];}
   if(path.startsWith('/rest/v1/spry_wl_notifications?'))return deadRows;
+  // The founder-fact reads: a real paid live order, so the alarm can say a real customer is waiting.
+  if(path.startsWith('/rest/v1/spry_orders?'))return [{id:ORDER,contact_id:'k1',kind:'assessment',amount:150000,status:'paid',stripe_session:'cs_live_urgent'}];
+  if(path.startsWith('/rest/v1/spry_contacts?'))return [{id:'k1',email:'buyer@mail.test',client_id:failed.client_id}];
+  if(path.startsWith('/rest/v1/spry_assessments?'))return [];
   throw Error('Unexpected call '+path);
  };
  globalThis.fetch=async(url,opt)=>{assert.equal(url,'https://api.resend.com/emails');sent.push({body:JSON.parse(opt.body),headers:new Headers(opt.headers)});return resend();};
@@ -35,7 +39,8 @@ try{
   assert.deepEqual(r,{processed:true,state:'done'});assert.deepEqual(w.finished,['sent']);assert.equal(w.sent.length,1);
   const m=w.sent[0].body;
   assert.deepEqual(m.to,[ALERT_TO],'her private inbox only');assert.equal(m.from,env.SPRY_EMAIL_FROM,'the site\'s existing sender');assert.equal(m.cc,undefined);assert.equal(m.bcc,undefined);
-  assert.ok(m.subject.startsWith('🔴 URGENT'),m.subject);assert.match(m.subject,/order 0f1e2d3c failed/);
+  assert.equal(m.subject,'⚠️ REAL CUSTOMER — their Blueprint stopped while being made (the order is not lost) · order 0f1e2d3c','the subject says a real paying customer, not a test');
+  assert.match(m.text,/^A customer who paid \$1,500 for Blueprint: /);assert.match(m.text,/Money taken: yes, \$1,500\./);
   assert.match(m.text,new RegExp('Order: '+ORDER));assert.match(m.text,/What failed: The writing service was down or overloaded on all 3 tries\./);
   assert.match(m.text,/Tries: 3 of 3/);assert.match(m.text,/MODEL_TRANSIENT, MODEL_TRANSIENT, RETRY_LIMIT_MODEL_TRANSIENT/);
   assert.match(m.text,/Time left on the 72-hour promise: 62 hours/);assert.match(m.text,/What to do:\n1\. Open the founder console: https:\/\/wekeepyouspry\.com\/founder/);
@@ -74,7 +79,8 @@ try{
    job_id:null,job_state:null,attempts:null,error_code:'',codes:[],assessment_status:'review',draft_status:'ready',submitted_at:hoursAgo(0.5)};
   const w=world({details:review});assert.deepEqual(await urgentTick(env,w.call),{processed:true,state:'done'});
   const m=w.sent[0].body;assert.deepEqual(m.to,[ALERT_TO]);assert.equal(m.from,env.SPRY_EMAIL_FROM);
-  assert.equal(m.subject,'🔴 URGENT: Blueprint for order 0f1e2d3c is waiting on your review — needs you now');
+  assert.equal(m.subject,'Re: 💰 SALE: $1,500 — Blueprint','a review reminder rides in the sale thread, never REAL CUSTOMER');
+  assert.match(m.text,/^1 thing for you to review: /);
   assert.match(m.text,/What is waiting: The Blueprint draft is finished and waiting on your review\. The client paid over 48 hours ago/);
   assert.match(m.text,/Time left on the 72-hour promise: at least 23 hours \(paid about 49 hours ago/,'counted from payment, never from the draft time');
   assert.match(m.text,/2\. Read the draft, change anything that needs it, and send it to the client\./);

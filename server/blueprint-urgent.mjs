@@ -6,7 +6,7 @@
 import {rpc,rest,need,emailOK,remote} from './funnel.mjs';
 import {buyerGiftPs,renderBrandedEmailHtml} from './referral-codes.mjs';
 import {REPLY_TO} from './contact.mjs';
-import {founderVerdict,leadWith} from './founder-mail.mjs';
+import {founderVerdict,leadWith,needsOrder} from './founder-mail.mjs';
 
 export const URGENT_MAX_SENDS=8;
 const REASONS=[
@@ -182,6 +182,8 @@ export async function urgentTick(env,call){
   const verdict=await founderVerdict(env,call,{category,orderId:details.order_id,clientId:details.client_id,attempts:job.attempts});
   // Her ask 20 Dec 2026: who it is stays in the subject of a revision request.
   if(revision&&verdict)verdict.subject+=' — '+alert.subject.replace(/^Revision request /,'');
+  // The order code stays in an alarm's subject; a note in the sale thread keeps the sale's subject.
+  else if(verdict&&details.order_id&&!verdict.subject.startsWith('Re: '))verdict.subject+=' · order '+short(details.order_id);
   const mail=leadWith(verdict,alert);
   const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-urgent-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:{...mail.headers,'X-Priority':'1','Importance':'high'}})});
   need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');

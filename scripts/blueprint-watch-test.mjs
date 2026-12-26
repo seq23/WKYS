@@ -37,6 +37,9 @@ function world({key,details,watchFails=false,resendOk=true}){
   if(path==='/rest/v1/rpc/spry_claim_blueprint_urgent')return [job];
   if(path==='/rest/v1/rpc/spry_blueprint_watch_details'||path==='/rest/v1/rpc/spry_blueprint_urgent_details'){assert.deepEqual(body,{p_id:job.id,p_lease:job.lease});return details;}
   if(path.startsWith('/rest/v1/spry_wl_notifications?')&&method==='PATCH'){finished.push(body.state);return [{id:job.id}];}
+  if(path.startsWith('/rest/v1/spry_orders?'))return [{id:ORDER,contact_id:'k1',kind:'assessment',amount:150000,status:'paid',stripe_session:'cs_live_watch'}];
+  if(path.startsWith('/rest/v1/spry_contacts?'))return [{id:'k1',email:'buyer@mail.test',client_id:CLIENT}];
+  if(path.startsWith('/rest/v1/spry_assessments?'))return [];
   throw Error('Unexpected call '+path);};
  globalThis.fetch=async(url,opt)=>{sent.push(JSON.parse(opt.body));return resendOk?Response.json({id:'email_1'}):Response.json({},{status:500});};
  return {call,calls,finished,sent};
@@ -45,9 +48,9 @@ try{
  for(const [kind,d] of [['not-queued',{event:'not-queued',cause:'no_email_job'}],['cost-over',{event:'cost-over',spend_microusd:260000000}],['margin-low',{event:'margin-low',spend_microusd:800000000}],['calls-over',{event:'calls-over',ai_calls:31}]]){
   const w=world({key:'blueprint-urgent:'+kind+':'+CLIENT,details:{...base,...d}});const r=await urgentTick(env,w.call);
   assert.deepEqual(r,{processed:true,state:'done'},kind);assert.ok(w.calls.includes('/rest/v1/rpc/spry_blueprint_watch_details'),kind+' reads the watch details');assert.ok(!w.calls.includes('/rest/v1/rpc/spry_blueprint_urgent_details'),kind+' never the stall details');
-  assert.equal(w.sent.length,1);assert.deepEqual(w.sent[0].to,['owner-private@example.test']);assert.match(w.sent[0].subject,/^Heads up: /);assert.deepEqual(w.finished,['sent']);}
+  assert.equal(w.sent.length,1);assert.deepEqual(w.sent[0].to,['owner-private@example.test']);assert.match(w.sent[0].subject,kind==='not-queued'?/^⚠️ REAL CUSTOMER — their Blueprint was never queued/:/^Re: 💰 SALE: \$1,500 — Blueprint$/,kind);assert.match(w.sent[0].text,kind==='not-queued'?/Money taken: yes/:/Heads-up only/,kind);assert.deepEqual(w.finished,['sent']);}
  {const w=world({key:'blueprint-urgent:failed:j:3',details:{event:'failed',event_key:'blueprint-urgent:failed:j:3',order_id:ORDER,job_state:'failed',attempts:3,error_code:'X',codes:['X']}});await urgentTick(env,w.call);
-  assert.ok(w.calls.includes('/rest/v1/rpc/spry_blueprint_urgent_details')&&!w.calls.includes('/rest/v1/rpc/spry_blueprint_watch_details'),'a stall key keeps the old path');assert.match(w.sent[0].subject,/URGENT/);}
+  assert.ok(w.calls.includes('/rest/v1/rpc/spry_blueprint_urgent_details')&&!w.calls.includes('/rest/v1/rpc/spry_blueprint_watch_details'),'a stall key keeps the old path');assert.match(w.sent[0].subject,/^⚠️ REAL CUSTOMER — their Blueprint stopped while being made/);}
  {const w=world({key:'blueprint-urgent:failed:j:3',details:{event:'failed',order_id:ORDER,job_state:'failed',attempts:3,error_code:'X',codes:['X']},watchFails:true});const r=await urgentTick(env,w.call);
   assert.equal(r.processed,true,'a failing watch enqueue does not hide the stall alarm');assert.equal(w.sent.length,1);}
  {const w=world({key:'blueprint-urgent:cost-over:'+CLIENT,details:null});assert.equal((await urgentTick(env,w.call)).state,'queued','lost details are not a send');assert.equal(w.sent.length,0);}
