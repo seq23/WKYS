@@ -1,18 +1,22 @@
 // Tier 2 live vendor price & privacy research tests (100% deterministic offline with mocked fetch).
 import assert from 'node:assert/strict';
 import {
- MAX_LIVE_TOOLS,
+ RUNAWAY_ALERT_AT,
  isIndexedTool,
+ scrubText,
+ intakeText,
  extractResearchTargets,
  validOfficialUrl,
  sanitizeText,
- parseLiveToolResponse,
+ parsePlan,
+ parseJobResearch,
  formatLiveToolNote,
  liveToolResearch
 } from '../server/live-tool-research.mjs';
 import {VENDOR_PRICES,QUOTE_ONLY_TOOLS,USAGE_BILLED_TOOLS} from '../server/vendor-prices.mjs';
 import {keyFingerprint} from '../server/client-text-lanes.mjs';
 import {durableAssessmentResearch,validateEvidenceIndex} from '../server/assessment-research.mjs';
+import {alertResearchRunaway,resetAlertMemory} from '../server/concierge-alert.mjs';
 
 const NOW=Date.parse('2026-12-06T18:00:00.000Z');
 const TODAY='2026-12-06';
@@ -20,7 +24,7 @@ const TEST_KEY='AIzaSyTestPaidKeyForUnitTestsOnly123456';
 // WKYS's billed Gemini key: the activation writes its fingerprint to SPRY_GEMINI_PAID_KEY_SHA256 (server/client-text-lanes.mjs).
 const PAID={GEMINI_API_KEY:TEST_KEY,SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint(TEST_KEY)};
 
-// 1. Tier 1 index coverage: every VENDOR_PRICES row, every quote-only and usage-billed name, and the aliases are skipped.
+// 1. Tier 1 index coverage: every VENDOR_PRICES row, every quote-only and usage-billed name, and the aliases are indexed.
 for(const entry of VENDOR_PRICES){
  assert.equal(isIndexedTool(entry.product),true,'VENDOR_PRICES tool indexed: '+entry.product);
 }
@@ -31,67 +35,55 @@ for(const alias of [
 ]){
  assert.equal(isIndexedTool(alias),true,'Tier 1 alias/band indexed: '+alias);
 }
-for(const e of VENDOR_PRICES)assert.equal(isIndexedTool(e.product),true,'Tier 1 library row indexed: '+e.product);
 for(const n of [...QUOTE_ONLY_TOOLS,...USAGE_BILLED_TOOLS])assert.equal(isIndexedTool(n),true,'quote-only or usage-billed name indexed: '+n);
 assert.equal(isIndexedTool('ClickUp'),false);
 assert.equal(isIndexedTool('Dubsado'),false);
 assert.equal(isIndexedTool('Clio'),false);
 assert.equal(isIndexedTool('HoneyBook'),true);
 
-// 2. Unlisted tool detection + skipping already-indexed tools + 4-tool cap.
+// 2. Only names, email addresses and phone numbers leave the buyer's text; business facts stay.
 {
- const indexedOnly=extractResearchTargets({
-  tools:'Google Workspace, Slack, QuickBooks Online, ChatGPT Business, Salesforce, ServiceTitan',
-  software_environment:'Outlook, Excel, Podium, NetSuite',
-  workflows:'Drafting client replies in Gmail and updating Salesforce deals',
-  customer_notes:'Keep everything in Microsoft 365 and Power BI'
- });
- assert.deepEqual(indexedOnly,{tools:[],intents:[],total:0},'Indexed-only stack produces zero Tier 2 targets');
+ const facts=[
+  '5,000 customers','1,000-5,000 orders a month','40 bookings a day','12 staff','$3,000 monthly budget',
+  '$250,000-$500,000 revenue','account 12345678','4000 Instagram followers','since 2019-2026','Slack and QuickBooks'
+ ];
+ const line=facts.join('; ');
+ const out=scrubText(`Dana Rivera: ${line}. Email dana@example.com or call (415) 555-0134, +44 20 7946 0958, 415.555.0188.`,['Dana Rivera']);
+ for(const kept of facts)assert.ok(out.includes(kept),'business fact kept: '+kept);
+ for(const gone of ['Dana','Rivera','@example.com','555-0134','7946','555.0188'])assert.ok(!out.includes(gone),'removed: '+gone);
 
- const mixed=extractResearchTargets({
-  tools:'We use ClickUp, Google Workspace, Dubsado, Slack, and Gusto for payroll',
-  software_environment:'QuickBooks Online, PandaDoc',
-  workflows:'Track legal matters in Clio and send agreements via DocuSign',
-  customer_notes:'Also evaluating Basecamp'
+ const intake=intakeText({
+  contact_name:'Dana Rivera',email:'dana@example.com',phone:'415 555 0134',
+  business_name:'Riverbend Fitness',
+  workflows:'Dana Rivera bills 300 members by hand',
+  team:{size:12}
  });
- assert.equal(mixed.tools.length,MAX_LIVE_TOOLS,'Bounded to at most 4 unlisted tools');
- assert.deepEqual(mixed.tools,['ClickUp','Dubsado','Gusto','PandaDoc']);
- assert.ok(!mixed.tools.some(isIndexedTool),'No indexed tool enters Tier 2');
-
- // Software recommendation intent detection for uncovered workflow
- const rec=extractResearchTargets({
-  tools:'Google Workspace and Slack',
-  workflows:'Managing leases and tenant maintenance requests',
-  customer_notes:'Please recommend software for property management and electronic signature contracts.'
- });
- assert.deepEqual(rec.tools,[]);
- assert.deepEqual(rec.intents,['property management software','electronic signature and contract software']);
- assert.equal(rec.total,2);
+ assert.ok(intake.includes('business_name: Riverbend Fitness'),'business name kept');
+ assert.ok(intake.includes('300 members'),'count kept');
+ assert.ok(intake.includes('team.size: 12'),'nested number kept');
+ for(const gone of ['Dana','Rivera','@example.com','0134'])assert.ok(!intake.includes(gone),'contact field or name removed: '+gone);
 }
 
-// 3. Privacy boundary: no raw PII, client names, emails, phones, SSNs, or secrets leave the server.
+// 3. Fallback targets (only used when no model can plan): unlisted tools and allowlisted categories, no count cap.
 {
- const dirtyAnswers={
-  tools:'ClickUp, email john.doe@acmelaw.com, phone (555) 867-5309, key sk-proj-99887766554433221100',
-  software_environment:'Dubsado, https://internal.acmelaw.local/secret?token=abc123',
-  workflows:'Prepare engagement letter in Clio for client Sarah Jenkins (SSN 123-45-6789) billing $4,500',
-  customer_notes:'Recommend software for legal practice management. Private note about patient Bob Smith at bob@private.org.'
- };
- const targets=extractResearchTargets(dirtyAnswers);
- const serialized=JSON.stringify(targets);
- assert.ok(targets.tools.includes('ClickUp'));
- assert.ok(targets.tools.includes('Dubsado'));
- assert.ok(targets.tools.includes('Clio'));
- assert.ok(targets.intents.includes('legal practice management software'));
- for(const forbidden of [
-  'john.doe','acmelaw','555','867','5309','sk-proj','internal.acmelaw','token=abc',
-  'Sarah','Jenkins','123-45-6789','4,500','Bob','Smith','bob@private'
- ]){
-  assert.ok(!serialized.includes(forbidden),'PII/secret must never enter research targets: '+forbidden);
+ const indexedOnly=extractResearchTargets({tools:'Google Workspace, Slack, QuickBooks Online, ChatGPT Business'});
+ assert.deepEqual(indexedOnly,{tools:[],intents:[],total:0});
+
+ const many=extractResearchTargets({tools:'ClickUp, Dubsado, Gusto, PandaDoc, Miro, Figma, Trello, Basecamp'});
+ assert.ok(many.tools.length>4,'no four-tool cap: '+many.tools.join(', '));
+ assert.equal(many.total,many.tools.length+many.intents.length);
+
+ const dirty=JSON.stringify(extractResearchTargets({
+  tools:'ClickUp (ops@example.com), call 415-555-0134, sk-proj-AbCdEf1234567890',
+  software_environment:'https://app.dubsado.com/x?token=abc123secretvalue',
+  workflows:'We need property management software; reach bob@private.org'
+ }));
+ for(const forbidden of ['@example.com','@private.org','555-0134','sk-proj','abc123secretvalue']){
+  assert.ok(!dirty.includes(forbidden),'PII/secret must never enter research targets: '+forbidden);
  }
 }
 
-// 4. URL and XSS / markup validation.
+// 4. URL, markup and model-reply validation.
 {
  assert.equal(validOfficialUrl('https://clickup.com/pricing'),'https://clickup.com/pricing');
  assert.equal(validOfficialUrl('https://www.clio.com/pricing/'),'https://www.clio.com/pricing/');
@@ -109,202 +101,192 @@ assert.equal(isIndexedTool('HoneyBook'),true);
  ]){
   assert.equal(validOfficialUrl(badUrl),null,'Bad URL rejected: '+badUrl);
  }
-
  assert.equal(sanitizeText('<b>ClickUp</b><script>alert(1)</script>\u0000\u200b Pro',80),'ClickUp Pro');
 
- const parsed=parseLiveToolResponse(JSON.stringify([
-  {
-   product:'<b>ClickUp</b>',
-   official_url:'https://clickup.com/pricing',
-   pricing_summary:'Unlimited $7/user/month, Business $12/user/month billed annually<script>evil()</script>',
-   is_estimate:false,
-   privacy_default:'Commercial workspaces do not train third-party AI models by default\u0007',
-   checked_date:'1999-01-01'
-  },
-  {
-   product:'BadUrlTool',
-   official_url:'http://insecure.com/pricing',
-   pricing_summary:'$10/month',
-   is_estimate:false,
-   privacy_default:'Does not train'
-  },
-  {
-   product:'BadEstimateType',
-   official_url:'https://good.com/pricing',
-   pricing_summary:'$10/month',
-   is_estimate:'no',
-   privacy_default:'Does not train'
-  },
-  {
-   product:'<script>alert(1)</script>',
-   official_url:'https://xss.com/pricing',
-   pricing_summary:'$10/month',
-   is_estimate:false,
-   privacy_default:'Does not train'
-  },
-  {
-   product:'ClickUp', // duplicate product ignored
-   official_url:'https://clickup.com/other',
-   pricing_summary:'$99/month',
-   is_estimate:false,
-   privacy_default:'Duplicate'
-  }
- ]),TODAY);
+ const plan=parsePlan('```json\n'+JSON.stringify([
+  {job:'<b>Sell memberships</b>',category:'paid community platform',need:'300 members',candidates:['Whop','Skool','Kajabi']},
+  {job:'Sell memberships',category:'paid community platform'},
+  {category:'e-signature'},
+  {need:'no job or category'},
+  null
+ ])+'\n```');
+ assert.equal(plan.length,2,'duplicates and empty rows dropped');
+ assert.deepEqual(plan[0],{job:'Sell memberships',category:'paid community platform',need:'300 members',candidates:['Whop','Skool','Kajabi']});
+ assert.equal(plan[1].job,'e-signature');
+ assert.equal(parsePlan(JSON.stringify(Array.from({length:30},(_,i)=>({job:'job '+i})))).length,30,'no count cap on the plan');
+ assert.deepEqual(parsePlan('I cannot help with that'),[]);
 
- assert.equal(parsed.length,1);
- assert.deepEqual(parsed[0],{
-  product:'ClickUp',
-  official_url:'https://clickup.com/pricing',
-  pricing_summary:'Unlimited $7/user/month, Business $12/user/month billed annually',
-  is_estimate:false,
-  privacy_default:'Commercial workspaces do not train third-party AI models by default',
-  checked_date:TODAY
- });
- const note=formatLiveToolNote(parsed[0]);
- assert.ok(note.includes('ClickUp (live-checked 2026-12-06, public pricing'));
- assert.ok(note.includes('https://clickup.com/pricing'));
- assert.ok(!/[<>]/.test(note));
+ const row={
+  job:'Sell memberships',pick:'<b>Whop</b>',why:'Takes payment and hosts the course<script>evil()</script>',
+  price:'3% per sale',source_url:'https://whop.com/pricing',is_estimate:false,privacy_default:'Check the terms\u0007',
+  checked_date:'1999-01-01',
+  compared:[
+   {product:'Skool',price:'$99/month',source_url:'https://www.skool.com/pricing',why_not:'monthly fee'},
+   {product:'Kajabi',price:'$149/month',source_url:'http://insecure.com',why_not:'costs more'},
+   {product:'Circle'},{product:'Fourth'}
+  ]
+ };
+ const item=parseJobResearch(JSON.stringify(row),TODAY);
+ assert.equal(item.pick,'Whop');
+ assert.equal(item.checked_date,TODAY,'our date, never the model\'s');
+ assert.equal(item.compared.length,3);
+ assert.equal(item.compared[1].source_url,null,'bad comparison URL never printed');
+ const note=formatLiveToolNote(item);
+ for(const part of ['Sell memberships: Whop (live-checked 2026-12-06, public pricing','https://whop.com/pricing','Pricing: 3% per sale','Compared: Skool ($99/month; https://www.skool.com/pricing): monthly fee'])assert.ok(note.includes(part),part);
+ assert.ok(!/[<>]|insecure\.com/.test(note));
+ assert.ok(formatLiveToolNote(parseJobResearch(JSON.stringify({...row,is_estimate:'no'}),TODAY)).includes('planning estimate'),'anything but false is an estimate');
+ assert.equal(parseJobResearch(JSON.stringify({...row,source_url:'http://insecure.com'}),TODAY),null,'unsourced pick dropped');
+ assert.equal(parseJobResearch(JSON.stringify({...row,pick:''}),TODAY),null);
+ assert.equal(parseJobResearch('no json here',TODAY),null);
 }
 
-// 5. Mocked fetch tests: Gemini grounded request, fail-closed behaviors, and durableAssessmentResearch wiring.
+// 5. Mocked fetch: the plan call, the grounded job calls, fail-closed behaviors and the durable research wiring.
 const realFetch=globalThis.fetch;
+const reply=text=>new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:'thinking',thought:true},{text}]}}]}),{status:200,headers:{'Content-Type':'application/json'}});
+const jobReply=(job,extra={})=>JSON.stringify({job,pick:'Whop',why:'fits',price:'3% per sale',source_url:'https://whop.com/pricing',is_estimate:false,privacy_default:'Check terms',compared:[],...extra});
+let sent=[];
+// planner: a function returning a Response for the call without tools. lookup: the same for a grounded call.
+function mock({planner,lookup=(user)=>reply(jobReply(/Job: (.*)/.exec(user)[1]))}){
+ sent=[];
+ globalThis.fetch=async(url,init)=>{
+  const body=JSON.parse(init.body);
+  const user=body.contents[0].parts[0].text;
+  sent.push({url:String(url),headers:init.headers,body,user,raw:init.body,ground:!!body.tools});
+  return body.tools?lookup(user):planner(user);
+ };
+}
+const planOf=jobs=>()=>reply(JSON.stringify(jobs));
+const jobsNamed=n=>Array.from({length:n},(_,i)=>({job:'job '+i,category:'category '+i,need:'n',candidates:[]}));
+
 try{
- // 5a. No key -> fail closed, 0 fetch calls
+ // 5a. Refused before any request exists: no key, switched off, a key that is not WKYS's billed key, nothing to send.
  {
-  let calls=0;
-  globalThis.fetch=async()=>{calls++;throw new Error('fetch should not be called');};
-  const r1=await liveToolResearch({},{tools:'ClickUp, Dubsado'},NOW);
-  assert.equal(calls,0);
-  assert.deepEqual(r1.items,[]);
-  assert.deepEqual(r1.notes,[]);
+  mock({planner:planOf(jobsNamed(1))});
+  const answers={tools:'ClickUp',workflows:'Selling memberships'};
+  for(const env of [{},{...PAID,SPRY_LIVE_TOOL_RESEARCH:'false'},{GEMINI_API_KEY:TEST_KEY},{...PAID,GEMINI_API_KEY:'AIzaSyFreeKeyThatMayTrainOnText000000'}]){
+   const out=await liveToolResearch(env,answers,NOW);
+   assert.deepEqual(out.notes,[]);
+   assert.equal(out.targets.planned,'none');
+  }
+  assert.deepEqual((await liveToolResearch(PAID,{},NOW)).notes,[]);
+  assert.equal(sent.length,0,'no request was made');
+ }
 
-  // Disabled via env flag -> fail closed, 0 fetch calls
-  const r2=await liveToolResearch({...PAID,SPRY_LIVE_TOOL_RESEARCH:'false'},{tools:'ClickUp'},NOW);
-  assert.equal(calls,0);
-  assert.deepEqual(r2.items,[]);
-
-  // Indexed-only tools -> 0 fetch calls even with key
-  const r3=await liveToolResearch({...PAID},{tools:'Google Workspace, Slack, Salesforce'},NOW);
-  assert.equal(calls,0);
-  assert.deepEqual(r3.items,[]);
-
-  // private-data-routes: tool names from a client's intake never reach a Gemini key that is not WKYS's billed key
-  // (a free-tier pool key, or no fingerprint recorded): 0 fetch calls, empty result.
-  for(const env of [{GEMINI_API_KEY:TEST_KEY},{GEMINI_API_KEY:'AIzaSyFreeTierPoolKeySimulated12345678',SPRY_GEMINI_PAID_KEY_SHA256:PAID.SPRY_GEMINI_PAID_KEY_SHA256}]){
-   const r4=await liveToolResearch(env,{tools:'ClickUp, Dubsado'},NOW);
-   assert.equal(calls,0,'no request reaches a non-billed Gemini key');
-   assert.deepEqual(r4.items,[]);
+ // 5b. Every workflow is researched, also when every named tool is already indexed; any category, no cap.
+ {
+  const jobs=[{job:'Sell a monthly membership',category:'paid community platform',need:'Fitness coach with 4000 followers and 300 members',candidates:['Whop','Skool']},...jobsNamed(11)];
+  mock({planner:planOf(jobs)});
+  const out=await liveToolResearch(PAID,{
+   contact_name:'Dana Rivera',email:'dana@example.com',phone:'(415) 555-0134',
+   tools:'Google Workspace, Slack',
+   workflows:'Dana Rivera wants to sell a monthly membership to 300 members on a $3,000 budget; account 12345678; dana@example.com'
+  },NOW);
+  assert.equal(out.targets.planned,'model');
+  assert.equal(out.items.length,12,'every job looked up, no cap');
+  assert.equal(out.notes.length,12);
+  assert.equal(sent.filter(s=>!s.ground).length,1,'one planning call');
+  assert.equal(sent.filter(s=>s.ground).length,12);
+  assert.ok(sent.filter(s=>s.ground).every(s=>s.body.tools[0].google_search),'lookups use Google Search');
+  assert.ok(sent.some(s=>s.ground&&s.user.includes('Category: paid community platform')&&s.user.includes('4000 followers and 300 members')&&s.user.includes('Whop, Skool')),'the model\'s own category, the buyer facts and candidates reach the lookup');
+  const plan=sent[0].user;
+  for(const kept of ['300 members','$3,000 budget','account 12345678','Google Workspace, Slack'])assert.ok(plan.includes(kept),'kept: '+kept);
+  for(const s of sent){
+   for(const gone of ['Dana','Rivera','@example.com','555-0134'])assert.ok(!s.raw.includes(gone),'never sent: '+gone);
+   assert.ok(!s.url.includes(TEST_KEY),'key never in the URL');
+   assert.equal(s.headers['x-goog-api-key'],TEST_KEY);
+   assert.ok(s.url.includes('generativelanguage.googleapis.com'));
   }
  }
 
- // 5b. Valid grounded Gemini response (with markdown fence + thought part + privacy verification)
+ // 5c. A name the planner writes back is removed before the lookup.
  {
-  let calls=0,capturedUrl='',capturedHeaders=null,capturedBody=null;
-  globalThis.fetch=async(url,opts)=>{
-   calls++;
-   capturedUrl=String(url);
-   capturedHeaders=opts.headers;
-   capturedBody=JSON.parse(opts.body);
-   return new Response(JSON.stringify({
-    candidates:[{
-     finishReason:'STOP',
-     content:{
-      parts:[
-       {thought:true,text:'Internal search reasoning'},
-       {text:'```json\n'+JSON.stringify([
-        {
-         product:'ClickUp',
-         official_url:'https://clickup.com/pricing',
-         pricing_summary:'Unlimited $7/user/month, Business $12/user/month billed annually',
-         is_estimate:false,
-         privacy_default:'Workspace data is not used to train third-party AI models by default',
-         checked_date:TODAY
-        },
-        {
-         product:'Clio',
-         official_url:'https://www.clio.com/pricing/',
-         pricing_summary:'EasyStart $49/user/month, Essentials $89/user/month billed annually',
-         is_estimate:false,
-         privacy_default:'Commercial legal workspaces isolate tenant data and exclude it from public model training',
-         checked_date:TODAY
-        }
-       ])+'\n```'}
-      ]
-     }
-    }]
-   }),{status:200,headers:{'Content-Type':'application/json'}});
-  };
-
-  const res=await liveToolResearch({...PAID},{
-   tools:'ClickUp, Google Workspace, email jane@clientfirm.com',
-   workflows:'Track client Sarah Jenkins case in Clio for $5,000 retainer'
-  },NOW);
-
-  assert.equal(calls,1,'Exactly 1 Gemini request per Blueprint');
-  assert.ok(capturedUrl.startsWith('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'));
-  assert.ok(!capturedUrl.includes(TEST_KEY),'API key must never be in URL');
-  assert.equal(capturedHeaders['x-goog-api-key'],TEST_KEY);
-  assert.deepEqual(capturedBody.tools,[{google_search:{}}],'Must enable Google Search grounding');
-  const promptStr=JSON.stringify(capturedBody);
-  assert.ok(promptStr.includes('ClickUp')&&promptStr.includes('Clio'));
-  assert.ok(!promptStr.includes('jane@clientfirm.com')&&!promptStr.includes('Sarah Jenkins')&&!promptStr.includes('5,000'),'No PII sent to Gemini');
-  assert.equal(res.items.length,2);
-  assert.equal(res.notes.length,2);
-  assert.ok(res.notes[0].includes('live-checked 2026-12-06'));
-  assert.ok(res.notes[1].includes('https://www.clio.com/pricing/'));
+  mock({planner:planOf([{job:'Booking',category:'scheduling',need:'Dana Rivera takes 40 bookings a day, call 415-555-0134',candidates:[]}])});
+  await liveToolResearch(PAID,{workflows:'Booking'},NOW,{buyerNames:['Dana Rivera']});
+  const lookup=sent.find(s=>s.ground).user;
+  assert.ok(lookup.includes('40 bookings a day'));
+  assert.ok(!/Dana|Rivera|555-0134/.test(lookup));
  }
 
- // 5c. Fail closed on Gemini 429 free_tier refusal, 500 error, network failure, and bad JSON
- for(const mock of [
-  async()=>new Response(JSON.stringify({error:{code:429,message:'Quota exceeded for generate_content_free_tier_requests'}}),{status:429}),
-  async()=>new Response('Internal Server Error',{status:500}),
-  async()=>{throw new TypeError('network down');},
-  async()=>new Response(JSON.stringify({candidates:[{content:{parts:[{text:'not valid json at all'}]}}]}),{status:200})
- ]){
-  globalThis.fetch=mock;
-  const r=await liveToolResearch({...PAID},{tools:'ClickUp'},NOW);
-  assert.deepEqual(r.items,[]);
-  assert.deepEqual(r.notes,[]);
+ // 5d. No model plan: the word-list fallback still looks up the named tool and the category. Failures give no notes.
+ {
+  const answers={tools:'ClickUp',workflows:'We need property management software'};
+  for(const planner of [
+   ()=>new Response('quota',{status:429}),
+   ()=>new Response('down',{status:500}),
+   ()=>{throw new TypeError('fetch failed');},
+   ()=>reply('not json'),
+   ()=>reply('[]')
+  ]){
+   mock({planner});
+   const out=await liveToolResearch(PAID,answers,NOW);
+   assert.equal(out.targets.planned,'fallback');
+   assert.ok(out.targets.jobs.includes('ClickUp'));
+   assert.ok(out.targets.jobs.includes('property management software'));
+   assert.equal(out.items.length,out.targets.jobs.length);
+  }
+  for(const lookup of [
+   ()=>new Response('quota',{status:429}),
+   ()=>new Response('down',{status:500}),
+   ()=>{throw new TypeError('fetch failed');},
+   ()=>reply('not json'),
+   ()=>reply(jobReply('x',{source_url:'http://insecure.com'}))
+  ]){
+   mock({planner:planOf(jobsNamed(2)),lookup});
+   const out=await liveToolResearch(PAID,answers,NOW);
+   assert.deepEqual(out.items,[]);
+   assert.deepEqual(out.notes,[]);
+  }
  }
 
- // 5d. Integration with durableAssessmentResearch: live_tool_notes returned while E1-E3 evidence stays intact
+ // 5e. The runaway number only alerts: every job is still looked up, also when the alert itself fails.
  {
-  globalThis.fetch=async()=>new Response(JSON.stringify({
-   candidates:[{
-    finishReason:'STOP',
-    content:{
-     parts:[{text:JSON.stringify([{
-      product:'Dubsado',
-      official_url:'https://www.dubsado.com/pricing',
-      pricing_summary:'Starter $20/month, Premier $40/month billed annually',
-      is_estimate:false,
-      privacy_default:'Check Dubsado privacy settings; commercial client records are isolated per workspace',
-      checked_date:TODAY
-     }])}]
-    }
-   }]
-  }),{status:200,headers:{'Content-Type':'application/json'}});
+  for(const [count,alerts] of [[RUNAWAY_ALERT_AT,0],[RUNAWAY_ALERT_AT+1,1]]){
+   for(const fails of [false,true]){
+    const calls=[];
+    mock({planner:planOf(jobsNamed(count))});
+    const out=await liveToolResearch(PAID,{workflows:'many'},NOW,{onRunaway:async n=>{calls.push(n);if(fails)throw new Error('mail down');}});
+    assert.equal(out.items.length,count,'nothing cut at '+count);
+    assert.deepEqual(calls,alerts?[count]:[]);
+   }
+  }
+  resetAlertMemory();
+  const mails=[];
+  const env={SPRY_RESEND_KEY:'re_test_only',SPRY_EMAIL_FROM:'from@example.com',SPRY_URGENT_ALERT_TO:'to@example.com'};
+  const send=async(url,init)=>{mails.push(JSON.parse(init.body));return {ok:true,status:200,json:async()=>({id:'x'})};};
+  await alertResearchRunaway(env,61,{now:new Date(NOW),send});
+  await alertResearchRunaway(env,70,{now:new Date(NOW),send});
+  assert.equal(mails.length,1,'at most one alert a day');
+  assert.ok(mails[0].subject.includes('61')&&mails[0].subject.includes('nothing stopped'));
+ }
 
-  let saved=null;
+ // 5f. Through durableAssessmentResearch: the stored buyer name is masked, E1-E3 evidence is untouched.
+ {
+  const job={id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'};
+  const assessment={client_id:'66666666-6666-4666-8666-666666666666',answers:{tools:'Google Workspace, Dubsado',workflows:'Dana Rivera drafts client proposals and follow-ups'}};
+  let saved=null,unreadable=false,asked=[];
   const call=async(path,method,body)=>{
+   asked.push(path);
    if(path.endsWith('/rpc/spry_save_assessment_research')){saved=body.p_records;return '33333333-3333-4333-8333-333333333333';}
+   if(path.includes('spry_contacts')){if(unreadable)throw new Error('database down');return [{name:'Dana Rivera'}];}
    return [];
   };
-  const out=await durableAssessmentResearch(
-   {...PAID},
-   call,
-   {answers:{tools:'Google Workspace, Dubsado',workflows:'Drafting client proposals and follow-ups'}},
-   {id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'},
-   NOW
-  );
+  mock({planner:planOf([{job:'Proposals',category:'client management',need:'proposals',candidates:['Dubsado']}]),lookup:()=>reply(jobReply('Proposals',{pick:'Dubsado',source_url:'https://www.dubsado.com/pricing'}))});
+  const out=await durableAssessmentResearch({...PAID},call,assessment,job,NOW);
   validateEvidenceIndex(out.evidence);
   assert.ok(out.evidence.length>=1&&out.evidence.length<=3,'E1-E3 evidence intact');
   assert.ok(!saved.some(r=>r.product==='Dubsado'),'Live tool notes do not pollute E1-E3 snapshot records');
   assert.equal(out.live_tool_notes.length,1);
   assert.ok(out.live_tool_notes[0].includes('Dubsado (live-checked 2026-12-06'));
+  assert.ok(asked.some(p=>p.includes('spry_contacts')&&p.includes(assessment.client_id)),'the buyer\'s own stored name is read');
+  assert.ok(sent.length&&sent.every(s=>!/Dana|Rivera/.test(s.raw)),'stored name never sent');
+
+  unreadable=true;
+  mock({planner:planOf(jobsNamed(1))});
+  const blind=await durableAssessmentResearch({...PAID},call,assessment,job,NOW);
+  assert.deepEqual(blind.live_tool_notes,[]);
+  assert.equal(sent.length,0,'no buyer text leaves when the name to remove cannot be read');
  }
 }finally{
  globalThis.fetch=realFetch;
 }
-
-console.log('Tier 2 live tool research tests passed: unlisted detection, Tier 1 skip, PII boundary, URL/XSS validation, Gemini grounding, fail-closed, and durableAssessmentResearch wiring.');
+console.log('Live tool research tests passed: plan by model, every job, no cap, runaway alert only, names/emails/phones removed, fail closed, word-list fallback.');
