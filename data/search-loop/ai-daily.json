@@ -68,6 +68,23 @@
           "DuckAssistBot": 2
         }
       }
+    },
+    "2026-12-26": {
+      "ai_visitors": {
+        "total": 0,
+        "by_engine": {},
+        "by_path": {},
+        "source": "web-analytics"
+      },
+      "ai_bot_hits": {
+        "total": 51,
+        "by_bot": {
+          "GPTBot (OpenAI training)": 11,
+          "OAI-SearchBot (ChatGPT search)": 4,
+          "Claude-User": 34,
+          "DuckAssistBot": 2
+        }
+      }
     }
   }
 }

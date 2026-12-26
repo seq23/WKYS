@@ -2,13 +2,13 @@
   "schema": "search-loop-week-v1",
   "week": "2026-W52",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-25T17:14:07.065Z",
+  "generated_at": "2026-12-26T10:19:42.087Z",
   "state": "off",
   "published": 0,
   "indexed": 0,
   "pace": 0,
   "ai_visitors": 0,
-  "ai_bot_hits": 32,
+  "ai_bot_hits": 83,
   "conversions": "not read: no conversion source configured for this site (form fills / checkouts)",
   "wins": 0,
   "undone": 0,
@@ -116,5 +116,5 @@
       }
     ]
   },
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/51820166676"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/51933735569"
 }
