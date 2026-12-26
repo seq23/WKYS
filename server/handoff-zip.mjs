@@ -48,6 +48,7 @@ export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} m
 export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_safety_no_keys','terminal_safety_empty_folder','terminal_safety_read_deletes'].map(line));
 import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
 import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings} from './your-setup.mjs';
+import {pickRows,pickSection,pickList} from './kit-picks.mjs';
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
 // PD156: code recommends the mode. "Not yet", "you decide" and no answer mean web; a technology buyer is offered terminal
 // first (PD120); an inside-company buyer gets a mode their IT allows (it_modes; "not sure" or no answer means web).
@@ -363,6 +364,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  const folder=slug(p.company?`${p.company} ai${lane?' '+lane:''}`:`spry ai kit${lane?' '+lane:''}`,40)||'spry-ai-kit';
  p.wfFile=id=>`workflows/${id}-${slug(p.names[id])||'workflow'}.md`;
  p.week1=weekOneSteps(approved);
+ const picks=pickRows(approved,p.order);
  const ready=p.situation.filter(r=>READY[r.kind]&&String(r.body||'').trim());
  const readyFile=r=>`ready-to-send/${slug(READY[r.kind])}.md`;
  const startRow=p.roadmapRows.find(r=>r.workflow_id===p.start),startName=p.names[p.start];
@@ -399,10 +401,11 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   // Trial 15 Dec 2026: week-1 steps point at a move's prompt, which lives in its steps; the file printed only why, pitch and strategy.
   ...[['Steps',m.steps],['Mistakes to avoid',m.mistakes],['Exceptions',m.exceptions],['Rhythm',m.rhythm],['The one number',m.one_number]].filter(([,v])=>String(v||'').trim()).map(([h,v])=>`### ${h}\n\n${listItems(v).length>1?listItems(v).map(x=>'- '+x).join('\n'):paras(v)}`)].join('\n\n'))].join('\n\n')+'\n';
  for(const id of p.order){
-  const a=p.acceptance[id],rows=p.roadmapRows.filter(r=>r.workflow_id===id);
+  const a=p.acceptance[id],rows=p.roadmapRows.filter(r=>r.workflow_id===id),pick=picks.find(r=>r.id===id);
   files[p.wfFile(id)]=[`# ${id} — ${p.names[id]}`,`Owner: ${a.owner}.${p.v.solo?'':' Hand this file to them.'} It is everything this workflow needs, and works on its own.`,
    '## Done-test',`- Test: ${a.test}\n- Expected: ${a.expected}\n- If it fails: ${a.failure}\n- Rollback: ${a.rollback}`,
    ...(rows.length?['## When',rows.map(r=>`- Days ${r.window||'?'}: ${r.action} (exit gate: ${r.exit_gate})`).join('\n')]:[]),
+   ...(pick?[pickSection(pick,setup)]:[]),
    '## Steps, settings and prompts',paras(p.plannedById[id])].join('\n\n')+'\n';
  }
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
@@ -419,7 +422,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard})});
  files['ONLY-YOU-CAN-DO.md']='# What only you can do\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
  files['SIGN-UP-AND-BUY.md']='# What you will sign up for, and what may cost money\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
- files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard});
+ files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard,picks:pickList(picks,p)});
  files['RUN-WHERE.md']=runWherePage(setup);
  files['RUN-LEAN.md']=leanGuide(lean);
  files['your-answers.json']=JSON.stringify(answers,null,2)+'\n';

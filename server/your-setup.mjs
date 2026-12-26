@@ -74,6 +74,7 @@ export function ruleBlock(f){
   '- Pace: fast. Work through PLAN.md in order without stopping between steps. A step that needs me is marked "waits: you" with the one thing I have to do, and you say what you are doing meanwhile and move to the next step that does not depend on it.',
   '- Pace: step by step. Do one step, show me what changed, and wait for my yes before the next one. One action per message.',
   'I can change pace at any time by saying "switch to fast" or "switch to step by step": rewrite the Pace line when I do.',
+  'Before you set up a workflow, read which way is ticked for it under "Build or buy" in YOUR-SETUP.md and follow that way in its workflow file. When I say "switch W1 to BUY" (or CONFIGURE, BUILD, HYBRID), move the tick first.',
   'Always on, whatever I pick:',...ALWAYS_ON.map(x=>`- ${x}`),
   `Money: ${f.money.line}`,...safetyLines(f),
   ...(f.regulated?['Client records: keep them on my computer or in approved tools, mask names before anything leaves them, and check the data settings of my AI plan before the first real record.']:[]),
@@ -183,7 +184,7 @@ function rows(f,{dashboard}){
  return r;
 }
 
-export function yourSetupPage(f,{dashboard=false}={}){
+export function yourSetupPage(f,{dashboard=false,picks=[]}={}){
  const monthly=f.inside?'paid by your company':f.ai.have?'no new monthly cost':f.zero?'$0':'about $20';
  const kind={solo:'a one-person practice',owner:'your business',personal:'your household',multi_venture:'several ventures',combined:'your business and your household',functional:'your function',division:'your division',pe:'a portfolio',champion:'your team',ai_leader:'your AI program',technology:'your technology team'}[f.family]||'your work';
  const venture=(Array.isArray(f.a.mv1)?f.a.mv1:[]).map(v=>String(v?.nick||'').replace(/\|/g,'/').trim()).filter(Boolean);
@@ -193,6 +194,7 @@ export function yourSetupPage(f,{dashboard=false}={}){
   if(!f.zero)swaps.push('**"Fast replies."** Answers within the hour instead of a few times a day, about $25 to 150 a month.');
  }
  if(f.site&&!f.inside&&!f.personal&&f.a.site_works==='brings_work')swaps.push('**"Move my website."** Your AI moves it to Cloudflare Pages.');
+ if(picks.length)swaps.push('**"Switch W1 to BUY"** (or CONFIGURE, BUILD, HYBRID, for any job). Your AI moves the tick above and follows those steps.');
  swaps.push('**"Fewer agents"** or **"workflows only."** Your AI runs the steps without a standing helper.');
  if(!f.inside&&!f.zero)swaps.push('**"I\'ll use Claude"** or **"I\'ll use ChatGPT"** or **"I\'ll use Gemini."**');
  if(f.sells&&!f.inside){
@@ -208,6 +210,7 @@ export function yourSetupPage(f,{dashboard=false}={}){
   ...(f.family==='multi_venture'&&venture.length?['## Which setup runs which venture',`${venture.join(', ')}: all on the setup above, each in its own private folder. On the dashboard, start each number with the venture's name and a bar, such as \`${venture[0]} | leads\`, so each venture gets its own section.`]:[]),
   ...(f.family==='functional'||f.family==='division'?['## What runs without you, and what waits for you','Reading, sorting, drafting and checking run without you. Anything sent, paid, deleted or filed waits for your approval.']:[]),
   ...(f.family==='pe'?['## Across your portfolio companies','Use this same setup in each company. Write down which parts you changed for a company and why, so the next one starts from the same default.']:[]),
+  ...picks,
   '## What never changes',ALWAYS_ON.map(x=>`- ${x.replace(/\bmy\b/g,'your').replace('Never ask me for','Your AI never asks for').replace('without my yes','without your yes')}`).join('\n'),
   `Your safety setting. ${safetyLines(f).join(' ').replace(/\bmy\b/g,'your').replace(/For me personally/g,'For you personally')}`,
   '## Change a part','Say any of these to your AI, and it rewrites this page and your steps:',swaps.map(s=>`- ${s}`).join('\n'),
@@ -259,7 +262,7 @@ export function compactRules(f,original,max){
   'Pace: fast = keep going; mark what needs me "waits: you" and do the next step. Pace: step by step = one step, then wait for my yes. "switch to fast" or "switch to step by step" changes it.',
   'Whatever I pick, ask first before: sending, posting, paying, spending money, deleting, filing, changing accounts or access. Never ask for passwords or keys. Stay under the money cap, no auto-reload.',
   ship].filter(Boolean);
- for(const extra of ['Regulated and personal records stay on my computer or in approved tools.',lines.find(l=>l.startsWith('Each reply:'))])
+ for(const extra of ['Follow the way ticked in YOUR-SETUP.md; "switch W1 to BUY" moves the tick.','Regulated and personal records stay on my computer or in approved tools.',lines.find(l=>l.startsWith('Each reply:'))])
   if(extra&&[...out,extra].join('\n').length<max)out.push(extra);
  return out.join('\n')+'\n';
 }
