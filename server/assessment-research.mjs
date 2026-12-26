@@ -31,7 +31,8 @@ const factsText=answers=>{const f=intakeFacts(answers);return [f.tools,f.workflo
 export function selectedVendors(answers){const f=intakeFacts(answers);const text=[f.tools,f.workflows,f.constraints].filter(Boolean).join('\n');const personal=answers?.automation_scope==='personal';return Object.keys(aliases).filter(k=>{if(personal&&k==='Google Workspace')return /\bgoogle\s+workspace\b/i.test(text);return aliases[k].test(text);}).slice(0,limits.vendors);}
 // A priced tool no rule above can look up (Calendly, Wave, Trainerize) reaches the pool only by name: named by the
 // research model for one of the buyer's jobs, or listed by the buyer as a tool they use.
-const RESEARCHED=new Set([...Object.keys(aliases),...intents.flatMap(x=>x.vendors)]);
+// Compared by price-list product, so "QuickBooks" the buyer typed is not a second tool beside "QuickBooks Online".
+const RESEARCHED=new Set([...Object.keys(aliases),...intents.flatMap(x=>x.vendors)].map(n=>priceListEntry(n)?.product||n));
 function listedTool(name){
  const n=String(name||'').replace(/\([^)]*\)/g,'').trim();
  const listed=priceListEntry(n)||priceListEntry(VENDOR_PRICES.find(e=>e.product.toLowerCase()===n.toLowerCase())?.product);
@@ -320,6 +321,8 @@ export async function withPriceList(rows,pool=[],now=Date.now()){
   if(e&&listFresh(e,now)&&!out.some(r=>r.product===product||new URL(r.source_url).origin===new URL(e.source_url).origin))out.push(await priceListRow(e));
  }
  // The pool's order decides who keeps a slot, so a row read earlier for a later tool never crowds out an earlier one.
- out.sort((x,y)=>pool.indexOf(x.product)-pool.indexOf(y.product));
+ // Both sides by price-list product: a row reads "QuickBooks Online" where the pool says "QuickBooks".
+ const key=name=>priceListEntry(name)?.product||name,order=pool.map(key);
+ out.sort((x,y)=>order.indexOf(key(x.product))-order.indexOf(key(y.product)));
  const origins=new Set();return out.filter(r=>{const o=new URL(r.source_url).origin;if(origins.has(o))return false;origins.add(o);return true;}).slice(0,limits.vendors);
 }

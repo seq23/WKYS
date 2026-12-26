@@ -72,7 +72,10 @@ assert.deepEqual(discoveryPlan({tools:'Outlook and Excel',workflows:'Drafting re
  assert.deepEqual((await written(drafting,['Calendly'])).map(e=>e.product),['ChatGPT Business','Claude Team','Calendly']);
  const cached=await priceListRow(VENDOR_PRICES.find(e=>e.product==='Microsoft 365'));
  assert.deepEqual((await withPriceList([cached],plan.pool,now)).map(r=>r.product),['ChatGPT Business','Claude Team','Calendly']);
- assert.deepEqual(plan.candidates,discoveryPlan(drafting).candidates,'pages scraped are unchanged');}
+ assert.deepEqual(plan.candidates,discoveryPlan(drafting).candidates,'pages scraped are unchanged');
+ // A tool whose price-list name is longer ("QuickBooks Online") keeps its place in the order and is not added twice.
+ assert.deepEqual((await withPriceList([],['AWS Bedrock','QuickBooks','Notion'],now)).map(r=>r.product),['AWS Bedrock','QuickBooks Online','Notion Business']);
+ assert.ok(!discoveryPlan({tools:'QuickBooks'}).pool.includes('QuickBooks Online'),'a researched tool is not a second one by its price-list name');}
 assert.equal((await priceListRow(VENDOR_PRICES[1])).provenance.version,4);
 console.log(`Vendor price list: ${VENDOR_PRICES.length} dated entries admitted as evidence while under ${PRICE_LIST_MAX_AGE_DAYS} days old; stale, altered or unlisted rows refused.`);
 
