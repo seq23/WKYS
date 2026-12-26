@@ -7,6 +7,7 @@ import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
 import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits,COMPACT_MAX} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
+import {newToolsFromSections} from './assessment-financial.mjs';
 import {line} from './line-sets.mjs';
 import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness,PERSONAL_ANSWER} from './blueprint-lanes.mjs';
@@ -120,6 +121,25 @@ const slug=(v,n=40)=>String(v||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'')
 export const companySlug=company=>String(company||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'');
 export const handoffZipName=(company,lane='')=>lane?`kit-${lane}.zip`:`SPRY-AI-Kit-${companySlug(company)||'Blueprint'}.zip`;
 const paras=t=>String(t||'').split('\n').map(l=>l.trimEnd()).join('\n\n').replace(/\n{3,}/g,'\n\n');
+// A roadmap action opens with the holiday and busy-season notes code wrote from the Blueprint's decisions
+// (server/decided-fills.mjs, plan-facts.mjs holidaySentence and planBlackouts), then the model's own steps. START-HERE
+// gets the steps only, one short line each; the notes stay in rollout.md. A note is cut only when it is exactly one of
+// those: the code's "(week N): " opening and the decision's own words. Nothing matched, nothing cut.
+const noteWords=t=>String(t||'').replace(/\s+/g,' ').trim().replace(/[.;,\s]+$/,'');
+export function firstSteps(action,decisions){
+ let rest=String(action||'').trim();const before=rest;
+ const holidays=(decisions?.holidays||[]).map(h=>[noteWords(h?.moves),noteWords(h?.live)].filter(Boolean).join('; ')).filter(Boolean).map(t=>t+'.');
+ const busy=(decisions?.blackouts||[]).map(b=>noteWords(b?.moves)).filter(Boolean).map(t=>t+'.');
+ for(;;){
+  const head=/^[^:]*?\(weeks? [0-9–-]+\): /.exec(rest)?.[0];if(!head)break;
+  const own=holidays.find(t=>rest.startsWith(t,head.length));
+  const ends=own?[head.length+own.length]:busy.map(t=>[rest.indexOf(t,head.length),t.length]).filter(([i])=>i>=0).map(([i,n])=>i+n);
+  if(!ends.length)break;
+  rest=rest.slice(Math.min(...ends)).trim();
+ }
+ const steps=[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(rest)].map(x=>x.segment.trim()).filter(Boolean);
+ return {steps,dated:rest!==before};
+}
 const steps=list=>list.map((s,i)=>`${i+1}. ${s}`).join('\n');
 const sources=keys=>`Steps checked against the vendors' own help pages on ${CHECKED}:\n${keys.map(k=>`- ${VENDOR_DOCS.sources[k]}`).join('\n')}\nMenus change. If a button is not where a step says, look for the same word nearby, or use another guide in ${AI}/.`;
 const safetyBlock=()=>`**Safety lines for terminal mode. Keep them in front of you:**\n\n${TERMINAL_SAFETY.map(l=>`- ${l}`).join('\n')}`;
@@ -363,12 +383,17 @@ export function intakeAnswers(stored,lane){
  const own=lane==='business'?Object.fromEntries(Object.entries(v).filter(([k])=>!personalKey(k))):v;
  return {...own,...stored};
 }
-export function handoffZipFiles(approved,stored={},{preparedFor='',lane=''}={}){
+const firstStepBlock=(row,decisions)=>{if(!row?.action)return [];
+ const {steps,dated}=firstSteps(row.action,decisions),list=steps.length?steps:[String(row.action)];
+ return [`First step (days ${row.window||'1-30'}), in order:\n\n${list.map((t,i)=>`${i+1}. ${t}`).join('\n')}`,
+  ...(dated?[`The holiday and busy-season dates that move these days are in ${AI}/rollout.md.`]:[])];};
+export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decisions=approved?.decisions}={}){
  const answers=intakeAnswers(stored,lane);
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
  const rec=recommendMode(answers),family=buyerFamily(answers),lean={personal:family==='personal'||lane==='personal',builds:rec.mode==='terminal'};
- const setup=setupFacts(answers,{lane,family,inside:!!rec.inside}),rules=ruleBlock(setup);
+ const setup=setupFacts(answers,{lane,family,inside:!!rec.inside,newTools:newToolsFromSections(approved.sections),
+  workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||''))}),rules=ruleBlock(setup);
  const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
@@ -433,7 +458,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane=''}={}){
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)})});
  files['ONLY-YOU-CAN-DO.md']='# What only you can do\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
  files['SIGN-UP-AND-BUY.md']='# What you will sign up for, and what may cost money\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
- files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard,picks:pickList(picks,p)});
+ files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  files['RUN-WHERE.md']=runWherePage(setup);
  files['RUN-LEAN.md']=leanGuide(lean);
  files['your-answers.json']=JSON.stringify(stored,null,2)+'\n';
@@ -448,7 +473,9 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane=''}={}){
   onPhone(answers)?`## How you'll set up\n\nOn your phone or tablet, use your AI in its app or website and follow the web steps.`
   :`## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
   '## Your first workflow',
-  `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${String(startRow.action).replace(/[.\s]*$/,'.')}`:''} Done when the check in ${p.wfFile(p.start)} passes.`,
+  `${p.start} — ${startName}. Owner: ${p.ownerStart}.`,
+  ...firstStepBlock(startRow,decisions),
+  `Done when the check in ${p.wfFile(p.start)} passes.`,
   '## Nothing gets left behind',
   `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat. You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without your yes.`,
   '## Reference',

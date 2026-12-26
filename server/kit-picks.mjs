@@ -50,7 +50,7 @@ function steps(way,row,f,id){
  if(way==='BUILD')return [
   ...(f.runner==='phone'?['Building is easiest on a computer. If you only have your phone, ask your AI which parts can run as scheduled tasks.']:[]),
   `Say to your AI: "Build ${id} the BUILD way, one step at a time."`,
-  f.inside?'It builds only in your company\'s approved tools, using what you already have.':'It builds on free tools you already have: a spreadsheet and its built-in scripts, or a small script on your own computer. No new monthly bill without your yes.',
+  f.inside?'It builds only in your company\'s approved tools, using what you already have.':f.runner==='phone'?'It builds on free tools you already have: a spreadsheet and the scheduled tasks in your AI plan.':'It builds on free tools you already have: a spreadsheet and its built-in scripts, or a small script on your own computer. No new monthly bill without your yes.',
   `It connects to what this job already uses${uses}, on a test copy with made-up examples first.`,
   'If a step needs a key, create it on the maker\'s own site and save it in that tool\'s own secrets box, never in chat.',
   test,

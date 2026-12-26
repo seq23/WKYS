@@ -3,6 +3,7 @@
 // prompt. The two things the intake does not know (a computer that stays on, replies within the hour) and the buyer's
 // money, safety and pace choices are asked by the kit's own interview.
 import {regulatedBuyer,securityLevel,hasSite,phonePath,homePick} from '../assets/intake-v2.js';
+import {VENDOR_LIBRARY} from './vendor-prices.mjs';
 
 export const CHECKED_ON='December 2026';
 // Every tool a swap may name, with the vendor's own pricing page and the day it was read. A kit check fails a swap that
@@ -32,15 +33,29 @@ function moneyOf(a,inside){
 }
 // The cap as a sentence for the buyer's pages: their own answer, or plainly that none is set.
 export const capLine=money=>money.id==='suggest'?'You have not set a monthly spend cap yet. Set one before you buy anything.':`Your spend cap: ${money.line}`;
-function aiOf(a,inside){
- const c8=Array.isArray(a.c8)?a.c8:[];
- const pick=(re,name,page)=>c8.some(x=>re.test(x))?{name,page,paid:true}:null;
- const owned=pick(/^claude_(pro|team|enterprise)$/,'Claude','https://claude.ai')||pick(/^chatgpt_(plus|business|enterprise)$/,'ChatGPT','https://chatgpt.com')||pick(/^gemini_workspace$/,'Gemini','https://gemini.google.com')||pick(/^copilot$/,'Copilot','https://copilot.microsoft.com');
- if(owned)return {...owned,claude:owned.name==='Claude',have:true};
- if(inside)return {name:'your company\'s approved AI',page:'',claude:false,have:true};
- return {name:'Claude',page:'https://claude.com/pricing',claude:true,have:false,free:c8.includes('chatgpt_free')};
+// The AI plans a Blueprint can price or name, by the vendors' own product names. Order = which owned plan wins a tie.
+const AIS={Claude:{page:'https://claude.com/pricing',app:'https://claude.ai',own:/^claude_(pro|team|enterprise)$/,named:/\bClaude\b(?! API)/},
+ ChatGPT:{page:'https://openai.com/chatgpt/pricing/',app:'https://chatgpt.com',own:/^chatgpt_(plus|business|enterprise)$/,named:/\bChatGPT\b/},
+ Gemini:{page:'https://gemini.google.com',app:'https://gemini.google.com',own:/^gemini_workspace$/,named:/\bGemini\b/},
+ Copilot:{page:'https://copilot.microsoft.com',app:'https://copilot.microsoft.com',own:/^copilot$/,named:/(?<!GitHub )\bCopilot\b/}};
+const PRICED_AI=/\b(?:ChatGPT (?:Business|Plus|Team|Pro|Enterprise)|Claude (?:Pro|Max|Team|Enterprise)|Google Workspace with Gemini|Microsoft 365 Copilot)\b/;
+// One AI for the whole kit, so its top can never disagree with its workflows: the plan the Blueprint prices, else the
+// one its workflows run on (one the buyer owns first), else one they own, else Claude.
+function aiOf(a,inside,{newTools=[],workflowTools=[]}={}){
+ const c8=Array.isArray(a.c8)?a.c8:[],owns=n=>c8.some(x=>AIS[n].own.test(x));
+ const owned=Object.keys(AIS).find(owns),mine=n=>({name:n,page:AIS[n].app,claude:n==='Claude',have:true});
+ if(inside)return owned?mine(owned):{name:'your company\'s approved AI',page:'',claude:false,have:true};
+ const priced=newTools.map(t=>({usd:t.usd_month,what:String(t.product),name:String(t.product).match(PRICED_AI)?.[0]})).filter(t=>t.name).sort((x,y)=>y.usd-x.usd)[0];
+ if(priced){
+  const family=Object.keys(AIS).find(n=>AIS[n].named.test(priced.name));
+  return {name:priced.name,page:VENDOR_LIBRARY.find(v=>v.product===priced.name)?.source_url||AIS[family].page,claude:family==='Claude',have:false,
+   priced:{usd:priced.usd,seats:Number(priced.what.match(/^\s*(\d+)\b/)?.[1])||0}};
+ }
+ const used=n=>workflowTools.filter(t=>AIS[n].named.test(t)).length;
+ const name=Object.keys(AIS).filter(used).sort((x,y)=>owns(y)-owns(x)||used(y)-used(x))[0]||owned||'Claude';
+ return owns(name)?mine(name):{name,page:AIS[name].page,claude:name==='Claude',have:false,free:c8.includes('chatgpt_free')};
 }
-export function setupFacts(answers={},{lane='',family='solo',inside=false}={}){
+export function setupFacts(answers={},{lane='',family='solo',inside=false,newTools=[],workflowTools=[]}={}){
  const a=answers&&typeof answers==='object'?answers:{};
  const phone=phonePath(a),money=moneyOf(a,inside),zero=money.id==='zero';
  const regulated=regulatedBuyer(a)||neverCats(a).length>0;
@@ -53,8 +68,12 @@ export function setupFacts(answers={},{lane='',family='solo',inside=false}={}){
  const site=hasSite(a)||a.site_has==='want';
  const level=securityLevel(a).level;
  const work=inside?'maximum':level==='strict'||regulated?'maximum':level==='convenience'?'fast':'balanced';
- const sides=inside?[['company',work],['personal','fast']]:family==='combined'?[['business',work],['personal','fast']]:personal?[['personal',level==='strict'?'maximum':level==='balanced'?'balanced':'fast']]:[['business',work]];
- return {a,lane,family,inside,phone,money,zero,regulated,personal,locked,computer,runner,sells,site,sides,ai:aiOf(a,inside),
+ const sides=inside?[['company',work]]:family==='combined'?[['business',work],['personal','fast']]:personal?[['personal',level==='strict'?'maximum':level==='balanced'?'balanced':'fast']]:[['business',work]];
+ const ai=aiOf(a,inside,{newTools,workflowTools});
+ // The one monthly figure: every new tool the Blueprint prices, plus the AI plan when the Blueprint priced none and it is new to them.
+ const newCost=inside?0:newTools.reduce((n,t)=>n+t.usd_month,0)+(ai.priced||ai.have||zero?0:20);
+ return {a,lane,family,inside,phone,money,zero,regulated,personal,locked,computer,runner,sells,site,sides,ai,newCost,
+  otherTools:newTools.filter(t=>!PRICED_AI.test(String(t.product))).length,
   runnerSwap:runner==='computer'&&!locked&&!inside&&!zero};
 }
 
@@ -67,22 +86,23 @@ export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal;
 const SIDE_NAMES={company:'For my company',business:'For my business',personal:'For me personally'};
 export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${SAFETY_WORDS[level]}.`);
 
-export const ALWAYS_ON=['Nothing is sent, posted, paid, deleted or filed without my yes.',
+const recordsLine=f=>f.phone?'Regulated and personal records stay only in tools approved for them.':'Regulated and personal records stay on my computer or in approved tools.';
+export const alwaysOn=f=>['Nothing is sent, posted, paid, deleted or filed without my yes.',
  'Never ask me for a password, code, card number or key in this chat. Secrets go in my password manager or in the tool\'s own secret store.',
  'Never go over the spend cap written in PLAN.md, and never switch on auto-reload. Anything over it is held, not suggested.',
- 'Regulated and personal records stay on my computer or in approved tools.'];
+ recordsLine(f)];
 // One rule block, the same in every AI's instructions. Both paces live here and the Pace line in PLAN.md picks one.
 export function ruleBlock(f){
  return ['## How we work: plan, pace, money and safety',
-  'Read the top of PLAN.md first: it records Money, Safety, Pace, the computer that stays on and how fast replies must go out. If there is no PLAN.md yet and I have not given you the start prompt from START-HERE.md, do not begin the interview or any work: point me to START-HERE.md. When I give you that prompt, run INTERVIEW-ME.md once, write PLAN.md as numbered steps, each with how we will prove it worked, show it to me once, then check GATHER-FIRST.md and ask for everything still missing in ONE message. If the handoff file says to start with an opening interview, that is this same one.',
+  `Read the top of PLAN.md first: it records Money, Safety, Pace${f.phone?'':', the computer that stays on'} and how fast replies must go out. If there is no PLAN.md yet and I have not given you the start prompt from START-HERE.md, do not begin the interview or any work: point me to START-HERE.md. When I give you that prompt, run INTERVIEW-ME.md once, write PLAN.md as numbered steps, each with how we will prove it worked, show it to me once, then check GATHER-FIRST.md and ask for everything still missing in ONE message. If the handoff file says to start with an opening interview, that is this same one.`,
   '- Pace: fast. Work through PLAN.md in order without stopping between steps. A step that needs me is marked "waits: you" with the one thing I have to do, and you say what you are doing meanwhile and move to the next step that does not depend on it.',
   '- Pace: step by step. Do one step, show me what changed, and wait for my yes before the next one. One action per message.',
   'I can change pace at any time by saying "switch to fast" or "switch to step by step": rewrite the Pace line when I do.',
   'Before you set up a workflow, read which way is ticked for it under "Build or buy" in YOUR-SETUP.md and follow that way in its workflow file. When I say "switch W1 to BUY" (or CONFIGURE, BUILD, HYBRID), move the tick first.',
-  'Always on, whatever I pick:',...ALWAYS_ON.map(x=>`- ${x}`),
+  'Always on, whatever I pick:',...alwaysOn(f).map(x=>`- ${x}`),
   `Money: ${f.money.line}`,...safetyLines(f),
-  ...(f.regulated?['Client records: keep them on my computer or in approved tools, mask names before anything leaves them, and check the data settings of my AI plan before the first real record.']:[]),
-  'Night shift: off unless PLAN.md says a computer stays on and your-ai-system/skills/night-shift/SKILL.md is in my folder. Then ask me to switch it on as the AI setup step ends, after IT allows scheduled runs where IT decides. Never switch it on while every open item waits on me.',
+  ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, mask names before anything leaves them, and check the data settings of my AI plan before the first real record.`]:[]),
+  ...(f.phone?[]:['Night shift: off unless PLAN.md says a computer stays on and your-ai-system/skills/night-shift/SKILL.md is in my folder. Then ask me to switch it on as the AI setup step ends, after IT allows scheduled runs where IT decides. Never switch it on while every open item waits on me.']),
   'End every sitting with three lines at the top of PLAN.md: done, next, waits on you.'].join('\n');
 }
 
@@ -95,15 +115,15 @@ export function interviewParts(f){
   `**Money.** We have: ${f.money.line}`,
   '- $0, shoestring: only what I already pay for\n- A little: up to $__ a month\n- My company pays\n- Not sure: suggest one for me',
   `**Safety.** We have: ${safetyLines(f).join(' ')}`,
-  'Pick one for each side; they can differ:',
+  f.sides.length>1?'Pick one for each side; they can differ:':'Pick one:',
   `- Maximum protection, the strongest setting: ${SAFETY_WORDS.maximum.replace('maximum protection: ','')}\n- Balanced: ${SAFETY_WORDS.balanced.replace('balanced: ','')}\n- Fast and practical: ${SAFETY_WORDS.fast.replace('fast and practical: ','')}\n- Suggest one for me`,
-  `Always on, whatever you pick: ${ALWAYS_ON.join(' ')}`,
+  `Always on, whatever you pick: ${alwaysOn(f).join(' ')}`,
   '## Part 2: how do you want to work?',
   '- (a) Fast: gather everything once, then your AI works through the plan without stopping and marks anything that needs you\n- (b) Step by step: one thing at a time, your AI checks with you after each step\n- (c) Not sure: suggest one for me',
   `If you pick (c): ${suggest[0]}, because ${suggest[1]}.`,
-  '## Part 3: two setup questions',
-  '- Is there a computer that stays on?\n- Must replies go out within the hour?',
-  'Write the answers at the top of PLAN.md as these lines: Money, Safety (one line per side), Pace (fast or step by step), Computer that stays on (yes or no), Replies within the hour (yes or no).'].join('\n\n');
+  f.phone?'## Part 3: one setup question':'## Part 3: two setup questions',
+  `${f.phone?'':'- Is there a computer that stays on?\n'}- Must replies go out within the hour?`,
+  `Write the answers at the top of PLAN.md as these lines: Money, Safety${f.sides.length>1?' (one line per side)':''}, Pace (fast or step by step),${f.phone?'':' Computer that stays on (yes or no),'} Replies within the hour (yes or no).`].join('\n\n');
 }
 
 // ---- One list of everything to gather. GATHER-FIRST, the sign-up table and the IT request are all built from it.
@@ -115,7 +135,7 @@ export function gatherItems(f,{dashboard=false,costRows=[]}={}){
   add('authenticator','An authenticator app, for two-step codes','keeps each account yours','https://support.google.com/accounts/answer/1066447',5,'Free');
  }
  if(f.inside)add('ai','Your company\'s approved AI plan, on your work account','it is what does the work','',15,'Paid by your company',{holder:'Your IT team',permission:'IT approval'});
- else add('ai',f.ai.have?`Your ${f.ai.name} plan (you already have it)`:f.zero?'A free AI account (the paid plan is held by your spend cap)':'A paid AI plan (Claude Pro or ChatGPT Plus, about $20 a month)','it is what does the work',f.ai.page||'https://claude.com/pricing',f.ai.have?3:10,f.ai.have||f.zero?'No new cost':'About $20 a month',{permission:'sign in'});
+ else add('ai',f.ai.have?`Your ${f.ai.name} plan (you already have it)`:f.ai.priced?aiPlan(f):f.zero?`A free ${f.ai.name} account (the paid plan is held by your spend cap)`:`A paid ${f.ai.name} plan`,'it is what does the work',f.ai.page,f.ai.have?3:10,f.ai.priced?`About ${usd(f.ai.priced.usd)} a month`:f.ai.have||f.zero?'No new cost':'About $20 a month',{permission:'sign in'});
  const mail={google:['Google','https://myaccount.google.com/permissions'],microsoft:['Microsoft','https://account.live.com/consent/Manage'],apple:['Apple','https://account.apple.com']}[f.a.c9];
  if(mail)add('mail',`Connect ${mail[0]} email and calendar`,'so the AI can read and draft, never send on its own',mail[1],10,'No new cost',{permission:'read and draft',side:f.inside?'company':side});
  if(usesGitHub(f)||(dashboard&&!f.inside&&!f.phone))add('github','A GitHub account','holds your private files','https://github.com/signup',10,'Free plan');
@@ -146,7 +166,7 @@ export function clientData(f){
  const regimes=(Array.isArray(f.a.c7b)?f.a.c7b:[]).filter(x=>REGIME_NAMES[x]).map(x=>REGIME_NAMES[x]),never=neverCats(f.a).map(c=>c.replace(/_/g,' '));
  return ['## Client data: settle this before your AI reads anything',
   [regimes.length?`- You told us these rules apply: ${regimes.join(', ')}.`:'',never.length?`- You marked these as never going into an AI tool: ${never.join(', ')}.`:'',
-   '- Keep client records on your computer or in tools your firm has approved. Never put them in a code repository or a hosted runner.',
+   f.phone?'- Keep client records only in tools you or your firm have approved. Never put them in a code repository or a hosted runner.':'- Keep client records on your computer or in tools your firm has approved. Never put them in a code repository or a hosted runner.',
    '- Where a job needs a client example, use a copy with names and numbers masked.',
    '- Before the first job that touches client data, check your AI plan\'s data settings and any agreement you need (a BAA or other).'].filter(Boolean).join('\n')].join('\n\n');
 }
@@ -159,6 +179,16 @@ function payTool(f){
  return {name:'Stripe',why:''};
 }
 
+const usd=n=>`$${Number(n.toFixed(2)).toLocaleString('en-US')}`;
+const aiPlan=f=>`${f.ai.name}${f.ai.priced?.seats>1?`, ${f.ai.priced.seats} seats`:''}`;
+// The top-of-kit cost line: one figure, what it buys, and whether the buyer's cap holds it.
+function costLine(f){
+ if(f.inside)return '**New cost each month: paid by your company.**';
+ if(!f.newCost)return `**New cost each month: ${f.ai.have?'none':'$0'}.**`;
+ const what=[f.ai.priced?aiPlan(f):!f.ai.have&&!f.zero?`${f.ai.name}, one plan`:'',f.otherTools?'the other new tools in your plan':''].filter(Boolean).join(' and ');
+ return `**New cost each month: about ${usd(f.newCost)}**${what?` (${what})`:''}.${f.money.cap!==null&&f.newCost>f.money.cap?' That is above your spend cap, so it waits until you raise the cap.':''}`;
+}
+
 function rows(f,{dashboard}){
  const r=[];
  const kept=(part,yours,why)=>r.push([part,yours,`**Kept:** ${why}`]),changed=(part,yours,why)=>r.push([part,yours,`**Changed for you:** ${why}`]);
@@ -167,9 +197,11 @@ function rows(f,{dashboard}){
  else if(f.runner==='chromebook')changed('Where jobs run','Scheduled tasks inside your AI plan','a Chromebook does not run jobs overnight');
  else kept('Where jobs run',`Your ${f.computer==='pc'?'PC':f.computer==='mac'?'Mac':'computer'}, left on and plugged in. $0`,f.locked?'your records stay on your own machine':'it costs nothing');
  if(f.inside)changed('Your AI','Your company\'s approved AI, on your work account','company data stays in company tools');
+ else if(f.ai.priced)changed('Your AI',`${aiPlan(f)}, about ${usd(f.ai.priced.usd)} a month`,'your Blueprint builds your work on it');
  else if(f.ai.have&&f.ai.name!=='Claude')changed('Your AI',`${f.ai.name}, the plan you already pay for`,'no second subscription');
- else if(!f.ai.have&&f.zero)changed('Your AI','A free AI account, until you raise your cap','you asked us to spend $0');
- else kept('Your AI',`${f.ai.name}${f.ai.have?', the plan you have':', about $20 a month'}`,'one plan does the work');
+ else if(!f.ai.have&&f.zero)changed('Your AI',`A free ${f.ai.name} account, until you raise your cap`,'you asked us to spend $0');
+ else if(f.ai.name!=='Claude')changed('Your AI',`${f.ai.name}, about $20 a month`,'your Blueprint builds your work on it');
+ else kept('Your AI',`Claude${f.ai.have?', the plan you have':', about $20 a month'}`,'one plan does the work');
  if(f.inside)changed('Where the work lives','Your company\'s system','nothing moves to a personal account');
  else if(f.phone)changed('Where the work lives','A folder in your Drive or Files app','it opens on your phone');
  else if(f.personal)changed('Where the work lives','Folders on your own computer','personal records stay with you');
@@ -197,8 +229,7 @@ function rows(f,{dashboard}){
  return r;
 }
 
-export function yourSetupPage(f,{dashboard=false,picks=[]}={}){
- const monthly=f.inside?'paid by your company':f.ai.have?'no new monthly cost':f.zero?'$0':'about $20';
+export function yourSetupPage(f,{dashboard=false,picks=[],order=null}={}){
  const kind={solo:'a one-person practice',owner:'your business',personal:'your household',multi_venture:'several ventures',combined:'your business and your household',functional:'your function',division:'your division',pe:'a portfolio',champion:'your team',ai_leader:'your AI program',technology:'your technology team'}[f.family]||'your work';
  const venture=(Array.isArray(f.a.mv1)?f.a.mv1:[]).map(v=>String(v?.nick||'').replace(/\|/g,'/').trim()).filter(Boolean);
  const swaps=[];
@@ -218,13 +249,14 @@ export function yourSetupPage(f,{dashboard=false,picks=[]}={}){
  }
  return ['# Your setup',
   `This is the setup we recommend for ${kind}. It is the same shape our own operation runs on. We changed only the parts your answers called for, and each one is marked.`,
-  `**New cost each month: ${monthly}.** ${capLine(f.money)}`,
+  `${costLine(f)} ${capLine(f.money)}`,
   ['| Part | Yours | Why |','|---|---|---|',...rows(f,{dashboard}).map(r=>`| ${r.join(' | ')} |`)].join('\n'),
   ...(f.family==='multi_venture'&&venture.length?['## Which setup runs which venture',`${venture.join(', ')}: all on the setup above, each in its own private folder.${dashboard?` On the dashboard, start each number with the venture's name and a bar, such as \`${venture[0]} | leads\`, so each venture gets its own section.`:''}`]:[]),
+  ...(order?['## Team roll-out order',`${order.title?`**${String(order.title).trim()}.** `:''}${String(order.body).trim()}`]:[]),
   ...(f.family==='functional'||f.family==='division'?['## What runs without you, and what waits for you','Reading, sorting, drafting and checking run without you. Anything sent, paid, deleted or filed waits for your approval.']:[]),
   ...(f.family==='pe'?['## Across your portfolio companies','Use this same setup in each company. Write down which parts you changed for a company and why, so the next one starts from the same default.']:[]),
   ...picks,
-  '## What never changes',ALWAYS_ON.map(x=>`- ${x.replace(/\bmy\b/g,'your').replace('Never ask me for','Your AI never asks for').replace('without my yes','without your yes')}`).join('\n'),
+  '## What never changes',alwaysOn(f).map(x=>`- ${x.replace(/\bmy\b/g,'your').replace('Never ask me for','Your AI never asks for').replace('without my yes','without your yes')}`).join('\n'),
   `Your safety setting. ${safetyLines(f).join(' ').replace(/\bmy\b/g,'your').replace(/For me personally/g,'For you personally')}`,
   '## Change a part','Say any of these to your AI, and it rewrites this page and your steps:',swaps.map(s=>`- ${s}`).join('\n'),
   ...(f.zero?['Held by your $0 cap: anything with a new monthly bill. Raise the cap in your interview to see those choices.']:[]),
@@ -275,7 +307,7 @@ export function compactRules(f,original,max){
   'Pace: fast = keep going; mark what needs me "waits: you" and do the next step. Pace: step by step = one step, then wait for my yes. "switch to fast" or "switch to step by step" changes it.',
   'Whatever I pick, ask first before: sending, posting, paying, spending money, deleting, filing, changing accounts or access. Never ask for passwords or keys. Stay under the money cap, no auto-reload.',
   ship].filter(Boolean);
- for(const extra of ['Follow the way ticked in YOUR-SETUP.md; "switch W1 to BUY" moves the tick.','Regulated and personal records stay on my computer or in approved tools.',lines.find(l=>l.startsWith('Each reply:'))])
+ for(const extra of ['Follow the way ticked in YOUR-SETUP.md; "switch W1 to BUY" moves the tick.',recordsLine(f),lines.find(l=>l.startsWith('Each reply:'))])
   if(extra&&[...out,extra].join('\n').length<max)out.push(extra);
  return out.join('\n')+'\n';
 }
