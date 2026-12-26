@@ -257,7 +257,9 @@ function coachSteps(p,answers,rec,files){
  const s=[];
  s.push(['I','Your opening interview, then your plan in PLAN.md',['INTERVIEW-ME.md']]);
  s.push(['G','Gather everything once'+(inside?' (your company\'s approved AI first)':''),['GATHER-FIRST.md']]);
- s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`,[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`]]);
+ // Night shift goes on as step A ends, never before the buyer says a computer stays on (journey 4.8); inside a company, only once IT allows scheduled runs.
+ const night=!!files[`${AI}/skills/night-shift/SKILL.md`];
+ s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}: switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
  for(const w of p.week1||[])s.push([`W1.${w.n}`,`Your Blueprint's week-1 step ${w.n}, as written: ${w.text.replace(/\.$/,'')}`,['workflows/']]);
  if(files['dashboard/SETUP.md'])s.push(['B','Your dashboard',['dashboard/SETUP.md']]);
  s.push(['C','Outside approvals still open: the one action that switches each on',['GATHER-FIRST.md',...(files['ready-to-send/it-security-request.md']?['ready-to-send/it-security-request.md']:[])]]);
@@ -341,6 +343,15 @@ const leanGuide=({personal,builds})=>{const out=['# Run your AI lean',
  return out.join('\n\n')+'\n';};
 
 // Returns {name, files, workflowIds}: every file of one kit, as text. lane: '' (one kit), 'business' or 'personal'.
+// One front door: START-HERE.md. No other file in the kit starts an interview of its own (the standalone handoff file is unchanged; this is the kit's copy only).
+const DOORS=[
+ [/Start with (\S+?): your first reply is the OPENING INTERVIEW in the handoff file's (.+?) part; then follow YOUR RULES there,/g,
+  (m,id,part)=>`Start from START-HERE.md: ${id} begins after the plan, the gathering and the AI setup step. Follow YOUR RULES in the handoff file's ${part} part,`],
+ [/Your first reply is the OPENING INTERVIEW in (.+?) above; then start (\S+?)\./g,
+  (m,part,id)=>`Begin from START-HERE.md; ${id} starts after the plan, the gathering and the AI setup step.`],
+ [/When this file is pasted, or you say "Start with (\S+?)", your AI's first reply is this interview and nothing else: one short, friendly message with the (\d+) questions below, numbered, all at once\./g,
+  (m,id,n)=>`This runs once, in the sitting you start from START-HERE.md: your AI asks these ${n} questions in the same message as the ones in INTERVIEW-ME.md, in one short, friendly message, numbered.`]];
+const oneDoor=text=>DOORS.reduce((t,[from,to])=>t.replace(from,to),text);
 export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={}){
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
@@ -401,7 +412,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  // The six saved-links upgrades (16 Dec 2026): corrections log, operating habits, build specs, AI search, legal checklist.
  const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard,ctx:{family,lane,modes:modeOrder(rec).filter(m=>rec.allowed.has(m)),inside:!!rec.inside}});Object.assign(files,upgrades.files);
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,...interviewParts(setup),
-  '```\nInterview me before we start, in the order above. Ask one question at a time. Then ask what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
+  '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.'].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
@@ -423,7 +434,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   onPhone(answers)?`## How you'll set up\n\nOn your phone or tablet, use your AI in its app or website and follow the web steps.`
   :`## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
   '## Your first workflow',
-  `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${startRow.action}`:''} Done when ${p.done(p.start)}`,
+  `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${String(startRow.action).replace(/[.\s]*$/,'.')}`:''} Done when the check in ${p.wfFile(p.start)} passes.`,
   '## Nothing gets left behind',
   `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat. You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without your yes.`,
   '## What is in this folder',
@@ -431,12 +442,15 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
    `- ${OPEN_WORK} — your one list of what is not finished yet.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
-   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
+   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift" (your coach asks as step A ends, if a computer stays on); its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
    '- YOUR-SETUP.md — your setup on one page, and how to change a part.','- GATHER-FIRST.md — every account, sign-in and approval to get ready, in order.','- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — short pointer to GATHER-FIRST.md.',
    '- SIGN-UP-AND-BUY.md — short pointer to GATHER-FIRST.md.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
   ...(onPhone(answers)?[`## Reference\n\nThe desktop-app and terminal steps in ${AI}/ are for a computer. Skip them on your phone.`]:[]),
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
+ // The order lists point at the workflow file for its test instead of carrying the whole test inline.
+ const shortCheck=t=>t.replace(/^(\d+\. (W\d+)\b.*?) Done when this check passes\. Test: [^\n]*$/gm,(m,head,id)=>`${head} Done when the check in ${p.wfFile(id)} passes.`);
+ for(const [n,t] of Object.entries(files))if(n!=='your-answers.json'&&typeof t==='string')files[n]=shortCheck(oneDoor(t));
  return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology',setup};
 }
 // OPEN-WORK.md as it leaves us: every workflow not built yet with its real date, and the steps only the buyer can do.
@@ -447,8 +461,8 @@ function openWorkList(p,family){
  return [`# Open work${p.company?` — ${p.company}`:''}`,
   `The one list of what is not finished. Your AI reads it first, says what is still open, adds anything it skips the same turn, and takes a line off only when the work is really done. "waits: none" means your AI can work on it now, on a test copy; the ask-first list in your rules still applies.`,
   `No files in your chat? Copy this list and paste it at the start of your next chat.`,
-  ['## Open',...p.order.map(id=>`- Set up ${id} ${cell(p.names[id])} | why: not built yet | who: ${owner(id)} | waits: ${waits(id)}`),
-   '- The items in GATHER-FIRST.md | why: only you can create, grant or sign them | who: you | waits: you'].join('\n'),
+  ['## Open','- Build your AI system and try it on made-up examples (coach step A) | why: not built yet | who: your AI | waits: none',...p.order.map(id=>`- Set up ${id} ${cell(p.names[id])} | why: not built yet | who: ${owner(id)} | waits: ${waits(id)}`),
+   '- The items in GATHER-FIRST.md | why: only you can create, grant or sign them; meanwhile your AI builds step A and tries each workflow on made-up examples | who: you | waits: you'].join('\n'),
   '## Left out by your choice\n(nothing yet)'].join('\n\n')+'\n';
 }
 // The files that must carry the SHIP READY rule.
