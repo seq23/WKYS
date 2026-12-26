@@ -2,7 +2,9 @@
 // The build/buy switch in the setup kit: the recommended way is ticked, every listed way has its own steps.
 import assert from 'node:assert/strict';
 import {pickRows,pickSection,pickList,splitByLabel} from '../server/kit-picks.mjs';
-import {handoffZipFiles} from '../server/handoff-zip.mjs';
+import {readFileSync} from 'node:fs';
+import {handoffZipFiles,intakeAnswers} from '../server/handoff-zip.mjs';
+import {buildV2Answers} from '../server/intake-v2-save.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
 
 const approach=rec=>`BUY: a booking product such as the one you already trial (a consumer plan that may not receive client emails). CONFIGURE: your calendar's own booking page. BUILD: a form that writes to a sheet. HYBRID: your calendar plus one reminder script. RECOMMENDED: ${rec}`;
@@ -86,4 +88,22 @@ assert.doesNotMatch(kitFor({...ventures,...noPage})['YOUR-SETUP.md'],/On the das
 const home=kitFor({buyer_family:'individual',automation_scope:'personal'});
 assert.doesNotMatch(home['YOUR-SETUP.md'],/folders in GitHub/,'personal records are never routed to GitHub');
 assert.doesNotMatch(home['GATHER-FIRST.md'],/A GitHub account/,'a personal buyer is not asked to open a GitHub account');
+
+// The stored shape, as production saves it: a summary on top, the fields the buyer filled in under v2.
+const owner=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-owner-v2.json',import.meta.url),'utf8'));
+const save=over=>buildV2Answers({answers:{intake_version:2,v2:{...owner.v2,...over}},submit:false});
+const storedKit=over=>handoffZipFiles(approved,save(over),{preparedFor:'Sample'}).files;
+const onlyPhone={device:'phone',dash_home:'you_decide'};
+assert.equal(save(onlyPhone).device,undefined,'premise: the stored top level carries no device');
+const phone=storedKit(onlyPhone);
+assert.ok(!Object.keys(phone).some(f=>f.startsWith('dashboard/')),'a phone-only buyer gets no dashboard files');
+assert.match(phone['START-HERE.md'],/On your phone or tablet, download your setup kit/,'a phone-only buyer gets phone steps');
+const mac=storedKit({device:'mac',dash_home:'new_domain'});
+assert.ok(mac['dashboard/SETUP.md'],'a computer buyer who picked a web address gets the dashboard files');
+assert.match(mac['START-HERE.md'],/Mac: double-click the zip/);
+const health=storedKit({c7b:['hipaa']});
+assert.match(health[Object.keys(health).find(f=>f.endsWith('/AGENTS.md'))],/Client records: keep them on my computer/,'a health-records buyer gets the client-records rule');
+assert.deepEqual(JSON.parse(phone['your-answers.json']),JSON.parse(JSON.stringify(save(onlyPhone))),'the answers file is the stored intake, unchanged');
+const sides={cb1_business:'Shop',i2_computer:'mac',i_bills:['rent'],cb1_personal:['home'],daily_how_personal:['text'],c11_personal:'x'};
+assert.deepEqual(Object.keys(intakeAnswers({v2:sides},'business')).sort(),['cb1_business','i2_computer','v2'],'a business kit takes no personal answer');
 console.log('kit your-setup switch: ok');

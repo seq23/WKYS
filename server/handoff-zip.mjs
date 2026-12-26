@@ -9,7 +9,7 @@ import {storedZip} from './assessment-exports.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
 import {blueprintIdText} from './blueprint-notices.mjs';
-import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness} from './blueprint-lanes.mjs';
+import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness,PERSONAL_ANSWER} from './blueprint-lanes.mjs';
 import {dashboardPage} from './module-frames.mjs';
 import {listItems} from './card-parts.mjs';
 import {kitUpgrades,kitMethods} from './kit-upgrades.mjs';
@@ -354,7 +354,17 @@ const DOORS=[
  [/When this file is pasted, or you say "Start with (\S+?)", your AI's first reply is this interview and nothing else: one short, friendly message with the (\d+) questions below, numbered, all at once\./g,
   (m,id,n)=>`This runs once, in the sitting you start from START-HERE.md: your AI asks these ${n} questions in the same message as the ones in INTERVIEW-ME.md, in one short, friendly message, numbered.`]];
 const oneDoor=text=>DOORS.reduce((t,[from,to])=>t.replace(from,to),text);
-export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={}){
+// A stored intake keeps the fields the buyer filled in (device, apps, never-share, AI mode) under v2 and only a summary
+// at the top. The kit reads both, the summary winning. A business kit takes no personal answer (i2_* are device facts).
+const personalKey=k=>/_personal$/.test(k)||(PERSONAL_ANSWER.test(k)&&!/^i2_/.test(k));
+export function intakeAnswers(stored,lane){
+ const v=stored?.v2;
+ if(!v||typeof v!=='object')return stored;
+ const own=lane==='business'?Object.fromEntries(Object.entries(v).filter(([k])=>!personalKey(k))):v;
+ return {...own,...stored};
+}
+export function handoffZipFiles(approved,stored={},{preparedFor='',lane=''}={}){
+ const answers=intakeAnswers(stored,lane);
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
  const rec=recommendMode(answers),family=buyerFamily(answers),lean={personal:family==='personal'||lane==='personal',builds:rec.mode==='terminal'};
@@ -426,7 +436,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard,picks:pickList(picks,p)});
  files['RUN-WHERE.md']=runWherePage(setup);
  files['RUN-LEAN.md']=leanGuide(lean);
- files['your-answers.json']=JSON.stringify(answers,null,2)+'\n';
+ files['your-answers.json']=JSON.stringify(stored,null,2)+'\n';
  // SHIP READY: the one running list, seeded with what the kit leaves for later so the first chat already knows.
  files[OPEN_WORK]=openWorkList(p,family);
  const label=lane==='personal'?'Your personal kit':lane==='business'?'Your business kit':'Your AI kit';
