@@ -139,6 +139,21 @@ assert.ok(!/computer/i.test(alwaysOn(phoneRegulated).at(-1)));
 const phoneBuild=part(pickSection(bought,phoneRegulated),'BUILD');
 assert.match(phoneBuild,/scheduled tasks in your AI plan/,'a phone-only owner builds in the AI plan');
 assert.doesNotMatch(phoneBuild,/your own computer/);
+assert.match(phoneBuild,/You can build on your phone/);
+assert.doesNotMatch(phoneBuild,/on a computer/,'no computer advice for a phone-only owner');
+
+// Phone only: the steps never ask about a computer, and day one names the kit's one AI, not a choice of three.
+assert.match(phone['START-HERE.md'],/turn on night shift/,'premise: the night-shift line is in this kit');
+const phoneText=Object.values(phone).filter(v=>typeof v==='string').join('\n');
+assert.match(phoneText,/Which phone or tablet are you on/,'the coach asks a phone owner about the phone');
+assert.doesNotMatch(phoneText,/Which computer are you on/);
+assert.doesNotMatch(phone['START-HERE.md'],/computer stays on/,'a phone-only owner is not told about a computer left on');
+assert.match(phone['START-HERE.md'],/your AI \((Claude|ChatGPT|Gemini) at [a-z.]+\)/,'day one names one AI and where it is');
+assert.doesNotMatch(phoneText,/ChatGPT, Claude or Gemini\)/);
+assert.match(mac['START-HERE.md'],/computer stays on/,'a computer owner is still told night shift needs a computer left on');
+
+// A title or initial is not the end of a step.
+assert.deepEqual(firstSteps('Call Dr. Lee. Block Martin Luther King Jr. Day. Open the calendar.',{}).steps,['Call Dr. Lee.','Block Martin Luther King Jr. Day.','Open the calendar.']);
 
 // A division head's roll-out order is in YOUR-SETUP, not only rollout.md.
 const ordered=handoffZipFiles({...approved,sections:{...approved.sections,'For your situation':[{kind:'unit_sequencing',title:'Texas plant first',body:'Texas plant first, then Georgia and Ohio.'}]}},save(onlyPhone),{preparedFor:'Sample'}).files;

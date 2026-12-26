@@ -42,7 +42,7 @@ const CHECKED=new Date(VENDOR_DOCS.checked+'T12:00:00Z').toLocaleDateString('en-
 export const ONE_FILE='everything-in-one.txt';
 // The three setup modes (frozen v7 design PD156). Every setup guide ships all three, the buyer's recommended mode first.
 export const MODES=Object.freeze([
- {id:'web',title:'Web',what:'clicks in your browser, with your AI on the web (ChatGPT, Claude or Gemini)',good:'nothing to install; works on any computer, a work laptop included; the gentlest start',cost:'more clicks and copy-paste between tabs; files you share are uploaded to the AI provider; the least automation'},
+ {id:'web',title:'Web',what:'clicks in your browser, with your AI on the web',good:'nothing to install; works on any computer, a work laptop included; the gentlest start',cost:'more clicks and copy-paste between tabs; files you share are uploaded to the AI provider; the least automation'},
  {id:'desktop',title:'Desktop app',what:'the Claude or ChatGPT desktop app, with its connectors',good:'the AI can reach your files and approved tools, so less copy-paste; still no commands to type',cost:'installed on one computer; permissions and connectors to manage; company IT may block it'},
  {id:'terminal',title:'Terminal',what:'Claude Code, Codex CLI or Gemini CLI, and the Cursor editor',good:'fastest: your AI agent does the setup steps from one ready-to-paste prompt file while you approve each step; repeatable',cost:'a learning curve and an install; an agent can change or delete things, so the four safety lines apply'}]);
 export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} mode`]));
@@ -95,7 +95,7 @@ export function dashboardFiles(rec,answers={},lane=''){
   '1. In the Worker\'s **Settings → Domains & Routes**, check that the workers.dev address and **Preview URLs** both show **Disabled**.',
   '2. Open your dashboard address in a private browser window: you must be asked for your email and a one-time PIN before you see anything. If the page opens without that, stop and turn the Worker off until the Access step is fixed.'].join('\n\n');
  const body={
-  web:`Use your AI on the web (ChatGPT, Claude or Gemini) beside these steps: paste a step in and ask it to explain anything unclear. Every step is a click; there is nothing to install.\n\n${clicks}`,
+  web:`Use your AI on the web beside these steps: paste a step in and ask it to explain anything unclear. Every step is a click; there is nothing to install.\n\n${clicks}`,
   desktop:`Open the Claude or ChatGPT desktop app and give it this kit's \`dashboard/\` folder, so it can read the files with you and check each value you paste. The steps are the same clicks; the app saves you the copy-paste.\n\n${clicks}`,
   terminal:[TERMINAL_SAFETY.map(l=>'- '+l).join('\n'),
    'Open Claude Code, Codex CLI or Gemini CLI in a new, empty folder that holds a copy of this kit\'s `dashboard/` folder, and paste the whole of `dashboard/terminal-mode/SETUP-PROMPT.md`. Your agent runs these steps; you approve each one. The Cloudflare login, the Access application and the domain stay your own clicks (steps 6c.2 and 6c.3 above, in web mode).',
@@ -126,6 +126,7 @@ const paras=t=>String(t||'').split('\n').map(l=>l.trimEnd()).join('\n\n').replac
 // gets the steps only, one short line each; the notes stay in rollout.md. A note is cut only when it is exactly one of
 // those: the code's "(week N): " opening and the decision's own words. Nothing matched, nothing cut.
 const noteWords=t=>String(t||'').replace(/\s+/g,' ').trim().replace(/[.;,\s]+$/,'');
+const ABBREVIATED=/(?:^|[\s(])(?:[A-Z][a-z]?\.|(?:[A-Za-z]\.){2,})$/;
 export function firstSteps(action,decisions){
  let rest=String(action||'').trim();const before=rest;
  const holidays=(decisions?.holidays||[]).map(h=>[noteWords(h?.moves),noteWords(h?.live)].filter(Boolean).join('; ')).filter(Boolean).map(t=>t+'.');
@@ -137,7 +138,8 @@ export function firstSteps(action,decisions){
   if(!ends.length)break;
   rest=rest.slice(Math.min(...ends)).trim();
  }
- const steps=[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(rest)].map(x=>x.segment.trim()).filter(Boolean);
+ const steps=[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(rest)].map(x=>x.segment.trim()).filter(Boolean)
+  .reduce((out,s)=>{if(ABBREVIATED.test(out.at(-1)||''))out[out.length-1]+=` ${s}`;else out.push(s);return out;},[]);
  return {steps,dated:rest!==before};
 }
 const steps=list=>list.map((s,i)=>`${i+1}. ${s}`).join('\n');
@@ -249,11 +251,12 @@ function setupPrompt(p,guide){
 // The Day 1 box (PD157): routes by device (IF162 `device`; the live i2_computer = none maps to the phone or tablet path).
 const DEVICE={mac:'Mac: double-click the zip in Downloads; a folder with the same name appears beside it.',windows:'Windows: right-click the zip in Downloads and choose Extract All, then Extract.',chromebook:'Chromebook: open the Files app, double-click the zip, then copy the folder inside it to My files.'};
 const onPhone=a=>/tablet|ipad|phone/i.test(String(a.device||''))||a.i2_computer==='none';
-function dayOne(p,answers,rec){
+function dayOne(p,answers,rec,ai){
  const d=String(answers.device||'').toLowerCase(),phone=onPhone(answers);
  const unzip=phone?'On your phone or tablet, download your setup kit (.zip) from your download page, then tap the zip in your Files app to open it (iPhone, iPad and Android can). Keep the folder there or in your own Drive. Nothing is hosted by us.'
   :`Download your files and unzip them. ${DEVICE[d]?DEVICE[d]:Object.values(DEVICE).join(' ')}`;
- const vendor=rec.inside?'your company\'s approved AI':'your AI (ChatGPT at chatgpt.com, Claude at claude.ai or Gemini at gemini.google.com)';
+ // The one AI the whole kit names, never a list to choose from.
+ const vendor=rec.inside?'your company\'s approved AI':`your AI (${ai.name} at ${new URL(ai.app).host})`;
  return ['## Day 1: start here',steps([unzip,
   `Turn off training${p.v.solo&&buyerFamily(answers)==='personal'?'':' and memory'} in ${vendor} before you attach anything: your files describe ${buyerFamily(answers)==='personal'?'your household':'your business'}. Nothing in them is a customer record.`,
   `Open ${vendor}.`,
@@ -279,7 +282,7 @@ function coachSteps(p,answers,rec,files){
  s.push(['I','Your opening interview, then your plan in PLAN.md',['INTERVIEW-ME.md']]);
  s.push(['G','Gather everything once'+(inside?' (your company\'s approved AI first)':''),['GATHER-FIRST.md']]);
  // Night shift goes on as step A ends, never before the buyer says a computer stays on (journey 4.8); inside a company, only once IT allows scheduled runs.
- const night=!!files[`${AI}/skills/night-shift/SKILL.md`];
+ const night=!!files[`${AI}/skills/night-shift/SKILL.md`]&&!onPhone(answers);
  s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}: switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
  for(const w of p.week1||[])s.push([`W1.${w.n}`,`Your Blueprint's week-1 step ${w.n}, as written: ${w.text.replace(/\.$/,'')}`,['workflows/']]);
  if(files['dashboard/SETUP.md'])s.push(['B','Your dashboard',['dashboard/SETUP.md']]);
@@ -292,7 +295,7 @@ function coachPrompt(p,answers,rec,files){
  return ['# Your setup coach',`Attach this file to your AI with START-HERE.md, your-answers.json and ${OPEN_WORK}, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.`,
   '## Instructions for the AI',
   'You are this person\'s setup coach for their SPRY AI Blueprint. Ask before you tell. The interview in INTERVIEW-ME.md sets the Pace line at the top of PLAN.md. Before the first step, also ask (one per message on step by step, all in one message on fast):',
-  ['- How much time do you have today?','- Which computer are you on?',
+  ['- How much time do you have today?',onPhone(answers)?'- Which phone or tablet are you on?':'- Which computer are you on?',
    // Asked only where the kit needs them (hostile read 14 Dec 2026): a household or a buyer with no page has no domain, and a solo buyer has no one else to sign off.
    ...(files['dashboard/SETUP.md']?['- Do you have the logins for your domain and website?']:[]),...(p.v.solo?[]:['- Who else must sign off?']),...(inside?['- Do you sign in with your work account and your company\'s two-step?']:[])].join('\n'),
   `Walk the steps in the order below. The week-1 steps are the Blueprint's own, with its dates: going live and using real records stay on those dates. On "Pace: step by step": ${(p.week1||[]).some(w=>w.pause)?'pause where a step ends with "(pause)", and after step A.':'pause after step A.'} Before each step, ask what they see on screen. After each step, ask whether it is finished as the step says. On "Pace: fast": keep going; mark a step that needs them "waits: you", say what you are doing meanwhile, and move on.`,
@@ -469,7 +472,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
   `This folder sets up the AI you use so it knows ${family==='personal'||lane==='personal'?'your household':'your business'}, works through your Blueprint on its own 30/60/90 schedule, and asks before it does anything that matters. It is private${family==='personal'||lane==='personal'?'':` to ${p.company||'you'}: do not share it outside ${p.v.solo?'your business':'your team'}`}.${lane?` Set it up in your ${lane==='personal'?'personal AI account, never the one you use for work':'work AI account, never your personal one'}; the ${lane==='personal'?'business':'personal'} kit goes in the other.`:''}`,
   `## Day 0: gather once (about ${gatherMinutes(items)} minutes), then your AI works without stopping`,
   'Or one step at a time, if you pick that in the interview. Three steps:\n\n1. Read YOUR-SETUP.md: your setup on one page, and how to change any part of it.\n2. Open GATHER-FIRST.md and get the items ready.\n3. Paste the Day 1 prompt below into your AI.',
-  dayOne(p,answers,rec),
+  dayOne(p,answers,rec,setup.ai),
   onPhone(answers)?`## How you'll set up\n\nOn your phone or tablet, use your AI in its app or website and follow the web steps.`
   :`## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
   '## Your first workflow',
@@ -484,7 +487,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
    `- ${OPEN_WORK} — your one list of what is not finished yet.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
-   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift" (your coach asks as step A ends, if a computer stays on); its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
+   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"'+(onPhone(answers)?'':' (your coach asks as step A ends, if a computer stays on)')+'; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
    '- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — short pointer to GATHER-FIRST.md.',
    '- SIGN-UP-AND-BUY.md — short pointer to GATHER-FIRST.md.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),

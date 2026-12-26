@@ -43,17 +43,17 @@ const PRICED_AI=/\b(?:ChatGPT (?:Business|Plus|Team|Pro|Enterprise)|Claude (?:Pr
 // one its workflows run on (one the buyer owns first), else one they own, else Claude.
 function aiOf(a,inside,{newTools=[],workflowTools=[]}={}){
  const c8=Array.isArray(a.c8)?a.c8:[],owns=n=>c8.some(x=>AIS[n].own.test(x));
- const owned=Object.keys(AIS).find(owns),mine=n=>({name:n,page:AIS[n].app,claude:n==='Claude',have:true});
+ const owned=Object.keys(AIS).find(owns),mine=n=>({name:n,page:AIS[n].app,app:AIS[n].app,claude:n==='Claude',have:true});
  if(inside)return owned?mine(owned):{name:'your company\'s approved AI',page:'',claude:false,have:true};
  const priced=newTools.map(t=>({usd:t.usd_month,what:String(t.product),name:String(t.product).match(PRICED_AI)?.[0]})).filter(t=>t.name).sort((x,y)=>y.usd-x.usd)[0];
  if(priced){
   const family=Object.keys(AIS).find(n=>AIS[n].named.test(priced.name));
-  return {name:priced.name,page:VENDOR_LIBRARY.find(v=>v.product===priced.name)?.source_url||AIS[family].page,claude:family==='Claude',have:false,
+  return {name:priced.name,page:VENDOR_LIBRARY.find(v=>v.product===priced.name)?.source_url||AIS[family].page,app:AIS[family].app,claude:family==='Claude',have:false,
    priced:{usd:priced.usd,seats:Number(priced.what.match(/^\s*(\d+)\b/)?.[1])||0}};
  }
  const used=n=>workflowTools.filter(t=>AIS[n].named.test(t)).length;
  const name=Object.keys(AIS).filter(used).sort((x,y)=>owns(y)-owns(x)||used(y)-used(x))[0]||owned||'Claude';
- return owns(name)?mine(name):{name,page:AIS[name].page,claude:name==='Claude',have:false,free:c8.includes('chatgpt_free')};
+ return owns(name)?mine(name):{name,page:AIS[name].page,app:AIS[name].app,claude:name==='Claude',have:false,free:c8.includes('chatgpt_free')};
 }
 export function setupFacts(answers={},{lane='',family='solo',inside=false,newTools=[],workflowTools=[]}={}){
  const a=answers&&typeof answers==='object'?answers:{};
