@@ -47,6 +47,16 @@ for(const [type,family,extra] of TYPES){
   for(const id of doc.sections['Workflow inventory'].map(w=>w.workflow_id))if(Object.keys(files).some(f=>f.startsWith(`workflows/${id}-`)))
    assert.ok(files[OPEN_WORK].includes(`- Set up ${id} `),`${at}: ${id} is on the open list`);
   for(const f of SHIP_READY_FILES)assert.ok(files[f]?.includes('SHIP READY'),`${at}: ${f} carries the rule`);
+ // One front door: three files to start with, and every other file or folder sits under one "Reference" heading.
+ const [front,reference,...more]=files['START-HERE.md'].split('\n## Reference\n');
+ assert.ok(reference&&!more.length,`${at}: START-HERE has one Reference heading`);
+ assert.doesNotMatch(front,/^- (?:[\w.-]+\/|[A-Z][\w-]*\.\w+) —/m,`${at}: no file list above Reference`);
+ for(const first of ['1. Read YOUR-SETUP.md','2. Open GATHER-FIRST.md','3. Paste the Day 1 prompt'])assert.ok(front.includes(first),`${at}: START-HERE step "${first}"`);
+ const listed=[...reference.matchAll(/^- ([\w.-]+\/|[\w.-]+\.\w+)/gm)].map(m=>m[1]);
+ assert.ok(listed.length>=3,`${at}: Reference lists the other files`);
+ for(const name of listed)assert.ok(Object.keys(files).some(f=>name.endsWith('/')?f.startsWith(name):f===name),`${at}: Reference names ${name}, which is in the kit`);
+ // The coach never stops and waits unless the buyer chose "step by step".
+ for(const line of files['SETUP-GUIDE-PROMPT.md'].split('\n'))if(/one (?:question|action) per message|wait for my yes|pause after step|never move a step earlier/i.test(line))assert.match(line,/step by step/,`${at}: an unconditional stop in the coach: ${line.slice(0,120)}`);
   // One answer per workflow (hostile read 24 Dec 2026): the open list and the task sheet agree on what it waits for.
   const sheets=files[`your-ai-system/${ONE_FILE}`];
   for(const m of files[OPEN_WORK].matchAll(/^- Set up (\S+) [^\n]*\| waits: ([^\n]+)$/gm)){

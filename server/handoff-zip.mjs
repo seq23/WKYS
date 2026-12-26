@@ -432,7 +432,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  files['START-HERE.md']=[`# ${label}${p.company&&lane!=='personal'?` — ${p.company}`:''}`,
   `This folder sets up the AI you use so it knows ${family==='personal'||lane==='personal'?'your household':'your business'}, works through your Blueprint on its own 30/60/90 schedule, and asks before it does anything that matters. It is private${family==='personal'||lane==='personal'?'':` to ${p.company||'you'}: do not share it outside ${p.v.solo?'your business':'your team'}`}.${lane?` Set it up in your ${lane==='personal'?'personal AI account, never the one you use for work':'work AI account, never your personal one'}; the ${lane==='personal'?'business':'personal'} kit goes in the other.`:''}`,
   `## Day 0: gather once (about ${gatherMinutes(items)} minutes), then your AI works without stopping`,
-  'Or one step at a time, if you pick that in the interview. Three steps:\n\n1. Read YOUR-SETUP.md: your setup on one page.\n2. Open GATHER-FIRST.md and get the items ready.\n3. Paste the Day 1 prompt below into your AI.',
+  'Or one step at a time, if you pick that in the interview. Three steps:\n\n1. Read YOUR-SETUP.md: your setup on one page, and how to change any part of it.\n2. Open GATHER-FIRST.md and get the items ready.\n3. Paste the Day 1 prompt below into your AI.',
   dayOne(p,answers,rec),
   onPhone(answers)?`## How you'll set up\n\nOn your phone or tablet, use your AI in its app or website and follow the web steps.`
   :`## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
@@ -440,16 +440,16 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${String(startRow.action).replace(/[.\s]*$/,'.')}`:''} Done when the check in ${p.wfFile(p.start)} passes.`,
   '## Nothing gets left behind',
   `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat. You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without your yes.`,
-  '## What is in this folder',
+  '## Reference',
+  `The three steps above are all you need to start. Everything else in this folder waits until a step names it.${onPhone(answers)?` The desktop-app and terminal steps in ${AI}/ are for a computer: skip them on your phone.`:''}`,
   [onPhone(answers)?`- ${AI}/ — your AI system: the web steps, the rules files, skills and prompts.`:`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
    `- ${OPEN_WORK} — your one list of what is not finished yet.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
    '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift" (your coach asks as step A ends, if a computer stays on); its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
-   '- YOUR-SETUP.md — your setup on one page, and how to change a part.','- GATHER-FIRST.md — every account, sign-in and approval to get ready, in order.','- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — short pointer to GATHER-FIRST.md.',
+   '- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — short pointer to GATHER-FIRST.md.',
    '- SIGN-UP-AND-BUY.md — short pointer to GATHER-FIRST.md.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
-  ...(onPhone(answers)?[`## Reference\n\nThe desktop-app and terminal steps in ${AI}/ are for a computer. Skip them on your phone.`]:[]),
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
  // The order lists point at the workflow file for its test instead of carrying the whole test inline.
  const shortCheck=t=>t.replace(/^(\d+\. (W\d+)\b.*?) Done when this check passes\. Test: [^\n]*$/gm,(m,head,id)=>`${head} Done when the check in ${p.wfFile(id)} passes.`);
