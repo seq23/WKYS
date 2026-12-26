@@ -111,6 +111,13 @@ for (const file of ['index.html', 'pricing.html']) {
   check(graph.some(n => n['@type'] === 'FAQPage'), `${file}: no FAQPage`);
 }
 
+// The scenarios hub keeps a visible FAQ and matching markup (Search Readiness q1).
+{
+  const hub = await read('scenarios.html');
+  check(/<section[^>]*id="faq"[\s\S]*?<details><summary>/.test(hub), 'scenarios.html: no visible FAQ');
+  check(hub.includes('"@type":"FAQPage"'), 'scenarios.html: no FAQPage');
+}
+
 // Sitemap: exactly the indexable pages (plus question pages), each with a page behind it.
 const sitemap = await read('sitemap.xml');
 const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
