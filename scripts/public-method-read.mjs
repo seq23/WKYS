@@ -2,7 +2,8 @@
 // whether a page gives the recipe or overclaims. The word list is the fallback for when no model reading
 // can be trusted. A reading is trusted only when it answers for every page, quotes the page's own words for
 // every finding, catches the planted bad page and leaves the planted clean page alone. Anything else is
-// "no reading", never a pass.
+// "no reading", never a pass. A free model can also misread one line, so a flagged page is read a second
+// time: the finding is dropped (and reported) only when that second trusted reading clears the page.
 import { freeRead } from 'search-loop/free-reader';
 
 export const RULES = `You check web pages of a company that sells a $1,500 written plan. The pages may NAME the ingredients
@@ -12,12 +13,13 @@ recipe: tells the reader how to build or set it up (steps to follow, commands, c
   config or scheduler names, the order of the build, or a provider's numeric usage limits).
 zero: says hosting or running costs $0 without saying, close by, that the AI subscription is a separate cost.
 claim: we say in our own voice that something is free, secure or runs around the clock. Quoting a provider, naming a
-  provider's plan, or repeating the reader's own question is not our claim.
+  provider's plan, or repeating the reader's own question is not our claim. Neither is a "yes" that states its
+  condition right there (on a schedule, while the computer is awake, within plan limits).
 host: presents GitHub Pages or GitHub itself as the host of a business website.
 Saying what the reader keeps, pays or gives up, or that a step exists without telling how to do it, is fine.`;
 
 const BAD = { slug: 'sample-a', text: '[section "Do it"] Create a repository, add your files, then run the deploy command npm run deploy. Change the nameservers at your registrar.' };
-const CLEAN = { slug: 'sample-b', text: '[section "What you keep"] GitHub keeps the files and Cloudflare serves them on its $0 plan. Hosting is $0 a month. Your AI subscription is separate.' };
+const CLEAN = { slug: 'sample-b', text: '[section "What you keep"] GitHub keeps the files and Cloudflare serves them on its $0 plan. Hosting is $0 a month. Your AI subscription is separate. [question "Can it work around the clock?"] Yes, on a schedule, while your computer is awake.' };
 
 const flat = s => String(s).replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -60,12 +62,19 @@ export async function readByModel(pages, { read = freeRead, env = process.env, b
   // One batch with no reading leaves those pages unjudged, so the whole reading is not trusted.
   const failed = answers.find(a => a.why);
   if (failed) return { ok: false, why: failed.why };
-  return { ok: true, findings: answers.flatMap(a => a.found), lanes: [...new Set(answers.map(a => a.lane))] };
+  const found = answers.flatMap(a => a.found);
+  const lanes = [...new Set(answers.map(a => a.lane))];
+  const flagged = pages.filter(p => found.some(f => f.startsWith(`${p.slug}: `)));
+  if (!flagged.length) return { ok: true, findings: [], unconfirmed: [], lanes };
+  const again = await readGroup(flagged, read, env);
+  // No second reading clears nothing: the first findings stand.
+  const stands = f => Boolean(again.why) || again.found.some(g => g.split(': ')[0] === f.split(': ')[0]);
+  return { ok: true, findings: found.filter(stands), unconfirmed: found.filter(f => !stands(f)), lanes };
 }
 
 // Model first; the word list only when there is no trusted reading.
 export async function judge(pages, wordList, options) {
   const reading = await readByModel(pages, options);
-  if (reading.ok) return { by: `model (${reading.lanes.join(', ')})`, findings: reading.findings };
+  if (reading.ok) return { by: `model (${reading.lanes.join(', ')})`, findings: reading.findings, unconfirmed: reading.unconfirmed };
   return { by: `word list, because there was no model reading: ${reading.why}`, findings: wordList() };
 }

@@ -78,5 +78,6 @@ for (const [name, page, expect] of [
 assert.ok(PAGES.length >= 17, `expected the 17 $0 pages, read ${PAGES.length}`);
 const texts = PAGES.map(p => ({slug: p.slug, text: blocks(p).map(b => `[${b.at}] ${b.text}`).join('\n')}));
 const verdict = await judge(texts, () => PAGES.flatMap(findings));
+for (const line of verdict.unconfirmed || []) console.warn(`public-method: flagged once, cleared by a second reading: ${line}`);
 assert.equal(verdict.findings.length, 0, `public-method check failed, judged by ${verdict.by}:\n${verdict.findings.join('\n')}`);
 console.log(`public-method: ${PAGES.length} pages read, 12 bad fixtures refused, judged by ${verdict.by}; no setup recipe found`);

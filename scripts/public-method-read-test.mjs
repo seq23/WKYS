@@ -28,6 +28,17 @@ assert.ok(seen.every(g => g[0] === 'sample-a' && g.at(-1) === 'sample-b'), 'ever
 const flagged = await judge(pages, wordList, {read: model({'page-6': {slug: 'page-6', breaks: [{rule: 'claim', quote: 'Plain answer number 6.'}]}})});
 assert.deepEqual(flagged.findings, ['page-6: claim: "Plain answer number 6."']);
 
+// One misreading does not fail the page: a second trusted reading of it has to agree.
+const misread = {'page-6': {slug: 'page-6', breaks: [{rule: 'claim', quote: 'Plain answer number 6.'}]}};
+// The second reading carries only the flagged page between the two planted ones.
+const then = second => async args => sent(args.prompt).length === 3 ? second(args) : model(misread)(args);
+const once = await judge(pages, wordList, {read: then(model({}))});
+assert.deepEqual(once.findings, []);
+assert.deepEqual(once.unconfirmed, ['page-6: claim: "Plain answer number 6."'], 'a dropped finding is still reported');
+// A second reading that cannot be trusted clears nothing.
+const unread = await judge(pages, wordList, {read: then(async () => ({ok: false, stop: 'NO_FREE_MODEL'}))});
+assert.deepEqual(unread.findings, ['page-6: claim: "Plain answer number 6."']);
+
 await fellBack(async () => ({ok: false, stop: 'FREE_MODEL_KEY_MISSING'}), /FREE_MODEL_KEY_MISSING/);
 await fellBack(async () => { throw new Error('socket hang up'); }, /socket hang up/);
 await fellBack(async () => ({ok: true, lane: 'fake', text: 'All pages look fine.'}), /not JSON/);
