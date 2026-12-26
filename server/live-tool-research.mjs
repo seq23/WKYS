@@ -389,7 +389,7 @@ function fallbackJobs(answers,names){
 
 export async function liveToolResearch(env,answers,now=Date.now(),{buyerNames=[],onRunaway=null}={}){
  const date=new Date(now).toISOString().slice(0,10);
- const empty={items:[],notes:[],checked_date:date,targets:{planned:'none',jobs:[]}};
+ const empty={items:[],notes:[],named:[],checked_date:date,targets:{planned:'none',jobs:[]}};
  if(env.SPRY_LIVE_TOOL_RESEARCH==='false')return empty;
  const key=env.GEMINI_API_KEY;
  if(!key||typeof key!=='string'||key.length<20)return empty;
@@ -434,5 +434,7 @@ export async function liveToolResearch(env,answers,now=Date.now(),{buyerNames=[]
   items.push(...results.filter(Boolean));
  }
  if(jobs.length)console.log(`live-tool-research: ${jobs.length} grounded lookups (${planned} plan), ${items.length} sourced`);
- return {items,notes:items.map(formatLiveToolNote),checked_date:date,targets:{planned,jobs:jobs.map(j=>j.job)}};
+ // Every product the models named, the picks first: the price list adds what it holds on them.
+ const named=[...new Set([...items.map(i=>i.pick),...jobs.flatMap(j=>j.candidates),...items.flatMap(i=>i.compared.map(c=>c.product))])];
+ return {items,notes:items.map(formatLiveToolNote),named,checked_date:date,targets:{planned,jobs:jobs.map(j=>j.job)}};
 }

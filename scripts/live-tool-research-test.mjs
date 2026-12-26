@@ -322,6 +322,17 @@ try{
   assert.ok(asked.some(p=>p.includes('spry_contacts')&&p.includes(assessment.client_id)),'the buyer\'s own stored name is read');
   assert.ok(sent.length&&sent.every(s=>!/Dana|Rivera/.test(s.raw)),'stored name never sent');
 
+  // An index-only tool the research model names (no scrape rule reads it) reaches E1-E3 and the saved snapshot.
+  const booking={client_id:assessment.client_id,answers:{tools:'Instagram, Venmo',workflows:'Clients message to book sessions'}};
+  mock({planner:planOf([{job:'Booking',category:'scheduling',need:'booking',candidates:['Calendly']}]),lookup:()=>reply(jobReply('Booking',{pick:'TrueCoach',compared:[{product:'Trainerize',price:'USD 25 a month',why:'also fits'}]}))});
+  const later=Date.parse(VENDOR_PRICES.find(e=>e.product==='Calendly').checked_at)+86400000;
+  const booked=await durableAssessmentResearch({...PAID},call,booking,job,later);
+  const cal=booked.evidence.find(e=>e.product==='Calendly');
+  assert.ok(cal&&cal.price_lines.length&&cal.buy_or_build&&cal.data_handling,'Calendly reaches the writer with price, verdict and data handling');
+  assert.ok(saved.some(r=>r.product==='Calendly'),'and is in the saved snapshot');
+  const live=await liveToolResearch({...PAID},booking.answers,NOW);
+  assert.deepEqual([...live.named].sort(),['Calendly','Trainerize','TrueCoach'],'the pick, the candidates and the compared tools are all named');
+
   unreadable=true;
   mock({planner:planOf(jobsNamed(1))});
   const blind=await durableAssessmentResearch({...PAID},call,assessment,job,NOW);

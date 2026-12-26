@@ -30,6 +30,12 @@ assert.deepEqual(productFindings(row({failure_action:'Pause the Zapier step and 
 assert.deepEqual(productFindings(row({unknowns:'Whether they already pay for HubSpot.'}),ctx),[],'unknowns may name a product to check');
 assert.deepEqual(productFindings(row({failure_action:'make the first call and keep slack in the week'}),ctx),[],'ordinary words are not product names');
 assert.deepEqual(productFindings(row({failure_action:'keep a kit, buffer the day, meet in the square and add the stripe later at skool'}),ctx),[],'the index names that are also ordinary words are not products');
+// Tool names that are also plain words (Front, Ramp, Wave and the rest of the index's) are read as words unless written as
+// a name mid-sentence, and are not refused at all when the facts sheet names them.
+assert.deepEqual(productFindings(row({failure_action:'Front desk staff greet the client. Ramp up the outreach, then ride the wave of replies.'}),ctx),[],'plain words that start a sentence or are lower case');
+assert.deepEqual(productFindings(row({failure_action:'keep a loom, zoom in on upkeep and stay crisp at the front of the queue; a tally with gusto is workable'}),ctx),[],'lower-case plain words');
+for(const name of ['Front','Ramp','Wave','Loom','Zoom']){const f=productFindings(row({failure_action:`Move the replies into ${name} on Monday.`}),ctx);assert.equal(f.length,1,name);assert.match(f[0].issue,new RegExp('names '+name+','));}
+assert.deepEqual(productFindings(row({failure_action:'Send the invoice from Wave on Monday.'}),{...ctx,facts:[...ctx.facts,'They already bill clients in Wave.']}),[],'a tool the facts sheet names is the buyer\'s own');
 
 // 3. owners: a role the facts sheet gives work to (shared owners, the buyer's team roles, the buyer) passes.
 assert.deepEqual(ownerFindings({'30/60/90 roadmap':[{workflow_id:'W1',owner:'The office manager'},{workflow_id:'W1',owner:'One of the estimators'},{workflow_id:'W1',owner:'You'}]},ctx),[]);

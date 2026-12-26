@@ -1,7 +1,7 @@
 // Dated vendor price list (writer quality v2, item 3, 6 Dec 2026): a real price with its page and date, or "Quote needed".
 import assert from 'node:assert/strict';
 import {VENDOR_PRICES,PRICE_LIST_MAX_AGE_DAYS,priceListEvidence,quoteOnlyFindings} from '../server/vendor-prices.mjs';
-import {durableAssessmentResearch,withPriceList,priceListRow,explicitPriceLines,priceBasis,evidenceIdentity,validateEvidenceIndex,publicProvenance,explicitCapabilityLines,researchAppendix,publicationResearch,discoveryPlan} from '../server/assessment-research.mjs';
+import {durableAssessmentResearch,withPriceList,priceListRow,explicitPriceLines,priceBasis,evidenceIdentity,validateEvidenceIndex,publicProvenance,explicitCapabilityLines,researchAppendix,publicationResearch,discoveryPlan,projectEvidence} from '../server/assessment-research.mjs';
 
 // now: the day after the newest row was read (the imported library rows are newer than the hand rows).
 const day=86400000,listed=Date.parse(VENDOR_PRICES[0].checked_at),now=Math.max(...VENDOR_PRICES.map(e=>Date.parse(e.checked_at)))+day;
@@ -57,6 +57,22 @@ assert.deepEqual(discoveryPlan({tools:'Outlook and Excel',workflows:'Drafting re
  assert.equal(copilotPlan.candidates[0],'Microsoft 365 Copilot','bare Copilot matches Microsoft 365 Copilot first');
  const ghPlan=discoveryPlan({tools:'GitHub Copilot and Slack',workflows:'Code review assistance'});
  assert.ok(ghPlan.explicit.includes('GitHub Copilot')&&!ghPlan.explicit.includes('Microsoft 365 Copilot'),'GitHub Copilot does not falsely match Microsoft 365 Copilot');}
+// V11 index-only tools (no scrape rule, no intent list): named by the research model or listed by the buyer, their price,
+// verdict and data handling reach the writer. A coach with a booking problem gets Calendly; plain list words get nothing.
+{const coach={tools:'Instagram, Venmo, Google Calendar',workflows:'Clients message to book sessions and I invoice them by hand'};
+ const written=async(answers,named)=>projectEvidence(await withPriceList([],discoveryPlan(answers,named).pool,now));
+ const cal=(await written(coach,['Calendly (free plan)','Not A Listed Tool'])).find(e=>e.product==='Calendly');
+ assert.ok(cal,'a tool the research model named reaches the evidence');
+ assert.ok(cal.price_lines.length&&cal.buy_or_build&&cal.data_handling,'with its price, verdict and data handling');
+ assert.ok(!(await written(coach)).some(e=>e.product==='Calendly'),'nobody named it: not added');
+ assert.ok((await written({...coach,tools:'calendly, Venmo'})).some(e=>e.product==='Calendly'),'a tool the buyer lists, any capitals');
+ assert.ok(!(await written({...coach,tools:'Venmo',workflows:'I wave new clients in at the front door'})).some(e=>e.product==='Wave'),'a plain word in a sentence is not a listed tool');
+ // The AI seats keep the first two slots; a cached page for a later tool does not crowd the named one out.
+ const drafting={tools:'Outlook and Excel',workflows:'Drafting replies to client emails'},plan=discoveryPlan(drafting,['Calendly']);
+ assert.deepEqual((await written(drafting,['Calendly'])).map(e=>e.product),['ChatGPT Business','Claude Team','Calendly']);
+ const cached=await priceListRow(VENDOR_PRICES.find(e=>e.product==='Microsoft 365'));
+ assert.deepEqual((await withPriceList([cached],plan.pool,now)).map(r=>r.product),['ChatGPT Business','Claude Team','Calendly']);
+ assert.deepEqual(plan.candidates,discoveryPlan(drafting).candidates,'pages scraped are unchanged');}
 assert.equal((await priceListRow(VENDOR_PRICES[1])).provenance.version,4);
 console.log(`Vendor price list: ${VENDOR_PRICES.length} dated entries admitted as evidence while under ${PRICE_LIST_MAX_AGE_DAYS} days old; stale, altered or unlisted rows refused.`);
 
