@@ -6,6 +6,7 @@
 import {rpc,rest,need,emailOK,remote} from './funnel.mjs';
 import {buyerGiftPs,renderBrandedEmailHtml} from './referral-codes.mjs';
 import {REPLY_TO} from './contact.mjs';
+import {founderVerdict,leadWith} from './founder-mail.mjs';
 
 export const URGENT_MAX_SENDS=8;
 const REASONS=[
@@ -175,8 +176,14 @@ export async function urgentTick(env,call){
   const key=String(job.event_key||''),watch=WATCH_EVENT.test(key),revision=REVISION_EVENT.test(key);
   const details=await rpc(call,revision?'spry_revision_request_details':watch?'spry_blueprint_watch_details':'spry_blueprint_urgent_details',{p_id:job.id,p_lease:job.lease});
   need(details&&typeof details==='object',502,'Urgent alarm details unavailable.');
-  const mail=revision?revisionRequestEmail(details):watch?watchEmail(details):urgentEmail(details);
-  const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-urgent-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:{'X-Priority':'1','Importance':'high'}})});
+  const alert=revision?revisionRequestEmail(details):watch?watchEmail(details):urgentEmail(details);
+  // The stored order and review flags say what this is; a review of a sale joins that sale's thread.
+  const category=revision?'revision':needsOrder(String(details.event))?String(details.event):'automation_failure';
+  const verdict=await founderVerdict(env,call,{category,orderId:details.order_id,clientId:details.client_id,attempts:job.attempts});
+  // Her ask 20 Dec 2026: who it is stays in the subject of a revision request.
+  if(revision&&verdict)verdict.subject+=' — '+alert.subject.replace(/^Revision request /,'');
+  const mail=leadWith(verdict,alert);
+  const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-urgent-'+job.id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:{...mail.headers,'X-Priority':'1','Importance':'high'}})});
   need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');
   // The customer's receipt must arrive too: a failure throws, so the alarm is retried (and after URGENT_MAX_SENDS tries the lane goes red).
   if(revision)need(await sendRevisionAck(env,call,job,details),502,'Revision receipt not sent.');

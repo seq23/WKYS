@@ -24,7 +24,7 @@ const ORDER_NOTE=Object.freeze({
 });
 // Something went wrong for someone who paid.
 const PROBLEM=Object.freeze({
- assessment_failed:'their Blueprint could not be made',
+ assessment_failed:'their Blueprint draft stopped (the order is not lost)',
  assessment_exception:'their intake hit a problem',
  payment_hold:'their payment is on hold',
  service_delivery_failure:'their delivery failed',
@@ -35,14 +35,20 @@ const PROBLEM=Object.freeze({
  operational_failure:'an automated step failed',
  p3_operational_escalation:'a problem needs a person',
  support_request:'they sent a message asking for help',
- failed:'their Blueprint failed to generate',
+ failed:'their Blueprint stopped while being made (the order is not lost)',
  stalled:'their Blueprint is stuck',
  'not-started':'they paid and sent intake, but their Blueprint never started',
  'not-queued':'their Blueprint was never queued',
  revision:'they asked for changes',
  'autorev-failed':'their revised Blueprint failed'
 });
-const OTHER=Object.freeze({strategy_consultation:'strategy call asked for'});
+// No order to look up: the subject still says money did not move.
+const OTHER=Object.freeze({
+ strategy_consultation:{subject:'No money yet — strategy call asked for',text:'Nothing has been paid.'},
+ service_delivery_exception:{subject:'CHECK — an email or invite may not have gone out (not a sale)',text:'This is not a sale and no money moved with this alert. Open the founder console to check it.'}
+});
+// Leads and summaries already say what they are in their own subject.
+const OWN_SUBJECT=new Set(['inquiry','directory_reader','daily_pipeline','weekly_performance']);
 // Categories whose subject depends on an order. Leads and summaries keep their own subject.
 export const needsOrder=category=>SALE.has(category)||category===MONEY||category in ORDER_NOTE||category in PROBLEM;
 
@@ -59,21 +65,26 @@ const paidFirst={status:'in.(paid,comped,refunded)',order:'paid_at.desc.nullslas
 // Reads the order (by order id, else by client id), its buyer, any payment event and any founder flags.
 // Throws when a read fails: "could not look" is never "no order".
 export async function founderFacts(call,{orderId,clientId,eventId,target,category}={}){
- let order=null,contact=null,exception=null,assessment=null,id=orderId,client=clientId;
+ let order=null,contact=null,exception=null,assessment=null,id=orderId,client=clientId,contactId=null;
  if(category===MONEY){
-  const q=uuid.test(id||target||'')?{order_id:eq(id||target),order:'created_at.desc'}:eventId?{event_id:eq(eventId)}:null;
+  // The notice names its own event when it can; an order can hold several.
+  const q=eventId?{event_id:eq(eventId)}:uuid.test(id||target||'')?{order_id:eq(id||target),order:'created_at.desc'}:null;
   if(q)exception=await one(call,'spry_payment_exceptions',{...q,select:'event_id,event_type,provider_object,order_id,state'});
   if(!exception)throw new Error('FOUNDER_FACTS_UNREAD');
   id=exception.order_id||null;
- }else if(category==='assessment_exception'&&uuid.test(target||'')){
-  client=(await one(call,'spry_assessment_exceptions',{id:eq(target),select:'client_id'}))?.client_id||client;
+ }else if(uuid.test(target||'')){
+  // These notices point at their own row, not at an order or a buyer.
+  if(category==='assessment_exception')client=(await one(call,'spry_assessment_exceptions',{id:eq(target),select:'client_id'}))?.client_id||client;
+  if(category==='support_request')client=(await one(call,'spry_portal_requests',{id:eq(target),select:'client_id'}))?.client_id||client;
+  if(category==='operational_failure')contactId=(await one(call,'spry_automation_jobs',{id:eq(target),select:'contact_id'}))?.contact_id||null;
  }
  if(uuid.test(id||target||'')&&category!==MONEY)order=await one(call,'spry_orders',{id:eq(id||target),select:ORDER_COLS});
  else if(uuid.test(id||''))order=await one(call,'spry_orders',{id:eq(id),select:ORDER_COLS});
  if(order)contact=await one(call,'spry_contacts',{id:eq(order.contact_id),select:'id,email,client_id'});
  else if(category!==MONEY){
   const cid=uuid.test(client||'')?client:uuid.test(target||'')?target:null;
-  if(cid)contact=await one(call,'spry_contacts',{client_id:eq(cid),select:'id,email,client_id'});
+  if(uuid.test(contactId||''))contact=await one(call,'spry_contacts',{id:eq(contactId),select:'id,email,client_id'});
+  else if(cid)contact=await one(call,'spry_contacts',{client_id:eq(cid),select:'id,email,client_id'});
   if(contact)order=await one(call,'spry_orders',{contact_id:eq(contact.id),...paidFirst,select:ORDER_COLS});
  }
  if(contact?.client_id&&category!==MONEY){
@@ -128,7 +139,7 @@ function moneyMail(env,{order,contact,exception},owners){
 export function founderMail(env,{category,facts,owners=[],label=''}){
  const {order,contact,assessment}=facts,plain=label||String(category).replaceAll('_',' ');
  if(category===MONEY)return moneyMail(env,facts,owners);
- if(!needsOrder(category))return OTHER[category]?{subject:'No money yet — '+OTHER[category],text:'Nothing has been paid.'}:null;
+ if(!needsOrder(category))return OTHER[category]||(OWN_SUBJECT.has(category)?null:{subject:'Not a sale — '+plain,text:'No money moved with this event.'});
  const mode=orderMode(env,order,contact),flags=reviewFlags(assessment);
  if(SALE.has(category)){
   if(mode==='comp')return {subject:'TEST — NOT A SALE — $0 code used',text:['A $0 code was used on '+product(order)+'. No money moved. Nothing to do.',...flagLines(flags,assessment,contact)].join('\n')};
@@ -141,8 +152,8 @@ export function founderMail(env,{category,facts,owners=[],label=''}){
  // A held Blueprint with founder flags is a review of that sale, not a customer problem.
  const review=category in ORDER_NOTE||(['assessment_failed','failed','autorev-failed'].includes(category)&&flags.length>0);
  if(mode==='none'){
-  if(category==='support_request')return {subject:'New message — not a paying customer',text:'Someone without a paid order sent a message.\n'+CONSOLE};
-  return {subject:'SYSTEM PROBLEM — no sale involved — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:'No paid order is linked to this.\n'+link(contact)};
+  if(category==='support_request')return {subject:'New message — no paid order found',text:'Someone sent a message. No paid order is linked to it.\n'+link(contact)};
+  return {subject:'SYSTEM PROBLEM — no sale linked — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:'No paid order is linked to this.\n'+link(contact)};
  }
  if(mode==='unknown')return {subject:'CHECK — could not confirm a real customer — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:'The order could not be matched to a live Stripe payment. Look in Stripe before you count it.\n'+link(contact)};
  if(review){
@@ -157,7 +168,6 @@ export function founderMail(env,{category,facts,owners=[],label=''}){
 
 // Reads the facts and chooses the mail. A failed read retries (throws) for two tries, then says it could not check.
 export async function founderVerdict(env,call,{category,target,orderId,clientId,eventId,attempts=1,owners=[],label=''}){
- if(!needsOrder(category)&&!OTHER[category])return null;
  let facts;
  try{facts=needsOrder(category)?await founderFacts(call,{category,target,orderId,clientId,eventId}):{};}
  catch(error){

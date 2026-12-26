@@ -3,6 +3,8 @@ import {leadLabel,LEAD_LOOKUP} from './lead-label.mjs';
 import {escalationEnabled} from './conversion-closeout.mjs';
 import {contractLibrary} from './contract-library.mjs';
 import {db,rest,rpc,need,reply,HttpError,boundedText,uuid,emailOK,remote} from './funnel.mjs';
+import {founderVerdict} from './founder-mail.mjs';
+import {recipients as alertRecipients} from './concierge-alert.mjs';
 export const REVISION_SUBJECT='Free revision request'; // the subject every Blueprint revision request is saved under (auto-revision.sql reads the same one)
 const bucket='spry-fulfillment', max=20*1024*1024;
 const eq=id=>'eq.'+id;
@@ -100,7 +102,14 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
    const subject=leadLabel(job.category,lead)||PLAIN_ALERT[job.category]||label;
    const summary=['daily_pipeline','weekly_performance'].includes(job.category)?await rpc(call,'spry_wl_summary',{}):null;
    const digest=summary?'\nContacts: '+Number(summary.contacts||0)+'\nPending orders: '+Number(summary.pending_orders||0)+'\nActive projects: '+Number(summary.active_projects||0)+'\nUpcoming projects: '+Number(summary.upcoming_projects||0)+'\nOverdue projects: '+Number(summary.overdue_projects||0)+'\nOverdue tasks: '+Number(summary.overdue_tasks||0):'';
-   const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,to:cfg.recipients,subject:'SPRY founder: '+subject,text:'A business event was recorded: '+subject+'\nRecord: '+(job.target||'summary')+digest+'\nOpen the private founder workspace: https://wekeepyouspry.com/founder\nNo confidential intake or customer contact details are included.'});
+   // The subject alone says sale, real customer problem or test (founder-mail.mjs, from the order, never from wording).
+   // A first try never retries an assessment exception on an unread record: a retry without a bound payload is refused.
+   const verdict=await founderVerdict(env,call,{category:job.category,target:job.target,attempts:job.category==='assessment_exception'?(job.attempts===1?3:1):job.attempts,
+    eventId:job.category==='payment_exception'?/^spry_payment_exceptions:([^:]+):/.exec(String(job.event_key||''))?.[1]:undefined,
+    owners:[...cfg.recipients,...alertRecipients(env)],label:PLAIN_ALERT[job.category]||label});
+   const payload=JSON.stringify({from:env.SPRY_EMAIL_FROM,to:cfg.recipients,
+    ...(verdict?{subject:verdict.subject,...(verdict.headers?{headers:verdict.headers}:{}),text:verdict.text+'\n\nRecord: '+(job.target||'summary')+'\nNo confidential intake or customer contact details are included.'}
+     :{subject:'SPRY founder: '+subject,text:'A business event was recorded: '+subject+'\nRecord: '+(job.target||'summary')+digest+'\nOpen the private founder workspace: https://wekeepyouspry.com/founder\nNo confidential intake or customer contact details are included.'})});
    // Persist the exact payload before sending. Changed settings and unbound
    // legacy retries are ambiguous; fail closed instead of resending.
    if(job.category==='assessment_exception'&&await rpc(call,'spry_bind_assessment_notice_payload',{p_id:job.id,p_lease:job.lease,p_payload:payload})!==true)state='failed';
