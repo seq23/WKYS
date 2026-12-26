@@ -5,7 +5,7 @@ import {AssessmentJobError,classifyModelFailure} from './assessment-jobs.mjs';
 import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {assertCanStart,windowLeft,writerResume} from './writer-steps.mjs';
 import {assertUnderCeiling,callMicrousd} from './blueprint-spend.mjs';
-import {resolveModelRoute,resolveFallbackRoute,ensureIndependentReviewer,ensureFallbackIndependence,modelRequest,readModelResponse,transientProviderError,roleForPurpose,providerUsage,MODEL_TIMEOUT_MS,maxOutputFor,modelTimeout,unstream} from './ai-providers.mjs';
+import {resolveModelRoute,ensureIndependentReviewer,modelRequest,readModelResponse,transientProviderError,roleForPurpose,providerUsage,MODEL_TIMEOUT_MS,maxOutputFor,modelTimeout,unstream} from './ai-providers.mjs';
 export const LEASE_RENEW_MS=15*60*1000;
 // The per-Blueprint ceiling (PD22, R16) checked in code before every reservation of a job's call: the claimed job row
 // carries the job's spend so far (spry_automation_jobs.reserved_microusd, raised by each reservation and mirrored on
@@ -48,7 +48,7 @@ const MODEL_PROVIDERS=['openai','anthropic','gemini','cloudflare'];
 // A call the end of the draft job's run cut (its timeout was the run's end) is no provider failure: the job pauses and
 // resumes from its saved steps (WRITER_RESUME), never retried inside a run that has no time left.
 const cutByRun=(error,job)=>(error?.name==='AbortError'||error?.name==='TimeoutError')&&windowLeft(job)<=1000;
-export async function meteredRemote(call,context,url,options){const id=await reserveProvider(call,context);let data;try{data=await remote(url,options,MODEL_PROVIDERS.includes(context.provider)?modelTimeout({provider:context.provider,role:roleForPurpose(context.purpose)},context.job):undefined);data=unstream(context.provider,data);}catch(error){const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';try{await recordUsage(call,id,state);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}if(context.job&&cutByRun(error,context.job))throw writerResume();if(MODEL_PROVIDERS.includes(context.provider))throw Object.assign(context.job?classifyModelFailure(error):error,{upstream_transient:transientProviderError(error),reservation_id:id,thinking_refused:error instanceof HttpError&&error.message==='Provider request failed (400): Gemini refused the thinking config.'});throw error;}
+export async function meteredRemote(call,context,url,options){const id=await reserveProvider(call,context);let data;try{data=await remote(url,options,MODEL_PROVIDERS.includes(context.provider)?modelTimeout({provider:context.provider,role:roleForPurpose(context.purpose)},context.job):undefined);data=unstream(context.provider,data);}catch(error){const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';try{await recordUsage(call,id,state);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}if(context.job&&cutByRun(error,context.job))throw writerResume();if(MODEL_PROVIDERS.includes(context.provider))throw Object.assign(context.job?classifyModelFailure(error):error,{upstream_transient:transientProviderError(error),thinking_refused:error instanceof HttpError&&error.message==='Provider request failed (400): Gemini refused the thinking config.'});throw error;}
  // Never release reservations. Receipt loss prevents publication/generation
  // completion and cannot be mistaken for a successful recorded call.
  try{await recordUsage(call,id,'received',MODEL_PROVIDERS.includes(context.provider)?providerUsage(context.provider,data):null);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Provider receipt requires reconciliation.');}return {data,id};}
@@ -57,15 +57,13 @@ export async function assessmentModel(env,call,messages,context){
  need(route.provider!=='cloudflare',503,'Cloudflare Workers AI is prohibited for private Blueprint processing.');
  await ensureIndependentReviewer(env,call,route);
  const input=new TextEncoder().encode(JSON.stringify(messages)).byteLength+1024;
- async function invoke(selected,primaryId=null){
+ async function invoke(selected){
   need(selected.provider!=='cloudflare',503,'Cloudflare Workers AI is prohibited for private Blueprint processing.');
   await assertClientTextRoute(selected,env);
   // Nothing is reserved (nothing paid) for a call that cannot finish inside the job's run.
   assertCanStart(context.job,context.purpose,Date.now(),context.whole===true);
   const reservationContext={...context,provider:selected.provider,model:selected.model,input,output:maxOutputFor(selected)};
-  const send=request=>primaryId
-   ?meteredFallbackRemote(call,primaryId,reservationContext,request.url,request.options)
-   :meteredRemote(call,reservationContext,request.url,request.options);
+  const send=request=>meteredRemote(call,reservationContext,request.url,request.options);
   // A provider that refuses the reviewer's thinking config (400 naming it) is asked once more without it, as its own
   // metered call inside the same caps, and the lane is noted for the owner (paid TEST p3 on b4cdbc9, 11 Dec 2026).
   let sent;try{sent=await send(modelRequest(selected,messages));}catch(e){
@@ -74,37 +72,12 @@ export async function assessmentModel(env,call,messages,context){
    sent=await send(modelRequest(selected,messages,{thinking:false}));}
   const {data,id}=sent;
   const {value}=readModelResponse(selected.provider,data);
-  return {value,id,model:selected.model,provider:selected.provider,role:selected.role,fallback:!!primaryId};
+  return {value,id,model:selected.model,provider:selected.provider,role:selected.role,fallback:false};
  }
- // One attempt per role; Cloudflare Workers AI is hard-refused for private Blueprint data.
- try{return await invoke(route);}catch(error){
-  if(!error?.upstream_transient||route.provider==='cloudflare'||route.source!=='owner_dashboard')throw error;
-  const primaryId=error.reservation_id;
-  if(!primaryId)throw error;
-  const fallback=await resolveFallbackRoute(env,call,roleForPurpose(context.purpose));
-  if(!fallback)throw error;
-  need(fallback.provider!=='cloudflare',503,'Cloudflare Workers AI is prohibited for private Blueprint processing.');
-  await ensureFallbackIndependence(call,fallback.role,fallback);
-  return invoke(fallback,primaryId);
- }
-}
-export async function meteredFallbackRemote(call,primaryId,context,url,options){
- need(typeof call==='function',503,'Fallback requires durable budget control.');
- const cost=context.job?underCeiling(context.job,context.purpose,context.input,context.output):0;
- const id=await rpc(call,'spry_reserve_ai_cloudflare_fallback',{p_primary:primaryId,p_model:context.model,p_input:context.input,p_output:context.output,p_lease:context.job?.lease_id??null});
- need(uuid.test(id||''),503,'Cloudflare fallback budget, permissions, or role unavailable.');
- if(context.job&&typeof context.job==='object'&&!Object.isFrozen(context.job))context.job.reserved_microusd=Number(context.job.reserved_microusd)+cost;
- let data;
- try{data=await remote(url,options,modelTimeout({provider:'cloudflare'},context.job));}catch(error){
-  const state=error instanceof HttpError&&/Provider request failed \((?:4\d\d)\)/.test(error.message)?'failed':'uncertain';
-  try{await recordUsage(call,id,state);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Fallback provider receipt requires reconciliation.');}
-  if(context.job&&cutByRun(error,context.job))throw writerResume();
-  if(context.job)throw classifyModelFailure(error);
-  throw error;
- }
- const usage=providerUsage('cloudflare',data);
- try{await recordUsage(call,id,'received',usage);}catch{throw new AssessmentJobError('PROVIDER_RECEIPT_UNCERTAIN','Fallback provider receipt requires reconciliation.');}
- return {data,id};
+ // One attempt per role, and no backup provider: the only backup the founder panel can save is Cloudflare Workers AI,
+ // which private Blueprint data never goes to. So the writer's own failure is the answer, and a temporary one (429, 5xx,
+ // timeout) stays retryable; a refusal raised here instead ended the job for good (26 Dec 2026).
+ return invoke(route);
 }
 
 // A manual invoice line is an observation, never a release of a reservation.

@@ -217,7 +217,7 @@ try{
     await assert.rejects(h6.run(),e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true);
    }finally{globalThis.setTimeout=realSetTimeout;}}
 
-  // R3c defense-in-depth (private-data-routes): assessmentModel hard-refuses provider === 'cloudflare' on both primary and fallback routes.
+  // R3c defense-in-depth (private-data-routes): assessmentModel hard-refuses provider === 'cloudflare' and never tries a Cloudflare backup.
   {const {assessmentModel}=await import('../server/assessment-metering.mjs');
    const cfSealed=await encryptProviderKey(env,'cloudflare-workers-token-long-enough');
    const makeCfCall=(primaryProvider,fallbackEnabled)=>async(path,method,body)=>{
@@ -231,8 +231,9 @@ try{
     throw Error('Unexpected '+path);
    };
    await assert.rejects(assessmentModel(env,makeCfCall('cloudflare',false),[{role:'user',content:'hi'}],{purpose:'generation',job}),/Cloudflare Workers AI is prohibited/,'primary cloudflare route hard-refused');
-   globalThis.fetch=async()=>Response.json({error:{type:'overloaded_error'}},{status:529});
-   await assert.rejects(assessmentModel(env,makeCfCall('anthropic',true),[{role:'user',content:'hi'}],{purpose:'generation',job}),/Cloudflare Workers AI is prohibited/,'fallback cloudflare route hard-refused');}
+   const sent=[];globalThis.fetch=async url=>{sent.push(String(url));return Response.json({error:{type:'overloaded_error'}},{status:529});};
+   await assert.rejects(assessmentModel(env,makeCfCall('anthropic',true),[{role:'user',content:'hi'}],{purpose:'generation',job}),e=>e.code==='MODEL_TRANSIENT'&&e.retryable===true,'an overloaded writer with a Cloudflare backup enabled stays retryable');
+   assert.equal(sent.length,1);assert.match(sent[0],/api\.anthropic\.com/,'nothing is sent to Cloudflare');}
 
  // R4 the checker cannot silently pass: invalid JSON, a truncated reply, or an outage all fail closed.
  for(const [label,step] of [['invalid JSON',['gemini',gemini('Looks good to me!')]],['truncated',['gemini',{candidates:[{content:{parts:[{text:pass}]},finishReason:'MAX_TOKENS'}]}]],['outage',['gemini',{error:{code:503}},503]],['pass with a hold finding',['gemini',gemini('{"version":1,"verdict":"pass","findings":[{"section":"Global","issue":"Something is wrong here","class":"hold"}]}')]]]){
