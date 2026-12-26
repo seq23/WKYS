@@ -124,10 +124,13 @@ const EMAIL=/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const PHONE_NANP=/(?<![\w$€£.,-])(?:\+?1[\s.-]?)?(?:\(\d{3}\)|\d{3})[\s.-]?\d{3}[\s.-]?\d{4}(?![\w]|[.,]\d)/g;
 const PHONE_INTL=/(?<![\w$€£.,-])\+\d{1,3}(?:[\s.-]?\(?\d{1,4}\)?){2,5}(?!\w)/g;
 const PHONE_LOCAL=/\b((?:call|text|phone|cell|tel|mobile)(?:\s+(?:me|us))?(?:\s+at)?[\s:#]+)\d{3}[.-]\d{4}(?!\w)/gi;
-const SECRETS=/\b(?:sk|pk|rk|ghp|gho|glpat|xoxb|xoxp|AKIA|AIza)[A-Za-z0-9_\-]{8,}|\bBearer\s+[A-Za-z0-9._~+\/=-]{8,}/g;
+const SECRETS=/\b(?:sk|pk|rk|ghp|gho|glpat|xoxb|xoxp|AKIA|AIza)[A-Za-z0-9_\-]{8,}|\bBearer\s+[A-Za-z0-9._~+\/=-]{8,}|\b[a-fA-F0-9]{24,}\b/g;
+// A web address keeps only its host: logins, paths and query strings can carry credentials.
+const LINK=/\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s\/?#]*@)?([^\s\/?#]*)\S*/gi;
+const BARE_LINK_QUERY=/\b((?:[a-z0-9-]+\.)+[a-z]{2,})(?:\/\S*)?[?#]\S*=\S*/gi;
 const escapeRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
-// Names come from stored records only, never guessed. The full name in any case; each part of it as a capitalised word.
+// Names come from stored records and the Workers AI name check. The full name in any case; each part of it as a capitalised word.
 function namePatterns(names){
  const out=[];
  for(const raw of names||[]){
@@ -145,7 +148,7 @@ function namePatterns(names){
 
 export function scrubText(text,names=[]){
  if(typeof text!=='string')return '';
- let out=text.replace(SECRETS,' ').replace(EMAIL,' ').replace(PHONE_LOCAL,'$1 ').replace(PHONE_NANP,' ').replace(PHONE_INTL,m=>m.replace(/\D/g,'').length>=8?' ':m);
+ let out=text.replace(LINK,'$1').replace(BARE_LINK_QUERY,'$1').replace(SECRETS,' ').replace(EMAIL,' ').replace(PHONE_LOCAL,'$1 ').replace(PHONE_NANP,' ').replace(PHONE_INTL,m=>m.replace(/\D/g,'').length>=8?' ':m);
  for(const rx of namePatterns(names))out=out.replace(rx,' ');
  return out;
 }

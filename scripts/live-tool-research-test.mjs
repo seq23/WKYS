@@ -54,6 +54,12 @@ assert.equal(isIndexedTool('HoneyBook'),true);
  for(const kept of facts)assert.ok(out.includes(kept),'business fact kept: '+kept);
  for(const gone of ['Dana','Rivera','@example.com','555-0134','7946','555.0188'])assert.ok(!out.includes(gone),'removed: '+gone);
 
+ // A web address keeps only its host; a login, path or query (where a token sits) is never sent.
+ const tok='abc123secretvalue',hex='0123456789abcdef'.repeat(2);
+ const links=scrubText(`We book at https://app.example.com/i/${tok}?token=${tok}#${tok}, sync via postgres://admin:${tok}@db.example.net/x, also book.example.org/go?key=${tok} and key ${hex}.`);
+ assert.ok(!links.includes(tok)&&!links.includes(hex),'credential removed: '+links);
+ for(const kept of ['app.example.com','db.example.net','book.example.org','We book at','sync via'])assert.ok(links.includes(kept),'business fact kept: '+kept);
+
  const intake=intakeText({
   contact_name:'Dana Rivera',email:'dana@example.com',phone:'415 555 0134',
   business_name:'Riverbend Fitness',
@@ -182,7 +188,7 @@ try{
   const out=await liveToolResearch(PAID,{
    contact_name:'Dana Rivera',email:'dana@example.com',phone:'(415) 555-0134',
    tools:'Google Workspace, Slack',
-   workflows:'Dana Rivera wants to sell a monthly membership to 300 members on a $3,000 budget; account 12345678; dana@example.com'
+   workflows:'Dana Rivera wants to sell a monthly membership to 300 members on a $3,000 budget; account 12345678; dana@example.com; signup at https://app.example.com/?token=abc123secretvalue'
   },NOW);
   assert.equal(out.targets.planned,'model');
   assert.equal(out.items.length,12,'every job looked up, no cap');
@@ -194,7 +200,7 @@ try{
   const plan=sent[0].user;
   for(const kept of ['300 members','$3,000 budget','account 12345678','Google Workspace, Slack'])assert.ok(plan.includes(kept),'kept: '+kept);
   for(const s of sent){
-   for(const gone of ['Dana','Rivera','@example.com','555-0134'])assert.ok(!s.raw.includes(gone),'never sent: '+gone);
+   for(const gone of ['Dana','Rivera','@example.com','555-0134','abc123secretvalue'])assert.ok(!s.raw.includes(gone),'never sent: '+gone);
    assert.ok(!s.url.includes(TEST_KEY),'key never in the URL');
    assert.equal(s.headers['x-goog-api-key'],TEST_KEY);
    assert.ok(s.url.includes('generativelanguage.googleapis.com'));
