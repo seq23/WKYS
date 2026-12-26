@@ -136,6 +136,9 @@ const phoneRegulated=setupFacts({device:'phone',c7b:['hipaa']},{});
 assert.equal(phoneRegulated.phone,true,'premise');
 assert.match(alwaysOn(phoneRegulated).at(-1),/approved for them/);
 assert.ok(!/computer/i.test(alwaysOn(phoneRegulated).at(-1)));
+const phoneBuild=part(pickSection(bought,phoneRegulated),'BUILD');
+assert.match(phoneBuild,/scheduled tasks in your AI plan/,'a phone-only owner builds in the AI plan');
+assert.doesNotMatch(phoneBuild,/your own computer/);
 
 // A division head's roll-out order is in YOUR-SETUP, not only rollout.md.
 const ordered=handoffZipFiles({...approved,sections:{...approved.sections,'For your situation':[{kind:'unit_sequencing',title:'Texas plant first',body:'Texas plant first, then Georgia and Ohio.'}]}},save(onlyPhone),{preparedFor:'Sample'}).files;
