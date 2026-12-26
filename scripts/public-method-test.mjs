@@ -1,8 +1,8 @@
-// Public-method check for the $0 question pages: the pages name the ingredients and never the recipe.
-// It fails setup steps, commands, scheduler or config names, limit numbers, "$0" with no subscription
-// line in the same block, "free"/"24/7"/"secure" as our claim, and GitHub Pages named as a business host.
-// A model reads the pages for meaning first (public-method-read.mjs); the word list below judges only
-// when no model reading can be trusted.
+// Public-method check for the $0 question pages: a page never reveals how WKYS makes a Blueprint and never
+// overclaims ("$0" with no subscription line, "free"/"24/7"/"secure" as our claim, GitHub Pages named as a
+// business host). How-to steps a customer can follow are help, not a break. A model reads the pages for
+// meaning first (public-method-read.mjs). The word list below is the older, stricter fallback, used only
+// where no model reading can be trusted: it also refuses setup steps, commands, config names and limit numbers.
 import assert from 'node:assert/strict';
 import PAGES from '../site/pages/zero-questions.mjs';
 import { judge } from './public-method-read.mjs';
@@ -78,6 +78,6 @@ for (const [name, page, expect] of [
 assert.ok(PAGES.length >= 17, `expected the 17 $0 pages, read ${PAGES.length}`);
 const texts = PAGES.map(p => ({slug: p.slug, text: blocks(p).map(b => `[${b.at}] ${b.text}`).join('\n')}));
 const verdict = await judge(texts, () => PAGES.flatMap(findings));
-for (const line of verdict.unconfirmed || []) console.warn(`public-method: flagged once, cleared by a second reading: ${line}`);
+for (const line of verdict.unconfirmed || []) console.warn(`::warning::public-method: flagged but not confirmed: ${line}`);
 assert.equal(verdict.findings.length, 0, `public-method check failed, judged by ${verdict.by}:\n${verdict.findings.join('\n')}`);
-console.log(`public-method: ${PAGES.length} pages read, 12 bad fixtures refused, judged by ${verdict.by}; no setup recipe found`);
+console.log(`public-method: ${PAGES.length} pages read, 12 bad fixtures refused by the word list, judged by ${verdict.by}; no Blueprint-method reveal or overclaim`);
