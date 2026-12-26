@@ -16,6 +16,7 @@ import {schema,unfence} from './assessment-structure.mjs';
 import {hash} from './commercial.mjs';
 import {CLIENT_NOTES_MAX} from '../assets/founder-plain-words.js';
 import {autorevEmail} from './auto-revision-email.mjs';
+import {founderVerdict,leadWith} from './founder-mail.mjs';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTROL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
@@ -122,9 +123,19 @@ export async function sendFounderMail(env,job,mail=autorevEmail(job)){
  const to=env.SPRY_URGENT_ALERT_TO;
  // A missing recipient or sender is never a quiet skip.
  need(emailOK(to)&&env.SPRY_RESEND_KEY&&env.SPRY_EMAIL_FROM,503,'The founder email is not set up: a sender, a mail key and a recipient are needed.');
- const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-autorev-'+job.job_id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html})});
+ const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-autorev-'+job.job_id},body:JSON.stringify({from:env.SPRY_EMAIL_FROM,to:[to],subject:mail.subject,text:mail.text,html:mail.html,headers:mail.headers})});
  need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');
  return result.id;
+}
+
+// The revision alert led by what it is on the order: a review joins the sale thread, a failure for a payer says so.
+export async function autorevFounderMail(env,call,job){
+ const alert=autorevEmail(job);
+ // attempts 3: a record that cannot be read sends a CHECK mail now instead of holding every later revision alert.
+ const verdict=await founderVerdict(env,call,{category:'autorev-'+alert.kind,clientId:job.client_id,attempts:3});
+ // Her ask 20 Dec 2026: who it is stays in the subject. A thread reply keeps the sale subject so Gmail keeps it together.
+ if(verdict&&!verdict.subject.startsWith('Re: '))verdict.subject+=' — '+alert.subject.slice(alert.subject.indexOf(': ')+2);
+ return leadWith(verdict,alert);
 }
 
 // One tick of the scheduler's business lane: at most one draft, then up to a few emails. Returns {state}: 'idle', 'done', 'skipped'
@@ -141,7 +152,7 @@ export async function autorevTick(env,call,deps={}){
   for(let i=0;i<MAX_ANNOUNCE_PER_TICK;i++){
    const next=await rpc(call,'spry_autorev_next_announce',{});
    if(!next)break;
-   await d.mail(env,next);
+   await d.mail(env,next,await autorevFounderMail(env,call,next));
    need(await rpc(call,'spry_autorev_mark_announced',{p_job:next.job_id})===true,502,'The email was sent but could not be marked.');
    announced++;state='done';
   }
