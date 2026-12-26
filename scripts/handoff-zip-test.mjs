@@ -40,6 +40,13 @@ assert.match(res.headers.get('Cache-Control'),/private, no-store/);
 const zip=new Uint8Array(await res.arrayBuffer());
 if(process.env.HANDOFF_ZIP_OUT)writeFileSync(process.env.HANDOFF_ZIP_OUT,zip);
 
+// The route hands the Blueprint's decisions to the kit, so START-HERE drops the dated holiday opening.
+{const dated=structuredClone(doc);for(const r of dated.sections['30/60/90 roadmap'])r.action='Operations (weeks 1-2): Do nothing new over Christmas. Open the calendar.';
+ const report=attachFinancialModel(renderStructure(dated),answers,{draft:true}),sha=await hash(report);
+ const served=await exportResponse({...pub,report,report_sha256:sha,export_json:{...pub.export_json,report_sha256:sha,sections:dated.sections,decisions:{holidays:[{moves:'Do nothing new over Christmas',live:''}]}}},answers,'handoff-zip',{preparedFor:'Brightline Studio'});
+ const start=Buffer.from(readStoredZip(new Uint8Array(await served.arrayBuffer())).get('START-HERE.md')).toString('utf8');
+ assert.match(start,/1\. Open the calendar\./);assert.doesNotMatch(start,/new over Christmas/,'the served kit keeps the dated opening');}
+
 // Z2 it opens: our reader and the system unzip both list the tree, and CHECKSUMS.txt verifies with the system checker.
 const entries=readStoredZip(zip),get=n=>{const b=entries.get(n);assert.ok(b,'missing in zip: '+n);return Buffer.from(b).toString('utf8');};
 // K7 (trial 15 Dec 2026): grow/growth-moves.md carries each move's steps (week-1 steps point at its prompt), and each
