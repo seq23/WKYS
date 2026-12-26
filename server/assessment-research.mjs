@@ -5,7 +5,7 @@ import {catalog,hash,researchOne,config} from './commercial.mjs';
 import {intakeFacts} from './assessment-structure.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
-import {priceListEntry,priceListEvidence,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
+import {priceListEntry,priceListEvidence,verdictOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS} from './vendor-prices.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
 import {parseCostField,pricedItems} from './assessment-financial.mjs';
@@ -49,14 +49,14 @@ export function discoveryHints(results){
  }
  return out;
 }
-const recurringBasis=/\b(?:per\s+(?:month|year|seat|user|request|transaction|(?:1M|million)\s+tokens)|monthly|annually|annual billing|monthly billing)\b/i;
+const recurringBasis=/\b(?:per\s+(?:month|year|seat|user|request|transaction|listing|(?:1M|million)\s+tokens)|monthly|annually|annual billing|monthly billing)\b/i;
 const setupBasis=/\b(?:one[- ]time|setup fee|onboarding fee|implementation fee)\b/i;
 export function priceBasis(line){const recurring=recurringBasis.test(line),setup=setupBasis.test(line);return recurring===setup?null:setup?'setup':'recurring';}
 // Admit only a single unambiguous USD amount and billing basis. Ranges,
  // discounts, conversions and conditional quotes require human verification.
 export function explicitPriceLines(text){return [...new Set(lines(text).filter(s=>{
  const amounts=[...s.matchAll(/\b(?:USD\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*USD)\b/gi)];
- const periods=[...s.matchAll(/\b(?:per\s+(?:month|year|seat|user|request|transaction)|monthly|annually|annual billing|monthly billing)\b/gi)].map(m=>m[0].toLowerCase());
+ const periods=[...s.matchAll(/\b(?:per\s+(?:month|year|seat|user|request|transaction|listing)|monthly|annually|annual billing|monthly billing)\b/gi)].map(m=>m[0].toLowerCase());
  const month=periods.some(p=>/month/.test(p)),year=periods.some(p=>/year|annual/.test(p));
  return amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|starting at|up to|discount|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless)\b|(?:\d\s*[-–—]\s*\d)|\d,\d/iu.test(s);
 } ))].slice(0,limits.priceLines);}
@@ -151,7 +151,10 @@ export function publicProvenance(p){if(p.version===4)return {version:4,source_ty
 async function validRow(row,product,now,requireFresh=true){return row&&row.product===product&&evidenceIdentity(row)&&(!row.provenance||await approvedRow(row,now,requireFresh))&&typeof row.evidence==='string'&&row.evidence.length>=101&&row.evidence.length<=24000&&Number.isFinite(Date.parse(row.checked_at))&&Date.parse(row.checked_at)<=now&&(!requireFresh||Date.parse(row.checked_at)>now-(row.provenance?.version===4?PRICE_LIST_MAX_AGE_MS:limits.ageMs))&&await hash(row.evidence)===row.evidence_hash;}
 // Exported for the $0 replay of saved drafts (scripts/replay/saved-drafts.mjs): the same projection the writer saw.
 export function projectEvidence(rows){return project(rows);}
-function project(rows){return rows.map((row,i)=>({id:'E'+(i+1),product:row.product,source_url:row.source_url,checked_at:row.checked_at,evidence_hash:row.evidence_hash,excerpt:row.evidence.slice(0,limits.excerptChars),price_lines:explicitPriceLines(row.evidence),capability_lines:explicitCapabilityLines(row.evidence),...(row.provenance?{provenance:publicProvenance(row.provenance)}:{})}));}
+function project(rows){return rows.map((row,i)=>({id:'E'+(i+1),product:row.product,source_url:row.source_url,checked_at:row.checked_at,evidence_hash:row.evidence_hash,excerpt:row.evidence.slice(0,limits.excerptChars),price_lines:explicitPriceLines(row.evidence),capability_lines:explicitCapabilityLines(row.evidence),...buyOrBuild(row.product),...(row.provenance?{provenance:publicProvenance(row.provenance)}:{})}));}
+// Our own buy-or-build judgement on the tool, never the vendor's words: its own field, so the excerpt limit cannot cut it
+// and it is never read as a price or capability the vendor claims.
+const buyOrBuild=product=>{const v=verdictOf(product);return v?{buy_or_build:v}:{};};
 async function readCache(call,selected,now){if(!selected.length)return [];const rows=await rest(call,'spry_technology_evidence',{status:'eq.retrieved',checked_at:'gt.'+new Date(now-limits.ageMs).toISOString(),select:'product,source_url,evidence,evidence_hash,checked_at',product:'in.('+selected.map(x=>'"'+x+'"').join(',')+')',order:'checked_at.desc',limit:String(limits.rows)});need(Array.isArray(rows),502,'Assessment research cache unavailable.');const out=[];for(const product of selected){const candidates=rows.filter(r=>r.product===product).sort((a,b)=>Date.parse(b.checked_at)-Date.parse(a.checked_at));for(const row of candidates){if(await validRow(row,product,now)){out.push(row);break;}}}return out;}
 // Read-only compatibility helper; generation uses the durable path below.
 export async function assessmentResearch(call,answers,now=Date.now()){return project(await readCache(call,selectedVendors(answers),now));}

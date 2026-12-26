@@ -29,6 +29,7 @@ assert.deepEqual(productFindings(row({failure_action:'Pause the Zapier step and 
 {const f=productFindings(row({failure_action:'Move the chase into HubSpot.'}),ctx);assert.equal(f.length,1);assert.match(f[0].issue,/HubSpot/);}
 assert.deepEqual(productFindings(row({unknowns:'Whether they already pay for HubSpot.'}),ctx),[],'unknowns may name a product to check');
 assert.deepEqual(productFindings(row({failure_action:'make the first call and keep slack in the week'}),ctx),[],'ordinary words are not product names');
+assert.deepEqual(productFindings(row({failure_action:'keep a kit, buffer the day, meet in the square and add the stripe later at skool'}),ctx),[],'the index names that are also ordinary words are not products');
 
 // 3. owners: a role the facts sheet gives work to (shared owners, the buyer's team roles, the buyer) passes.
 assert.deepEqual(ownerFindings({'30/60/90 roadmap':[{workflow_id:'W1',owner:'The office manager'},{workflow_id:'W1',owner:'One of the estimators'},{workflow_id:'W1',owner:'You'}]},ctx),[]);

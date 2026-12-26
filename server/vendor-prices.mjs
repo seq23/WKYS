@@ -2,6 +2,7 @@
 // Published list prices go into VENDOR_PRICES (admitted as priced evidence while under PRICE_LIST_MAX_AGE_DAYS old).
 // Custom/enterprise tools with no public list price are QUOTE_ONLY_TOOLS: printed as priced on request, never a figure.
 import LIBRARY from '../data/vendor-library.json' with {type:'json'};
+import TOOL_INDEX from '../data/tool-index.json' with {type:'json'};
 import {line} from './line-sets.mjs';
 export const PRICE_LIST_MAX_AGE_DAYS=95;
 export const PRICE_LIST_MAX_AGE_MS=PRICE_LIST_MAX_AGE_DAYS*86400000;
@@ -197,11 +198,19 @@ const HAND_ROWS=Object.freeze([
 const says=r=>r.price_lines.length>0||r.quote_only===true||Object.values(r.facts||{}).some(Boolean);
 const IMPORTED=Object.freeze(LIBRARY.rows.filter(says).map(r=>Object.freeze({...r})));
 const priced=IMPORTED.filter(r=>r.price_lines.length),ready=new Set(priced.filter(r=>r.research_evidence===true).map(r=>r.product));
-export const VENDOR_PRICES=Object.freeze([...HAND_ROWS.filter(e=>!ready.has(e.product)),...priced.filter(r=>ready.has(r.product))]);
+const READ=[...HAND_ROWS.filter(e=>!ready.has(e.product)),...priced.filter(r=>ready.has(r.product))];
+// The tool index (data/tool-index.json, written by scripts/tool-index.mjs): tools worth buying, each price read on the
+// vendor's own page on checked_on. A product the library already holds keeps its library row and takes only a verdict.
+const HELD=new Set([...IMPORTED,...HAND_ROWS].map(r=>r.product));
+const INDEXED=Object.freeze(TOOL_INDEX.rows.filter(r=>!HELD.has(r.product)).map(r=>Object.freeze({...r,checked_at:r.checked_on+'T12:00:00.000Z',checked_by:'WKYS tool index',paid_relationship:false,research_evidence:true})));
+export const VENDOR_PRICES=Object.freeze([...READ,...INDEXED]);
+// Buy, or configure/build instead: the verdict on one tool, from its V row or its own index row.
+export function verdictOf(product,index=TOOL_INDEX){const v=index.verdicts?.[product]||index.rows.find(r=>r.product===product);
+ return v?.buy_when?{buy_when:v.buy_when,instead_when:v.instead_when,hard_to_rebuild:v.hard_to_rebuild,lock_in:v.lock_in,free_tier:v.free_tier}:null;}
 // The newest row of a product wins: imported priced rows first, then the hand rows they do not replace, then rows with
 // no price (quote-only, or facts only) for products the hand list does not hold.
 export const VENDOR_LIBRARY=Object.freeze([...priced,...HAND_ROWS.filter(e=>!priced.some(r=>r.product===e.product)),
- ...IMPORTED.filter(r=>!r.price_lines.length&&!HAND_ROWS.some(e=>e.product===r.product))]);
+ ...IMPORTED.filter(r=>!r.price_lines.length&&!HAND_ROWS.some(e=>e.product===r.product)),...INDEXED]);
 
 // Tools that publish no list price (design v7, p1b quote-only line, counsel 12 Dec 2026): a Blueprint prints them as
 // "priced on request" (line-sets vendor_quote_only), never a price, a band or a range. The 13 planning bands that
@@ -233,7 +242,7 @@ export const TOOL_PRIVACY=Object.freeze([
 const day=iso=>iso.slice(0,10);
 // The evidence text of one entry: what a reader of the Blueprint appendix and the writer both see.
 export function priceListEvidence(e){
- return [`${e.product} prices, from our quarterly price list (checked late 2026, ${day(e.checked_at)}) on the vendor's public pricing page: ${e.source_url}`,
+ return [`${e.product} prices, from our ${e.checked_by==='WKYS tool index'?'tool index':'quarterly price list'} (checked late 2026, ${day(e.checked_at)}) on the vendor's public pricing page: ${e.source_url}`,
   ...e.price_lines,`The page's own words: ${e.page_words.join(' | ')}`,...(e.evidence||[]).map(x=>`Also on ${x.url}: ${x.page_words.join(' | ')}`),...(e.note?[e.note]:[]),'Prices exclude tax. Confirm the plan and seat count with the vendor before buying.'].join('\n');
 }
 // Pack names for the same product (data/packs/*.json software lists) -> the library's product name.

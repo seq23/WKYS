@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+// Builds data/tool-index.json: tools worth buying, each with a price read from the vendor's own page and a
+// buy-or-build verdict. No price is typed in from memory: a row is refused unless the plan and the amount are on the
+// fetched page, and the words between them are kept as the row's quote.
+//   node scripts/tool-index.mjs read <list>   print the price snippets of each "Product|url" line
+//   node scripts/tool-index.mjs add <rows>    verify rows and merge them into data/tool-index.json
+// Row lines (tab-free, "|" separated):
+//   Product|category|sells|url|Plan=29a;Team=25ua|hard to rebuild|lock-in|free tier|buy when|instead when
+//     sells: any of p (products) s (services) c (courses) b (bookings); "-" for none
+//     price: <amount> then u (per user), a (annual plan) or m (monthly billing), s (a starting price).
+//     "quoted words>>price line" gives a price that is not a monthly plan (a fee per sale, per seat per year).
+//   V|Product|hard to rebuild|lock-in|free tier|buy when|instead when   (a verdict for a tool priced elsewhere)
+//   X|Product|why it is never worth buying over configure or build
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {fileURLToPath,pathToFileURL} from 'node:url';
+import {pageHas} from './vendor-library.mjs';
+import {priceSourced} from '../server/vendor-prices.mjs';
+
+const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
+export const INDEX_FILE=path.join(ROOT,'data','tool-index.json');
+const CACHE=process.env.TOOL_INDEX_CACHE||path.join(os.tmpdir(),'wkys-tool-index');
+
+// The words a visitor can see: scripts, styles and drawings are not page text.
+export const visibleText=html=>String(html).replace(/<!--[\s\S]*?-->/g,' ').replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi,' ')
+ .replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;|\u00a0/g,' ').replace(/&amp;/g,'&').replace(/&#36;|&dollar;/g,'$').replace(/&#39;|&#x27;|&rsquo;|&lsquo;|&#8217;|[\u2018\u2019]/g,"'")
+ .replace(/&quot;|[\u201c\u201d]/g,'"').replace(/[\u200b\u200c\u200d\ufeff]/g,'').replace(/\s+/g,' ').replace(/\$ (?=\d)/g,'$').trim();
+
+const hasPrice=t=>/\$\s?\d/.test(t);
+async function plainText(url,fetchImpl){
+ const res=await fetchImpl(url,{signal:AbortSignal.timeout(20000),headers:{'user-agent':'vendor-price-check','accept-language':'en-US'}});
+ return res.ok?{status:res.status,text:visibleText(await res.text())}:{status:res.status,text:''};
+}
+let browser;
+async function browserText(url){
+ const {chromium}=await import('playwright');
+ browser||=chromium.launch();
+ const page=await(await browser).newPage({locale:'en-US',timezoneId:'America/Chicago'});
+ try{const res=await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000});await page.waitForTimeout(3500);
+  return {status:res?.status()??0,text:visibleText((await page.innerText('body')).replace(/</g,' '))};}
+ finally{await page.close();}
+}
+export const closeBrowser=async()=>{if(browser){const b=await browser.catch(()=>null);browser=null;await b?.close();}};
+// A vendor page as text: the plain fetch first, a real browser when the plain page shows no price (or not the words
+// wanted). A page that will not load is status 0 or 4xx/5xx with no text: unknown, never "unchanged".
+export async function fetchPage(url,{wants=hasPrice,fetchImpl=fetch,render=browserText}={}){
+ let out={status:0,text:'',via:'plain'};
+ try{out={...await plainText(url,fetchImpl),via:'plain'};}catch(e){out.error=String(e?.name||e);}
+ if(out.text&&wants(out.text))return out;
+ if(!render)return out;
+ try{const r=await render(url);if(r.status<400&&r.text)return {...r,via:'browser'};}catch(e){out.error=String(e?.message||e).split('\n')[0];}
+ return out;
+}
+const cacheFile=url=>path.join(CACHE,crypto.createHash('sha1').update(url).digest('hex')+'.txt');
+async function cached(url,opts){
+ const f=cacheFile(url);
+ if(fs.existsSync(f))return {status:200,text:fs.readFileSync(f,'utf8'),via:'cache'};
+ const out=await fetchPage(url,opts);
+ if(out.status<400&&out.text){fs.mkdirSync(CACHE,{recursive:true});fs.writeFileSync(f,out.text);}
+ return out;
+}
+export function snippets(text,cap=520){
+ const spans=[];
+ for(const m of text.matchAll(/\$\s?\d/g)){
+  const a=Math.max(0,m.index-55),b=Math.min(text.length,m.index+38),last=spans.at(-1);
+  if(last&&a<=last[1])last[1]=b;else spans.push([a,b]);
+ }
+ const seen=new Set();let out='';
+ for(const [a,b] of spans){const s=text.slice(a,b).trim(),k=s.slice(20);if(seen.has(k))continue;seen.add(k);
+  if(out.length+s.length>cap)break;out+=(out?' ~ ':'')+s;}
+ return out;
+}
+const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+// The shortest run of page words holding the plan name and its amount, or null when the two are not near each other.
+export function findQuote(text,plan,amount){
+ const price=new RegExp(`\\$\\s?${escape(Number(amount).toLocaleString('en-US'))}(?:\\.00)?(?![\\d]|[.,]\\d)`,'g');
+ const names=plan==='-'?[]:[...text.matchAll(new RegExp(escape(plan),'gi'))].map(m=>[m.index,m.index+m[0].length]);
+ let best=null;
+ for(const m of text.matchAll(price)){
+  const s=m.index,e=s+m[0].length;
+  if(plan==='-'){const q=text.slice(Math.max(0,s-30),Math.min(text.length,e+25)).trim();return q;}
+  for(const [a,b] of names){
+   const span=a<s?[a,Math.min(text.length,e+22)]:[s,b],size=span[1]-span[0]-(a<s?0:-60);
+   if((a<s?s-b<=320:a-e<=70)&&(!best||size<best.size))best={size,q:text.slice(...span).trim()};
+  }
+ }
+ return best?best.q:null;
+}
+export function parsePrice(product,spec,text){
+ if(spec.includes('>>')){const [quote,line]=spec.split('>>').map(x=>x.trim());
+  if(!pageHas(text,quote))return {error:`page does not say "${quote}"`};
+  return {quote,line:`${product} ${line}`};}
+ const m=spec.match(/^(.+?)=\s*([\d.]+)\s*([uams]*)$/);
+ if(!m)return {error:`price "${spec}" not understood`};
+ const [,plan,amount,flags]=[m[0],m[1].trim(),m[2],m[3]];
+ const quote=findQuote(text,plan,amount);
+ if(!quote)return {error:`no "${plan}" at $${amount} on the page`};
+ const terms=flags.includes('a')?' on annual plan':flags.includes('m')?' on monthly billing':'';
+ const start=flags.includes('s')?', entry price':'';
+ return {quote,line:`${product}${plan==='-'?'':` ${plan} plan`}${terms}${start}: USD ${amount} per ${flags.includes('u')?'user per month':'month'}`};
+}
+const SELLS={p:'products',s:'services',c:'courses',b:'bookings'};
+const verdict=([hard,lock,free,buy,instead])=>({worth_buying:true,hard_to_rebuild:hard,lock_in:lock,free_tier:free,buy_when:buy,instead_when:instead});
+export const readIndex=(file=INDEX_FILE)=>fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{rows:[],verdicts:{},left_out:[]};
+export async function addRows(lines,{index=readIndex(),today=new Date().toISOString().slice(0,10),load=cached}={}){
+ const refused=[],added=[];
+ const work=lines.map(l=>l.trim()).filter(l=>l&&!l.startsWith('#'));
+ for(const line of work){
+  const f=line.split('|').map(x=>x.trim());
+  if(f[0]==='V'){if(f.length!==7||f.slice(1).some(x=>!x))refused.push(`${f[1]}: a verdict needs 5 parts`);else{index.verdicts[f[1]]=verdict(f.slice(2));added.push(f[1]);}continue;}
+  if(f[0]==='X'){index.left_out=[...index.left_out.filter(x=>x.product!==f[1]),{product:f[1],reason:f[2],checked_on:today}];continue;}
+  if(f.length!==10||f.some(x=>!x)){refused.push(`${f[0]}: a row needs 10 parts, got ${f.length}`);continue;}
+  const [product,category,sells,url,prices]=f;
+  const page=await load(url,{wants:t=>prices.split(';').every(p=>!parsePrice(product,p,t).error)});
+  if(!page.text){refused.push(`${product}: page did not load (${page.status})`);continue;}
+  const got=prices.split(';').map(p=>parsePrice(product,p,page.text)),bad=got.find(g=>g.error);
+  if(bad){refused.push(`${product}: ${bad.error}`);continue;}
+  // The same rule the price list prints by: a figure in our line that is not in the page words refuses the row here.
+  if(!priceSourced({product,page_words:got.map(g=>g.quote),price_lines:got.map(g=>g.line)})){refused.push(`${product}: a price line has a number its page words do not show`);continue;}
+  index.rows=[...index.rows.filter(r=>r.product!==product),{product,category,sells:[...sells].map(c=>SELLS[c]).filter(Boolean),source_url:url,checked_on:today,
+   page_words:got.map(g=>g.quote),price_lines:got.map(g=>g.line),...verdict(f.slice(5))}];
+  added.push(product);
+ }
+ return {index,added,refused};
+}
+export const writeIndex=(index,file=INDEX_FILE)=>fs.writeFileSync(file,
+ '{\n "rows": [\n'+index.rows.map(r=>'  '+JSON.stringify(r)).join(',\n')+'\n ],\n "verdicts": {\n'+
+ Object.entries(index.verdicts).map(([k,v])=>`  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')+'\n },\n "left_out": [\n'+
+ index.left_out.map(r=>'  '+JSON.stringify(r)).join(',\n')+'\n ]\n}\n');
+async function pool(items,n,fn){const q=[...items.entries()],out=[];await Promise.all(Array.from({length:n},async()=>{for(let x;(x=q.shift());)out[x[0]]=await fn(x[1]);}));return out;}
+async function main([mode,file]){
+ const lines=file?fs.readFileSync(file,'utf8').split('\n').map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')):[];
+ if(!lines.length){console.error('usage: tool-index.mjs read|add <file with lines>');return 64;}
+ try{
+  if(mode==='read'){
+   const out=await pool(lines,6,async l=>{const [product,url]=l.split('|');const p=await cached(url);
+    const s=snippets(p.text);return `## ${product}${s?` | ${s}`:` | NO PRICE (${p.status||p.error})`}`;});
+   console.log(out.join('\n'));return 0;
+  }
+  if(mode==='add'){
+   const rows=lines.filter(l=>/^[^VX]|^[VX][^|]/.test(l));
+   await pool(rows,5,l=>cached(l.split('|')[3],{wants:t=>(l.split('|')[4]||'').split(';').every(p=>!parsePrice('x',p,t).error)}).catch(()=>null));
+   const {index,added,refused}=await addRows(lines);
+   if(added.length||index.left_out.length)writeIndex(index);
+   for(const r of refused)console.log(`REFUSED ${r}`);
+   console.log(`TOOL_INDEX: ${added.length} added, ${refused.length} refused; ${index.rows.length} rows, ${Object.keys(index.verdicts).length} verdicts`);
+   return added.length?0:1;
+  }
+  console.error('unknown mode');return 64;
+ }finally{await closeBrowser();}
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)process.exitCode=await main(process.argv.slice(2));
