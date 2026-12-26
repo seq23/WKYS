@@ -1,0 +1,49 @@
+name: Monthly $0 and $20 price re-check
+
+on:
+  schedule:
+    # 11:00 Central (CST; 12:00 CDT) on the 1st of every month = 17:00 UTC. A GitHub cron runs in UTC only.
+    # Re-reads the two prices the "$0 a month" question pages rest on. A moved or unreadable price turns the run
+    # red and posts an issue.
+    - cron: '0 17 1 * *'
+  workflow_dispatch:
+  # A change to the check, or to the vendor row it reads, runs it against the live pages in its pull request.
+  pull_request:
+    paths:
+      - 'scripts/zero-claims-check.mjs'
+      - 'scripts/zero-claims-check-test.mjs'
+      - 'server/vendor-prices.mjs'
+      - '.github/workflows/zero-claims-monthly.yml'
+
+# Read the repo and write issues, nothing else: this job fetches outside web pages, so it cannot push.
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Test the check itself (offline)
+        run: node scripts/zero-claims-check-test.mjs
+      - name: Read the vendor pages
+        run: |
+          set -o pipefail
+          node scripts/zero-claims-check.mjs 2>&1 | tee claims-report.txt
+      - name: Post an issue when a price claim is not confirmed
+        if: ${{ failure() && github.event_name != 'pull_request' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Price claims on the \$0 pages: not confirmed $(date -u +%Y-%m)"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ -s claims-report.txt ]; then cp claims-report.txt issue-body.md; else echo "The check stopped before it read a page." > issue-body.md; fi
+          printf '\n\nSee the run: %s\n' "$run_url" >> issue-body.md
+          existing="$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then gh issue comment "$existing" --body-file issue-body.md; else gh issue create --title "$title" --body-file issue-body.md; fi

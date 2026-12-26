@@ -5,8 +5,9 @@ name: journeys
 # secrets and writes nothing. journeys.json is the list of journeys.
 #
 # The tool is pinned to a seq-bin commit on main (the scroll check, and the timeout_minutes input). Change BOTH the
-# `uses:` ref and `tool_ref` below together when the pin moves. The scroll check alone is about 19 minutes (22 pages x 4
-# widths x 2 browsers), so the walk gets 40 minutes instead of the shared default 20.
+# `uses:` ref and `tool_ref` below together when the pin moves. The scroll check takes about 1 minute a page (4 widths x
+# 2 browsers) and the walks reach 40 pages, so the run gets 75 minutes instead of the shared default 20. 40 pages is also
+# the scroll check's cap: a page added past it is warned "not scrolled".
 on:
   pull_request:
     paths:
@@ -25,6 +26,6 @@ jobs:
     with:
       config: journeys.json
       tool_ref: c456e07cce2722e27b532127c6ce4a4d611a4350
-      timeout_minutes: 40
+      timeout_minutes: 75
       dead_ends: true
       strict: false
