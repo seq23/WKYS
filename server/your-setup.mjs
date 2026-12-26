@@ -2,7 +2,7 @@
 // for changed and marked. Kit only: it reads answers already stored, adds no intake question and touches no Blueprint
 // prompt. The two things the intake does not know (a computer that stays on, replies within the hour) and the buyer's
 // money, safety and pace choices are asked by the kit's own interview.
-import {regulatedBuyer,securityLevel,hasSite,phonePath} from '../assets/intake-v2.js';
+import {regulatedBuyer,securityLevel,hasSite,phonePath,homePick} from '../assets/intake-v2.js';
 
 export const CHECKED_ON='December 2026';
 // Every tool a swap may name, with the vendor's own pricing page and the day it was read. A kit check fails a swap that
@@ -62,6 +62,8 @@ export const SAFETY_WORDS={
  maximum:'maximum protection: work accounts only, approved tools only, a separate account for the AI, nothing leaves approved tools, every send approved',
  balanced:'balanced: my own accounts, the AI reads and drafts, every send, payment and delete approved',
  fast:'fast and practical: connect my real email and calendar, no separate account for the AI, it drafts and reads but never sends, pays or deletes without my yes, keys in my password manager'};
+/** Whether this buyer's work files live in GitHub. Personal records, phone-only setups and company systems never do. */
+export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal;
 const SIDE_NAMES={company:'For my company',business:'For my business',personal:'For me personally'};
 export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${SAFETY_WORDS[level]}.`);
 
@@ -116,8 +118,8 @@ export function gatherItems(f,{dashboard=false,costRows=[]}={}){
  else add('ai',f.ai.have?`Your ${f.ai.name} plan (you already have it)`:f.zero?'A free AI account (the paid plan is held by your spend cap)':'A paid AI plan (Claude Pro or ChatGPT Plus, about $20 a month)','it is what does the work',f.ai.page||'https://claude.com/pricing',f.ai.have?3:10,f.ai.have||f.zero?'No new cost':'About $20 a month',{permission:'sign in'});
  const mail={google:['Google','https://myaccount.google.com/permissions'],microsoft:['Microsoft','https://account.live.com/consent/Manage'],apple:['Apple','https://account.apple.com']}[f.a.c9];
  if(mail)add('mail',`Connect ${mail[0]} email and calendar`,'so the AI can read and draft, never send on its own',mail[1],10,'No new cost',{permission:'read and draft',side:f.inside?'company':side});
+ if(usesGitHub(f)||(dashboard&&!f.inside&&!f.phone))add('github','A GitHub account','holds your private files','https://github.com/signup',10,'Free plan');
  if(dashboard&&!f.inside&&!f.phone){
-  add('github','A GitHub account','holds your private files','https://github.com/signup',10,'Free plan');
   add('cloudflare','A Cloudflare account','runs your private dashboard page','https://dash.cloudflare.com/sign-up',10,'Free plan; it may ask for a card');
   if(f.a.dash_home==='new_domain'&&!f.zero)add('domain','A web address of your own','your dashboard and site live on it','https://domains.cloudflare.com',10,'About $10 a year');
  }
@@ -170,10 +172,19 @@ function rows(f,{dashboard}){
  else kept('Your AI',`${f.ai.name}${f.ai.have?', the plan you have':', about $20 a month'}`,'one plan does the work');
  if(f.inside)changed('Where the work lives','Your company\'s system','nothing moves to a personal account');
  else if(f.phone)changed('Where the work lives','A folder in your Drive or Files app','it opens on your phone');
- else kept('Where the work lives','Private folders in GitHub, one for each business','every change is saved and can be undone');
+ else if(f.personal)changed('Where the work lives','Folders on your own computer','personal records stay with you');
+ else if(f.family==='combined'||f.regulated){
+  const stays=[f.family==='combined'&&'personal files',f.regulated&&'protected records'].filter(Boolean).join(' and ');
+  changed('Where the work lives',`Private folders in GitHub for your work. Your ${stays} stay on your computer or in tools already approved for them`,'so they never sit with your work files');
+ }else kept('Where the work lives','Private folders in GitHub, one for each business','every change is saved and can be undone');
  if(f.inside)changed('Your dashboard','Inside your company\'s tools','no outside account');
  else if(f.phone)changed('Your dashboard','One email each morning','you read it on your phone');
- else if(f.lane==='personal'||!dashboard)changed('Your dashboard','A daily summary from your AI','these are household records');
+ else if(f.lane==='personal')changed('Your dashboard','A daily summary from your AI','these are household records');
+ else if(!dashboard){
+  const home=homePick(f.a)?.home,how=[].concat(f.a.daily_how||[]);
+  if(home==='practice')changed('Your dashboard','Your practice or firm software\'s own dashboard','you already look there');
+  else changed('Your dashboard',how.includes('tool_page')?'A page in an app you already use':how.includes('morning_email')||home==='email_only'?'One email each morning':'A daily summary from your AI','no web page for you to look after');
+ }
  else kept('Your dashboard',`A private page only you can open${f.a.dash_home==='new_domain'&&!f.zero?', on a new web address (about $10 a year)':''}. It turns amber if no new numbers arrive for 7 days`,'one place to look each morning');
  if(f.site&&!f.inside&&!f.personal){
   if(f.a.site_works==='brings_work')changed('Your website','Keep your current site builder','you told us your site already brings in work');
@@ -209,7 +220,7 @@ export function yourSetupPage(f,{dashboard=false,picks=[]}={}){
   `This is the setup we recommend for ${kind}. It is the same shape our own operation runs on. We changed only the parts your answers called for, and each one is marked.`,
   `**New cost each month: ${monthly}.** ${capLine(f.money)}`,
   ['| Part | Yours | Why |','|---|---|---|',...rows(f,{dashboard}).map(r=>`| ${r.join(' | ')} |`)].join('\n'),
-  ...(f.family==='multi_venture'&&venture.length?['## Which setup runs which venture',`${venture.join(', ')}: all on the setup above, each in its own private folder. On the dashboard, start each number with the venture's name and a bar, such as \`${venture[0]} | leads\`, so each venture gets its own section.`]:[]),
+  ...(f.family==='multi_venture'&&venture.length?['## Which setup runs which venture',`${venture.join(', ')}: all on the setup above, each in its own private folder.${dashboard?` On the dashboard, start each number with the venture's name and a bar, such as \`${venture[0]} | leads\`, so each venture gets its own section.`:''}`]:[]),
   ...(f.family==='functional'||f.family==='division'?['## What runs without you, and what waits for you','Reading, sorting, drafting and checking run without you. Anything sent, paid, deleted or filed waits for your approval.']:[]),
   ...(f.family==='pe'?['## Across your portfolio companies','Use this same setup in each company. Write down which parts you changed for a company and why, so the next one starts from the same default.']:[]),
   ...picks,

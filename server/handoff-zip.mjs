@@ -47,7 +47,7 @@ export const MODES=Object.freeze([
 export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} mode`]));
 export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_safety_no_keys','terminal_safety_empty_folder','terminal_safety_read_deletes'].map(line));
 import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
-import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings} from './your-setup.mjs';
+import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub} from './your-setup.mjs';
 import {pickRows,pickSection,pickList} from './kit-picks.mjs';
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
 // PD156: code recommends the mode. "Not yet", "you decide" and no answer mean web; a technology buyer is offered terminal
@@ -292,13 +292,14 @@ function onlyYou(rec,{dashboard,it}){
 }
 // "What you'll sign up for, and what may cost money" (PD157 part 4). Accounts and the plan's own cost rows, as written in
 // the Blueprint. Who pays is always the buyer, never us.
-function signUp(p,approved,rec,{dashboard}){
+function signUp(p,approved,rec,{dashboard,github}){
  const rows=[];
  if(!rec.inside){rows.push(['An authenticator app, for two-step codes','Required','Free options exist','You','No','A free authenticator app']);
   rows.push(['A password manager','Required','Free options exist','You','No','A free password manager']);}
  rows.push([rec.inside?'Your company\'s approved AI plan, through your IT team, on your work account':'A paid AI plan for each person who will use it (or the one you already pay for)','Required','See the vendor\'s price page','You'+(rec.inside?'r company':''),'Yes','The plan you already have']);
  if(dashboard&&!rec.inside){rows.push(['A Cloudflare account, for your private dashboard page','Required for the dashboard','Free plan','You','It may ask for a card even on the free plan','The free plan']);
-  rows.push(['A GitHub account, to hold the dashboard files','Required for the dashboard','Free plan','You','No','The free plan']);}
+  }
+ if(github||(dashboard&&!rec.inside))rows.push([`A GitHub account, to hold your private files${dashboard?' and the dashboard':''}`,'Required','Free plan','You','No','The free plan']);
  for(const r of approved.sections?.['Cost assumptions']||[])rows.push([`${r.workflow_id} — ${p.names[r.workflow_id]||'workflow'}: ${String(r.setup_cost||'').trim()} setup; ${String(r.recurring_cost||'').trim()} recurring`,'Optional until you start this workflow','As written in your Blueprint: '+String(r.verification||'check the vendor\'s page').trim(),'You','Check the vendor\'s page','The lowest tier that passes the workflow\'s test']);
  const cell=v=>String(v).replace(/\|/g,'/').replace(/\s+/g,' ');
  return ['# What you\'ll sign up for, and what may cost money',rec.inside?'Every account below is set up through your IT team, on your work account. Nothing here goes on a personal email or card.':'You pay each provider directly. We are paid by no provider named here.',
@@ -419,7 +420,7 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.'].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
- files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard})});
+ files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)})});
  files['ONLY-YOU-CAN-DO.md']='# What only you can do\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
  files['SIGN-UP-AND-BUY.md']='# What you will sign up for, and what may cost money\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
  files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard,picks:pickList(picks,p)});
