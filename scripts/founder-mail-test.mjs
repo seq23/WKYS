@@ -210,6 +210,36 @@ assert.equal(sent.headers['In-Reply-To'],THREAD);
 const failed=await autorevFounderMail(env,db(tables()),{...job,state:'failed'});
 assert.match(failed.subject,/^⚠️ REAL CUSTOMER — their revised Blueprint failed — Acme( ·|$)/);
 assert.match((await autorevFounderMail(env,dead,job)).subject,/^CHECK — could not confirm a real customer — look in Stripe — Acme/);
+// An intake exception binds its exact mail on the first try; a retry may only resend that one.
+async function exception(attempts,{store,down=false,to=OWNER}){
+ const read=db(tables());sent=null;
+ const call=async(path,method,body)=>{
+  if(path.includes('spry_wl_digest'))return null;
+  if(path.includes('spry_wl_claim'))return [{id:ROW,lease:ROW,category:'assessment_exception',target:ROW,attempts,created_at:new Date().toISOString()}];
+  if(path.includes('spry_bind_assessment_notice_payload')){if(store.payload===undefined&&attempts===1)store.payload=body.p_payload;return store.payload===body.p_payload;}
+  if(path.includes('spry_wl_notify_settings'))return [{enabled:true,categories:['*'],recipients:[to]}];
+  if(path.includes('spry_wl_notifications'))return [{id:ROW}];
+  if(down)throw new Error('database is down');
+  return read(path);
+ };
+ return {state:(await notificationTick(sendEnv,call)).state,subject:sent?.subject||null,text:sent?.text||''};
+}
+const UNREAD='CHECK — could not confirm a real customer — look in Stripe';
+const down={};
+let tick=await exception(1,{store:down,down:true});
+assert.deepEqual([tick.state,tick.subject],['done',UNREAD],'a first try that cannot read says so, never guesses');
+for(const retry of [{down:true},{down:false}]){
+ tick=await exception(2,{store:down,...retry});
+ assert.deepEqual([tick.state,tick.subject],['done',UNREAD],'the retry sends the same could-not-check mail');
+}
+const read={};
+tick=await exception(1,{store:read});
+assert.equal(tick.subject,'⚠️ REAL CUSTOMER — their intake hit a problem');
+assert.match(tick.text,/Alert: assessment exception/);
+tick=await exception(2,{store:read,down:true});
+assert.deepEqual([tick.state,tick.subject],['queued',null],'an unread retry of a readable first try waits, it never sends a second kind of mail');
+tick=await exception(2,{store:read,to:'other@mail.test'});
+assert.deepEqual([tick.state,tick.subject],['failed',null],'changed recipients are never resent');
 globalThis.fetch=realFetch;
 
 console.log('founder-mail: every founder email says sale, test, nothing taken or real customer from stored facts');

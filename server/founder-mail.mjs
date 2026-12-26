@@ -172,13 +172,18 @@ export function founderMail(env,{category,facts,owners=[],label=''}){
  return {subject:'⚠️ REAL CUSTOMER — '+headline,text:['A customer who paid '+money(order.amount)+' for '+product(order)+': '+headline+'.','Money taken: yes, '+money(order.amount)+(order.status==='refunded'?' (since refunded)':'')+'.','What to do: open their record and fix it or reply.',link(contact)].join('\n')};
 }
 
+// The mail for a record that could not be read.
+export function unreadVerdict(category,label=''){
+ return {subject:'CHECK — could not confirm '+(category===MONEY||SALE.has(category)?'whether money moved':'a real customer')+' — look in Stripe',text:'The record behind this alert ('+(label||category.replaceAll('_',' '))+') could not be read after several tries. It is not confirmed as a sale or as a test.\n'+CONSOLE};
+}
+
 // Reads the facts and chooses the mail. A failed read retries (throws) for two tries, then says it could not check.
 export async function founderVerdict(env,call,{category,target,orderId,clientId,eventId,attempts=1,owners=[],label=''}){
  let facts;
  try{facts=needsOrder(category)?await founderFacts(call,{category,target,orderId,clientId,eventId}):{};}
  catch(error){
   if(attempts<3)throw error;
-  return {subject:'CHECK — could not confirm '+(category===MONEY||SALE.has(category)?'whether money moved':'a real customer')+' — look in Stripe',text:'The record behind this alert ('+(label||category.replaceAll('_',' '))+') could not be read after several tries. It is not confirmed as a sale or as a test.\n'+CONSOLE};
+  return unreadVerdict(category,label);
  }
  return founderMail(env,{category,facts,owners,label});
 }
