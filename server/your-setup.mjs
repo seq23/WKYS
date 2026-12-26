@@ -53,7 +53,8 @@ function aiOf(a,inside,{newTools=[],workflowTools=[]}={}){
  }
  const used=n=>workflowTools.filter(t=>AIS[n].named.test(t)).length;
  const name=Object.keys(AIS).filter(used).sort((x,y)=>owns(y)-owns(x)||used(y)-used(x))[0]||owned||'Claude';
- return owns(name)?mine(name):{name,page:AIS[name].page,app:AIS[name].app,claude:name==='Claude',have:false,free:c8.includes('chatgpt_free')};
+ // Gemini comes with Google Workspace, so a buyer on that suite pays nothing new for it: never invent a cost the Blueprint did not price.
+ return owns(name)||(name==='Gemini'&&a.c9==='google')?mine(name):{name,page:AIS[name].page,app:AIS[name].app,claude:name==='Claude',have:false,free:c8.includes('chatgpt_free')};
 }
 export function setupFacts(answers={},{lane='',family='solo',inside=false,newTools=[],workflowTools=[]}={}){
  const a=answers&&typeof answers==='object'?answers:{};
