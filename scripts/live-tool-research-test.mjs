@@ -1,5 +1,6 @@
 // Tier 2 live vendor price & privacy research tests (100% deterministic offline with mocked fetch).
 import assert from 'node:assert/strict';
+import {mock as clock} from 'node:test';
 import {
  RUNAWAY_ALERT_AT,
  isIndexedTool,
@@ -22,7 +23,8 @@ const NOW=Date.parse('2026-12-06T18:00:00.000Z');
 const TODAY='2026-12-06';
 const TEST_KEY='AIzaSyTestPaidKeyForUnitTestsOnly123456';
 // WKYS's billed Gemini key: the activation writes its fingerprint to SPRY_GEMINI_PAID_KEY_SHA256 (server/client-text-lanes.mjs).
-const PAID={GEMINI_API_KEY:TEST_KEY,SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint(TEST_KEY)};
+// The Workers AI name check finds nobody unless a case says otherwise.
+const PAID={GEMINI_API_KEY:TEST_KEY,SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint(TEST_KEY),AI:{run:async()=>({response:'[]'})}};
 
 // 1. Tier 1 index coverage: every VENDOR_PRICES row, every quote-only and usage-billed name, and the aliases are indexed.
 for(const entry of VENDOR_PRICES){
@@ -206,6 +208,39 @@ try{
   const lookup=sent.find(s=>s.ground).user;
   assert.ok(lookup.includes('40 bookings a day'));
   assert.ok(!/Dana|Rivera|555-0134/.test(lookup));
+ }
+
+ // 5c2. A person the stored records do not hold is found on Workers AI and never reaches Gemini, plan or fallback.
+ {
+  const answers={tools:'ClickUp, Marisol Vega',workflows:'My client Marisol Vega books 40 sessions; text Marisol reminders'};
+  for(const planner of [planOf([{job:'Booking',category:'scheduling',need:'Marisol Vega books 40 sessions',candidates:[]}]),()=>new Response('down',{status:500})]){
+   const read=[];
+   const AI={run:async(model,input)=>{read.push(input.messages.at(-1).content);return {response:'["Marisol Vega","Marisol"]'};}};
+   mock({planner});
+   await liveToolResearch({...PAID,AI},answers,NOW);
+   assert.ok(read[0].includes('Marisol Vega'),'the name check reads the intake');
+   assert.ok(sent.some(s=>s.ground),'lookups ran');
+   for(const s of sent)assert.ok(!/Marisol|Vega/.test(s.raw),'never sent');
+  }
+ }
+
+ // 5c3. No name check (no binding, an error, no answer, an unreadable one): no buyer text goes to Gemini, only category words.
+ {
+  const answers={tools:'ClickUp',workflows:'Marisol Vega needs property management software'};
+  const bad=[undefined,{run:async()=>{throw new Error('down');}},{run:async()=>({})},{run:async()=>({response:'no names here'})},{run:async()=>({response:'[{"name":"Marisol"}]'})}];
+  // A hung model: the clock is moved past the wait.
+  bad.push({run:()=>{setImmediate(()=>clock.timers.tick(61000));return new Promise(()=>{});}});
+  for(const AI of bad){
+   if(AI===bad.at(-1))clock.timers.enable({apis:['setTimeout']});
+   mock({planner:planOf(jobsNamed(1))});
+   const out=await liveToolResearch({...PAID,AI},answers,NOW);
+   assert.equal(out.targets.planned,'categories');
+   assert.deepEqual(out.targets.jobs,['property management software']);
+   assert.equal(out.items.length,1);
+   assert.ok(sent.every(s=>s.ground),'no planning call');
+   for(const s of sent)assert.ok(!/Marisol|Vega|ClickUp/.test(s.raw),'no buyer text');
+  }
+  clock.timers.reset();
  }
 
  // 5d. No model plan: the word-list fallback still looks up the named tool and the category. Failures give no notes.
