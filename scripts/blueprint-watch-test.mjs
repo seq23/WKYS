@@ -11,21 +11,21 @@ const base={client_id:CLIENT,order_id:ORDER,order_status:'paid',paid_cents:15000
 
 // 1. The email says what happened in plain words and is never the red URGENT alarm.
 {const m=watchEmail({...base,event:'not-queued',event_key:'blueprint-urgent:not-queued:c:1',revision:1,cause:'invite_needs_review'});
- assert.match(m.subject,/^Heads up: Blueprint for order 0f1e2d3c .*not on its way/,m.subject);assert.ok(!/URGENT/i.test(m.subject+m.text+m.html),'not the red alarm');
- assert.match(m.text,/invite is waiting on your review \(needs_review\)/);assert.match(m.text,/more than 10 minutes ago/);assert.match(m.text,/nothing is blocked/i);
+ assert.match(m.title,/not on its way/,m.title);assert.ok(!/URGENT/i.test(m.title+m.text+m.html),'not the red alarm');
+ assert.match(m.text,/invite is waiting on your review \(needs_review\)/);assert.match(m.text,/more than 10 minutes ago/);assert.match(m.text,/^NOT SENT BY EMAIL \(the client can still sign in/);assert.ok(!/has not been affected/.test(m.text),'a missing email does affect the client');
  assert.match(m.text,/https:\/\/wekeepyouspry\.com\/founder/);}
 for(const [code,re] of [['no_contact',/./],['email_opt_out',/opted out/],['contact_closed',/closed/],['no_email_job',/no email job/],['job_failed:SEND_FAILED',/failed with code SEND_FAILED/],['job_skipped:NO_CONSENT',/skipped with code NO_CONSENT/],['job_waiting',/./],['invite_held',/"held"/]])assert.match(watchCause(code),re,code);
 assert.ok(watchCause('').length>5&&watchCause(undefined).length>5,'a missing cause is still a sentence');
-{const m=watchEmail({...base,event:'cost-over',spend_microusd:300000000});assert.match(m.subject,/cost over \$250 in AI/);assert.match(m.text,/\$300\.00/);assert.match(m.text,/Nothing was stopped; it keeps running/);}
-{const m=watchEmail({...base,event:'margin-low',spend_microusd:900000000});assert.match(m.subject,/under a 50% margin/);assert.match(m.text,/\$900\.00 on a \$1500\.00 order \(margin about 40%\)/);assert.match(m.text,/Nothing was stopped/);}
+{const m=watchEmail({...base,event:'cost-over',spend_microusd:300000000});assert.match(m.title,/cost over \$250 in AI/);assert.match(m.text,/\$300\.00/);assert.match(m.text,/Nothing was stopped; it keeps running/);}
+{const m=watchEmail({...base,event:'margin-low',spend_microusd:900000000});assert.match(m.title,/under a 50% margin/);assert.match(m.text,/\$900\.00 on a \$1500\.00 order \(margin about 40%\)/);assert.match(m.text,/Nothing was stopped/);}
 {const m=watchEmail({...base,event:'margin-low',spend_microusd:900000000,paid_cents:0});assert.ok(!/margin about/.test(m.text),'no revenue: no invented margin');}
-{const m=watchEmail({...base,event:'calls-over',ai_calls:45});assert.match(m.subject,/passed 30 AI calls/);assert.match(m.text,/used 45 AI calls\. It keeps going; there is no cap on calls\. Only the \$1,000 database budget/);}
+{const m=watchEmail({...base,event:'calls-over',ai_calls:45});assert.match(m.title,/passed 30 AI calls/);assert.match(m.text,/used 45 AI calls\. It keeps going; there is no cap on calls\. Only the \$1,000 database budget/);}
 {const m=watchEmail({...base,event:'calls-over',ai_calls:'<script>'});assert.match(m.text,/more than 30/,'a forged count is not echoed');}
 {const m=watchEmail({...base,event:'not-queued',cause:'<img src=x onerror=1>'});assert.ok(!m.html.includes('<img src=x'),'html escaped');}
 {const m=watchEmail({event:'nonsense'});assert.match(m.text,/Unknown watch event/);}
 assert.equal(COST_ALERT_USD,250);assert.equal(MARGIN_FLOOR,0.5);
 
-// 2. The real route: a watch key goes to the watch details and sends the Heads-up mail; a stall key still takes the old path;
+// 2. The real route: a watch key goes to the watch details and sends the founder mail; a stall key still takes the old path;
 //    a failing enqueue never hides a stall alarm; a failing details read or Resend is never marked sent.
 const env={SPRY_URGENT_ALERT_TO:'owner-private@example.test',SPRY_RESEND_KEY:'re_fixture_key_long_enough',SPRY_EMAIL_FROM:'We Keep You Spry <concierge@wekeepyouspry.com>'};
 const original=globalThis.fetch;
@@ -48,7 +48,7 @@ try{
  for(const [kind,d] of [['not-queued',{event:'not-queued',cause:'no_email_job'}],['cost-over',{event:'cost-over',spend_microusd:260000000}],['margin-low',{event:'margin-low',spend_microusd:800000000}],['calls-over',{event:'calls-over',ai_calls:31}]]){
   const w=world({key:'blueprint-urgent:'+kind+':'+CLIENT,details:{...base,...d}});const r=await urgentTick(env,w.call);
   assert.deepEqual(r,{processed:true,state:'done'},kind);assert.ok(w.calls.includes('/rest/v1/rpc/spry_blueprint_watch_details'),kind+' reads the watch details');assert.ok(!w.calls.includes('/rest/v1/rpc/spry_blueprint_urgent_details'),kind+' never the stall details');
-  assert.equal(w.sent.length,1);assert.deepEqual(w.sent[0].to,['owner-private@example.test']);assert.match(w.sent[0].subject,kind==='not-queued'?/^⚠️ REAL CUSTOMER — their Blueprint was never queued/:/^Re: 💰 SALE: \$1,500 — Blueprint$/,kind);assert.match(w.sent[0].text,kind==='not-queued'?/Money taken: yes/:/Heads-up only/,kind);assert.deepEqual(w.finished,['sent']);}
+  assert.equal(w.sent.length,1);assert.deepEqual(w.sent[0].to,['owner-private@example.test']);assert.match(w.sent[0].subject,kind==='not-queued'?/^⚠️ REAL CUSTOMER — their Blueprint is published but the “ready” email has not gone out/:/^Re: 💰 SALE: \$1,500 — Blueprint$/,kind);assert.match(w.sent[0].text,kind==='not-queued'?/Money taken: yes/:/Heads-up only/,kind);assert.deepEqual(w.finished,['sent']);}
  {const w=world({key:'blueprint-urgent:failed:j:3',details:{event:'failed',event_key:'blueprint-urgent:failed:j:3',order_id:ORDER,job_state:'failed',attempts:3,error_code:'X',codes:['X']}});await urgentTick(env,w.call);
   assert.ok(w.calls.includes('/rest/v1/rpc/spry_blueprint_urgent_details')&&!w.calls.includes('/rest/v1/rpc/spry_blueprint_watch_details'),'a stall key keeps the old path');assert.match(w.sent[0].subject,/^⚠️ REAL CUSTOMER — their Blueprint stopped while being made/);}
  {const w=world({key:'blueprint-urgent:failed:j:3',details:{event:'failed',order_id:ORDER,job_state:'failed',attempts:3,error_code:'X',codes:['X']},watchFails:true});const r=await urgentTick(env,w.call);

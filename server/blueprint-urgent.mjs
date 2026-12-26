@@ -84,11 +84,11 @@ export function watchEmail(details){
  else if(ev==='calls-over'){title='passed 30 AI calls';what='The Blueprint draft has used '+(Number.isSafeInteger(details?.ai_calls)?details.ai_calls:'more than 30')+' AI calls. It keeps going; there is no cap on calls. Only the $1,000 database budget can stop it.';
   steps=['Open the founder console and look at whether it is looping.','Nothing needs doing if it finishes.'];}
  else{title='needs a look';what='Unknown watch event.';steps=['Open the founder console: https://wekeepyouspry.com/founder.'];}
- const subject='Heads up: Blueprint for order '+short(order)+' '+title;
  const facts=[['Order',order||'not found (check the client below)'],['Client workspace',details?.client_id||'unknown'],['What happened',what]];
- const text='HEADS UP (nothing is blocked, the client has not been affected):\n\n'+facts.map(([k,v])=>k+': '+v).join('\n')+'\n\nWhat to do:\n'+steps.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n';
+ const banner=ev==='not-queued'?'NOT SENT BY EMAIL (the client can still sign in and read it)':'HEADS UP (nothing is blocked, the client has not been affected)';
+ const text=banner+':\n\n'+facts.map(([k,v])=>k+': '+v).join('\n')+'\n\nWhat to do:\n'+steps.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n';
  const html='<div style="font-family:Arial,sans-serif;max-width:600px"><div style="background:#7a4b00;color:#fff;padding:16px 20px;font-size:20px;font-weight:bold">Heads up: a Blueprint '+esc(title)+'</div><table style="border-collapse:collapse;margin:16px 0;font-size:15px">'+facts.map(([k,v])=>'<tr><td style="padding:4px 12px 4px 0;color:#555;vertical-align:top">'+esc(k)+'</td><td style="padding:4px 0;color:#111">'+esc(v)+'</td></tr>').join('')+'</table><p style="font-weight:bold;margin:16px 0 4px">What to do</p><ol style="margin:0;padding-left:20px;font-size:15px">'+steps.map(x=>'<li style="margin:4px 0">'+esc(x)+'</li>').join('')+'</ol></div>';
- return {subject,text,html};
+ return {title,text,html};
 }
 // A client's free-revision request (her words 20 Dec 2026: "a box or something for issues w their blueprint that goes to me").
 // The text is the client's, so it is escaped in the html and never read as an instruction; it is printed as a quote.

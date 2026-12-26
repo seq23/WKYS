@@ -14,7 +14,6 @@ const ORDER_NOTE=Object.freeze({
  editorial_hold:'the Blueprint is held for your read',
  intake_submitted:'the customer sent their intake',
  'review-waiting':'the Blueprint draft has been waiting on your review for over 48 hours',
- held:'the Blueprint writer hit its limit and paused',
  'cost-over':'this Blueprint cost more AI money than planned',
  'margin-low':'the margin on this Blueprint is low',
  'calls-over':'this Blueprint used more AI calls than planned',
@@ -22,6 +21,8 @@ const ORDER_NOTE=Object.freeze({
  'autorev-held':'a revised Blueprint is held',
  'autorev-sent':'a revised Blueprint went to the customer'
 });
+// Reviews of work the customer has not been sent, even when an earlier version was published.
+const UNSENT=new Set(['autorev-ready','autorev-held','autorev-failed','review-waiting','editorial_hold']);
 // Something went wrong for someone who paid.
 const PROBLEM=Object.freeze({
  assessment_failed:'their Blueprint draft stopped (the order is not lost)',
@@ -38,7 +39,8 @@ const PROBLEM=Object.freeze({
  failed:'their Blueprint stopped while being made (the order is not lost)',
  stalled:'their Blueprint is stuck',
  'not-started':'they paid and sent intake, but their Blueprint never started',
- 'not-queued':'their Blueprint was never queued',
+ 'not-queued':'their Blueprint is published but the “ready” email has not gone out',
+ held:'their Blueprint is stuck: the writer paused and will not finish on its own',
  revision:'they asked for changes',
  'autorev-failed':'their revised Blueprint failed'
 });
@@ -99,7 +101,8 @@ export function orderMode(env,order,contact){
  if(!order)return 'none';
  if(order.status==='comped'||order.amount===0)return 'comp';
  if(sessionIdMatches(order.stripe_session,false))return 'test';
- return sessionIdMatches(order.stripe_session,true)?'live':'unknown';
+ // A live checkout that was never paid (pending, canceled) is not money: no mail may say the buyer paid.
+ return sessionIdMatches(order.stripe_session,true)&&['paid','refunded'].includes(order.status)?'live':'unknown';
 }
 
 export function reviewFlags(assessment){
@@ -119,17 +122,19 @@ function moneyMail(env,{order,contact,exception},owners){
  const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase(),own=!!buyer&&owners.map(x=>x.toLowerCase()).includes(buyer);
  const mode=isLocalAcceptance(env)||/@example\.invalid$/.test(buyer)||sessionIdMatches(exception.provider_object,false)||sessionIdMatches(order?.stripe_session,false)?'test':'live';
  const amount=order?money(order.amount):'the payment',item=order?product(order):'checkout';
+ // Named without claiming how much moved: a refund or dispute can be for part of the order.
+ const charge=order?'a '+amount+' charge':'a charge',ref=order?'their '+amount+' '+item+' order':'a payment';
  if(mode==='test')return {subject:'TEST — NOT A SALE — test payment event ('+what+')',text:'This came from a test. No real money moved. Nothing to do.'};
  if(what===EXPIRED){
   const paid=order?.status==='paid';
   return {subject:'Checkout expired — no money taken — '+(own?'your own test':item+' buyer'),
-   text:['Someone opened a checkout'+(order?' for '+item+' ('+amount+')':'')+' and did not pay. It has now expired.','Nobody was charged.',paid?'This order was paid later, so there is nothing to do.':own?'It was your own email address. Nothing to do.':'Nothing you have to do. If you want the sale, you can follow up from the console.',link(contact)].join('\n')};
+   text:[...(paid?['A checkout page for '+item+' ('+amount+') expired without a charge.','The order was paid on a later checkout page, so there is nothing to do.']:['Someone opened a checkout'+(order?' for '+item+' ('+amount+')':'')+' and did not pay. It has now expired.','Nobody was charged.',own?'It was your own email address. Nothing to do.':'Nothing you have to do. If you want the sale, you can follow up from the console.']),link(contact)].join('\n')};
  }
  const problem=(headline,taken,action)=>({subject:'⚠️ REAL CUSTOMER — '+headline,text:[headline+'.','Money taken: '+taken,'What to do: '+action,link(contact)].join('\n')});
  if(what==='checkout.session.async_payment_failed')return problem('their payment did not go through ('+item+')','No. Nothing was collected.','Nothing today. Follow up if you want the sale.');
- if(what==='charge.refunded')return problem(amount+' was refunded ('+item+')','It was taken and has been sent back (fully or partly; Stripe shows which).','Check the refund in Stripe and stop any work you do not owe them.');
- if(what==='charge.dispute.created')return problem('they disputed a '+amount+' charge','Yes, and their bank is holding it back.','Open Stripe, Disputes, and answer before the deadline shown there.');
- if(what==='charge.dispute.closed')return problem('the dispute on '+amount+' is closed','Stripe shows whether you kept it or lost it.','Open Stripe, Disputes, and check the result.');
+ if(what==='charge.refunded')return problem('a refund on '+ref,'It was taken and has been sent back (fully or partly; Stripe shows which).','Check the refund in Stripe and stop any work you do not owe them.');
+ if(what==='charge.dispute.created')return problem('they disputed '+charge,'Yes, and their bank is holding it back.','Open Stripe, Disputes, and answer before the deadline shown there.');
+ if(what==='charge.dispute.closed')return problem('the dispute on '+charge+' is closed','Stripe shows whether you kept it or lost it.','Open Stripe, Disputes, and check the result.');
  if(what==='checkout.rotation_paid_hold')return problem('they paid on an old checkout page and the money is on hold','Yes.','Open Stripe and either refund it or honor the order.');
  return problem('a payment problem ('+what+')','Unknown from this event. Check Stripe.','Open Stripe and look at this payment.');
 }
@@ -144,26 +149,27 @@ export function founderMail(env,{category,facts,owners=[],label=''}){
  if(SALE.has(category)){
   if(mode==='comp')return {subject:'TEST — NOT A SALE — $0 code used',text:['A $0 code was used on '+product(order)+'. No money moved. Nothing to do.',...flagLines(flags,assessment,contact)].join('\n')};
   if(mode==='test')return {subject:'TEST — NOT A SALE — test checkout',text:'This came from a test. No real money moved. Nothing to do.'};
-  if(mode!=='live'||!['paid','refunded'].includes(order.status))return {subject:'CHECK — could not confirm a sale — look in Stripe',text:'A payment event arrived, but the order does not show real money. Do not count it as a sale until Stripe shows it.\n'+link(contact)};
+  if(mode!=='live')return {subject:'CHECK — could not confirm a sale — look in Stripe',text:'A payment event arrived, but the order does not show real money. Do not count it as a sale until Stripe shows it.\n'+link(contact)};
   return {subject:saleSubject(order),headers:threadRoot(order),text:['You made a sale: '+money(order.amount)+' for '+product(order)+'. Real money, paid through Stripe.',order.status==='refunded'?'It has since been refunded.':'',...(flags.length?flagLines(flags,assessment,contact):['Nothing you have to do right now.',link(contact)])].filter(Boolean).join('\n')};
  }
  if(mode==='test')return {subject:'TEST — NOT A SALE — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:'This came from a test. No real money moved. Nothing to do.'};
- if(mode==='comp')return {subject:'TEST — NOT A SALE — $0 code used — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:['No money was paid on this order ($0 code).',...flagLines(flags,assessment,contact),link(contact)].join('\n')};
+ if(mode==='comp')return {subject:'TEST — NOT A SALE — $0 code used — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:['No money was paid on this order ($0 code).',...(flags.length?flagLines(flags,assessment,contact):[link(contact)])].join('\n')};
  // A held Blueprint with founder flags is a review of that sale, not a customer problem.
- const review=category in ORDER_NOTE||(['assessment_failed','failed','autorev-failed'].includes(category)&&flags.length>0);
+ const review=category in ORDER_NOTE||(['assessment_failed','failed','held','autorev-failed'].includes(category)&&flags.length>0);
  if(mode==='none'){
   if(category==='support_request')return {subject:'New message — no paid order found',text:'Someone sent a message. No paid order is linked to it.\n'+link(contact)};
   return {subject:'SYSTEM PROBLEM — no sale linked — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:'No paid order is linked to this.\n'+link(contact)};
  }
  if(mode==='unknown')return {subject:'CHECK — could not confirm a real customer — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:'The order could not be matched to a live Stripe payment. Look in Stripe before you count it.\n'+link(contact)};
  if(review){
-  const sent=assessment?.status==='published'||category==='autorev-sent';
+  // A published Blueprint says nothing about a revision or a review still waiting on her.
+  const sent=category==='autorev-sent'||(assessment?.status==='published'&&!UNSENT.has(category));
   const act=category==='intake_submitted'||category==='autorev-sent'?'Nothing you have to do.':sent?'Already sent to the customer. Just look when you can.':['cost-over','margin-low','calls-over'].includes(category)?'Heads-up only. Nothing you have to do.':'Waiting on you: open the console, then approve or fix.';
-  const note=ORDER_NOTE[category]||'the Blueprint is held for you after three tries';
+  const note=ORDER_NOTE[category]||'the Blueprint is held for your review';
   return {subject:'Re: '+saleSubject(order),headers:threadReply(order),text:[(act==='Nothing you have to do.'?'For your information: ':'1 thing for you to review: ')+note+'.',act,...flags.map(f=>'- '+f.text.slice(0,300)),link(contact)].join('\n')};
  }
  const headline=PROBLEM[category];
- return {subject:'⚠️ REAL CUSTOMER — '+headline,text:['A customer who paid '+money(order.amount)+' for '+product(order)+': '+headline+'.','Money taken: yes, '+money(order.amount)+'.','What to do: open their record and fix it or reply.',link(contact)].join('\n')};
+ return {subject:'⚠️ REAL CUSTOMER — '+headline,text:['A customer who paid '+money(order.amount)+' for '+product(order)+': '+headline+'.','Money taken: yes, '+money(order.amount)+(order.status==='refunded'?' (since refunded)':'')+'.','What to do: open their record and fix it or reply.',link(contact)].join('\n')};
 }
 
 // Reads the facts and chooses the mail. A failed read retries (throws) for two tries, then says it could not check.

@@ -1,0 +1,215 @@
+// Every founder email, readable from the subject alone: real money, nothing happened, test, or a customer who needs her.
+import assert from 'node:assert/strict';
+import {founderMail,founderVerdict,needsOrder,leadWith} from '../server/founder-mail.mjs';
+import {notificationTick} from '../server/fulfillment.mjs';
+import {autorevFounderMail,sendFounderMail} from '../server/auto-revision.mjs';
+import {createLocalAcceptanceEnvironment} from '../server/checkout-mode.mjs';
+
+const ID='0f1e2d3c-4b5a-4968-8776-655443322110',CONTACT='11111111-2222-4333-8444-555555555555',CLIENT='99999999-8888-4777-8666-555555555555',ROW='22222222-3333-4444-8555-666666666666';
+const ORDER={id:ID,contact_id:CONTACT,kind:'assessment',amount:150000,status:'paid',paid_at:'2026-12-26T16:00:00Z',stripe_session:'cs_live_abc123'};
+const BUYER={id:CONTACT,email:'buyer@mail.test',client_id:CLIENT};
+const OWNER='founder@mail.test',env={};
+const SALE='💰 SALE: $1,500 — Blueprint',THREAD='<wkys-sale-'+ID+'@wekeepyouspry.com>';
+const FLAGS=JSON.stringify({founder_flags:[{section:'Budget',text:'Check the price of the tool'},{text:'Name looks off'}]});
+
+// A stand-in database that honours the filters, so a wrong query finds nothing here just as it would live.
+function db(tables){
+ return async path=>{
+  const u=new URL(path,'https://mock.test'),table=u.pathname.split('/').pop();
+  let rows=[...(tables[table]||[])];
+  for(const [k,v] of u.searchParams){
+   if(['select','order','limit'].includes(k))continue;
+   if(v.startsWith('eq.'))rows=rows.filter(r=>String(r[k])===v.slice(3));
+   else if(v.startsWith('in.('))rows=rows.filter(r=>v.slice(4,-1).split(',').includes(String(r[k])));
+   else throw new Error('unknown filter '+v);
+  }
+  return rows.slice(0,Number(u.searchParams.get('limit')||1000));
+ };
+}
+const facts=(order={},extra={})=>({order:order&&{...ORDER,...order},contact:BUYER,exception:null,assessment:null,...extra});
+const mail=(category,f=facts(),more={})=>founderMail(env,{category,facts:f,owners:[OWNER],...more});
+
+// Sales. Only paid or refunded money on a live checkout may say SALE.
+let m=mail('assessment_paid');
+assert.equal(m.subject,SALE);
+assert.deepEqual(m.headers,{References:THREAD});
+assert.match(m.text,/Real money, paid through Stripe/);
+assert.match(m.text,/Nothing you have to do right now/);
+assert.match(m.text,new RegExp('founder\\?client='+CLIENT));
+assert.equal(mail('implementation_paid',facts({kind:'implementation',amount:1000000})).subject,'💰 SALE: $10,000 — Transformation');
+assert.match(mail('assessment_paid',facts({status:'refunded'})).text,/since been refunded/);
+assert.equal(mail('assessment_paid',facts({status:'comped',amount:0,stripe_session:null})).subject,'TEST — NOT A SALE — $0 code used');
+assert.equal(mail('assessment_paid',facts({amount:0})).subject,'TEST — NOT A SALE — $0 code used');
+assert.equal(mail('assessment_paid',facts({stripe_session:'cs_test_abc'})).subject,'TEST — NOT A SALE — test checkout');
+assert.equal(mail('assessment_paid',facts({},{contact:{...BUYER,email:'x@example.invalid'}})).subject,'TEST — NOT A SALE — test checkout');
+for(const order of [{status:'pending'},{status:'canceled'},{stripe_session:null},{stripe_session:'something'},null]){
+ m=mail('assessment_paid',facts(order));
+ assert.equal(m.subject,'CHECK — could not confirm a sale — look in Stripe',JSON.stringify(order));
+ assert.equal(m.headers,undefined);
+}
+m=mail('assessment_paid',facts({},{assessment:{status:'draft',ai_review:FLAGS}}));
+assert.equal(m.subject,SALE,'flags never change the sale subject');
+assert.match(m.text,/2 things for you to review:\n- Budget: Check the price of the tool\n- Name looks off\nWaiting on you/);
+assert.match(mail('assessment_paid',facts({},{assessment:{status:'published',ai_review:FLAGS}})).text,/Already sent to the customer/);
+
+// The local acceptance run is a test whatever the order says.
+const local=createLocalAcceptanceEnvironment({backend:'http://127.0.0.1:41001',origin:'http://127.0.0.1:41002',publishableKey:'pub',serviceKey:'service',stripeSecret:'sk_test_local',webhookSecret:'whsec_local',runId:'a'.repeat(24),rateToken:'r'.repeat(40)});
+assert.equal(founderMail(local,{category:'assessment_paid',facts:facts()}).subject,'TEST — NOT A SALE — test checkout');
+assert.match(founderMail(local,{category:'payment_exception',facts:facts({},{exception:{event_type:'charge.refunded'}})}).subject,/^TEST — NOT A SALE — test payment event/);
+
+// Reviews of an order ride in its sale thread and never read as a customer problem.
+const WAIT='Waiting on you: open the console, then approve or fix.',SENT='Already sent to the customer. Just look when you can.',NOTHING='Nothing you have to do.',HEADS='Heads-up only. Nothing you have to do.';
+const reviews={assessment_ready:[WAIT,SENT],editorial_hold:[WAIT,WAIT],intake_submitted:[NOTHING,NOTHING],'review-waiting':[WAIT,WAIT],'cost-over':[HEADS,SENT],'margin-low':[HEADS,SENT],'calls-over':[HEADS,SENT],'autorev-ready':[WAIT,WAIT],'autorev-held':[WAIT,WAIT],'autorev-sent':[NOTHING,NOTHING]};
+for(const [category,[draft,published]] of Object.entries(reviews))for(const [status,act] of [['draft',draft],['published',published]]){
+ m=mail(category,facts({},{assessment:{status}}));
+ const at=category+' '+status;
+ assert.equal(m.subject,'Re: '+SALE,at);
+ assert.deepEqual(m.headers,{'In-Reply-To':THREAD,References:THREAD},at);
+ assert.equal(m.text.split('\n')[1],act,at);
+ assert.match(m.text,act===NOTHING?/^For your information: /:/^1 thing for you to review: /,at);
+}
+
+// Something wrong for a payer is REAL CUSTOMER, and only that.
+const problems={assessment_failed:'their Blueprint draft stopped (the order is not lost)',assessment_exception:'their intake hit a problem',payment_hold:'their payment is on hold',service_delivery_failure:'their delivery failed',confirmation_failure:'their confirmation did not send',automation_failure:'an automated step for them failed',backup_failure:'a backup failed',marketing_delivery_failure:'an email did not send',operational_failure:'an automated step failed',p3_operational_escalation:'a problem needs a person',support_request:'they sent a message asking for help',failed:'their Blueprint stopped while being made (the order is not lost)',stalled:'their Blueprint is stuck','not-started':'they paid and sent intake, but their Blueprint never started','not-queued':'their Blueprint is published but the “ready” email has not gone out',held:'their Blueprint is stuck: the writer paused and will not finish on its own',revision:'they asked for changes','autorev-failed':'their revised Blueprint failed'};
+for(const [category,words] of Object.entries(problems)){
+ m=mail(category);
+ assert.equal(m.subject,'⚠️ REAL CUSTOMER — '+words,category);
+ assert.equal(m.headers,undefined,category);
+ assert.match(m.text,/Money taken: yes, \$1,500\./,category);
+}
+assert.match(mail('failed',facts({status:'refunded'})).text,/Money taken: yes, \$1,500 \(since refunded\)\./);
+// A held draft with founder flags is a review of that sale; other problems stay problems.
+for(const category of ['assessment_failed','failed','held','autorev-failed']){
+ m=mail(category,facts({},{assessment:{status:'draft',ai_review:FLAGS}}));
+ assert.equal(m.subject,'Re: '+SALE,category);
+ assert.match(m.text,/1 thing for you to review: the Blueprint is held for your review\./,category);
+}
+assert.match(mail('support_request',facts({},{assessment:{status:'draft',ai_review:FLAGS}})).subject,/^⚠️ REAL CUSTOMER/);
+
+// Not a paying customer: never SALE, never REAL CUSTOMER, never in the sale thread.
+for(const category of [...Object.keys(problems),...Object.keys(reviews)]){
+ const cases={comp:facts({status:'comped',amount:0}),test:facts({stripe_session:'cs_test_a'}),none:facts(null),unknown:facts({status:'pending'})};
+ for(const [mode,f] of Object.entries(cases)){
+  m=mail(category,{...f,assessment:{status:'draft',ai_review:FLAGS}});
+  const at=category+' '+mode;
+  assert.doesNotMatch(m.subject,/REAL CUSTOMER|💰/,at);
+  assert.equal(m.headers,undefined,at);
+  if(mode==='comp')assert.match(m.subject,/^TEST — NOT A SALE — \$0 code used — /,at);
+  if(mode==='test')assert.match(m.subject,/^TEST — NOT A SALE — /,at);
+  if(mode==='none')assert.equal(m.subject.split(' — ')[0],category==='support_request'?'New message':'SYSTEM PROBLEM',at);
+  if(mode==='unknown')assert.match(m.subject,/^CHECK — could not confirm a real customer — /,at);
+  if(mode==='comp')assert.equal(m.text.split('founder?client=').length,2,'one console link: '+at);
+ }
+}
+assert.equal(mail('support_request',facts(null)).subject,'New message — no paid order found');
+
+// Categories with no order.
+assert.equal(mail('strategy_consultation').subject,'No money yet — strategy call asked for');
+assert.equal(mail('service_delivery_exception').subject,'CHECK — an email or invite may not have gone out (not a sale)');
+for(const own of ['inquiry','directory_reader','daily_pipeline','weekly_performance'])assert.equal(mail(own),null,own);
+assert.equal(mail('brand_new_thing').subject,'Not a sale — brand new thing');
+assert.equal(needsOrder('inquiry'),false);
+
+// Payment events.
+const event=(event_type,order={},extra={})=>mail('payment_exception',facts(order,{exception:{event_type},...extra}));
+m=event('checkout.session.expired',{status:'canceled'});
+assert.equal(m.subject,'Checkout expired — no money taken — Blueprint buyer');
+assert.match(m.text,/Nobody was charged/);
+assert.equal(event('checkout.session.expired',{status:'canceled'},{contact:{...BUYER,email:OWNER.toUpperCase()}}).subject,'Checkout expired — no money taken — your own test');
+assert.equal(event('checkout.session.expired',null).subject,'Checkout expired — no money taken — checkout buyer');
+m=event('checkout.session.expired');
+assert.match(m.text,/paid on a later checkout page/);
+assert.doesNotMatch(m.text,/Nobody was charged|follow up/,'a paid order is never told nobody paid');
+const real={
+ 'checkout.session.async_payment_failed':'their payment did not go through (Blueprint)',
+ 'charge.refunded':'a refund on their $1,500 Blueprint order',
+ 'charge.dispute.created':'they disputed a $1,500 charge',
+ 'charge.dispute.closed':'the dispute on a $1,500 charge is closed',
+ 'checkout.rotation_paid_hold':'they paid on an old checkout page and the money is on hold',
+ 'charge.other':'a payment problem (charge.other)'
+};
+for(const [type,words] of Object.entries(real))assert.equal(event(type).subject,'⚠️ REAL CUSTOMER — '+words,type);
+assert.equal(event('charge.refunded',null).subject,'⚠️ REAL CUSTOMER — a refund on a payment');
+assert.equal(event('charge.dispute.created',null).subject,'⚠️ REAL CUSTOMER — they disputed a charge');
+assert.match(event('charge.refunded').text,/fully or partly/);
+for(const f of [
+ event('charge.refunded',{stripe_session:'cs_test_a'}),
+ event('charge.refunded',{},{exception:{event_type:'charge.refunded',provider_object:'cs_test_b'}}),
+ event('checkout.session.expired',{},{contact:{...BUYER,email:'a@example.invalid'}})
+])assert.match(f.subject,/^TEST — NOT A SALE — test payment event/);
+
+// Reading the facts: the right row for each kind of notice, and an unreadable record is never a sale or a test.
+const tables=()=>({
+ spry_orders:[{...ORDER}],
+ spry_contacts:[{...BUYER}],
+ spry_assessments:[{client_id:CLIENT,status:'draft'}],
+ spry_payment_exceptions:[{event_id:'evt_1',event_type:'charge.refunded',order_id:ID,provider_object:'ch_1'}],
+ spry_assessment_exceptions:[{id:ROW,client_id:CLIENT}],
+ spry_portal_requests:[{id:ROW,client_id:CLIENT}],
+ spry_automation_jobs:[{id:ROW,contact_id:CONTACT}]
+});
+const verdict=(more,t=tables())=>founderVerdict(env,db(t),{owners:[OWNER],...more});
+assert.equal((await verdict({category:'assessment_paid',target:ID})).subject,SALE);
+assert.equal((await verdict({category:'assessment_paid',orderId:ID})).subject,SALE);
+assert.equal((await verdict({category:'autorev-ready',clientId:CLIENT})).subject,'Re: '+SALE);
+assert.equal((await verdict({category:'assessment_ready',target:CLIENT})).subject,'Re: '+SALE);
+for(const category of ['assessment_exception','support_request','operational_failure'])assert.equal((await verdict({category,target:ROW})).subject,'⚠️ REAL CUSTOMER — '+problems[category],category);
+assert.equal((await verdict({category:'payment_exception',eventId:'evt_1'})).subject,'⚠️ REAL CUSTOMER — a refund on their $1,500 Blueprint order');
+assert.equal((await verdict({category:'payment_exception',target:ID})).subject,'⚠️ REAL CUSTOMER — a refund on their $1,500 Blueprint order');
+assert.equal(await verdict({category:'inquiry',target:ID}),null);
+const dead=async()=>{throw new Error('database is down');},odd=async()=>({message:'nope'});
+for(const call of [dead,odd]){
+ for(const attempts of [1,2])await assert.rejects(founderVerdict(env,call,{category:'assessment_paid',target:ID,attempts}));
+ assert.equal((await founderVerdict(env,call,{category:'assessment_paid',target:ID,attempts:3})).subject,'CHECK — could not confirm whether money moved — look in Stripe');
+ assert.equal((await founderVerdict(env,call,{category:'failed',target:ID,attempts:3})).subject,'CHECK — could not confirm a real customer — look in Stripe');
+}
+await assert.rejects(verdict({category:'payment_exception',eventId:'evt_missing'}),/FOUNDER_FACTS_UNREAD/);
+assert.match((await verdict({category:'payment_exception',eventId:'evt_missing',attempts:3})).subject,/^CHECK — could not confirm whether money moved/);
+
+// The detailed alert keeps its body under the verdict.
+const led=leadWith({subject:'S',headers:{References:'r'},text:'a <b>'},{subject:'old',text:'detail',html:'<p>detail</p>'});
+assert.deepEqual([led.subject,led.headers,led.text],['S',{References:'r'},'a <b>\n\ndetail']);
+assert.match(led.html,/a &lt;b&gt;<\/div><p>detail<\/p>$/);
+assert.deepEqual(leadWith(null,{subject:'old'}),{subject:'old'});
+
+// End to end through the real notice sender.
+const sendEnv={SPRY_FULFILLMENT_ENABLED:'true',SPRY_SUPABASE_URL:'https://mock.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'pub',SPRY_FUNNEL_SERVICE_KEY:'service',SPRY_RESEND_KEY:'mock',SPRY_EMAIL_FROM:'SPRY <test@example.invalid>',SPRY_URGENT_ALERT_TO:'founder@mail.test'};
+const realFetch=globalThis.fetch;let sent=null;
+globalThis.fetch=async(url,o)=>{sent=JSON.parse(o.body);return Response.json({id:'receipt'});};
+async function notice(category,{target=ID,event_key,t=tables()}={}){
+ const read=db(t);sent=null;
+ const call=async(path,...rest)=>{
+  if(path.includes('spry_wl_digest'))return null;
+  if(path.includes('spry_wl_claim'))return [{id:ROW,lease:ROW,category,target,attempts:1,event_key}];
+  if(path.includes('spry_wl_notify_settings'))return [{enabled:true,categories:['*'],recipients:[OWNER]}];
+  if(path.includes('spry_wl_notifications'))return [{id:ROW}];
+  return read(path,...rest);
+ };
+ assert.equal((await notificationTick(sendEnv,call)).state,'done',category);
+ return sent;
+}
+const sale=await notice('assessment_paid');
+assert.equal(sale.subject,SALE);
+assert.equal(sale.headers.References,THREAD);
+const flagged=tables();flagged.spry_assessments[0].ai_review=FLAGS;
+const review=await notice('editorial_hold',{t:flagged});
+assert.equal(review.subject,'Re: '+SALE);
+assert.equal(review.headers['In-Reply-To'],sale.headers.References);
+assert.match(review.text,/Name looks off/);
+const expired=tables();expired.spry_orders[0].status='canceled';expired.spry_contacts[0].email=OWNER;expired.spry_payment_exceptions[0].event_type='checkout.session.expired';
+assert.equal((await notice('payment_exception',{event_key:'spry_payment_exceptions:evt_1:x',t:expired})).subject,'Checkout expired — no money taken — your own test');
+
+// The auto-revision alert: what it is on the order first, then who.
+const job={job_id:'j1',client_id:CLIENT,state:'ready',customer:{business:'Acme'}};
+const published=tables();published.spry_assessments[0].status='published';
+const ready=await autorevFounderMail(env,db(published),job);
+assert.equal(ready.subject,'Re: '+SALE,'a thread reply keeps the sale subject so Gmail keeps it together');
+assert.match(ready.text,/Waiting on you/);
+sent=null;await sendFounderMail(sendEnv,job,ready);
+assert.equal(sent.headers['In-Reply-To'],THREAD);
+const failed=await autorevFounderMail(env,db(tables()),{...job,state:'failed'});
+assert.match(failed.subject,/^⚠️ REAL CUSTOMER — their revised Blueprint failed — Acme( ·|$)/);
+assert.match((await autorevFounderMail(env,dead,job)).subject,/^CHECK — could not confirm a real customer — look in Stripe — Acme/);
+globalThis.fetch=realFetch;
+
+console.log('founder-mail: every founder email says sale, test, nothing taken or real customer from stored facts');
