@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {addRows,readIndex,writeIndex} from './tool-index.mjs';
+import {addRows,readIndex,writeIndex,staleRows,staleWarnings,refresh,runRefresh} from './tool-index.mjs';
 import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
 import {projectEvidence} from '../server/assessment-research.mjs';
 
@@ -139,4 +139,49 @@ const [told]=projectEvidence([evidence({product:known,source_url:index.data_hand
 assert.deepEqual(told.data_handling,dataHandlingOf(known),'the writer is not told how the tool handles data');
 const vendorClaims=JSON.stringify([told.price_lines,told.capability_lines,told.excerpt]);
 for(const k of HANDLING)if(index.data_handling[known][k])assert.ok(!vendorClaims.includes(index.data_handling[known][k].says),`our ${k} note reads as the vendor's own words`);
+// Age warns past 45 days, on price rows and data rows alike. 2027-03-20 minus 45 days crosses a clock change.
+const aged=(price,data)=>({rows:[{product:'P',checked_on:price}],data_handling:{D:{checked_on:data}}});
+assert.deepEqual(staleRows(aged('2027-02-03','2027-02-03'),'2027-03-20'),[],'45 days is not old yet');
+assert.deepEqual(staleRows(aged('2027-02-02','2027-02-03'),'2027-03-20').map(x=>[x.kind,x.product,x.days]),[['price','P',46]],'a 46 day old price row did not warn');
+assert.deepEqual(staleRows(aged('2027-02-03','2027-02-02'),'2027-03-20').map(x=>[x.kind,x.product,x.days]),[['data handling','D',46]],'a 46 day old data row did not warn');
+assert.equal(staleRows(aged(undefined,'soon'),'2027-03-20').length,2,'a missing or unreadable date passed as fresh');
+assert.equal(staleRows(aged('2027-03-21','2027-03-20'),'2027-03-20').length,1,'a date in the future passed as fresh');
+assert.match(staleWarnings(aged('2027-01-01','2027-03-20'),'2027-03-20')[0],/^::warning::tool-index: P price row was last confirmed 2027-01-01/);
+
+// The monthly re-check re-dates a row only when its quoted words are still on a page that loaded.
+const old='2027-01-01',claim=(url,words)=>({says:'x',page_words:words,source_url:url});
+const none=Object.fromEntries(HANDLING.map(k=>[k,null]));
+const fixture=()=>({verdicts:{},left_out:[],
+ rows:['same','moved','down','refused'].map(p=>({product:p,source_url:`https://${p}.example/`,page_words:['Plan $5'],checked_on:old})),
+ data_handling:{Held:{...none,checked_on:old,export:claim('https://same.example/','CSV export'),sso:claim('https://sso.example/','SAML')},
+  Gone:{...none,checked_on:old,export:claim('https://same.example/','CSV export'),sso:claim('https://sso.example/','Okta')},
+  Half:{...none,checked_on:old,export:claim('https://same.example/','CSV export'),sso:claim('https://down.example/','SAML')},
+  Silent:{...none,checked_on:old}}});
+const site={'https://same.example/':'Plan $5 and CSV export','https://moved.example/':'Plan $9','https://sso.example/':'SAML sign-on'};
+const fake=async url=>site[url]?{status:200,text:site[url]}:url.includes('refused')?{status:403,text:'Plan $5'}:{status:0,text:''};
+const idx=fixture(),again=await refresh(idx,{today:'2027-03-20',load:fake});
+assert.deepEqual(idx.rows.map(r=>[r.product,r.checked_on]),[['same','2027-03-20'],['moved',old],['down',old],['refused',old]],'a price row was re-dated without its words on a loaded page');
+assert.deepEqual(Object.entries(idx.data_handling).map(([p,d])=>[p,d.checked_on]),[['Held','2027-03-20'],['Gone',old],['Half',old],['Silent',old]],'a data row was re-dated without every quote seen');
+assert.deepEqual(again.changed.map(x=>x.split(':')[0]).sort(),['Gone data handling','moved price']);
+assert.deepEqual(again.unread.map(x=>x.split(':')[0]).sort(),['Half data handling','down price','refused price']);
+assert.deepEqual(again.silent,['Silent']);
+
+// The run writes the dates, reports them, and stops by name when it confirmed nothing.
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tool-refresh-')),file=path.join(dir,'index.json'),report=path.join(dir,'report.md'),said=[];
+writeIndex(fixture(),file);
+const before=fs.readFileSync(file,'utf8');
+assert.equal(await runRefresh({file,report,today:'2027-03-20',load:async()=>({status:0,text:''}),log:x=>said.push(x)}),1,'a run that read nothing passed');
+assert.match(said.join('\n'),/NAMED STOP \[NOTHING_CONFIRMED\]/);
+assert.match(said.join('\n'),/OUTPUT 0 tool index rows re-confirmed/);
+assert.equal(fs.readFileSync(file,'utf8'),before,'a run that confirmed nothing changed the file');
+assert.ok(!fs.existsSync(report),'a failed run left a report to open a pull request with');
+said.length=0;
+assert.equal(await runRefresh({file,report,today:'2027-03-20',load:fake,log:x=>said.push(x)}),0);
+assert.equal(readIndex(file).rows[0].checked_on,'2027-03-20','the new date was not written');
+assert.match(fs.readFileSync(report,'utf8'),/2 rows re-confirmed, 2 changed, 3 not read/);
+assert.ok(said.includes('::warning::tool-index: moved price row was last confirmed 2027-01-01, more than 45 days ago or with no usable date'),'an old row left by the run did not warn');
+assert.ok(said.some(x=>/moved price: .* no longer shows the quoted words/.test(x)),'a changed page did not warn at once');
+
+// The real index: old rows warn on every build.
+for(const w of staleWarnings(index))console.log(w);
 console.log(`tool-index-test: ${index.rows.length} index rows, ${total} tools in the library`);

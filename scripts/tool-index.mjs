@@ -12,6 +12,8 @@
 //   V|Product|hard to rebuild|lock-in|free tier|buy when|instead when   (a verdict for a tool priced elsewhere)
 //   X|Product|why it is never worth buying over configure or build
 //   D|Product|url|where the data lives|training use|export|SSO   (each "-" or "page words>>what they mean")
+//   node scripts/tool-index.mjs stale           warn about rows not confirmed on their page for 45 days
+//   node scripts/tool-index.mjs refresh [report.md]   re-read every price and data page; the monthly workflow runs this
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -159,9 +161,64 @@ export const writeIndex=(index,file=INDEX_FILE)=>fs.writeFileSync(file,
  entries(index.verdicts)+'\n },\n "data_handling": {\n'+entries(index.data_handling)+'\n },\n "left_out": [\n'+
  index.left_out.map(r=>'  '+JSON.stringify(r)).join(',\n')+'\n ]\n}\n');
 async function pool(items,n,fn){const q=[...items.entries()],out=[];await Promise.all(Array.from({length:n},async()=>{for(let x;(x=q.shift());)out[x[0]]=await fn(x[1]);}));return out;}
+// A row is old when it was last confirmed on the vendor's page more than STALE_DAYS ago. A date that is missing,
+// unreadable or in the future is old too: never fresh by default. Warnings only, a build never fails on age.
+export const STALE_DAYS=45;
+const todayUTC=()=>new Date().toISOString().slice(0,10);
+export function staleRows(index,today=todayUTC()){
+ return [...index.rows.map(r=>['price',r.product,r.checked_on]),
+  ...Object.entries(index.data_handling).map(([p,d])=>['data handling',p,d.checked_on])]
+  .map(([kind,product,checked_on])=>({kind,product,checked_on,days:Math.round((Date.parse(today)-Date.parse(checked_on))/864e5)}))
+  .filter(x=>!(x.days>=0&&x.days<=STALE_DAYS));
+}
+export const staleWarnings=(index,today)=>staleRows(index,today).map(x=>
+ `::warning::tool-index: ${x.product} ${x.kind} row was last confirmed ${x.checked_on||'never'}, more than ${STALE_DAYS} days ago or with no usable date`);
+// Re-reads each page (never the local cache) and re-dates a row only when every quoted word is still on it. A page that
+// will not load is unknown: the old date stays. A part the page did not state is not judged again here, and a data row
+// that states nothing is never re-dated: only a reading can say the page is still silent.
+export async function refresh(index,{today=todayUTC(),load=fetchPage}={}){
+ const confirmed=[],changed=[],unread=[],silent=[];
+ const pages=new Map();
+ const page=(url,quotes)=>{const k=JSON.stringify([url,quotes]);
+  if(!pages.has(k))pages.set(k,load(url,{wants:t=>quotes.every(q=>pageHas(t,q))}));return pages.get(k);};
+ const judge=async(name,row,checks)=>{
+  const got=await Promise.all(checks.map(async([url,quotes])=>({url,quotes,...await page(url,quotes)})));
+  const gone=got.find(g=>g.text&&g.status<400&&!g.quotes.every(q=>pageHas(g.text,q)));
+  if(gone){changed.push(`${name}: ${gone.url}`);return;}
+  const no=got.find(g=>!g.text||!(g.status<400));
+  if(no){unread.push(`${name}: ${no.url} (${no.status||no.error||'no text'})`);return;}
+  row.checked_on=today;confirmed.push(name);
+ };
+ const jobs=index.rows.map(r=>()=>judge(`${r.product} price`,r,[[r.source_url,r.page_words]]));
+ for(const [product,d] of Object.entries(index.data_handling)){
+  const by=new Map();
+  for(const k of HANDLING)if(d[k])by.set(d[k].source_url,[...by.get(d[k].source_url)||[],d[k].page_words]);
+  if(by.size)jobs.push(()=>judge(`${product} data handling`,d,[...by]));else silent.push(product);
+ }
+ await pool(jobs,4,job=>job());
+ return {confirmed,changed,unread,silent};
+}
+export async function runRefresh({file=INDEX_FILE,report,today=todayUTC(),load=fetchPage,log=console.log}={}){
+ const index=readIndex(file),got=await refresh(index,{today,load});
+ const part=(title,list)=>list.length?`\n## ${title} (${list.length})\n${list.map(x=>`- ${x}`).join('\n')}\n`:'';
+ const text=`Tool index re-check ${today}: ${got.confirmed.length} rows re-confirmed, ${got.changed.length} changed, ${got.unread.length} not read.\n`+
+  part('Quoted words no longer on the page: read the page and correct the row',got.changed)+
+  part('Page not read, old date kept',got.unread)+
+  part('Data rows that state nothing: only a new reading can re-date them',got.silent);
+ log(text);
+ for(const c of got.changed)log(`::warning::tool-index: ${c} no longer shows the quoted words`);
+ for(const w of staleWarnings(index,today))log(w);
+ log(`OUTPUT ${got.confirmed.length} tool index rows re-confirmed`);
+ if(!got.confirmed.length){log(`NAMED STOP [NOTHING_CONFIRMED] 0 of ${index.rows.length} price rows and ${Object.keys(index.data_handling).length} data rows re-confirmed; the file is unchanged`);return 1;}
+ writeIndex(index,file);
+ if(report)fs.writeFileSync(report,text);
+ return 0;
+}
 async function main([mode,file]){
+ if(mode==='stale'){const w=staleWarnings(readIndex());for(const x of w)console.log(x);console.log(`TOOL_INDEX_STALE: ${w.length} rows older than ${STALE_DAYS} days`);return 0;}
+ if(mode==='refresh'){try{return await runRefresh({report:file});}finally{await closeBrowser();}}
  const lines=file?fs.readFileSync(file,'utf8').split('\n').map(l=>l.trim()).filter(l=>l&&!l.startsWith('#')):[];
- if(!lines.length){console.error('usage: tool-index.mjs read|add <file with lines>');return 64;}
+ if(!lines.length){console.error('usage: tool-index.mjs read|add <file with lines>, stale, or refresh [report.md]');return 64;}
  try{
   if(mode==='read'){
    const out=await pool(lines,6,async l=>{const [product,url]=l.split('|');const p=await cached(url);

@@ -1,0 +1,59 @@
+name: Monthly Tool Index Refresh
+
+# Re-reads the vendor page behind every price and data handling row in data/tool-index.json. A row is re-dated only
+# when every quoted word is still on the page; a changed or unread page keeps its old date, and a row older than 45
+# days prints a warning. The new dates arrive as a pull request for a person to merge: nothing changes what buyers get
+# until then. GitHub starts no CI on a pull request this workflow opens, so this job runs the index test itself.
+on:
+  schedule:
+    # The 1st of each month at 14:17 UTC (08:17 Central in winter, 09:17 in summer). Runs only from the default branch.
+    - cron: '17 14 1 * *'
+  workflow_dispatch:
+  # A change to the check itself is tried on the real vendor pages before it merges. No pull request is opened.
+  pull_request:
+    paths:
+      - 'scripts/tool-index.mjs'
+      - '.github/workflows/tool-index-refresh.yml'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: tool-index-refresh-${{ github.ref }}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Re-read every price and data page
+        run: node scripts/tool-index.mjs refresh "$RUNNER_TEMP/refresh-report.md"
+      - name: Check the index
+        run: node scripts/tool-index-test.mjs
+      - name: Open a pull request with the new check dates
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- data/tool-index.json; then
+            echo "Every re-confirmed row already carries today's date; nothing to open."
+            exit 0
+          fi
+          today=$(date -u +%F)
+          branch="tool-index-refresh/$today-$GITHUB_RUN_ID"
+          body="$RUNNER_TEMP/refresh-report.md"
+          printf '\nOnly check dates change. This pull request gets no CI of its own; the run that opened it ran the index test.\n\nForms: none — no form page or server path\nOutcome: rows carry a new check date — check: gh api repos/%s/contents/data/tool-index.json --jq .size — expect: >= 1 — by: same day\n' "$GITHUB_REPOSITORY" >> "$body"
+          git switch -c "$branch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "tool index: monthly re-check $today" -- data/tool-index.json
+          git push origin "$branch"
+          gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "tool index: monthly re-check $today" --body-file "$body"
