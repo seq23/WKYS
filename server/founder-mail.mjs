@@ -1,0 +1,176 @@
+// Founder emails must be readable from the subject alone: did money move, is it real, must she act (her words 26 Dec 2026).
+// Everything here is decided from stored facts (order row, Stripe session mode, payment event, review flags),
+// never from the words of the event. A fact that cannot be read is never guessed into SALE or TEST.
+import {isLocalAcceptance,sessionIdMatches} from './checkout-mode.mjs';
+import {rest,uuid} from './funnel.mjs';
+import {offerFacts as F} from '../assets/offer-facts.js';
+
+const CONSOLE='https://wekeepyouspry.com/founder';
+const SALE=new Set(['assessment_paid','implementation_paid']);
+const MONEY='payment_exception';
+// Things to look at on an order: they ride in that order's SALE thread, never under REAL CUSTOMER (her ruling 26 Dec 2026).
+const ORDER_NOTE=Object.freeze({
+ assessment_ready:'the Blueprint draft is ready',
+ editorial_hold:'the Blueprint is held for your read',
+ intake_submitted:'the customer sent their intake',
+ 'review-waiting':'the Blueprint draft has been waiting on your review for over 48 hours',
+ held:'the Blueprint writer hit its limit and paused',
+ 'cost-over':'this Blueprint cost more AI money than planned',
+ 'margin-low':'the margin on this Blueprint is low',
+ 'calls-over':'this Blueprint used more AI calls than planned',
+ 'autorev-ready':'a revised Blueprint is ready',
+ 'autorev-held':'a revised Blueprint is held',
+ 'autorev-sent':'a revised Blueprint went to the customer'
+});
+// Something went wrong for someone who paid.
+const PROBLEM=Object.freeze({
+ assessment_failed:'their Blueprint could not be made',
+ assessment_exception:'their intake hit a problem',
+ payment_hold:'their payment is on hold',
+ service_delivery_failure:'their delivery failed',
+ confirmation_failure:'their confirmation did not send',
+ automation_failure:'an automated step for them failed',
+ backup_failure:'a backup failed',
+ marketing_delivery_failure:'an email did not send',
+ operational_failure:'an automated step failed',
+ p3_operational_escalation:'a problem needs a person',
+ support_request:'they sent a message asking for help',
+ failed:'their Blueprint failed to generate',
+ stalled:'their Blueprint is stuck',
+ 'not-started':'they paid and sent intake, but their Blueprint never started',
+ 'not-queued':'their Blueprint was never queued',
+ revision:'they asked for changes',
+ 'autorev-failed':'their revised Blueprint failed'
+});
+const OTHER=Object.freeze({strategy_consultation:'strategy call asked for'});
+// Categories whose subject depends on an order. Leads and summaries keep their own subject.
+export const needsOrder=category=>SALE.has(category)||category===MONEY||category in ORDER_NOTE||category in PROBLEM;
+
+const eq=v=>'eq.'+v;
+const money=cents=>'$'+(Number(cents||0)/100).toLocaleString('en-US',{maximumFractionDigits:2});
+const product=order=>order?.kind==='implementation'?F.install.name.replace('SPRY AI ',''):'Blueprint';
+const link=contact=>uuid.test(contact?.client_id||'')?CONSOLE+'?client='+contact.client_id:CONSOLE;
+
+const rows=async(call,table,query)=>{const out=await rest(call,table,query);if(!Array.isArray(out))throw new Error('FOUNDER_FACTS_UNREAD');return out;};
+const one=async(call,table,query)=>(await rows(call,table,{...query,limit:'1'}))[0]||null;
+const ORDER_COLS='id,contact_id,kind,amount,status,stripe_session';
+const paidFirst={status:'in.(paid,comped,refunded)',order:'paid_at.desc.nullslast'};
+
+// Reads the order (by order id, else by client id), its buyer, any payment event and any founder flags.
+// Throws when a read fails: "could not look" is never "no order".
+export async function founderFacts(call,{orderId,clientId,eventId,target,category}={}){
+ let order=null,contact=null,exception=null,assessment=null,id=orderId,client=clientId;
+ if(category===MONEY){
+  const q=uuid.test(id||target||'')?{order_id:eq(id||target),order:'created_at.desc'}:eventId?{event_id:eq(eventId)}:null;
+  if(q)exception=await one(call,'spry_payment_exceptions',{...q,select:'event_id,event_type,provider_object,order_id,state'});
+  if(!exception)throw new Error('FOUNDER_FACTS_UNREAD');
+  id=exception.order_id||null;
+ }else if(category==='assessment_exception'&&uuid.test(target||'')){
+  client=(await one(call,'spry_assessment_exceptions',{id:eq(target),select:'client_id'}))?.client_id||client;
+ }
+ if(uuid.test(id||target||'')&&category!==MONEY)order=await one(call,'spry_orders',{id:eq(id||target),select:ORDER_COLS});
+ else if(uuid.test(id||''))order=await one(call,'spry_orders',{id:eq(id),select:ORDER_COLS});
+ if(order)contact=await one(call,'spry_contacts',{id:eq(order.contact_id),select:'id,email,client_id'});
+ else if(category!==MONEY){
+  const cid=uuid.test(client||'')?client:uuid.test(target||'')?target:null;
+  if(cid)contact=await one(call,'spry_contacts',{client_id:eq(cid),select:'id,email,client_id'});
+  if(contact)order=await one(call,'spry_orders',{contact_id:eq(contact.id),...paidFirst,select:ORDER_COLS});
+ }
+ if(contact?.client_id&&category!==MONEY){
+  assessment=await one(call,'spry_assessments',{client_id:eq(contact.client_id),select:'status,draft_status,ai_review'});
+ }
+ return {order,contact,exception,assessment};
+}
+
+// 'live' real money, 'comp' $0, 'test' not real, 'none' no order, 'unknown' cannot tell.
+export function orderMode(env,order,contact){
+ if(isLocalAcceptance(env)||/@example\.invalid$/i.test(contact?.email||''))return 'test';
+ if(!order)return 'none';
+ if(order.status==='comped'||order.amount===0)return 'comp';
+ if(sessionIdMatches(order.stripe_session,false))return 'test';
+ return sessionIdMatches(order.stripe_session,true)?'live':'unknown';
+}
+
+export function reviewFlags(assessment){
+ try{const list=JSON.parse(assessment?.ai_review||'{}')?.founder_flags;return Array.isArray(list)?list.filter(f=>typeof f?.text==='string'&&f.text).slice(0,10):[];}catch{return [];}
+}
+const waiting=assessment=>assessment?.status==='published'?'Already sent to the customer. Just look when you can.':'Waiting on you: open the console, then approve or fix.';
+const flagLines=(flags,assessment,contact)=>flags.length?[flags.length+(flags.length===1?' thing':' things')+' for you to review:',...flags.map(f=>'- '+(f.section?f.section+': ':'')+f.text.slice(0,300)),waiting(assessment),link(contact)]:[];
+
+export const saleSubject=order=>'💰 SALE: '+money(order.amount)+' — '+product(order);
+// One made-up thread id per order, carried by the sale email and every later note about that order.
+const threadId=order=>'<wkys-sale-'+order.id+'@wekeepyouspry.com>';
+const threadRoot=order=>({References:threadId(order)});
+const threadReply=order=>({'In-Reply-To':threadId(order),References:threadId(order)});
+
+const EXPIRED='checkout.session.expired';
+function moneyMail(env,{order,contact,exception},owners){
+ const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase(),own=!!buyer&&owners.map(x=>x.toLowerCase()).includes(buyer);
+ const mode=isLocalAcceptance(env)||/@example\.invalid$/.test(buyer)||sessionIdMatches(exception.provider_object,false)||sessionIdMatches(order?.stripe_session,false)?'test':'live';
+ const amount=order?money(order.amount):'the payment',item=order?product(order):'checkout';
+ if(mode==='test')return {subject:'TEST — NOT A SALE — test payment event ('+what+')',text:'This came from a test. No real money moved. Nothing to do.'};
+ if(what===EXPIRED){
+  const paid=order?.status==='paid';
+  return {subject:'Checkout expired — no money taken — '+(own?'your own test':item+' buyer'),
+   text:['Someone opened a checkout'+(order?' for '+item+' ('+amount+')':'')+' and did not pay. It has now expired.','Nobody was charged.',paid?'This order was paid later, so there is nothing to do.':own?'It was your own email address. Nothing to do.':'Nothing you have to do. If you want the sale, you can follow up from the console.',link(contact)].join('\n')};
+ }
+ const problem=(headline,taken,action)=>({subject:'⚠️ REAL CUSTOMER — '+headline,text:[headline+'.','Money taken: '+taken,'What to do: '+action,link(contact)].join('\n')});
+ if(what==='checkout.session.async_payment_failed')return problem('their payment did not go through ('+item+')','No. Nothing was collected.','Nothing today. Follow up if you want the sale.');
+ if(what==='charge.refunded')return problem(amount+' was refunded ('+item+')','It was taken and has been sent back (fully or partly; Stripe shows which).','Check the refund in Stripe and stop any work you do not owe them.');
+ if(what==='charge.dispute.created')return problem('they disputed a '+amount+' charge','Yes, and their bank is holding it back.','Open Stripe, Disputes, and answer before the deadline shown there.');
+ if(what==='charge.dispute.closed')return problem('the dispute on '+amount+' is closed','Stripe shows whether you kept it or lost it.','Open Stripe, Disputes, and check the result.');
+ if(what==='checkout.rotation_paid_hold')return problem('they paid on an old checkout page and the money is on hold','Yes.','Open Stripe and either refund it or honor the order.');
+ return problem('a payment problem ('+what+')','Unknown from this event. Check Stripe.','Open Stripe and look at this payment.');
+}
+
+// The one place a founder email's subject and first lines are chosen.
+// category: a notice category, an urgent event or autorev-<kind>. Returns null when this mail keeps its own subject.
+export function founderMail(env,{category,facts,owners=[],label=''}){
+ const {order,contact,assessment}=facts,plain=label||String(category).replaceAll('_',' ');
+ if(category===MONEY)return moneyMail(env,facts,owners);
+ if(!needsOrder(category))return OTHER[category]?{subject:'No money yet — '+OTHER[category],text:'Nothing has been paid.'}:null;
+ const mode=orderMode(env,order,contact),flags=reviewFlags(assessment);
+ if(SALE.has(category)){
+  if(mode==='comp')return {subject:'TEST — NOT A SALE — $0 code used',text:['A $0 code was used on '+product(order)+'. No money moved. Nothing to do.',...flagLines(flags,assessment,contact)].join('\n')};
+  if(mode==='test')return {subject:'TEST — NOT A SALE — test checkout',text:'This came from a test. No real money moved. Nothing to do.'};
+  if(mode!=='live'||!['paid','refunded'].includes(order.status))return {subject:'CHECK — could not confirm a sale — look in Stripe',text:'A payment event arrived, but the order does not show real money. Do not count it as a sale until Stripe shows it.\n'+link(contact)};
+  return {subject:saleSubject(order),headers:threadRoot(order),text:['You made a sale: '+money(order.amount)+' for '+product(order)+'. Real money, paid through Stripe.',order.status==='refunded'?'It has since been refunded.':'',...(flags.length?flagLines(flags,assessment,contact):['Nothing you have to do right now.',link(contact)])].filter(Boolean).join('\n')};
+ }
+ if(mode==='test')return {subject:'TEST — NOT A SALE — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:'This came from a test. No real money moved. Nothing to do.'};
+ if(mode==='comp')return {subject:'TEST — NOT A SALE — $0 code used — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:['No money was paid on this order ($0 code).',...flagLines(flags,assessment,contact),link(contact)].join('\n')};
+ // A held Blueprint with founder flags is a review of that sale, not a customer problem.
+ const review=category in ORDER_NOTE||(['assessment_failed','failed','autorev-failed'].includes(category)&&flags.length>0);
+ if(mode==='none'){
+  if(category==='support_request')return {subject:'New message — not a paying customer',text:'Someone without a paid order sent a message.\n'+CONSOLE};
+  return {subject:'SYSTEM PROBLEM — no sale involved — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:'No paid order is linked to this.\n'+link(contact)};
+ }
+ if(mode==='unknown')return {subject:'CHECK — could not confirm a real customer — '+(ORDER_NOTE[category]||PROBLEM[category]||plain),text:'The order could not be matched to a live Stripe payment. Look in Stripe before you count it.\n'+link(contact)};
+ if(review){
+  const sent=assessment?.status==='published'||category==='autorev-sent';
+  const act=category==='intake_submitted'||category==='autorev-sent'?'Nothing you have to do.':sent?'Already sent to the customer. Just look when you can.':['cost-over','margin-low','calls-over'].includes(category)?'Heads-up only. Nothing you have to do.':'Waiting on you: open the console, then approve or fix.';
+  const note=ORDER_NOTE[category]||'the Blueprint is held for you after three tries';
+  return {subject:'Re: '+saleSubject(order),headers:threadReply(order),text:[(act==='Nothing you have to do.'?'For your information: ':'1 thing for you to review: ')+note+'.',act,...flags.map(f=>'- '+f.text.slice(0,300)),link(contact)].join('\n')};
+ }
+ const headline=PROBLEM[category];
+ return {subject:'⚠️ REAL CUSTOMER — '+headline,text:['A customer who paid '+money(order.amount)+' for '+product(order)+': '+headline+'.','Money taken: yes, '+money(order.amount)+'.','What to do: open their record and fix it or reply.',link(contact)].join('\n')};
+}
+
+// Reads the facts and chooses the mail. A failed read retries (throws) for two tries, then says it could not check.
+export async function founderVerdict(env,call,{category,target,orderId,clientId,eventId,attempts=1,owners=[],label=''}){
+ if(!needsOrder(category)&&!OTHER[category])return null;
+ let facts;
+ try{facts=needsOrder(category)?await founderFacts(call,{category,target,orderId,clientId,eventId}):{};}
+ catch(error){
+  if(attempts<3)throw error;
+  return {subject:'CHECK — could not confirm '+(category===MONEY||SALE.has(category)?'whether money moved':'a real customer')+' — look in Stripe',text:'The record behind this alert ('+(label||category.replaceAll('_',' '))+') could not be read after several tries. It is not confirmed as a sale or as a test.\n'+CONSOLE};
+ }
+ return founderMail(env,{category,facts,owners,label});
+}
+
+// Puts the verdict on top of a detailed alert: its subject replaces the alert's, its lines lead the body.
+export function leadWith(verdict,mail){
+ if(!verdict)return mail;
+ const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ return {...mail,subject:verdict.subject,headers:verdict.headers,text:verdict.text+'\n\n'+mail.text,
+  ...(mail.html?{html:'<div style="font-family:Arial,sans-serif;max-width:600px;padding:0 0 16px;font-size:16px;white-space:pre-line">'+esc(verdict.text)+'</div>'+mail.html}:{})};
+}
