@@ -23,11 +23,16 @@ for (const page of LANDING){
  const html = await read(`public/${page.slug}.html`);
  const hero=opening(html);assert(hero,`Missing hero for ${page.slug}`);
  // Vendor price queries are genuine price-intent pages; they must show their prices below the fold.
- assert(!/\$\s*\d[\d,]*/.test(text(hero)),`${page.slug}: price in first-fold hero`);
+ // The one exception is the $0 question pages (page.blueprintLine, panel ruling 26 Dec 2026): the
+ // searcher asked about money, so the answer and the Blueprint button carry their prices up top.
+ const priced=Boolean(page.blueprintLine);
+ if(!priced) assert(!/\$\s*\d[\d,]*/.test(text(hero)),`${page.slug}: price in first-fold hero`);
  const buttons=[...html.matchAll(/<a\b([^>]*class="[^"]*(?:\bbutton\b|\bnavcta\b)[^"]*"[^>]*)>([\s\S]*?)<\/a>/g)];
  for (const [,props,contents] of buttons) {
   if (props.includes('href="/blueprint"')) {
-   assert(!/\$\s*\d[\d,]*/.test(text(contents)),`${page.slug}: priced Blueprint CTA`);
+   const showsPrice=/\$\s*\d[\d,]*/.test(text(contents));
+   if(priced && !props.includes('navcta')) assert(showsPrice,`${page.slug}: Blueprint button lost its price`);
+   else assert(!showsPrice,`${page.slug}: priced Blueprint CTA`);
    assert(props.includes('cta-primary'),`${page.slug}: Blueprint CTA lacks high visual weight`);
   }
  }
