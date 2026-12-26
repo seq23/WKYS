@@ -813,6 +813,96 @@ const INDUSTRIES = [
     ],
     related: ['ai-for-it-leaders', 'ai-for-accounting-cpa-firms', 'ai-for-wealth-management', 'pricing', 'ai-assessment'],
     formHeading: 'Discuss your MSP workflows.'
+  },
+  {
+    slug: 'ai-for-medical-practices',
+    kind: 'niche',
+    nav: 'Medical practices',
+    industryHub: { tag: 'HEALTH', label: 'Medical and health practices', summary: 'Scheduling, reminders, intake forms, billing follow-ups and missed-call callbacks, with patient information kept to the minimum and clinical decisions left to your clinicians.', cta: 'Explore medical office workflows ↗' },
+    published: '2026-12-26',
+    updated: '2026-12-26',
+    title: 'AI Automation for Medical Offices | We Keep You Spry',
+    description: 'Set up a medical office front desk to run routine work itself: scheduling, reminders, intake forms, billing follow-ups and missed calls, HIPAA-aware.',
+    eyebrow: 'FOR MEDICAL AND HEALTH PRACTICES',
+    h1: 'Set up your medical office’s front desk to run itself',
+    answer: 'A medical office front desk can run its routine work on its own once it is set up: offering appointment times, sending reminders, collecting intake forms, chasing insurance and billing follow-ups and returning missed calls. Your staff keep the exceptions, and every clinical decision stays with your clinicians.',
+    sections: [
+      {
+        h2: 'Where a front desk loses hours and patients',
+        p: [
+          'The phone rings while someone is checking a patient in. A missed call waits until lunch. Paper forms get typed in twice, and a claim that needs one more detail sits until somebody remembers it.',
+          'The workflows below are potential implementation opportunities to evaluate—not systems built inside the standalone {assessment} SPRY AI Blueprint. What fits depends on your practice software, your texting and phone tools and what your privacy officer approves.'
+        ],
+        list: {
+          items: [
+            'Scheduling: patients pick from the open times you allow, and anything unusual goes to a person.',
+            'Reminders and confirmations sent on your schedule, with cancellations flagged so the slot can be offered again.',
+            'Intake forms sent before the visit, with missing fields followed up before the patient arrives.',
+            'Insurance and billing follow-ups: a list of what is waiting, on whom and since when, with draft messages for staff to approve.',
+            'Missed-call recovery: a short text back with a way to book or ask for a call.'
+          ]
+        }
+      },
+      {
+        h2: 'How to set it up without putting patient information at risk',
+        p: ['Start with one workflow where the work is routine and easy to check, such as missed calls or reminders.'],
+        list: {
+          type: 'ol',
+          items: [
+            'Write down the steps your best front-desk person follows today, including when they stop and ask.',
+            'List every tool that would see patient information. Use it there only under a signed business associate agreement (BAA) that covers that product and plan.',
+            'Send the minimum necessary: often a first name, the appointment time and a number to call back.',
+            'Test with made-up records before anything reaches a real patient.',
+            'Text only people who agreed to it, honor every STOP, and name the person who checks the exceptions each day.'
+          ]
+        },
+        after: [
+          'A BAA-capable tool is not compliant by itself: the agreement has to be signed and access set for each person. No diagnosis, triage, treatment advice or results go out through this automation. Symptoms and clinical questions go to clinical staff, and messages tell patients to call 911 in an emergency.'
+        ]
+      },
+      {
+        h2: 'Illustrative ROI example: missed calls and reminder calls',
+        p: [
+          'Estimate capacity value by multiplying weekly hours spent on calls by the share you expect to hand off, then by loaded hourly staff cost and the weeks you work in a year.',
+          'These figures are hypothetical illustrative inputs—not industry averages, client results or guaranteed savings.'
+        ],
+        table: {
+          head: ['Illustrative input or metric', 'Hypothetical value', 'Notes'],
+          rows: [
+            ['Weekly hours on reminder and callback calls', '8 hours', 'Count your own for two weeks'],
+            ['Share handled without a staff call', '50%', 'Illustrative assumption'],
+            ['Loaded hourly front-desk cost', '$24 / hour', 'Illustrative loaded rate'],
+            ['Illustrative weekly hours freed', '4 hours', '8 × 50%'],
+            ['Gross annual capacity value', '$4,800', '4 × $24 × 50 weeks; not cash unless staffing changes, and software, setup and BAA-tier fees are not subtracted']
+          ]
+        }
+      },
+      {
+        h2: 'Who it is for and what you measure',
+        p: [
+          'Built for practice owners and office managers in medical, dental, behavioral health, physical therapy, chiropractic, optometry and med spa practices.',
+          'Potential success metrics to baseline include missed calls returned the same day, appointments confirmed ahead of time, intake forms complete before arrival and follow-ups still waiting at week’s end.'
+        ]
+      },
+      {
+        h2: 'How the SPRY AI Blueprint and implementation work',
+        p: [
+          'The standalone {assessment} SPRY AI Blueprint maps one agreed function, evaluates your existing practice-management software first, and gives you a prioritized roadmap. We aim to deliver it within 72 hours of receiving your intake answers. Cancel within 24 hours of purchase before delivery for a $1,450 refund ($1,500 less a flat $50 administrative and workspace-provisioning fee), plus a free revision within one week of delivery if anything is unclear or does not fit your practice.',
+          'Optional implementation is separately scoped and approved: an eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and broader firmwide or custom work is scoped as a SPRY AI Partnership {engagement}.',
+          'Keep patient information out of intake: describe how the work runs, not who your patients are. The Blueprint is planning, not HIPAA certification or legal or medical advice.'
+        ]
+      }
+    ],
+    faq: [
+      { q: 'Can a medical office front desk really run on its own?', a: 'Routine work can, once it is set up and checked: appointment times, reminders, intake forms, follow-up lists and callbacks. Staff still handle exceptions, upset or unwell patients and anything that needs judgment, and clinicians make every clinical decision.' },
+      { q: 'Is AI scheduling and texting HIPAA compliant?', a: 'No tool is compliant on its own. If a vendor handles patient information for you, you need a signed business associate agreement covering that product and plan, access limits, the minimum necessary data and your privacy officer’s approval.' },
+      { q: 'Will it give patients medical advice?', a: 'It should not. No diagnosis, triage, treatment advice or results go through the automation; clinical questions go to clinical staff, and messages tell patients to call 911 in an emergency.' },
+      { q: 'Do we have to replace our practice software?', a: 'Not by default. The Blueprint looks first at what your current practice-management software already does, then at what to add.' },
+      { q: 'What should a practice automate first?', a: 'Missed-call callbacks or appointment reminders: the work repeats, the data needed is small and you can see within weeks whether it helps.' },
+      { q: 'What do the Blueprint and optional implementation cost?', a: 'The standalone SPRY AI Blueprint is {assessment} for one agreed function. An eligible bounded SPRY AI Transformation is {install} (eligible Blueprint credit applies under the agreement), and custom SPRY AI Partnership starts {engagement}.' }
+    ],
+    related: ['ai-for-insurance-agencies', 'ai-for-home-service-companies', 'pricing', 'ai-assessment'],
+    formHeading: 'Discuss your practice workflows.'
   }
 ];
 

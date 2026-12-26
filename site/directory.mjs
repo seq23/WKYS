@@ -218,7 +218,8 @@ export function hubJsonld(abs) {
 }
 
 // The directory block on each industry landing page: that industry's one-pagers, linked both ways.
-export const INDUSTRY_PAGES = { 'ai-for-wholesale-distribution': 'distribution', 'ai-for-manufacturing': 'manufacturing', 'ai-for-accounting-cpa-firms': 'accounting', 'ai-for-construction': 'construction', 'ai-for-wealth-management': 'wealth', 'ai-for-personal-injury-law': 'pi-law', 'ai-for-freight-brokerage': 'freight', 'ai-for-recruiting-staffing': 'staffing', 'ai-for-msp-it-services': 'msp', 'ai-for-home-service-companies': 'home-services', 'ai-for-insurance-agencies': 'insurance', 'ai-for-property-management': 'property', 'ai-for-private-equity-portfolio-operations': 'pe-ops' };
+export const INDUSTRY_PAGES = {
+  'ai-for-medical-practices': 'health', 'ai-for-wholesale-distribution': 'distribution', 'ai-for-manufacturing': 'manufacturing', 'ai-for-accounting-cpa-firms': 'accounting', 'ai-for-construction': 'construction', 'ai-for-wealth-management': 'wealth', 'ai-for-personal-injury-law': 'pi-law', 'ai-for-freight-brokerage': 'freight', 'ai-for-recruiting-staffing': 'staffing', 'ai-for-msp-it-services': 'msp', 'ai-for-home-service-companies': 'home-services', 'ai-for-insurance-agencies': 'insurance', 'ai-for-property-management': 'property', 'ai-for-private-equity-portfolio-operations': 'pe-ops' };
 export function industryBlock(slug) {
   const id = INDUSTRY_PAGES[slug]; if (!id) return '';
   const list = ENTRIES.filter(e => e.ind.includes(id)).sort((a, b) => (a.kind === 'stack' ? -1 : 0) - (b.kind === 'stack' ? -1 : 0));
