@@ -2,6 +2,7 @@
 // or vice versa ---the handoff kit should handle that"). Kit-only: it reads the approved Blueprint's own option rows,
 // ticks the recommended one, and gives each other listed option its own steps. It never names a product itself.
 import {APPROACHES,recommendedApproach} from './assessment-structure.mjs';
+import {capLine} from './your-setup.mjs';
 
 const LABEL=/(?:^|(?<=[.;:!?)\]"'’”])\s+|\n\s*)(BUY|CONFIGURE|BUILD|HYBRID):\s+/g;
 export function splitByLabel(text){
@@ -27,7 +28,7 @@ const switchable=row=>row.listed.length>1&&!!row.rec;
 // The money and safety floor, the same on every way.
 function floor(f){
  return ['Card details, passwords and keys are typed only on the maker\'s own site. Never paste one into your AI or into a file in this folder.',
-  `Nothing is bought, sent or booked without your yes. Your spend cap: ${f.money.line}`,
+  `Nothing is bought, sent or booked without your yes. ${capLine(f.money)}`,
   ...(f.inside?['Use only tools your company has approved. Ask IT first (ready-to-send/it-security-request.md), and never use a personal account for company work.']:[]),
   ...(f.locked?['Before any real record goes into a tool, read its data terms and get the agreement your rules require. Practise on made-up records until then.']:[]),
   ...(f.family==='technology'?['Turn on single sign-on where the plan offers it, create keys in the maker\'s admin screen with the least access that works, and note who can rotate them.']:[]),

@@ -30,6 +30,8 @@ function moneyOf(a,inside){
  if(a.c14&&a.c14!=='payback_3m')return {id:'little',cap:BANDS_SMALL[a.c14]??null,line:'A little: I will set my monthly number in the interview.'};
  return {id:'suggest',cap:null,line:'Not set yet: suggest one for me.'};
 }
+// The cap as a sentence for the buyer's pages: their own answer, or plainly that none is set.
+export const capLine=money=>money.id==='suggest'?'You have not set a monthly spend cap yet. Set one before you buy anything.':`Your spend cap: ${money.line}`;
 function aiOf(a,inside){
  const c8=Array.isArray(a.c8)?a.c8:[];
  const pick=(re,name,page)=>c8.some(x=>re.test(x))?{name,page,paid:true}:null;
@@ -205,7 +207,7 @@ export function yourSetupPage(f,{dashboard=false,picks=[]}={}){
  }
  return ['# Your setup',
   `This is the setup we recommend for ${kind}. It is the same shape our own operation runs on. We changed only the parts your answers called for, and each one is marked.`,
-  `**New cost each month: ${monthly}.** Your spend cap: ${f.money.line}`,
+  `**New cost each month: ${monthly}.** ${capLine(f.money)}`,
   ['| Part | Yours | Why |','|---|---|---|',...rows(f,{dashboard}).map(r=>`| ${r.join(' | ')} |`)].join('\n'),
   ...(f.family==='multi_venture'&&venture.length?['## Which setup runs which venture',`${venture.join(', ')}: all on the setup above, each in its own private folder. On the dashboard, start each number with the venture's name and a bar, such as \`${venture[0]} | leads\`, so each venture gets its own section.`]:[]),
   ...(f.family==='functional'||f.family==='division'?['## What runs without you, and what waits for you','Reading, sorting, drafting and checking run without you. Anything sent, paid, deleted or filed waits for your approval.']:[]),
