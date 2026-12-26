@@ -26,7 +26,7 @@ export default [
       { h2: 'What you give up', list: { items: [
         'The drag-and-drop editor. You ask AI for changes and approve them, or edit the files.',
         'Built-in store, bookings, email campaigns and member areas. If you use them, that part stays on a service built for it.',
-        'Card details typed into your own pages. Cloudflare\'s terms do not allow that on its $0 plan, so payments go through your payment provider\'s own checkout.',
+        'Card details typed into your own pages. Cloudflare\'s terms do not allow that on the plan you start on, so payments go through your payment provider\'s own checkout.',
         'Email settings that travel on their own. If your domain moves, your business email records have to be carried over with it.',
         'One support desk for everything. You hold the accounts, so you hold the keys.',
       ] } },
@@ -230,7 +230,7 @@ export default [
         ['Payments, bookings, email and texts', 'Their own prices', 'Only if you use them'],
       ] }, after: ['US prices read 26 December 2026, before tax.'] },
       { h2: 'What can a starter AI tier do?', p: ['It can draft words, suggest a page and show you what the tool is like. Building and keeping a whole business site takes longer sessions, which is where starter tiers tend to stop you. For a personal page it may be all you need.'] },
-      { h2: 'Where do $0 builds go wrong?', list: { items: ['A site on the maker’s web address, with no domain of your own.', 'Files you cannot take with you.', 'A form that looks right and sends nowhere.', 'A host whose terms do not allow what your business does.'] } },
+      { h2: 'Where do $0 builds go wrong?', list: { items: ['A site on the maker’s web address, with no domain of your own.', 'Files you cannot take with you.', 'A form that looks right and sends nowhere.', 'A host whose terms do not allow what your business does.'] }, after: ['The $0 is hosting only: your AI subscription is separate.'] },
     ],
     faq: [
       { q: 'Can I use it for a business?', a: 'A small site can start on Cloudflare’s $0 plan, with card payments through your payment provider’s own checkout. Its plans page describes that plan for personal or hobby projects that are not business-critical. Cloudflare lists Pro at $20 a month billed annually for professional websites that are not business-critical, and Business at $200 a month billed annually for small businesses operating online. Your AI subscription is separate.' },
@@ -338,7 +338,7 @@ export default [
         ['A provider’s management fee, if you hire one', 'Ask what it covers', 'Monthly'],
       ] }, after: ['US prices read 26 December 2026, before tax. Power for a computer left on is also yours.'] },
       { h2: 'What would an agent do for that?', list: { items: ['Draft a freight broker’s carrier check-in messages for a person to approve.', 'Notice a missed call and draft the text back, through a phone service that has its own price and consent rules.', 'Prepare each morning’s list of quotes that have gone quiet.'] }, after: ['For the phone case, see [whether a small business should use an AI receptionist](/should-a-small-business-use-an-ai-receptionist).'] },
-      { h2: 'What does “around the clock” mean here?', p: ['Jobs run on a schedule: on your Mac while it is awake, or on GitHub with your Claude plan ([Claude Code GitHub Actions](https://code.claude.com/docs/en/github-actions)). Each run draws on your plan’s usage limits, and running time on GitHub beyond its included allowance can cost extra. Anthropic says its advertised limits assume [ordinary, individual usage](https://code.claude.com/docs/en/legal-and-compliance).'] },
+      { h2: 'What does “around the clock” mean here?', p: ['Jobs run on a schedule: on your Mac while it is awake, or on GitHub with your Claude plan ([Claude’s guide for GitHub](https://code.claude.com/docs/en/github-actions)). Each run draws on your plan’s usage limits, and running time on GitHub beyond its included allowance can cost extra. Anthropic says its advertised limits assume [ordinary, individual usage](https://code.claude.com/docs/en/legal-and-compliance).'] },
     ],
     faq: [
       { q: 'Can the cost jump without warning?', a: 'On a subscription, work pauses at the usage limit unless you have chosen to buy more. Pay-per-use API billing charges for what runs, so set a spending limit there.' },

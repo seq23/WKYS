@@ -387,7 +387,7 @@ export default [
       { q: 'Can an agent act without a person checking?', a: 'It can, but for client messages, payments or anything a licence covers, it should not. Keep a person approving those, and let the agent prepare the work.' },
       { q: 'Do you build agents?', a: 'When a task needs one. The price is the same as any install: the 30-day install is {install}, scoped by the Blueprint at {assessment}, which is eligible for credit toward Transformation under the agreement.' },
     ],
-    related: ['what-does-an-ai-implementation-consultant-do', 'should-a-small-business-use-an-ai-receptionist', 'is-an-ai-automation-agency-worth-it'],
+    related: ['what-does-an-ai-implementation-consultant-do', 'should-a-small-business-use-an-ai-receptionist', 'is-an-ai-automation-agency-worth-it', 'can-claude-work-around-the-clock'],
     formHeading: 'Find out what your work actually needs.',
   },
   {
@@ -427,7 +427,7 @@ export default [
       { q: 'Is there a monthly fee from We Keep You Spry?', a: 'No. Our prices are one-time, and software stays billed to your company at the vendor\'s price. The SPRY AI Blueprint lists every tool and its monthly cost before you decide on the install ([pricing](/pricing)).' },
       { q: 'Who should pay for the subscriptions?', a: 'Your company, on its own card and in its own name, so the tools and their history stay with the business when people or consultants leave.' },
     ],
-    related: ['pricing', 'is-it-safe-to-put-client-data-into-ai-tools', 'ai-assessment'],
+    related: ['pricing', 'is-it-safe-to-put-client-data-into-ai-tools', 'ai-assessment', 'cost-to-run-an-ai-agent-around-the-clock'],
     formHeading: 'Get every tool and its cost on one page.',
   },
   {
