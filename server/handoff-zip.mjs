@@ -454,7 +454,9 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
  // The order lists point at the workflow file for its test instead of carrying the whole test inline.
  const shortCheck=t=>t.replace(/^(\d+\. (W\d+)\b.*?) Done when this check passes\. Test: [^\n]*$/gm,(m,head,id)=>`${head} Done when the check in ${p.wfFile(id)} passes.`);
- for(const [n,t] of Object.entries(files))if(n!=='your-answers.json'&&typeof t==='string')files[n]=shortCheck(oneDoor(t));
+ // The writer keeps multi-line text on one line with " ¶ ": each is a line break in the kit too, and a list item's next lines stay indented.
+ const lineBreaks=t=>t.split('\n').map(l=>l.replace(/[ \t]*¶[ \t]*/g,'\n'+(/^\s*(?:- |\d+\. )/.test(l)?'  ':''))).join('\n');
+ for(const [n,t] of Object.entries(files))if(n!=='your-answers.json'&&typeof t==='string')files[n]=lineBreaks(shortCheck(oneDoor(t)));
  return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology',setup};
 }
 // OPEN-WORK.md as it leaves us: every workflow not built yet with its real date, and the steps only the buyer can do.

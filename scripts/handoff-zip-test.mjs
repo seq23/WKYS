@@ -246,4 +246,12 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
  const head=async p=>{const r=await exportResponse(p,answers,'handoff-zip',{preparedFor:'Brightline Studio'});return Buffer.from(readStoredZip(new Uint8Array(await r.arrayBuffer())).get('CHECKSUMS.txt')).toString('utf8').split('\n')[0];};
  const withId=await head({...pub,blueprint_id:id});assert.ok(withId.startsWith('#')&&withId.includes(id),'the ID heads CHECKSUMS.txt: '+withId);
  const none=await head(pub);assert.ok(none.startsWith('#')&&/predates Blueprint IDs/.test(none),'no ID: said plainly: '+none);}
+// The writer's " ¶ " marks reach the buyer as line breaks, never as the mark itself; a list item's next line stays inside it.
+{const d=structuredClone(data);d.sections['For your situation'].push({...d.sections['For your situation'][0],kind:'approval_request',title:'Access request',body:'To: IT security ¶ Subject: Access for the invoice tool ¶ Please approve it this week.'});
+ d.sections['First five weeks'][0].actions='Week 1: send the note below. ¶ Subject: Access for the invoice tool';
+ const k=handoffZipFiles(d,answers,{preparedFor:'Brightline Studio'}),text=Object.entries(k.files).filter(([n,t])=>n!=='your-answers.json'&&typeof t==='string');
+ assert.deepEqual(text.filter(([,t])=>t.includes('¶')).map(([n])=>n),[],'no ¶ mark in any file the buyer reads');
+ assert.match(k.files['ready-to-send/the-approval-request.md'],/To: IT security\nSubject: Access for the invoice tool\nPlease approve it this week\./,'each part on its own line');
+ const item=text.flatMap(([,t])=>t.split(/\n(?=(?:- |\d+\. ))/)).find(b=>/^(?:- |\d+\. ).*send the note below/.test(b));
+ assert.match(item||'',/send the note below\.\n {2}Subject: Access for the invoice tool/,'a list item keeps its next line indented');}
 console.log('handoff-zip-test: ok');
