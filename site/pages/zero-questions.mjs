@@ -260,7 +260,7 @@ export default [
         ['Squarespace', 'Domain search and store tasks such as orders, products and contacts; no page editing listed', '[Squarespace help](https://support.squarespace.com/hc/en-us/articles/49678454269197-Connect-Squarespace-to-an-AI-assistant)'],
         ['Files you own', 'Edit any page; you approve', 'No connector needed'],
       ] }, after: ['Read 26 December 2026. Connectors change often, so check the listing before you rely on one. Your builder’s own plan price still applies.'] },
-      { h2: 'Should you connect it or move?', p: ['Connect it if you like your builder and the connector covers the edits you make most. Think about moving if you pay monthly mainly for an editor you no longer need: files you own can be hosted for $0 a month on a small site, with a yearly domain and your AI subscription separate.'] },
+      { h2: 'Should you connect it or move?', p: ['Connect it if you like your builder and the connector covers the edits you make most. Think about moving if you pay monthly mainly for an editor you no longer need: files you own can be hosted for $0 a month on a small site, within the host’s terms and limits, with a yearly domain and your AI subscription separate.'] },
       { h2: 'Before you give any tool access', list: { items: ['Know who in your business approves a change before it goes live.', 'Give the least access that does the job, and remove it when you stop using it.', 'Keep a copy of the site you can go back to.', 'Read what the AI provider and the builder say about your customer data.'] } },
     ],
     faq: [
