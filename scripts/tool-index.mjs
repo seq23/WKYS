@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {pageHas} from './vendor-library.mjs';
 import {priceSourced,HANDLING} from '../server/vendor-prices.mjs';
+import {explicitPriceLines} from '../server/assessment-research.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const INDEX_FILE=path.join(ROOT,'data','tool-index.json');
@@ -144,6 +145,8 @@ export async function addRows(lines,{index=readIndex(),today=new Date().toISOStr
   if(bad){refused.push(`${product}: ${bad.error}`);continue;}
   // The same rule the price list prints by: a figure in our line that is not in the page words refuses the row here.
   if(!priceSourced({product,page_words:got.map(g=>g.quote),price_lines:got.map(g=>g.line)})){refused.push(`${product}: a price line has a number its page words do not show`);continue;}
+  // The writer's own reader drops any line it cannot read as one plain price; a row it would drop is refused here.
+  if(explicitPriceLines(got.map(g=>g.line).join('\n')).length!==got.length){refused.push(`${product}: a price line the writer would not be given (one "USD n" and one period per line, three lines at most)`);continue;}
   index.rows=[...index.rows.filter(r=>r.product!==product),{product,category,sells:[...sells].map(c=>SELLS[c]).filter(Boolean),source_url:url,checked_on:today,
    page_words:got.map(g=>g.quote),price_lines:got.map(g=>g.line),...verdict(f.slice(5))}];
   added.push(product);

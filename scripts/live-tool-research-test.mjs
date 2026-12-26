@@ -69,7 +69,8 @@ assert.equal(isIndexedTool('HoneyBook'),true);
  const indexedOnly=extractResearchTargets({tools:'Google Workspace, Slack, QuickBooks Online, ChatGPT Business'});
  assert.deepEqual(indexedOnly,{tools:[],intents:[],total:0});
 
- const many=extractResearchTargets({tools:'ClickUp, Dubsado, Gusto, PandaDoc, Miro, Figma, Trello, Basecamp'});
+ // Made-up names: a real one stops being "unlisted" the day the tool index gains it.
+ const many=extractResearchTargets({tools:'Zorbflow, Quillbase, Nimbletrack, Vexaboard, Harbinly, Plodwise, Tessellar, Mardocket'});
  assert.ok(many.tools.length>4,'no four-tool cap: '+many.tools.join(', '));
  assert.equal(many.total,many.tools.length+many.intents.length);
 

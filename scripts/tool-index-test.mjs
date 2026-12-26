@@ -44,6 +44,9 @@ assert.equal(got.index.rows.length,0,'a price the page does not show was written
 got=await run(row('Solo fee>>fee per sale: 5%, then USD 49'),'Solo fee 5% per sale');
 assert.equal(got.index.rows.length,0,'a figure outside the page words was written');
 assert.match(got.refused[0],/number its page words do not show/);
+got=await run(row('$1,000 /yr billed annually>>Acme: USD 1,000 per year, billed annually'),'$1,000 /yr billed annually');
+assert.equal(got.index.rows.length,0,'a price line the writer would never be given was written');
+assert.match(got.refused[0],/the writer would not be given/);
 got=await addRows([row('Solo=29')],{index:empty(),load:async()=>({status:503,text:''})});
 assert.equal(got.index.rows.length,0,'a page that did not load still made a row');
 assert.match(got.refused[0],/did not load \(503\)/);
