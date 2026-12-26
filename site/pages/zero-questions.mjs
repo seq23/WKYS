@@ -3,6 +3,8 @@
 // free-plan limits. Every "$0" sits beside the yearly domain cost and "your AI subscription is separate".
 // Third-party prices were read on 26 December 2026 from the pages linked beside them.
 const D = '2026-12-26';
+// Legal floor: the pages that send a business to the $0 plan name what that plan is for and the paid tiers.
+const PAID_TIER = { q: 'Is Cloudflare’s $0 plan enough for a business?', a: 'A small site can start on it, with card payments through your payment provider’s own checkout. [Cloudflare’s plans page](https://www.cloudflare.com/plans/) describes that plan for personal or hobby projects that are not business-critical, so if sales stop when your site stops, budget for a paid plan. Cloudflare lists Pro at $20 a month billed annually for professional websites that are not business-critical, and Business at $200 a month billed annually for small businesses operating online.' };
 
 export default [
   {
@@ -32,6 +34,7 @@ export default [
       ] } },
     ],
     faq: [
+      PAID_TIER,
       { q: 'What if my site takes orders or bookings?', a: 'Keep that part where it is. The Blueprint does not move a store, bookings, email campaigns or a member area off their platform; it plans around them.' },
       { q: 'I run more than one business. Does this work for each site?', a: 'Yes, each site can live on accounts you own. Each one still needs its own domain, and each is a site you look after.' },
       { q: 'Can this run on accounts my company owns?', a: 'Yes. The same setup works on company-owned accounts, and the Blueprint flags what needs your IT team\'s OK.' },
@@ -45,7 +48,7 @@ export default [
     description: 'For small-business owners: what Squarespace costs, when it is still worth paying, and what changes when your site lives on accounts you own.',
     eyebrow: 'QUESTIONS',
     h1: 'Is Squarespace still worth it for a small business in 2027?',
-    answer: 'For many small sites, no. Squarespace Basic is $19 a month billed annually. Your own Cloudflare and GitHub accounts can carry a business site for $0 a month in hosting, plus about $12 a year for a .com. Your AI subscription is separate, about $20 a month, and it makes the edits you used to drag and drop.',
+    answer: 'For many small sites, no. Squarespace Basic is $19 a month billed annually. Your own Cloudflare and GitHub accounts can carry a business site for $0 a month in hosting, within their terms and limits, plus about $12 a year for a .com. Your AI subscription is separate, about $20 a month, and it makes the edits you used to drag and drop.',
     blueprintLine: 'The {assessment} Blueprint works out your switch from your own Squarespace bill, written for your site and ready to follow. Compare {assessment}, once, to one year of that bill and the hours your weekly tasks take.',
     sections: [
       { h2: 'What does Squarespace cost in a year?', p: ['US prices billed annually, before tax, read 26 December 2026 on [Squarespace](https://www.squarespace.com/pricing). Paying month to month costs more: Basic is $25 and Core is $39.'], table: { head: ['Plan', 'Each month', 'One year'], rows: [['Basic', '$19', '$228'], ['Core', '$29', '$348'], ['Plus', '$49', '$588'], ['Advanced', '$99', '$1,188']] } },
@@ -54,6 +57,7 @@ export default [
       { h2: 'What you give up', list: { items: ['The drag-and-drop editor. You ask for a change and approve it.', 'One company to call when something looks wrong.', 'The built-in store, booking and email tools, which need their own service or stay where they are.'] } },
     ],
     faq: [
+      PAID_TIER,
       { q: 'Is Squarespace too expensive for a small business?', a: 'It depends on your plan and how often the site changes. A simple site that brings in calls rarely needs a $29 or $49 monthly plan. A busy store that runs inside Squarespace may well earn it.' },
       { q: 'Will my site look worse if I leave?', a: 'It can look as polished as you want. Your words and photos move with you. The Squarespace template itself stays with Squarespace, so the design is rebuilt to your taste.' },
       { q: 'I run more than one business. Does this work for each site?', a: 'Yes. Each site can live on accounts you own, with one plan covering them. The trade-off is one domain bill and one round of testing for each business.' },
@@ -77,6 +81,7 @@ export default [
       { h2: 'What you give up', list: { items: ['The drag-and-drop editor.', 'The built-in store, booking and email tools, which need their own service.', 'One support desk for the whole site.'] } },
     ],
     faq: [
+      PAID_TIER,
       { q: 'Do my contact forms keep working?', a: 'Not on their own. A Squarespace form belongs to Squarespace, so the new site needs its own form, tested with a real message before you cancel. Your words move as they are, so wording you already approved stays approved.' },
       { q: 'Does cancelling Squarespace cancel my domain?', a: 'Cancelling a site plan does not by itself cancel a domain or email. Check each subscription separately, and confirm the domain is in your name and set to renew.' },
       { q: 'Will I lose my place on Google?', a: 'A move can shift rankings. Keeping the same page addresses, or forwarding old ones to new ones, protects the links Google already shows.' },
