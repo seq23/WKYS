@@ -4,7 +4,7 @@
 // Built only from the verified publication and the buyer's intake, through renderLLMHandoff's own parts: no model call,
 // no second wording of the plan. Customer-private: served only by the signed-in export route.
 import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
-import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits} from './assessment-llm-handoff.mjs';
+import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits,COMPACT_MAX} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
@@ -47,6 +47,7 @@ export const MODES=Object.freeze([
 export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} mode`]));
 export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_safety_no_keys','terminal_safety_empty_folder','terminal_safety_read_deletes'].map(line));
 import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
+import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings} from './your-setup.mjs';
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
 // PD156: code recommends the mode. "Not yet", "you decide" and no answer mean web; a technology buyer is offered terminal
 // first (PD120); an inside-company buyer gets a mode their IT allows (it_modes; "not sure" or no answer means web).
@@ -102,7 +103,7 @@ export function dashboardFiles(rec,answers={},lane=''){
   `Recommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode**. The other two modes follow it.`,
   ...modeOrder(rec).map(m=>`${MODE_HEADING[m]}\n\n${body[m]}${itNote(rec,m)}`)].join('\n\n')+'\n';
  files['dashboard/terminal-mode/SETUP-PROMPT.md']=['# Set up my private dashboard',TERMINAL_SAFETY.map(l=>'- '+l).join('\n'),
-  'You are setting up my private dashboard from the files in this folder (wrangler.jsonc, src/worker.js, public/, schema.sql, verify.mjs). Follow the Terminal mode steps in SETUP.md one at a time. Before each command, say what it does and wait for my yes. Never ask me for a password, a two-step code or a key in this chat: I enter secrets myself when wrangler asks. I make the Cloudflare login, the Access application and the domain myself. When it is deployed, run verify.mjs and show me every line it prints. Stop at the first failure.'].join('\n\n')+'\n';
+  'You are setting up my private dashboard from the files in this folder (wrangler.jsonc, src/worker.js, public/, schema.sql, verify.mjs). Follow the Terminal mode steps in SETUP.md one at a time. Before each command, say what it does. If PLAN.md says Pace: step by step, wait for my yes; if Pace: fast, keep going, but a delete, a payment or an account change always waits for my yes. Never ask me for a password, a two-step code or a key in this chat: I enter secrets myself when wrangler asks. I make the Cloudflare login, the Access application and the domain myself. When it is deployed, run verify.mjs and show me every line it prints. Stop at the first failure.'].join('\n\n')+'\n';
  return files;
 }
 // The per-tool guides of the AI system kit, in their mode folders (the nine vendor paths checked on VENDOR_DOCS.checked).
@@ -131,7 +132,7 @@ function guides(p){
  const unzip=`Unzip your kit (Mac: double-click it. Windows: right-click it and choose Extract All. Chromebook: open it in the Files app and copy the folder out). Keep the folder somewhere you can find it, such as Documents. The files below are in its ${AI} folder.`;
  const folder=`Unzip your kit into a folder of its own, for example Documents/${p.folder}. Its ${AI} folder already holds CLAUDE.md, AGENTS.md and GEMINI.md, so the tool reads your setup the moment it starts there.`;
  const cd=`In the terminal, go into that folder. Mac or Linux: cd ~/Documents/${p.folder}/${AI} — Windows PowerShell: cd $HOME\\Documents\\${p.folder}\\${AI}`;
- const firstPrompt=`Type your first prompt: "${first} Read ${ONE_FILE} first, then run the opening interview in INTERVIEW-ME.md." It interviews you briefly (${AI_WORKS}), then drafts ${p.start}'s first piece in this folder for you to read. Nothing is sent, bought or connected without your yes.`;
+ const firstPrompt=`Type your first prompt: "${first} Read ${ONE_FILE} and ../START-HERE.md first, then follow the three steps in START-HERE.md." It asks a few setup questions first. Nothing is sent, bought or connected without your yes.`;
  const g=(file,who,needs,list,keys,extra='')=>{const [,mode,title,time]=SETUP_PATHS.find(x=>x[0]===file);
   return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode)}${extra?`\n\n${extra}`:''}\n\n---\n\n${sources(keys)}\n`];};
  return Object.fromEntries([
@@ -142,14 +143,14 @@ function guides(p){
    `Open ${AI}/chatgpt-instructions.txt, copy all of it, and paste it into the **Instructions** field.`,
    `Upload ${AI}/${ONE_FILE} to the project's files.`,
    `Start a new chat inside the project and send: "${first}"`,
-   `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['chatgpt_projects']),
+   `Then follow the three steps in START-HERE.md.`],['chatgpt_projects']),
   g('desktop/chatgpt','For you if you prefer an app on your Mac or Windows computer. The app uses the same ChatGPT account and projects as the website.','a ChatGPT account. Mac: macOS 14 or later (Apple silicon or Intel). Windows: Windows 10 or later.',[
    `Make the project first in a browser: follow steps 1 to 6 of ${AI}/web/chatgpt.md. Projects you already have appear in the app under **Projects**.`,
    'Download the app from chatgpt.com/download, open the file and install it.',
    'Open the app and sign in with the same ChatGPT account.',
    'Select **ChatGPT** from the menu, then **Chat** from the toggle.',
    `Under **Projects**, open "${label}" and choose **Chat**. Send: "${first}"`,
-   `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['chatgpt_desktop','chatgpt_mac']),
+   `Then follow the three steps in START-HERE.md.`],['chatgpt_desktop','chatgpt_mac']),
   g('web/claude','For you if you use Claude at claude.ai.','a Claude account. Projects are on every plan; the free plan allows up to five projects.',[
    unzip,`Go to claude.ai and sign in${who}.`,
    'Move your pointer to the left edge to open the sidebar and select **Projects** (or go to claude.ai/projects).',
@@ -157,14 +158,14 @@ function guides(p){
    `Click **Set project instructions**. Open ${AI}/CLAUDE.md, copy all of it, paste it in and click **Save instructions**.`,
    `On the project's main page, click **+** and add ${AI}/${ONE_FILE}.`,
    `Start a chat in the project and send: "${first}"`,
-   `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['claude_projects']),
+   `Then follow the three steps in START-HERE.md.`],['claude_projects']),
   g('desktop/claude','For you if you prefer an app on your Mac or Windows computer. It signs in to the same Claude account as the website.','a Claude account. Mac: macOS 13 (Ventura) or later. Windows: Windows 10 or later.',[
    `Make the project first in a browser: follow steps 1 to 6 of ${AI}/web/claude.md.`,
    'Go to claude.ai/download, choose the Mac or Windows version and click **Download**.',
    'Open the downloaded file to install. Launch Claude from Applications (Mac) or the Start menu (Windows).',
    'Sign in with the same account you used for the project.',
    `Open the "${label}" project and start a chat in it. Send: "${first}" If the project does not show in the app, use it on claude.ai in your browser: it is the same account.`,
-   `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['claude_desktop','claude_projects']),
+   `Then follow the three steps in START-HERE.md.`],['claude_desktop','claude_projects']),
   g('terminal-mode/claude-code','For you, or the person who builds for you, if you want Claude to make real files (templates, checklists, small scripts) in a folder on your computer.','a Claude Pro, Max, Team or Enterprise plan, or a Console account (the free plan does not include Claude Code). Mac: macOS 13 or later. Windows: Windows 10 (1809) or later.',[
    'Open a terminal. Mac: the Terminal app. Windows: PowerShell. New to terminals? Anthropic\'s guide: code.claude.com/docs/en/terminal-guide',
    'Install Claude Code. Mac, Linux or WSL: curl -fsSL https://claude.ai/install.sh | bash — Windows PowerShell: irm https://claude.ai/install.ps1 | iex — Windows CMD: curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd',
@@ -179,7 +180,7 @@ function guides(p){
    'In the sidebar, click **Customize** (if you do not see it, click **More** first), then click **Skills** at the top.',
    `Click **Create**, then **Upload**. Select the folder ${AI}/skills/gemini-skill (it holds SKILL.md and the Blueprint file). Click **Open**, then **Upload**, review the skill and click **Create**.`,
    `In a new chat, type / (or @) and select the skill spry-ai-blueprint. Then send: "${first}"`,
-   `Answer its short opening interview. It then drafts ${p.start}'s first piece for you to read.`],['gemini_skills','gemini_transition','gemini_gems'],
+   `Then follow the three steps in START-HERE.md.`],['gemini_skills','gemini_transition','gemini_gems'],
    `## Work account that still has Gems (until March 2027)\n\n${steps(['On gemini.google.com, open **Settings**, then select **Gems**, then click **New Gem**.',`Name it, then paste all of ${AI}/gemini-gem.txt into the instructions.`,`Under **Knowledge**, click **Add files** and add ${AI}/${ONE_FILE}.`,`Click **Save**, open the Gem and send: "${first}"`])}`),
   g('terminal-mode/gemini-cli','Google has two terminal tools. **Gemini CLI** is now for Gemini Code Assist Standard or Enterprise licences (Google Cloud). Personal Google accounts on Free, Google AI Pro or Ultra moved to **Antigravity CLI** on 18 June 2026. Pick the one your plan uses.','a terminal (Mac: Terminal; Windows: PowerShell) and the Google plan named above.',[
    folder,
@@ -200,8 +201,8 @@ function guides(p){
    folder,
    `In Cursor, open the ${AI} folder.`,
    `Cursor reads AGENTS.md from the top of the folder, so your setup is already in place. Optional: to make it an always-on project rule, the same text is in ${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc; copy the .cursor folder to the top of any project you want it in (the folder name starts with a dot, so your file browser may hide it).`,
-   `Open Cursor's agent chat and send: "${first} Read ${ONE_FILE} first, then run the opening interview in INTERVIEW-ME.md."`,
-   `Answer its short opening interview. It then drafts ${p.start}'s first piece in this folder for you to read.`],['cursor_rename','cursor_download','cursor_rules'])]);
+   `Open Cursor's agent chat and send: "${first} Read ${ONE_FILE} and ../START-HERE.md first, then follow the three steps in START-HERE.md."`,
+   `Then follow the three steps in START-HERE.md.`],['cursor_rename','cursor_download','cursor_rules'])]);
 }
 
 // One setup guide in all three modes, the recommended one first (PD156). sections: {web, desktop, terminal} bodies.
@@ -218,7 +219,7 @@ function setupPrompt(p,guide){
  return [`# Terminal setup prompt: ${guide}`,safetyBlock(),'Paste everything below the line into Claude Code, Codex CLI or Gemini CLI, started inside the unzipped kit folder.','---',
   `You are my setup guide for ${p.company||'my'} SPRY AI Blueprint kit. Read START-HERE.md, your-answers.json and SETUP-GUIDE-PROMPT.md in this folder first.`,
   'Before any step, ask me: how much time I have today, which computer I am on, whether I have the logins for my domain, email and website, and who else must sign off.',
-  `Then work through ${guide} one step at a time. Before each command, show it to me, say in one line what it changes, and wait for my yes. Never run a delete, a payment or an account change without showing it first.`,
+  `Then work through ${guide} one step at a time. Before each command, show it to me and say in one line what it changes. If PLAN.md says Pace: step by step, wait for my yes; if Pace: fast, keep going. Never run a delete, a payment or an account change without showing it and getting my yes.`,
   ...TERMINAL_SAFETY.map(l=>`Rule: ${l}`),
   'Never ask me for a password, card number, two-step code or key in this chat. When a key is needed, tell me where in the tool\'s secret store to put it myself.',
   'After each step, ask me whether its "done looks like" line is true. When something fails, use that step\'s "If this fails" lines first. At each pause point, write a "where we stopped" note I can paste back next time.'].join('\n\n')+'\n';
@@ -226,17 +227,18 @@ function setupPrompt(p,guide){
 
 // The Day 1 box (PD157): routes by device (IF162 `device`; the live i2_computer = none maps to the phone or tablet path).
 const DEVICE={mac:'Mac: double-click the zip in Downloads; a folder with the same name appears beside it.',windows:'Windows: right-click the zip in Downloads and choose Extract All, then Extract.',chromebook:'Chromebook: open the Files app, double-click the zip, then copy the folder inside it to My files.'};
+const onPhone=a=>/tablet|ipad|phone/i.test(String(a.device||''))||a.i2_computer==='none';
 function dayOne(p,answers,rec){
- const d=String(answers.device||'').toLowerCase(),phone=/tablet|ipad|phone/.test(d)||answers.i2_computer==='none';
- const unzip=phone?'Open START-HERE.pdf from your download page, save the files into your own Files app or Drive, then share them to your AI app. There is no zip step, and nothing is hosted by us.'
+ const d=String(answers.device||'').toLowerCase(),phone=onPhone(answers);
+ const unzip=phone?'On your phone or tablet, download your setup kit (.zip) from your download page, then tap the zip in your Files app to open it (iPhone, iPad and Android can). Keep the folder there or in your own Drive. Nothing is hosted by us.'
   :`Download your files and unzip them. ${DEVICE[d]?DEVICE[d]:Object.values(DEVICE).join(' ')}`;
  const vendor=rec.inside?'your company\'s approved AI':'your AI (ChatGPT at chatgpt.com, Claude at claude.ai or Gemini at gemini.google.com)';
  return ['## Day 1: start here',steps([unzip,
   `Turn off training${p.v.solo&&buyerFamily(answers)==='personal'?'':' and memory'} in ${vendor} before you attach anything: your files describe ${buyerFamily(answers)==='personal'?'your household':'your business'}. Nothing in them is a customer record.`,
   `Open ${vendor}.`,
-  `Attach START-HERE.md (this file: the .md copy is the one your AI reads), your-answers.json, SETUP-GUIDE-PROMPT.md and ${OPEN_WORK}. At each step the coach tells you which other file to attach.`,
+  `Attach START-HERE.md (this file: the .md copy is the one your AI reads), your-answers.json, SETUP-GUIDE-PROMPT.md, INTERVIEW-ME.md, GATHER-FIRST.md and ${OPEN_WORK}. At each step the coach tells you which other file to attach.`,
   'Paste the Day 1 prompt below.','Answer its questions.']),
-  '```\nYou are my setup guide. Use the three files I attached. Follow SETUP-GUIDE-PROMPT.md exactly: ask your questions first, then take me through one step at a time.\n```'].join('\n\n');
+  '```\nYou are my setup guide. Use the files I attached. Follow SETUP-GUIDE-PROMPT.md exactly: ask your questions first, then take me through the steps at the pace I pick.\n```'].join('\n\n');
 }
 
 // The Blueprint's own week-1 steps, verbatim, from "First five weeks" (hostile read 15 Dec 2026: a generic step list
@@ -253,11 +255,14 @@ export function weekOneSteps(approved){
 function coachSteps(p,answers,rec,files){
  const inside=rec.inside;
  const s=[];
- s.push(['0','Choose and open your AI plan, if you do not have one yet'+(inside?' (your company\'s approved AI)':''),['SIGN-UP-AND-BUY.md']]);
+ s.push(['I','Your opening interview, then your plan in PLAN.md',['INTERVIEW-ME.md']]);
+ s.push(['G','Gather everything once'+(inside?' (your company\'s approved AI first)':''),['GATHER-FIRST.md']]);
+ // Night shift goes on as step A ends, never before the buyer says a computer stays on (journey 4.8); inside a company, only once IT allows scheduled runs.
+ const night=!!files[`${AI}/skills/night-shift/SKILL.md`];
+ s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}: switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
  for(const w of p.week1||[])s.push([`W1.${w.n}`,`Your Blueprint's week-1 step ${w.n}, as written: ${w.text.replace(/\.$/,'')}`,['workflows/']]);
- s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`,[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,'INTERVIEW-ME.md']]);
  if(files['dashboard/SETUP.md'])s.push(['B','Your dashboard',['dashboard/SETUP.md']]);
- s.push(['C','Outside approvals still open: the one action that switches each on',['ONLY-YOU-CAN-DO.md',...(files['ready-to-send/it-security-request.md']?['ready-to-send/it-security-request.md']:[])]]);
+ s.push(['C','Outside approvals still open: the one action that switches each on',['GATHER-FIRST.md',...(files['ready-to-send/it-security-request.md']?['ready-to-send/it-security-request.md']:[])]]);
  return s;
 }
 export const COACH_FILE=/`([A-Za-z0-9_./-]+)`/g;
@@ -265,20 +270,20 @@ function coachPrompt(p,answers,rec,files){
  const inside=rec.inside;
  return ['# Your setup coach',`Attach this file to your AI with START-HERE.md, your-answers.json and ${OPEN_WORK}, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.`,
   '## Instructions for the AI',
-  'You are this person\'s setup coach for their SPRY AI Blueprint. Ask before you tell. Before step 0, ask, one question per message:',
+  'You are this person\'s setup coach for their SPRY AI Blueprint. Ask before you tell. The interview in INTERVIEW-ME.md sets the Pace line at the top of PLAN.md. Before the first step, also ask (one per message on step by step, all in one message on fast):',
   ['- How much time do you have today?','- Which computer are you on?',
    // Asked only where the kit needs them (hostile read 14 Dec 2026): a household or a buyer with no page has no domain, and a solo buyer has no one else to sign off.
    ...(files['dashboard/SETUP.md']?['- Do you have the logins for your domain and website?']:[]),...(p.v.solo?[]:['- Who else must sign off?']),...(inside?['- Do you sign in with your work account and your company\'s two-step?']:[])].join('\n'),
-  `Walk the steps in the order below. The week-1 steps are the Blueprint's own, with its dates: keep them on those dates and never move a step earlier. ${(p.week1||[]).some(w=>w.pause)?'Pause where a step ends with "(pause)", and after step A.':'Pause after step A.'} Before each step, ask what they see on screen. After each step, ask whether it is finished as the step says.`,
-  '## Rules',['- One action per message.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.',`- At each pause point, write a "where we stopped" note and print the whole updated ${OPEN_WORK} list, for them to save or paste back next time.`,'- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
+  `Walk the steps in the order below. The week-1 steps are the Blueprint's own, with its dates: going live and using real records stay on those dates. On "Pace: step by step": ${(p.week1||[]).some(w=>w.pause)?'pause where a step ends with "(pause)", and after step A.':'pause after step A.'} Before each step, ask what they see on screen. After each step, ask whether it is finished as the step says. On "Pace: fast": keep going; mark a step that needs them "waits: you", say what you are doing meanwhile, and move on.`,
+  '## Rules',['- On "Pace: step by step", one action per message. On "Pace: fast", work on and report what changed.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.',`- At each pause point, write a "where we stopped" note and print the whole updated ${OPEN_WORK} list, for them to save or paste back next time.`,'- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
   '## The steps, and the files each needs',coachSteps(p,answers,rec,files).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
 }
 
 // "What only you can do" (PD157 part 3): code-built; each item with its step and why.
 const ONLY_TOP=line('day1_never_do_for_you');
 function onlyYou(rec,{dashboard,it}){
- const rows=[['0','Create each account','an account is a promise in your name'],['every step','Type passwords and two-step codes','they never go into a chat'],
-  ...(rec.inside?[]:[['0','Enter a card','only you decide what you pay for']]),['0','Click each verification email','it proves the address is yours'],
+ const rows=[['gather','Create each account','an account is a promise in your name'],['every step','Type passwords and two-step codes','they never go into a chat'],
+  ...(rec.inside?[]:[['gather','Enter a card','only you decide what you pay for']]),['gather','Click each verification email','it proves the address is yours'],
   ...(dashboard&&!rec.inside?[['B','Change nameservers at your registrar, if your plan moves your domain','your registrar login stays yours']]:[]),
   ['A and B','Approve each agent command in terminal mode','you stay in charge of every change'],['the week-1 steps','Tell your staff or household what is changing','people hear it from you'],
   ...(it?[['C','Send the IT request','it goes from your work account']]:[]),['C','Sign any agreement (a BAA or any other)','only you can bind yourself or your company'],['C','Switch on each item in "Waiting on others"','each needs someone else first']];
@@ -306,7 +311,7 @@ function itRequest(p,approved,rec,night=false){
   ...(night?['## Scheduled runs (optional)','Please also tell me whether scheduled runs are allowed: once I switch it on, my AI would work a short list of drafting and checking steps overnight, only inside one folder, never anything that sends, spends, deletes or changes access, and a person reads the results before anything is used.']:[]),
   '## Tools named in the plan',tools.length?tools.map(t=>`- ${t}`).join('\n'):'- Only our company\'s approved AI.',
   '## Data, permissions and human review, per workflow',sec.length?sec.map(r=>`### ${r.workflow_id} — ${p.names[r.workflow_id]||''}\n\n- Data: ${r.data_classification}\n- Permission: ${r.permission}\n- Retention: ${r.retention}\n- Human review: ${r.human_review||r.escalation}`).join('\n\n'):'No workflow in the plan needs new access.',
-  '## What will never happen','- No personal account or personal card is used for company data.\n- No password, key or code is pasted into an AI chat.\n- Every agent step is approved by a person before it runs.'].join('\n\n')+'\n';
+  '## What will never happen','- No personal account or personal card is used for company data.\n- No password, key or code is pasted into an AI chat.\n- Every send, payment, deletion or access change is approved by a person before it runs.'].join('\n\n')+'\n';
 }
 
 // Run lean (her ruling 14 Dec 2026: customers get our efficiency rules): the rules in every platform file (CLAUDE.md,
@@ -338,12 +343,22 @@ const leanGuide=({personal,builds})=>{const out=['# Run your AI lean',
  return out.join('\n\n')+'\n';};
 
 // Returns {name, files, workflowIds}: every file of one kit, as text. lane: '' (one kit), 'business' or 'personal'.
+// One front door: START-HERE.md. No other file in the kit starts an interview of its own (the standalone handoff file is unchanged; this is the kit's copy only).
+const DOORS=[
+ [/Start with (\S+?): your first reply is the OPENING INTERVIEW in the handoff file's (.+?) part; then follow YOUR RULES there,/g,
+  (m,id,part)=>`Start from START-HERE.md: ${id} begins after the plan, the gathering and the AI setup step. Follow YOUR RULES in the handoff file's ${part} part,`],
+ [/Your first reply is the OPENING INTERVIEW in (.+?) above; then start (\S+?)\./g,
+  (m,part,id)=>`Begin from START-HERE.md; ${id} starts after the plan, the gathering and the AI setup step.`],
+ [/When this file is pasted, or you say "Start with (\S+?)", your AI's first reply is this interview and nothing else: one short, friendly message with the (\d+) questions below, numbered, all at once\./g,
+  (m,id,n)=>`This runs once, in the sitting you start from START-HERE.md: your AI asks these ${n} questions in the same message as the ones in INTERVIEW-ME.md, in one short, friendly message, numbered.`]];
+const oneDoor=text=>DOORS.reduce((t,[from,to])=>t.replace(from,to),text);
 export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={}){
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
  const rec=recommendMode(answers),family=buyerFamily(answers),lean={personal:family==='personal'||lane==='personal',builds:rec.mode==='terminal'};
- const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean)].filter(Boolean).join('\n\n')+'\n';
- const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean)].filter(Boolean).join('\n\n')+'\n';
+ const setup=setupFacts(answers,{lane,family,inside:!!rec.inside}),rules=ruleBlock(setup);
+ const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
+ const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
  const folder=slug(p.company?`${p.company} ai${lane?' '+lane:''}`:`spry ai kit${lane?' '+lane:''}`,40)||'spry-ai-kit';
  p.wfFile=id=>`workflows/${id}-${slug(p.names[id])||'workflow'}.md`;
@@ -359,11 +374,11 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
   terminal:`Your AI agent can do the setup for you from ${AI}/terminal-mode/SETUP-PROMPT.md while you approve each step. Pick your tool:\n\n${toolList('terminal')}`});
  files[`${AI}/terminal-mode/SETUP-PROMPT.md`]=setupPrompt(p,`${AI}/SETUP.md (your AI system)`);
  files[`${AI}/CLAUDE.md`]=claude;files[`${AI}/AGENTS.md`]=agents;files[`${AI}/GEMINI.md`]=agents;
- files[`${AI}/chatgpt-instructions.txt`]=blocks['ChatGPT Project or custom GPT instructions'];
- files[`${AI}/gemini-gem.txt`]=blocks['Gemini Gem instructions'];
+ files[`${AI}/chatgpt-instructions.txt`]=compactRules(setup,blocks['ChatGPT Project or custom GPT instructions'],COMPACT_MAX);
+ files[`${AI}/gemini-gem.txt`]=compactRules(setup,blocks['Gemini Gem instructions'],COMPACT_MAX);
  files[`${AI}/skills/gemini-skill/SKILL.md`]=`---\nname: spry-ai-blueprint\ndescription: ${JSON.stringify(`Work from ${p.company?p.company+"'s":p.v.our} SPRY AI Blueprint: setup, rules, workflows, owners and acceptance tests. Use for any task in the Blueprint.`)}\n---\n${claude}`;
  files[`${AI}/skills/gemini-skill/${ONE_FILE}`]=p.text;
- files[`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`]=blocks['.cursor/rules/spry-blueprint.mdc'];
+ files[`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`]=[blocks['.cursor/rules/spry-blueprint.mdc']?.trimEnd(),rules].join('\n\n')+'\n';
  const nonReady=p.general.filter(r=>!READY[r.kind]);
  files[`${AI}/your-business.md`]=[`# ${p.v.factsHead}`,paras(p.setup),`# ${AI_WORKS}`,paras(p.works),
   ...(nonReady.length?['# FOR YOUR SITUATION',nonReady.map(r=>`## ${String(r.title||r.kind).trim()}\n\n${paras(r.body)}`).join('\n\n')]:[])].join('\n\n')+'\n';
@@ -396,12 +411,16 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  const dashboard=!!files['dashboard/SETUP.md'];
  // The six saved-links upgrades (16 Dec 2026): corrections log, operating habits, build specs, AI search, legal checklist.
  const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard,ctx:{family,lane,modes:modeOrder(rec).filter(m=>rec.allowed.has(m)),inside:!!rec.inside}});Object.assign(files,upgrades.files);
- files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI once your AI system is set up (step A of SETUP-GUIDE-PROMPT.md). It asks you a few questions, then starts ${p.start} — ${startName}.`,
-  '```\nInterview me before we start. Ask one question at a time: what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Then tell me the first step of my first workflow and wait for my yes.\n```',
+ files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,...interviewParts(setup),
+  '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.'].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
- files['ONLY-YOU-CAN-DO.md']=onlyYou(rec,{dashboard,it:rec.inside});
- files['SIGN-UP-AND-BUY.md']=signUp(p,approved,rec,{dashboard});
+ const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
+ files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard})});
+ files['ONLY-YOU-CAN-DO.md']='# What only you can do\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
+ files['SIGN-UP-AND-BUY.md']='# What you will sign up for, and what may cost money\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
+ files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard});
+ files['RUN-WHERE.md']=runWherePage(setup);
  files['RUN-LEAN.md']=leanGuide(lean);
  files['your-answers.json']=JSON.stringify(answers,null,2)+'\n';
  // SHIP READY: the one running list, seeded with what the kit leaves for later so the first chat already knows.
@@ -409,23 +428,30 @@ export function handoffZipFiles(approved,answers={},{preparedFor='',lane=''}={})
  const label=lane==='personal'?'Your personal kit':lane==='business'?'Your business kit':'Your AI kit';
  files['START-HERE.md']=[`# ${label}${p.company&&lane!=='personal'?` — ${p.company}`:''}`,
   `This folder sets up the AI you use so it knows ${family==='personal'||lane==='personal'?'your household':'your business'}, works through your Blueprint on its own 30/60/90 schedule, and asks before it does anything that matters. It is private${family==='personal'||lane==='personal'?'':` to ${p.company||'you'}: do not share it outside ${p.v.solo?'your business':'your team'}`}.${lane?` Set it up in your ${lane==='personal'?'personal AI account, never the one you use for work':'work AI account, never your personal one'}; the ${lane==='personal'?'business':'personal'} kit goes in the other.`:''}`,
+  `## Day 0: gather once (about ${gatherMinutes(items)} minutes), then your AI works without stopping`,
+  'Or one step at a time, if you pick that in the interview. Three steps:\n\n1. Read YOUR-SETUP.md: your setup on one page.\n2. Open GATHER-FIRST.md and get the items ready.\n3. Paste the Day 1 prompt below into your AI.',
   dayOne(p,answers,rec),
-  `## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
+  onPhone(answers)?`## How you'll set up\n\nOn your phone or tablet, use your AI in its app or website and follow the web steps.`
+  :`## How you'll set up\n\nRecommended for you: **${MODES.find(m=>m.id===rec.mode).title} mode** (${MODES.find(m=>m.id===rec.mode).what}). The other two modes are in the same guides, right after it.${rec.inside?' Modes your IT has not allowed are marked "'+line('it_mode_needs_ok')+'".':''}`,
   '## Your first workflow',
-  `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${startRow.action}`:''} Done when ${p.done(p.start)}`,
+  `${p.start} — ${startName}. Owner: ${p.ownerStart}.${startRow?.action?` First step (days ${startRow.window||'1-30'}): ${String(startRow.action).replace(/[.\s]*$/,'.')}`:''} Done when the check in ${p.wfFile(p.start)} passes.`,
   '## Nothing gets left behind',
   `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat. You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without your yes.`,
   '## What is in this folder',
-  [`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
+  [onPhone(answers)?`- ${AI}/ — your AI system: the web steps, the rules files, skills and prompts.`:`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
    `- ${OPEN_WORK} — your one list of what is not finished yet.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
-   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
+   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift" (your coach asks as step A ends, if a computer stays on); its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
-   '- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — the steps only you can do.',
-   '- SIGN-UP-AND-BUY.md — every account and possible cost, before step 0.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
+   '- YOUR-SETUP.md — your setup on one page, and how to change a part.','- GATHER-FIRST.md — every account, sign-in and approval to get ready, in order.','- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — short pointer to GATHER-FIRST.md.',
+   '- SIGN-UP-AND-BUY.md — short pointer to GATHER-FIRST.md.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
+  ...(onPhone(answers)?[`## Reference\n\nThe desktop-app and terminal steps in ${AI}/ are for a computer. Skip them on your phone.`]:[]),
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
- return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology'};
+ // The order lists point at the workflow file for its test instead of carrying the whole test inline.
+ const shortCheck=t=>t.replace(/^(\d+\. (W\d+)\b.*?) Done when this check passes\. Test: [^\n]*$/gm,(m,head,id)=>`${head} Done when the check in ${p.wfFile(id)} passes.`);
+ for(const [n,t] of Object.entries(files))if(n!=='your-answers.json'&&typeof t==='string')files[n]=shortCheck(oneDoor(t));
+ return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology',setup};
 }
 // OPEN-WORK.md as it leaves us: every workflow not built yet with its real date, and the steps only the buyer can do.
 function openWorkList(p,family){
@@ -435,21 +461,21 @@ function openWorkList(p,family){
  return [`# Open work${p.company?` — ${p.company}`:''}`,
   `The one list of what is not finished. Your AI reads it first, says what is still open, adds anything it skips the same turn, and takes a line off only when the work is really done. "waits: none" means your AI can work on it now, on a test copy; the ask-first list in your rules still applies.`,
   `No files in your chat? Copy this list and paste it at the start of your next chat.`,
-  ['## Open',...p.order.map(id=>`- Set up ${id} ${cell(p.names[id])} | why: not built yet | who: ${owner(id)} | waits: ${waits(id)}`),
-   '- The steps in ONLY-YOU-CAN-DO.md | why: only you can do them | who: you | waits: you'].join('\n'),
+  ['## Open','- Build your AI system and try it on made-up examples (coach step A) | why: not built yet | who: your AI | waits: none',...p.order.map(id=>`- Set up ${id} ${cell(p.names[id])} | why: not built yet | who: ${owner(id)} | waits: ${waits(id)}`),
+   '- The items in GATHER-FIRST.md | why: only you can create, grant or sign them; meanwhile your AI builds step A and tries each workflow on made-up examples | who: you | waits: you'].join('\n'),
   '## Left out by your choice\n(nothing yet)'].join('\n\n')+'\n';
 }
 // The files that must carry the SHIP READY rule.
 export const SHIP_READY_FILES=['START-HERE.md',`${AI}/CLAUDE.md`,`${AI}/AGENTS.md`,`${AI}/GEMINI.md`,`${AI}/chatgpt-instructions.txt`,`${AI}/gemini-gem.txt`,
  `${AI}/skills/gemini-skill/SKILL.md`,`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`];
 // The PD88 tree. A kit missing any of these, a workflow's file, a setup mode, a safety line or the SHIP READY rule is never served (500).
-export const REQUIRED_FILES=['START-HERE.md',OPEN_WORK,'SETUP-GUIDE-PROMPT.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md','RUN-LEAN.md','INTERVIEW-ME.md','your-answers.json',
+export const REQUIRED_FILES=['START-HERE.md',OPEN_WORK,'SETUP-GUIDE-PROMPT.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md','YOUR-SETUP.md','GATHER-FIRST.md','RUN-WHERE.md','RUN-LEAN.md','INTERVIEW-ME.md','your-answers.json',
  ...SETUP_PATHS.map(([f])=>`${AI}/${f}.md`),`${AI}/SETUP.md`,`${AI}/terminal-mode/SETUP-PROMPT.md`,`${AI}/CLAUDE.md`,`${AI}/AGENTS.md`,`${AI}/GEMINI.md`,
  `${AI}/chatgpt-instructions.txt`,`${AI}/gemini-gem.txt`,`${AI}/skills/gemini-skill/SKILL.md`,`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`,
  `${AI}/your-business.md`,`${AI}/prompts.md`,`${AI}/rollout.md`,`${AI}/${ONE_FILE}`,'governance/rules.md'];
 const SHELL=/(^|\s)(cd|curl|npm|npx|git|brew|irm|wrangler|node|python3?)\s+\S|\bwrangler\b|\$ /m;
 const AFFILIATE=/[?&](ref|aff[a-z_]*|via)=|utm_source=partner/i;
-export function kitFindings(files,workflowIds,{rec={mode:'web'},technical=false}={}){
+export function kitFindings(files,workflowIds,{rec={mode:'web'},technical=false,setup=null}={}){
  const out=[],has=f=>String(files[f]||'').trim().length>0;
  for(const f of REQUIRED_FILES)if(!has(f))out.push(`missing ${f}`);
  for(const f of SHIP_READY_FILES)if(!String(files[f]||'').includes('SHIP READY'))out.push(`ship ready rule missing: ${f}`);
@@ -468,6 +494,7 @@ export function kitFindings(files,workflowIds,{rec={mode:'web'},technical=false}
  // Notice 2 ("no commission"): no link in the kit carries an affiliate or referral parameter.
  // your-answers.json is the buyer's own answers as they typed them (a competitor link may carry its own ?ref=), not a link we give.
  for(const [f,t] of Object.entries(files))if(f!=='your-answers.json'&&typeof t==='string'&&(t.match(/https?:\/\/\S+/g)||[]).some(u=>AFFILIATE.test(u)))out.push(`affiliate parameter in a link: ${f}`);
+ if(setup)out.push(...setupFindings(files,setup));
  return out;
 }
 export function checkHandoffTree(files,workflowIds,opts){
@@ -489,8 +516,8 @@ export async function handoffZip(approved,answers={},opts={}){
  const lane=opts.lane||(isCombined(answers)?'business':'');
  if(lane&&!isCombined(answers))throw Object.assign(Error('Only a combined buyer has a business and a personal kit.'),{status:409});
  const data=lane?laneData(approved,lane):approved,ans=lane?laneAnswers(answers,lane):answers;
- const {name,files,workflowIds,rec,technical}=handoffZipFiles(data,ans,{...opts,lane});
- checkHandoffTree(files,workflowIds,{rec,technical});
+ const {name,files,workflowIds,rec,technical,setup}=handoffZipFiles(data,ans,{...opts,lane});
+ checkHandoffTree(files,workflowIds,{rec,technical,setup});
  if(lane==='business')assertNoPersonalInBusiness(files,{data:approved,answers});
  const all=await withChecksums(files,{blueprintId:approved?.blueprint_id??null,preview:approved?.preview===true});
  return {name,body:storedZip(all),files:all};

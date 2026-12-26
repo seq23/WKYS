@@ -53,7 +53,7 @@ for(const [type,family,extra] of TYPES){
    const sheet=new RegExp(`(?:^|\\n)${m[1]} — [^\\n]+\\nSTATUS:[^]*?\\nWaits: ([^\\n]+)`).exec(sheets);
    if(sheet)assert.equal(m[2],sheet[1],`${at}: ${m[1]} waits the same on the list and its task sheet`);}
   // A chat-only buyer attaches the list on day 1, and the coach hands back the updated list at every pause.
-  assert.ok(files['START-HERE.md'].includes(`SETUP-GUIDE-PROMPT.md and ${OPEN_WORK}`),`${at}: day 1 attaches the list`);
+  assert.ok(files["START-HERE.md"].split("\n").some(l=>/^\d+\. Attach /.test(l)&&l.includes("SETUP-GUIDE-PROMPT.md")&&l.includes(OPEN_WORK)),`${at}: day 1 attaches the list`);
   assert.ok(files['SETUP-GUIDE-PROMPT.md'].includes(`print the whole updated ${OPEN_WORK} list`),`${at}: the coach hands back the list`);
   // The whole rule, not only its name, where the AI reads its instructions.
   for(const f of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])

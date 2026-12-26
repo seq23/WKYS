@@ -118,8 +118,9 @@ assert.match(coach,/Nothing goes live and no real record is used before the date
  assert.equal(ws[1].text,'turn off ChatGPT Plus training (pause).');}
 for(const n of ['your-ai-system/rollout.md',`your-ai-system/${ONE_FILE}`,'your-ai-system/CLAUDE.md'])if(entries.has(n))assert.doesNotMatch(get(n),/one workflow at a time|begin the next only after/i,n+': no one-at-a-time rollout');
 assert.match(coach,/password, card number, two-step code or key/);
-assert.match(get('ONLY-YOU-CAN-DO.md'),/never ask for your passwords, codes or card/);
-assert.match(get('SIGN-UP-AND-BUY.md'),/\| What and why \| Required\? \| Price \| Who pays \| Card asked\? \| Cheapest that works \|/);
+assert.match(get('GATHER-FIRST.md'),/never ask for your passwords, codes or card/);
+assert.match(get('GATHER-FIRST.md'),/\| What and why \| Required\? \| Price \| Who pays \| Card asked\? \| Cheapest that works \|/);
+for(const n of ['ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md'])assert.match(get(n),/GATHER-FIRST\.md/,n+' points to the one gather list');
 assert.match(get('RUN-LEAN.md'),/Use your plan for the work you do yourself/);
 for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])assert.match(get(n),/## Run lean/,n+' carries the lean efficiency rules');
 
@@ -130,7 +131,7 @@ const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answe
 const opts={rec:built.rec,technical:built.technical};
 assert.equal(checkHandoffTree(built.files,built.workflowIds,opts),true);
 const refused=(files,re,why)=>assert.throws(()=>checkHandoffTree(files,built.workflowIds,opts),e=>e.status===500&&re.test(e.message),'not refused: '+why);
-for(const drop of ['your-ai-system/terminal-mode/cursor.md','your-ai-system/AGENTS.md','START-HERE.md','SIGN-UP-AND-BUY.md',[...Object.keys(built.files)].find(n=>n.startsWith('workflows/W2-'))]){
+for(const drop of ['YOUR-SETUP.md','GATHER-FIRST.md','your-ai-system/terminal-mode/cursor.md','your-ai-system/AGENTS.md','START-HERE.md','SIGN-UP-AND-BUY.md',[...Object.keys(built.files)].find(n=>n.startsWith('workflows/W2-'))]){
  const files={...built.files};delete files[drop];refused(files,new RegExp((drop.startsWith('workflows/')?'workflows/W2-':drop).replace(/[.]/g,'\\.')),drop);}
 for(const m of MODES)refused({...built.files,'your-ai-system/SETUP.md':built.files['your-ai-system/SETUP.md'].replace(MODE_HEADING[m.id],'## Other')},new RegExp('setup mode missing.*'+m.title),'guide missing '+m.title+' mode');
 refused({...built.files,'your-ai-system/terminal-mode/SETUP-PROMPT.md':built.files['your-ai-system/terminal-mode/SETUP-PROMPT.md'].replaceAll(TERMINAL_SAFETY[3],'')},/terminal safety line missing/,'safety line');
@@ -147,11 +148,11 @@ assert.equal(recommendMode({buyer_family:'owner',ai_mode:'desktop'}).mode,'deskt
 {const a={...answers,buyer_family:'functional',ai_mode:'terminal',it_modes:['browser']},k=handoffZipFiles(data,a,{});
  assert.equal(k.rec.mode,'web');assert.ok(k.files['ready-to-send/it-security-request.md'],'inside-company IT request');
  assert.match(k.files['your-ai-system/SETUP.md'],/## Terminal mode[\s\S]*needs your IT team's OK/i);
- assert.doesNotMatch(k.files['SIGN-UP-AND-BUY.md'],/password manager/,'no personal safety apps for inside-company');
+ assert.doesNotMatch(k.files['GATHER-FIRST.md'],/A password manager|authenticator app/i,'no personal safety apps for inside-company');
  assert.doesNotMatch(k.files['SETUP-GUIDE-PROMPT.md'],/Step 0b/,'no step 0b inside a company');
  assert.equal(checkHandoffTree(k.files,k.workflowIds,{rec:k.rec,technical:k.technical}),true);}
 {const k=handoffZipFiles(data,{...answers,buyer_family:'technology'},{});assert.ok(k.files['your-ai-system/SETUP.md'].indexOf('## Terminal mode')<k.files['your-ai-system/SETUP.md'].indexOf('## Web mode'),'terminal first for technology');}
-{const k=handoffZipFiles(data,{...answers,i2_computer:'none'},{});assert.match(k.files['START-HERE.md'],/Open START-HERE\.pdf from your download page/);assert.doesNotMatch(k.files['START-HERE.md'],/Extract All/);}
+{const k=handoffZipFiles(data,{...answers,i2_computer:'none'},{});assert.match(k.files['START-HERE.md'],/tap the zip in your Files app/);assert.doesNotMatch(k.files['START-HERE.md'],/Extract All/);}
 
 // Z10 the file name never carries quotes, slashes or line breaks from the company field (header injection).
 assert.equal(handoffZipName('Smith & Co. "CPA" / Tax\r\nX-Evil: 1'),'SPRY-AI-Kit-Smith-Co-CPA-Tax-X-Evil-1.zip');
