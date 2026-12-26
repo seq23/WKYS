@@ -420,6 +420,28 @@
     }
   ],
   "allowNew": [
+    {"path":"/ai-for-medical-practices","why":"New medical practices page and its two front-desk one-pagers (owner ask 26 Dec 2026: speak to industries); office work only, no patient data, no clinical decisions."},
+    {"path":"/assets/directory/health-front-desk-ai-stack.png","why":"New medical practices page and its two front-desk one-pagers (owner ask 26 Dec 2026: speak to industries); office work only, no patient data, no clinical decisions."},
+    {"path":"/assets/directory/health-missed-call-reminders.png","why":"New medical practices page and its two front-desk one-pagers (owner ask 26 Dec 2026: speak to industries); office work only, no patient data, no clinical decisions."},
+    {"path":"/before-you-cancel-squarespace","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/build-a-business-website-with-claude","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/build-a-website-with-ai-for-0-a-month","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/can-ai-build-my-website","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/can-claude-edit-my-website","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/can-claude-work-around-the-clock","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/can-i-host-my-business-website-on-github-pages","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/cheapest-squarespace-alternative","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/claude-code-for-non-programmers","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/claude-code-for-small-business","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/claude-pro-vs-max-for-a-small-business","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/cost-to-run-an-ai-agent-around-the-clock","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/directory/health-front-desk-ai-stack/","why":"New medical practices page and its two front-desk one-pagers (owner ask 26 Dec 2026: speak to industries); office work only, no patient data, no clinical decisions."},
+    {"path":"/directory/health-missed-call-reminders/","why":"New medical practices page and its two front-desk one-pagers (owner ask 26 Dec 2026: speak to industries); office work only, no patient data, no clinical decisions."},
+    {"path":"/host-a-business-website-for-0-a-month","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/is-squarespace-worth-it-for-a-small-business","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/move-your-squarespace-domain-to-cloudflare","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/run-ai-agents-for-0-a-month","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
+    {"path":"/run-ai-agents-on-a-mac-for-your-business","why":"New $0 question page (owner ask 26 Dec 2026: answer the most asked blue ocean questions); hand-written, sourced, launch review class."},
     {
       "path": "/assets/not-a-flag.js",
       "why": "Founder review 'Not a real flag' button (23 Dec 2026): the one key for a flag, shared by the founder cockpit and the weekly root-fix read so both name the same flag."
