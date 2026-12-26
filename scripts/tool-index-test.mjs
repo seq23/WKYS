@@ -1,8 +1,11 @@
 // The tool index: every tool in it is worth buying for someone, carries a price quoted from the vendor's own page,
 // and hands the writer its buy-or-build verdict as our own field, never as a price or a claim the vendor makes.
 import assert from 'node:assert/strict';
-import {addRows,readIndex} from './tool-index.mjs';
-import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,priceListEvidence,verdictOf} from '../server/vendor-prices.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {addRows,readIndex,writeIndex} from './tool-index.mjs';
+import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
 import {projectEvidence} from '../server/assessment-research.mjs';
 
 const VERDICT=['hard_to_rebuild','lock_in','free_tier','buy_when','instead_when'];
@@ -28,7 +31,7 @@ const total=new Set(VENDOR_LIBRARY.map(e=>e.product)).size;
 if(total<150)console.warn(`tool-index: ${total} tools, under the 150 floor she asked for`);
 
 // The builder: a row is written only from words on the vendor page.
-const empty=()=>({rows:[],verdicts:{},left_out:[]});
+const empty=()=>({rows:[],verdicts:{},left_out:[],data_handling:{}});
 const page=text=>async()=>({status:200,text});
 const row=(spec,extra='hard|lock|free|buy|instead')=>`Acme|bookings|b|https://acme.example/pricing|${spec}|${extra}`;
 const run=(line,text)=>addRows([line],{index:empty(),today:'2026-12-26',load:page(text)});
@@ -67,4 +70,67 @@ const etsy=VENDOR_PRICES.find(e=>e.product==='Etsy');
 const listed=priceListEvidence(etsy);
 assert.match(listed,/from our tool index/);
 assert.ok(projectEvidence([{...evidence(etsy),evidence:listed}])[0].price_lines.some(l=>/per listing/.test(l)),'the listing fee never reaches the writer');
+// Data handling: where a tool keeps data, training use, export and single sign-on. Each part is the vendor's own words
+// plus what they mean, or nothing; a tool we could not read is listed by its absence, never filled in.
+assert.ok(Object.keys(index.data_handling).length>0,'no tool has a data handling entry');
+for(const [product,d] of Object.entries(index.data_handling)){
+ assert.match(d.checked_on,/^\d{4}-\d{2}-\d{2}$/,`${product}: data handling has no dated check`);
+ assert.ok(d.read.length&&d.read.every(u=>/^https:\/\//.test(u)),`${product}: data handling names no https page read`);
+ for(const k of HANDLING){
+  const c=d[k];
+  if(c===null)continue;
+  assert.ok(c?.says&&c.page_words,`${product}: ${k} has no page words`);
+  assert.ok(d.read.includes(c.source_url),`${product}: ${k} cites a page that was not read`);
+  assert.ok((c.says.match(/\d+/g)||[]).every(n=>c.page_words.includes(n)),`${product}: ${k} has a number its page words do not show`);
+ }
+}
+const bare=[...new Set(index.rows.map(r=>r.product))].filter(p=>!index.data_handling[p]);
+if(bare.length)console.warn(`tool-index: ${bare.length} index tools have no data handling read: ${bare.join(', ')}`);
+
+const privacy='We store customer data in the United States. We do not use customer content to train models. You can export your data as CSV.';
+const dline=(parts,url='https://acme.example/privacy')=>`D|Acme|${url}|${parts}`;
+const good='store customer data in the United States>>Data is stored in the US|do not use customer content to train models>>Not used for training|export your data as CSV>>CSV export|-';
+got=await run(dline(good),privacy);
+assert.deepEqual(got.refused,[]);
+const held=got.index.data_handling.Acme;
+assert.equal(held.checked_on,'2026-12-26');
+assert.deepEqual(held.read,['https://acme.example/privacy']);
+assert.deepEqual(held.training,{says:'Not used for training',page_words:'do not use customer content to train models',source_url:'https://acme.example/privacy'});
+assert.equal(held.sso,null,'a part the page did not state was filled');
+// A second page fills only what the first left open.
+const two=await addRows([dline('-|-|-|single sign-on on the Team plan>>SSO on the Team plan','https://acme.example/sso')],{index:got.index,today:'2026-12-26',load:page('We offer single sign-on on the Team plan.')});
+assert.equal(two.index.data_handling.Acme.training.says,'Not used for training','a second page wiped an earlier part');
+assert.equal(two.index.data_handling.Acme.sso.source_url,'https://acme.example/sso');
+assert.deepEqual(two.index.data_handling.Acme.read,['https://acme.example/privacy','https://acme.example/sso']);
+for(const [parts,why] of [
+ ['never sold>>Never sold|-|-|-',/page does not say/],
+ ['store customer data in the United States|-|-|-',/needs page words>>statement/],
+ ['store customer data in the United States>>Kept 30 days in the US|-|-|-',/number its page words do not show/],
+ ['-|-|-',/needs a url and 4 parts/],
+]){
+ got=await run(dline(parts),privacy);
+ assert.deepEqual(got.index.data_handling,{},`written anyway: ${parts}`);
+ assert.match(got.refused[0]||'',why);
+}
+got=await run(dline(good,'http://acme.example/privacy'),privacy);
+assert.deepEqual(got.index.data_handling,{},'a page that is not https was cited');
+got=await addRows([dline(good)],{index:empty(),load:async()=>({status:403,text:''})});
+assert.deepEqual(got.index.data_handling,{},'a page that did not load still made a claim');
+assert.match(got.refused[0],/did not load \(403\)/);
+
+// The file keeps it, and the writer gets it in its own field, never as a price or a capability.
+const tmp=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'tool-index-')),'index.json');
+writeIndex(two.index,tmp);
+assert.deepEqual(readIndex(tmp).data_handling,two.index.data_handling,'data handling is lost when the file is written');
+assert.equal(dataHandlingOf('No Such Tool'),null);
+const shaped=dataHandlingOf('Acme',two.index);
+assert.equal(shaped.export.vendor_says,'CSV export');
+const gap=dataHandlingOf('Acme',{data_handling:{Acme:{...held,residency:null}}});
+assert.equal(gap.residency,'not stated on the vendor page we read');
+const known=Object.keys(index.data_handling).find(p=>priceListEntry(p));
+assert.ok(known,'no listed tool carries data handling to the writer');
+const [told]=projectEvidence([evidence({product:known,source_url:index.data_handling[known].read[0],checked_on:index.data_handling[known].checked_on})]);
+assert.deepEqual(told.data_handling,dataHandlingOf(known),'the writer is not told how the tool handles data');
+const vendorClaims=JSON.stringify([told.price_lines,told.capability_lines,told.excerpt]);
+for(const k of HANDLING)if(index.data_handling[known][k])assert.ok(!vendorClaims.includes(index.data_handling[known][k].says),`our ${k} note reads as the vendor's own words`);
 console.log(`tool-index-test: ${index.rows.length} index rows, ${total} tools in the library`);

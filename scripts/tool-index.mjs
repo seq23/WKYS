@@ -11,13 +11,14 @@
 //     "quoted words>>price line" gives a price that is not a monthly plan (a fee per sale, per seat per year).
 //   V|Product|hard to rebuild|lock-in|free tier|buy when|instead when   (a verdict for a tool priced elsewhere)
 //   X|Product|why it is never worth buying over configure or build
+//   D|Product|url|where the data lives|training use|export|SSO   (each "-" or "page words>>what they mean")
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {pageHas} from './vendor-library.mjs';
-import {priceSourced} from '../server/vendor-prices.mjs';
+import {priceSourced,HANDLING} from '../server/vendor-prices.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const INDEX_FILE=path.join(ROOT,'data','tool-index.json');
@@ -54,7 +55,7 @@ export async function fetchPage(url,{wants=hasPrice,fetchImpl=fetch,render=brows
  return out;
 }
 const cacheFile=url=>path.join(CACHE,crypto.createHash('sha1').update(url).digest('hex')+'.txt');
-async function cached(url,opts){
+export async function cached(url,opts){
  const f=cacheFile(url);
  if(fs.existsSync(f))return {status:200,text:fs.readFileSync(f,'utf8'),via:'cache'};
  const out=await fetchPage(url,opts);
@@ -103,7 +104,17 @@ export function parsePrice(product,spec,text){
 }
 const SELLS={p:'products',s:'services',c:'courses',b:'bookings'};
 const verdict=([hard,lock,free,buy,instead])=>({worth_buying:true,hard_to_rebuild:hard,lock_in:lock,free_tier:free,buy_when:buy,instead_when:instead});
-export const readIndex=(file=INDEX_FILE)=>fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{rows:[],verdicts:{},left_out:[]};
+export const readIndex=(file=INDEX_FILE)=>({rows:[],verdicts:{},left_out:[],data_handling:{},...(fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{})});
+// One part of a tool's data handling: "-" when the page does not say, else the page's own words and what they mean.
+function parseClaim(spec,text){
+ if(spec==='-')return {claim:null};
+ const i=spec.indexOf('>>'),quote=spec.slice(0,i).trim(),says=spec.slice(i+2).trim();
+ if(i<0||!quote||!says)return {error:`"${spec}" needs page words>>statement`};
+ if(!pageHas(text,quote))return {error:`page does not say "${quote}"`};
+ if((says.match(/\d+/g)||[]).some(n=>!quote.includes(n)))return {error:`"${says}" has a number its page words do not show`};
+ return {claim:{says,page_words:quote}};
+}
+const quotesOf=specs=>specs.filter(s=>s!=='-').map(s=>s.split('>>')[0].trim());
 export async function addRows(lines,{index=readIndex(),today=new Date().toISOString().slice(0,10),load=cached}={}){
  const refused=[],added=[];
  const work=lines.map(l=>l.trim()).filter(l=>l&&!l.startsWith('#'));
@@ -111,6 +122,20 @@ export async function addRows(lines,{index=readIndex(),today=new Date().toISOStr
   const f=line.split('|').map(x=>x.trim());
   if(f[0]==='V'){if(f.length!==7||f.slice(1).some(x=>!x))refused.push(`${f[1]}: a verdict needs 5 parts`);else{index.verdicts[f[1]]=verdict(f.slice(2));added.push(f[1]);}continue;}
   if(f[0]==='X'){index.left_out=[...index.left_out.filter(x=>x.product!==f[1]),{product:f[1],reason:f[2],checked_on:today}];continue;}
+  if(f[0]==='D'){
+   if(f.length!==7||f.slice(1).some(x=>!x)){refused.push(`${f[1]}: data handling needs a url and ${HANDLING.length} parts`);continue;}
+   const [,product,url,...specs]=f;
+   if(!url.startsWith('https://')){refused.push(`${product}: the data page is not https`);continue;}
+   const page=await load(url,{wants:t=>quotesOf(specs).every(q=>pageHas(t,q))});
+   if(!page.text){refused.push(`${product}: page did not load (${page.status})`);continue;}
+   const got=specs.map(s=>parseClaim(s,page.text)),bad=got.find(g=>g.error);
+   if(bad){refused.push(`${product}: ${bad.error}`);continue;}
+   // A second page fills the parts the first one did not say.
+   const held=index.data_handling[product]||{read:[]};
+   index.data_handling[product]={checked_on:today,read:[...new Set([...held.read,url])],
+    ...Object.fromEntries(HANDLING.map((k,i)=>[k,got[i].claim?{...got[i].claim,source_url:url}:held[k]||null]))};
+   added.push(product);continue;
+  }
   if(f.length!==10||f.some(x=>!x)){refused.push(`${f[0]}: a row needs 10 parts, got ${f.length}`);continue;}
   const [product,category,sells,url,prices]=f;
   const page=await load(url,{wants:t=>prices.split(';').every(p=>!parsePrice(product,p,t).error)});
@@ -125,9 +150,10 @@ export async function addRows(lines,{index=readIndex(),today=new Date().toISOStr
  }
  return {index,added,refused};
 }
+const entries=o=>Object.entries(o).map(([k,v])=>`  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n');
 export const writeIndex=(index,file=INDEX_FILE)=>fs.writeFileSync(file,
  '{\n "rows": [\n'+index.rows.map(r=>'  '+JSON.stringify(r)).join(',\n')+'\n ],\n "verdicts": {\n'+
- Object.entries(index.verdicts).map(([k,v])=>`  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n')+'\n },\n "left_out": [\n'+
+ entries(index.verdicts)+'\n },\n "data_handling": {\n'+entries(index.data_handling)+'\n },\n "left_out": [\n'+
  index.left_out.map(r=>'  '+JSON.stringify(r)).join(',\n')+'\n ]\n}\n');
 async function pool(items,n,fn){const q=[...items.entries()],out=[];await Promise.all(Array.from({length:n},async()=>{for(let x;(x=q.shift());)out[x[0]]=await fn(x[1]);}));return out;}
 async function main([mode,file]){
@@ -140,8 +166,10 @@ async function main([mode,file]){
    console.log(out.join('\n'));return 0;
   }
   if(mode==='add'){
-   const rows=lines.filter(l=>/^[^VX]|^[VX][^|]/.test(l));
+   const rows=lines.filter(l=>!/^[VXD]\|/.test(l));
    await pool(rows,5,l=>cached(l.split('|')[3],{wants:t=>(l.split('|')[4]||'').split(';').every(p=>!parsePrice('x',p,t).error)}).catch(()=>null));
+   await pool(lines.filter(l=>l.startsWith('D|')),5,l=>{const [,,url,...specs]=l.split('|').map(x=>x.trim());
+    return cached(url,{wants:t=>quotesOf(specs).every(q=>pageHas(t,q))}).catch(()=>null);});
    const {index,added,refused}=await addRows(lines);
    if(added.length||index.left_out.length)writeIndex(index);
    for(const r of refused)console.log(`REFUSED ${r}`);
