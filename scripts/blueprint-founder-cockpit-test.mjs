@@ -132,8 +132,10 @@ assert.equal(revoked.ok,true);
 assert.equal(revoked.revoked,true);
 
 // 10. Phase 2 — Client Revision Assistant validation & auto-correction start on published Blueprint
-await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'too short'},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/10–3,000/);
-await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'A'.repeat(3001)},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/10–3,000/);
+await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'too short'},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/10–30,000 safe characters/);
+await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'A'.repeat(30001)},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/10–30,000 safe characters/);
+// Exactly 30,000 passes the note check, so the next check (her instructions, still capped at 3,000) is the one that answers.
+await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'A'.repeat(30000)},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/Write your instructions.*10–3,000/);
 await assert.rejects(()=>blueprintFounder({path:'admin/blueprints/client-revision',method:'POST',body:{client_id:client,revision:1,client_notes:'Please update the roadmap.',founder_instructions:'Fix the roadmap wording only.',sections:['Nonexistent Section']},query:new URLSearchParams(),ownerRpc,user:{id:selfUser}}),/Unknown Blueprint section/);
 
 let correctionStarted=false;

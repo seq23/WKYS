@@ -37,20 +37,29 @@ const makeCall=(options={})=>{
  return {call,log,backups};
 };
 const messages=[{role:'system',content:'Generate structured test text'},{role:'user',content:'A synthetic case'}];
-const context={purpose:'generation',job:{id:'66666666-6666-4666-8666-666666666666',lease_id:'77777777-7777-4777-8777-777777777777'}};
+// reserved_microusd is the job's spend so far; a claimed job row always carries it, and without it the run stops (below).
+const context={purpose:'generation',job:{id:'66666666-6666-4666-8666-666666666666',lease_id:'77777777-7777-4777-8777-777777777777',reserved_microusd:0}};
 const original=globalThis.fetch;
 let requests=[];const next=(statuses)=>{requests=[];globalThis.fetch=async(url,opts)=>{requests.push({url:String(url),opts});const code=statuses.shift();if(code===429||code===503||code===401)return Response.json({error:'Synthetic provider failure'},{status:code});if(code==='timeout')throw Object.assign(new Error('timeout'),{name:'AbortError'});if(String(url).includes('api.anthropic.com'))return Response.json({stop_reason:'end_turn',usage:{input_tokens:30,output_tokens:22},content:[{type:'text',text:'Claude works'}]});if(String(url).includes('api.cloudflare.com'))return Response.json({success:true,errors:[],result:{response:'Cloudflare fallback works',usage:{prompt_tokens:30,completion_tokens:22}}});return Response.json({usage:{prompt_tokens:30,completion_tokens:22},choices:[{finish_reason:'stop',message:{content:'Review works'}}]});};};
 try{
+ const {reserved_microusd,...unreadJob}=context.job;const unread=makeCall();next([200]);await assert.rejects(assessmentModel(env,unread.call,messages,{...context,job:unreadJob}),e=>e.code==='BLUEPRINT_SPEND_CEILING');assert.equal(unread.log.reservations.length,0,'unread spend reserves nothing');assert.equal(requests.length,0,'unread spend calls no provider');
  const s=makeCall();next([200]);const answer=await assessmentModel(env,s.call,messages,context);assert.equal(answer.provider,'anthropic');assert.equal(answer.fallback,false);assert.equal(s.log.reservations.length,1);assert.equal(s.log.receipts[0].p_state,'received');
- const x=makeCall();next([429,200]);const answer2=await assessmentModel(env,x.call,messages,context);assert.equal(answer2.provider,'cloudflare');assert.equal(answer2.fallback,true);assert.equal(answer2.value,'Cloudflare fallback works');assert.equal(x.log.reservations.length,2);assert.equal(x.log.reservations[1].p_primary,'44444444-4444-4444-8444-444444444444');assert.equal(x.log.reservations[1].p_lease,context.job.lease_id);assert.equal(x.log.receipts[0].p_state,'failed');assert.equal(x.log.receipts[1].p_state,'received');assert.equal(requests.length,2);assert.match(requests[1].url,/\/ai\/run\/@cf\/meta\//);assert(!JSON.stringify(x.log.calls).includes('cloudflare-workers-test-token'));
- const y=makeCall();next([503,200]);assert.equal((await assessmentModel(env,y.call,messages,context)).fallback,true);assert.equal(y.log.receipts[0].p_state,'uncertain');
- const t=makeCall();next(['timeout',200]);assert.equal((await assessmentModel(env,t.call,messages,context)).fallback,true);assert.equal(t.log.receipts[0].p_state,'uncertain');
- const failoverFails=makeCall();next([429,503]);await assert.rejects(assessmentModel(env,failoverFails.call,messages,context),/Temporary AI provider failure/);assert.equal(failoverFails.log.receipts.length,2);assert.equal(failoverFails.log.receipts[1].p_state,'uncertain');
+ // A Cloudflare backup is saved and enabled, yet private Blueprint text never goes there: a temporary failure on the
+ // writer ends in the named refusal after one request, with no fallback reserved and the failed call still recorded.
+ const refused=async(status,state,options={},purpose='generation')=>{
+  const r=makeCall(options);next([status,200]);
+  await assert.rejects(assessmentModel(env,r.call,messages,{...context,purpose}),/Cloudflare Workers AI is prohibited for private Blueprint processing/);
+  assert.equal(requests.length,1,'the text is never sent to the backup');assert(!requests[0].url.includes('api.cloudflare.com'));
+  assert.equal(r.log.fallbackReservations,0);assert.equal(r.log.reservations.length,1);
+  assert.deepEqual(r.log.receipts.map(x=>x.p_state),[state]);
+  assert(!JSON.stringify(r.log.calls).includes('cloudflare-workers-test-token'));
+ };
+ await refused(429,'failed');await refused(503,'uncertain');await refused('timeout','uncertain');
  const z=makeCall();next([401]);await assert.rejects(assessmentModel(env,z.call,messages,context),/AI provider rejected request/);assert.equal(z.log.fallbackReservations,0);assert.equal(requests.length,1);
  const disabled=makeCall({disableFallback:true});next([429]);await assert.rejects(assessmentModel(env,disabled.call,messages,context),/Temporary AI provider failure/);assert.equal(requests.length,1);
  const paused=makeCall({paused:true});next([429]);await assert.rejects(assessmentModel(env,paused.call,messages,context),/Temporary AI provider failure/);assert.equal(requests.length,1);
- const blocked=makeCall({blockFallback:true});next([429]);await assert.rejects(assessmentModel(env,blocked.call,messages,context),/fallback budget/i);assert.equal(requests.length,1);
- const qa=makeCall({conflict:true});next([503]);await assert.rejects(assessmentModel(env,qa.call,messages,{...context,purpose:'draft_review'}),/Fallback QA must use a different model/);assert.equal(requests.length,1);
+ // The same refusal answers when the backup has no budget, and on the review call.
+ await refused(429,'failed',{blockFallback:true});await refused(503,'uncertain',{conflict:true},'draft_review');
  assert.throws(()=>modelRequest({provider:'cloudflare',model:'@cf/meta/llama',account_id:'invalid',key:'xxx'},messages),/unavailable/);
  assert.equal(readModelResponse('cloudflare',{success:true,errors:[],result:{response:'Finished'}}).value,'Finished');
  assert.throws(()=>readModelResponse('cloudflare',{success:false,errors:[{message:'blocked'}],result:{response:'bad'}}),/rejected/);
@@ -71,4 +80,4 @@ try{
  const sql=readFileSync(new URL('../supabase/p1-4a-ai-cloudflare-fallback-and-budget.sql',import.meta.url),'utf8');
  for(const marker of ['spry_ai_operations_budget_set','spry_reserve_ai_cloudflare_fallback','fallback_of uuid unique','spry_record_assessment_review','spry_record_assessment_usage','spry_ai_fallback_role_set','owner MFA required','where id for update','research_daily_microusd','cloudflare_credential','spry_ai_budget_owner_write_only','grant execute'])assert(sql.includes(marker),marker);
 }finally{globalThis.fetch=original;}
-console.log('P1.4A provider routing, independent QA, Cloudflare transient-only fallback and owner budget tests passed (isolated mocked HTTP/DB only).');
+console.log('P1.4A provider routing, independent QA, Cloudflare fallback refused for private data, spend ceiling and owner budget tests passed (isolated mocked HTTP/DB only).');

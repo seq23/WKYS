@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {complete} from '../assets/assessment-questions.js';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
-import {parseStructure,renderStructure,buyerFamily,customerFigures,SITUATION_KINDS,SITUATION} from '../server/assessment-structure.mjs';
+import {parseStructure,renderStructure,buyerFamily,customerFigures,SITUATION_KINDS,SITUATION,READY_TEXT} from '../server/assessment-structure.mjs';
 import {validateAssessmentQuality,voiceFinding} from '../server/assessment-qa.mjs';
 import {attachFinancialModel,withPlanFromSections,financialVerdict,pageOneFigures,financialInputSnapshot} from '../server/assessment-financial.mjs';
 import {selectedVendors,discoveryPlan} from '../server/assessment-research.mjs';
@@ -29,27 +29,33 @@ assert.equal(DEFERRED_BUYER_PROFILES.length,6,'6 deferred buyer profiles exporte
 const EXPECTED={
  'buyer-pe':{
   family:'pe',
+  kinds:['portco_100_day','repeatability','value_thesis'],
   eyebrows:['VALUE-CREATION THESIS & BOARD SUMMARY','100-DAY PORTFOLIO COMPANY PLAN','CROSS-PORTFOLIO REPEATABILITY PLAYBOOK']
  },
  'buyer-champion':{
   family:'champion',
+  kinds:['it_precheck','sponsor_pitch','zero_budget_pilot'],
   eyebrows:['PITCH TO YOUR SPONSOR, READY TO SEND','TWO-WEEK ZERO-BUDGET PROOF PILOT','IT & SECURITY PRE-CHECK, READY TO SEND']
  },
  'buyer-individual':{
   family:'personal',
+  kinds:['privacy_guard','tonight'],
   eyebrows:['TONIGHT','PERSONAL & HOUSEHOLD PRIVACY GUARD'],
   solo:true
  },
  'buyer-combined':{
   family:'combined',
+  kinds:['firewall','portfolio','sequencing'],
   eyebrows:['PERSONAL VS. BUSINESS FIREWALL','ACROSS YOUR VENTURES','IN WHAT ORDER, AND WHY']
  },
  'buyer-division':{
   family:'division',
+  kinds:['dept_head_brief','exec_sponsor_memo','unit_sequencing'],
   eyebrows:['CROSS-UNIT LIGHTHOUSE SEQUENCING','EXECUTIVE SPONSOR MEMO, READY TO SEND','DEPARTMENT HEAD ALIGNMENT BRIEF, READY TO SEND']
  },
  'buyer-technology':{
   family:'technology',
+  kinds:['cost_per_run','eval','flow','security_arch_gate'],
   eyebrows:['HOW TO TEST IT','COST PER RUN, WORKED OUT','HOW IT FLOWS','SECURITY & ARCHITECTURE GATE CHECKLIST']
  }
 };
@@ -138,7 +144,9 @@ try{
   const checked=validateAssessmentQuality(parsed,answers,[]);
   assert.equal(checked.version,5,p.id+': validated v5');
   const kinds=new Set(checked.sections[SITUATION].map(r=>r.kind));
-  assert.deepEqual([...kinds].sort(),Object.keys(SITUATION_KINDS[spec.family]).sort(),p.id+': exact situation kinds');
+  assert.deepEqual([...kinds].sort(),spec.kinds,p.id+': exact situation kinds');
+  // The product table holds the same records, plus ready_text, the one kind a draft may leave out (0 to 3).
+  assert.deepEqual(Object.keys(SITUATION_KINDS[spec.family]).sort(),[...spec.kinds,READY_TEXT].sort(),p.id+': situation kinds table');
 
   // 3. Report text + financial model + SHA-256
   const report=attachFinancialModel(renderStructure(checked),answers,{draft:true});
