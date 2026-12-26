@@ -15,7 +15,7 @@ const blocks = page => [
   {at: 'top of page', text: [page.h1, page.answer]},
   {at: 'offer line', text: [page.blueprintLine]},
   ...(page.sections || []).map(s => ({at: `section "${s.h2}"`, text: strings(s), section: s})),
-  ...(page.faqs || []).map(f => ({at: `question "${strings(f)[0]}"`, text: strings(f), faq: true}))
+  ...(page.faq || []).map(f => ({at: `question "${strings(f)[0]}"`, text: strings(f), faq: true, ours: words(strings(f).slice(1).join(' '))}))
 ].map(b => ({...b, text: words(b.text.filter(Boolean).join(' \n '))}));
 
 const RECIPE = [
@@ -38,7 +38,7 @@ export function findings(page) {
     const steps = (b.section?.list?.items || []).filter(item => STEP_VERB.test(strings(item).join(' ').trim()));
     if (steps.length >= 2) say(b.at, 'a list of setup steps', strings(steps[0]).join(' '));
     if (/\$0\b/.test(b.text) && !/subscription/i.test(b.text)) say(b.at, '"$0" with no subscription line in the same block', b.text);
-    if (/24\/7|\bsecure(ly)?\b/i.test(b.text.replace(/“[^”]*”/g, '')) && !b.faq) say(b.at, '"24/7" or "secure" as our claim', b.text);
+    if (/24\/7|\bsecure(ly)?\b/i.test((b.faq ? b.ours : b.text).replace(/“[^”]*”/g, ''))) say(b.at, '"24/7" or "secure" as our claim', b.text);
     // "free" only as a provider's own plan label, once a page, or inside the searcher's own question.
     // A quoted rule of a provider is their words, not our claim.
     for (const sentence of b.text.replace(/“[^”]*”/g, '“”').split(/(?<=[.!?])\s+|\n/)) {
@@ -55,7 +55,7 @@ export function findings(page) {
 
 // The check must be able to fail: one bad page per rule, and a clean page that passes.
 const clean = {slug: 'fixture', title: 'Host a site', description: 'Your site on your accounts.', h1: 'Host a site', answer: 'It costs $0 a month. Your AI subscription is separate.', blueprintLine: 'The Blueprint plans it.',
-  sections: [{h2: 'What you keep', p: ['GitHub keeps the files and Cloudflare serves them.'], list: {items: ['Export your content before you cancel.', 'Move your email records with the domain.']}}], faqs: [['Is it free?', 'You pay for the domain.']]};
+  sections: [{h2: 'What you keep', p: ['GitHub keeps the files and Cloudflare serves them.'], list: {items: ['Export your content before you cancel.', 'Move your email records with the domain.']}}], faq: [{q: 'Is it free?', a: 'You pay for the domain.'}]};
 const bad = extra => ({...clean, sections: [{h2: 'Bad', ...extra}]});
 assert.deepEqual(findings(clean), [], 'the clean fixture passes');
 for (const [name, page, expect] of [
@@ -68,10 +68,12 @@ for (const [name, page, expect] of [
   ['$0 alone', bad({p: ['Hosting is $0 a month.']}), 'no subscription line'],
   ['free as our claim', bad({p: ['Your site runs free.']}), '"free" as our claim'],
   ['secure as our claim', bad({p: ['A secure site of your own.']}), '"24/7" or "secure"'],
-  ['GitHub as host', bad({p: ['Put your business site on GitHub Pages.']}), 'host of a business site']
+  ['GitHub as host', bad({p: ['Put your business site on GitHub Pages.']}), 'host of a business site'],
+  ['a recipe in a FAQ answer', {...clean, faq: [{q: 'How?', a: 'Then npm install it.'}]}, 'a command'],
+  ['secure in a FAQ answer', {...clean, faq: [{q: 'Is it mine?', a: 'A secure site of your own.'}]}, '"24/7" or "secure"']
 ]) assert.ok(findings(page).some(f => f.includes(expect)), `the check must fail on ${name}`);
 
 assert.ok(PAGES.length >= 17, `expected the 17 $0 pages, read ${PAGES.length}`);
 const found = PAGES.flatMap(findings);
 assert.equal(found.length, 0, `public-method check failed:\n${found.join('\n')}`);
-console.log(`public-method: ${PAGES.length} pages read, 10 bad fixtures refused, no setup recipe found`);
+console.log(`public-method: ${PAGES.length} pages read, 12 bad fixtures refused, no setup recipe found`);

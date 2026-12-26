@@ -4,7 +4,7 @@
 // Third-party prices were read on 26 December 2026 from the pages linked beside them.
 const D = '2026-12-26';
 // Legal floor: the pages that send a business to the $0 plan name what that plan is for and the paid tiers.
-const PAID_TIER = { q: 'Is Cloudflare’s $0 plan enough for a business?', a: 'A small site can start on it, with card payments through your payment provider’s own checkout. [Cloudflare’s plans page](https://www.cloudflare.com/plans/) describes that plan for personal or hobby projects that are not business-critical, so if sales stop when your site stops, budget for a paid plan. Cloudflare lists Pro at $20 a month billed annually for professional websites that are not business-critical, and Business at $200 a month billed annually for small businesses operating online.' };
+const PAID_TIER = { q: 'Is Cloudflare’s $0 plan enough for a business?', a: 'A small site can start on it, with card payments through your payment provider’s own checkout. [Cloudflare’s plans page](https://www.cloudflare.com/plans/) describes that plan for personal or hobby projects that are not business-critical, so if sales stop when your site stops, budget for a paid plan. The $0 covers hosting only; your AI subscription is a separate bill. Cloudflare lists Pro at $20 a month billed annually for professional websites that are not business-critical, and Business at $200 a month billed annually for small businesses operating online.' };
 
 export default [
   {
