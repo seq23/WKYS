@@ -28,6 +28,8 @@ import {line,pinnedSetsFor} from './line-sets.mjs';
 import {PACKS} from './packs.mjs';
 import {REPLY_TO} from './contact.mjs';
 import {buyerSourceCitations,soloBuyer} from './buyer-voice.mjs';
+import {figureShape} from './benchmarks.mjs';
+import {monthYear} from './trade-research.mjs';
 import {plainDate,NOT_QUOTED,splitApproach,parseBlueprint,sourceLinkLabel} from '../assets/blueprint-view.js';
 
 export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
@@ -343,6 +345,13 @@ export function pinnedWords(answers={},printedHtml=''){
  return `<section class="section reference" id="workbook-words-to-keep"><h1>${WORDS_TITLE}</h1><p class="intro">Use these words exactly as written wherever the label says. Fill anything in [brackets] before you use it.</p>${body}</section>`;
 }
 
+// Where a target's number came from, printed only for a publication that records its figures (an older one has none).
+const ESTIMATE_LINE='Targets are estimates from your own answers unless a published figure is named beside them.';
+const FIGURES_TITLE='Published figures for your trade';
+function figuresHtml(figures,id){
+ return `<section class="section reference" id="${id}"><h1>${FIGURES_TITLE}</h1><ul>${figures.map(f=>`<li>“${esc(f.quote)}”<br><a href="${esc(f.source_url)}">${esc(sourceLinkLabel(f.source_url))}</a>, ${esc(monthYear(f.as_of))}</li>`).join('')}</ul></section>`;
+}
+
 export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=null,lane=''}={}){
  // Combined buyers (PD87): the Workbook is printed per lane; the personal lane is the separate Personal Workbook.
  const allAnswers=answers;
@@ -361,6 +370,8 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const bOut=[],bBody=[];
  const addB=(h,inner)=>{if(!hasRows(data,h))return;bOut.push({kind:'section',title:TITLE[h]||h,id:slug('blueprint',h)});bBody.push(section(h,inner,{volume:'blueprint'}));};
  const exec=arr(data.sections['Executive summary'])[0]||{};
+ const recorded=Array.isArray(data.benchmarks),figures=recorded?data.benchmarks.filter(figureShape):[];
+ const basis=recorded?`<p class="intro">${esc(ESTIMATE_LINE)}</p>`:'';
  // C4: page 1's three tiles, worked out in code from the order (blueprint-plan.mjs pageOneFor), never model words.
  const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}),tiles=pageOneTiles(p1),p1Lines=pageOneLines(p1);
  const tilesHtml=(tiles.length?`<div class="tiles">${tiles.map(t=>`<div class="tile"><p class="callout-label">${esc(t.label)}</p><p>${esc(t.text)}</p></div>`).join('')}</div>`:'')
@@ -371,8 +382,9 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const rowsHtml=known.rows.map(r=>`<div><dt>${esc(r.label)}</dt><dd>${esc(r.text)}${r.suggested?` <em class="suggested">(${esc(SUGGESTED_MARK)})</em>`:''}</dd></div>`).join('');
   const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
   bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
- addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
+ addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
  addB('First five weeks',recordTable('First five weeks',arr(data.sections['First five weeks']),nm));
+ if(figures.length){bOut.push({kind:'section',title:FIGURES_TITLE,id:'blueprint-figures'});bBody.push(figuresHtml(figures,'blueprint-figures'));}
  const finished=arr(data.sections['Finished work']);
  if(finished.length){bOut.push({kind:'section',title:'Finished work',id:'blueprint-finished-work'});
   const li=finished.map(r=>{const wf=str(r.workflow_id),kind=str(r.deliverable_kind);return `<li><strong>${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}</strong>${kind?' — '+esc(label(kind).toLowerCase()):''}</li>`;}).join('');
@@ -409,14 +421,15 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  wBody.push(`<section class="section" id="workbook-how"><h1>How the two volumes work</h1><p class="intro">Read the Blueprint first: it is the plan on one page, your first weeks and every card in a box. This Workbook is where you do the work: every card in full, the modules and the reference pages you build from. Then open your download folder and start with START-HERE.</p>${aiHandoffHtml()}</section>`);
  if(cards.length){wOut.push({kind:'section',title:'Your workflow plans',id:'workbook-cards'});
   const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
-  wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p></section><div class="plan">${full}</div>`);}
+  wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p>${basis}</section><div class="plan">${full}</div>`);}
  if(growth){wOut.push({kind:'section',title:GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).workbook,id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>${GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).workbook}</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i,household?'How to put it to your household':soloBuyer(answers)?'How to explain it':'How to put it to your team')).join('')}</section>`);}
- const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
+ const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,(h===SUGGESTED?basis:'')+recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
  addW('Finished work','plan');
  for(const h of MODULE_SECTIONS)addW(h,'modules');
  addW('Security and permissions','modules');
  if(money){wOut.push({kind:'section',title:MONEY_TITLE+', in full',id:'workbook-money-you-can-keep'});wBody.push(`<section class="section modules" id="workbook-money-you-can-keep"><h1>${MONEY_TITLE}, in full</h1>${moneyHtml(money,{full:true})}</section>`);}
  for(const h of REFERENCE_SECTIONS)addW(h,'reference');
+ if(figures.length){wOut.push({kind:'section',title:FIGURES_TITLE,id:'workbook-figures'});wBody.push(figuresHtml(figures,'workbook-figures'));}
  // The vendor pages behind the plan's prices and features, numbered as the field text cites them (carried from the
  // retired PDF's appendix; design v7 PD298: a vendor fact prints with its source and date).
  const sources=parseBlueprint(str(data.report))?.sections.find(x=>x.appendix)?.appendix||[];
