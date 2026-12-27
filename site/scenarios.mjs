@@ -548,12 +548,12 @@ export const SCENARIOS = [
     subtitle: 'E-Commerce Support Department · 18 Agents',
     modeTag: 'Hybrid',
     published: '2026-12-07',
-    updated: '2026-12-07',
+    updated: '2026-12-27',
     metaTitle: 'Brightwell Home Goods AI Blueprint | We Keep You Spry',
-    metaDescription: "Illustrative SPRY AI Blueprint for an 18-agent e-commerce support team: Zendesk macros, reviewed drafts, refund guardrails and an IT request.",
+    metaDescription: "Illustrative SPRY AI Blueprint for an 18-agent e-commerce support team: Zendesk macros written from the return policy, refund guardrails and an IT request.",
     hubHook: '18 support agents buried in order-status tickets, policy lookups, and Friday executive summaries—without unleashing unreviewed auto-refunds.',
     heroHeadline: 'Brightwell Home Goods.<br><em>Faster ticket queues, human-owned refunds.</em>',
-    heroSummary: 'How a Head of Customer Support leading 18 agents pairs Zendesk macros with bounded AI draft replies and strict refund thresholds—starting Monday morning with an IT/COO approval memo already written.',
+    heroSummary: 'How a Head of Customer Support leading 18 agents pairs Zendesk macros, worded by AI from the return policy, with strict refund thresholds—starting Monday morning with an IT/COO approval memo already written.',
     lens: "a veteran e-commerce support director’s lens: someone who has run an 18-to-50-agent queue through peak season",
     stats: [
       {
@@ -562,7 +562,7 @@ export const SCENARIOS = [
       },
       {
         "label": "New software",
-        "value": "Existing Zendesk"
+        "value": "Zendesk stays, plus 2 AI seats"
       },
       {
         "label": "Hard boundary",
@@ -576,7 +576,7 @@ export const SCENARIOS = [
       },
       {
         "label": "Recommendation Mode",
-        "value": "Hybrid (Zendesk macros + reviewed drafts)"
+        "value": "Hybrid (Zendesk macros + AI on policy text only)"
       },
       {
         "label": "Hours back",
@@ -592,18 +592,18 @@ export const SCENARIOS = [
         "when": "About 1–2 working days",
         "phase": "Setup",
         "focus": "Everything within the lead’s own access first: the team rules file in the company-approved AI, macros cleaned up, the team announcement note. The one IT request, already written, goes to IT and security on day one.",
-        "gate": "Done when: the IT request is sent and a test draft reply is written from made-up order details."
+        "gate": "Done when: the IT request is sent and a test reply template is written from the dated return policy."
       },
       {
         "when": "Days 1–30",
         "phase": "First 30 days",
-        "focus": "Three senior agents draft replies from the dated return policy; every refund above the threshold waits for a person; IT’s answer arrives on its own timeline.",
-        "gate": "Check: every draft cited the policy, and no refund above the threshold went out without sign-off."
+        "focus": "Three senior agents try the new macros and reply templates, written from the dated return policy; every refund above the threshold waits for a person; IT’s answer arrives on its own timeline.",
+        "gate": "Check: every macro matched the dated policy, and no refund above the threshold went out without sign-off."
       },
       {
         "when": "Days 31–90",
         "phase": "Days 31 to 90",
-        "focus": "Open drafting to the whole team, add the weekly leadership summary, and send the sponsor the one-page results note.",
+        "focus": "Open the macros to the whole team, add the weekly leadership summary from weekly totals, and send the sponsor the one-page results note.",
         "gate": "Check: the sponsor has the numbers they asked for, from the team’s own dashboard."
       }
     ],
@@ -611,18 +611,18 @@ export const SCENARIOS = [
       "The one yes you need, and from whom: a one-page note naming the approver and what they are asked to allow.",
       "A ready-to-send team announcement that addresses agent concerns plainly (assist, not replace).",
       "A ready-to-send request for your IT and security team: data limits, the tools already licensed, and what needs their review.",
-      "A macro-versus-draft decision guide and a refund-threshold escalation rule."
+      "Macro wording written from the return policy, and a refund-threshold escalation rule."
     ],
     dashboard: {
       "home": "Built in a tool the company already licenses, behind the company’s own sign-in, never a personal account.",
       "lines": [
         "Tickets waiting more than 4 hours",
-        "Drafts sent after review today",
+        "First reply time on order-status tickets",
         "Refunds waiting for sign-off"
       ]
     },
     grow: [
-      "Repeat buyers: post-resolution follow-ups that bring customers back, drafted for agents to send.",
+      "Repeat buyers: post-resolution follow-ups that bring customers back, from one template your agents send.",
       "Reviews: a request after every solved ticket rated good."
     ],
     aiPlatform: "Brightwell’s company-approved AI is the only one used: the kit carries rules files for Claude, ChatGPT and Gemini, and the team loads the one IT has approved.",
@@ -657,8 +657,8 @@ export const SCENARIOS = [
           detail: 'Deterministic macros handle structured order-status and standard exchange replies with zero hallucination risk.'
         },
         {
-          tool: 'AI-Assisted Internal Draft Replies (Hybrid layer)',
-          detail: 'Drafts personalized responses inside the agent workspace for multi-part inquiries and policy-grounded explanations—never sent without agent click.'
+          tool: 'Company-approved AI on policy text (Hybrid layer)',
+          detail: 'Turns the dated return policy into macro wording, reply templates and help-centre updates. It reads no ticket, order or contact detail.'
         },
         {
           tool: 'Curated Policy Reference Pack (cleaned from existing Notion)',
@@ -687,9 +687,9 @@ export const SCENARIOS = [
         'Threshold rule: any refund or store credit above the policy limit routes to a human supervisor queue.',
       ],
       bounded: [
-        'Drafting empathetic, policy-cited replies to complex multi-item returns or damaged-shipment tickets (agent verifies order details and sends).',
-        'Summarizing weekly tagged ticket exports into a structured Friday defect & sentiment brief for the COO (department lead reviews before distribution).',
-        'QA spot-check helper flagging drafts that diverge from the dated policy pack.',
+        'Drafting policy-cited reply templates for multi-item returns and damaged shipments (the agent adds the order details and sends).',
+        'Turning weekly ticket totals by tag into a structured Friday brief for the COO (department lead reviews before distribution).',
+        'Checking macro and template wording against the dated policy pack.',
       ],
       human: [
         'Every outbound customer message and every refund, replacement, or store-credit approval.',
@@ -698,7 +698,7 @@ export const SCENARIOS = [
       ],
     },
     boundaries: {
-      data: 'No customer payment tokens, full addresses, or unredacted chargeback evidence leave Zendesk/Shopify into external tools. Draft workflows operate only within approved business-tier privacy settings.',
+      data: 'No customer payment tokens, full addresses, or unredacted chargeback evidence leave Zendesk/Shopify into external tools. Company policy keeps customer data out of AI tools: no AI reads a ticket, order or contact detail.',
       scope: "The standalone $1,500 SPRY AI Blueprint gives the department lead the full plan, the team announcement and the request for IT and security. If Brightwell later wants a done-for-you Zendesk and quality pipeline built, tested, trained and handed over, that is scoped separately as an eligible $10,000 SPRY AI Transformation (or a custom SPRY AI Partnership from $25,000 for multi-department rollouts).",
     },
     related: ['cypress-air-comfort', 'meridian-regional-health', 'loop-labs-fieldnote'],
