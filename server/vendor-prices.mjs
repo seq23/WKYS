@@ -30,7 +30,7 @@ const HAND_ROWS=Object.freeze([
   page_words:['Plus $20 / month'],
   price_lines:['ChatGPT Plus individual plan: USD 20 per user per month']},
  {product:'Claude Pro',category:'ai',source_url:'https://claude.com/pricing',checked_at:D,checked_by:BY,paid_relationship:false,
-  page_words:['Pro $20 / month'],
+  page_words:['$20 if billed monthly'],
   price_lines:['Claude Pro individual plan: USD 20 per user per month']},
  {product:'Microsoft 365 Copilot',category:'ai',source_url:'https://www.microsoft.com/en-us/microsoft-365/copilot/copilot-for-work',checked_at:D,checked_by:BY,paid_relationship:false,
   page_words:['$30.00 user/month with an annual subscription'],

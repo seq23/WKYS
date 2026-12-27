@@ -56,7 +56,9 @@ function buyerTool(entry){
  for(let n=words.length;n>0;n=Math.min(n-1,lead)){const p=listedTool(words.slice(0,n).join(' '));if(p)return p;}
  return null;
 }
-const SPLIT=/[,;\n/+&()]|\s-\s|\b(?:and|plus(?=\s+[A-Z]))\b/i;
+// The intake writes this line as "AI: … . Suite: … . Daily software: a; b. …", so a label's colon and a sentence's
+// full stop separate entries too ("Read.ai" keeps its dot); "built on" leads the website's platform.
+const SPLIT=/[,;:\n/+&()]|\.(?=\s|$)|\s-\s|\b(?:and|built on|plus(?=\s+[A-Z]))\b/i;
 // A listed name that holds a separator ("Lexis+ AI", "tl;dv") is read whole before the entry is split.
 const JOINED=LISTABLE.map(e=>e.product).filter(p=>SPLIT.test(p));
 function buyerListed(answers){
@@ -86,7 +88,10 @@ function withoutLeftOut(answers,list,mine){
 export function discoveryPlan(answers,named=[]){
  const text=factsText(answers),explicit=selectedVendors(answers),matched=intents.filter(x=>x.rx.test(text));
  const aiExplicit=explicit.filter(v=>AI_SEAT_VENDORS.has(v)),aiMatched=matched.filter(x=>x===intents[0]).flatMap(x=>x.vendors).filter(v=>AI_SEAT_VENDORS.has(v));
- const first=planTier(answers,[...new Set([...aiExplicit,...aiMatched,...explicit])]),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])]);
+ // A general assistant seat, or the model platform the buyer builds on, leads the list; a help desk or document add-on the
+ // buyer also named follows it.
+ const lead=[...aiExplicit,...aiMatched].filter(v=>ASSISTANTS.includes(v)||v==='AWS Bedrock');
+ const first=planTier(answers,[...new Set([...lead,...aiExplicit,...aiMatched,...explicit])]),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])]);
  // Every tool the buyer names that the price list holds gets a place, researched catalog or not. A name a model read out
  // of their words is added only when the researched catalog does not already cover it.
  const held=new Set(explicit.map(productOf));

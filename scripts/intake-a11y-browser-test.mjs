@@ -199,6 +199,13 @@ try{
  // 8c. A refused submit on a fresh page: the first missing question is the long industry list, shown from its top.
  for(const width of [320,390]){const page=await open(width,{c1:'owner'});await page.click('text=Submit for my Blueprint');
   const ref=(await focusOf(page)).field;assert.equal(ref,'c1b','the industry list is first');await onScreen(page,ref,width);await page.close();ok();}
+ // 10. The setup hints: said where the two setup answers are given, and again before Submit.
+ for(const width of [320,390]){const page=await open(width,{c1:'owner'});
+  for(const id of ['device','ai_mode'])assert.match(await page.textContent(`[data-field="${id}"]`),/a few quick setup questions after your Blueprint arrives, so these can stay short\./,`${id} says the kit asks later`);
+  assert.equal(await page.isVisible('[data-sec="review"] .iv2-next'),true,'the review step says what happens next');
+  assert.match(await page.textContent('[data-sec="review"] .iv2-next'),/^What happens next: your Blueprint arrives, then your kit asks about 5 minutes of setup questions/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`no side scroll at ${width}`);
+  await page.close();ok();}
  // 9. The health-admin tick: a refused submit marks it; ticking it clears the mark without a redraw.
  {const page=await open(390,{c1:'individual',i1:['health']});
   await page.click('text=Submit for my Blueprint');

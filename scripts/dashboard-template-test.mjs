@@ -53,6 +53,26 @@ for(const [n,t] of Object.entries(DASHBOARD_TEMPLATE))assert.doesNotMatch(t,/sk-
  assert.match(j,/!d\.sources\?\.\[n\]\?'—'/,'table: no source, no number');assert.match(DASHBOARD_TEMPLATE['public/index.html'],/<tfoot>/);
  assert.match(DASHBOARD_TEMPLATE['README.md'],/No number without its source/);}
 
+// The page run on a small stand-in document: amber at 7 days and not before, one section per venture (Decisions 6 and 13).
+{const h=DASHBOARD_TEMPLATE['public/index.html'];assert.match(h,/id="stale"[^>]*hidden/);assert.match(h,/id="ventures"/);
+ const el=tag=>({tag,textContent:'',className:'',hidden:false,kids:[],append(...k){this.kids.push(...k);}});
+ const real=globalThis.fetch;let run=0;
+ const page=async(latest,days=[])=>{const ids={status:el(),stale:Object.assign(el(),{hidden:true}),tiles:el(),ventures:el(),days:{tHead:el(),tFoot:el(),tBodies:[el()]}};
+  globalThis.document={getElementById:id=>ids[id],createElement:el};globalThis.fetch=async()=>({ok:true,json:async()=>({latest,days})});
+  await import('data:text/javascript,'+encodeURIComponent(DASHBOARD_TEMPLATE['public/app.js']+'\n//'+ ++run));await new Promise(r=>setImmediate(r));return ids;};
+ const ago=ms=>new Date(Date.now()-ms).toISOString(),day=864e5,one={totals:{Leads:1},sources:{Leads:'CRM'}};
+ assert.equal((await page({...one,at:ago(7*day-60000)})).stale.hidden,true,'under 7 days: not amber');
+ const old=await page({...one,at:ago(7*day+60000)});assert.equal(old.stale.hidden,false,'7 days: amber');assert.match(old.stale.textContent,/No new numbers for 7 days/);
+ assert.equal((await page({...one,at:'not a time'})).stale.hidden,false,'an unreadable time is never shown as fresh');
+ assert.equal((await page(null)).stale.hidden,true,'nothing posted yet: the status line says so');
+ const names=['Acme | Leads','Bold | Leads','Acme | Calls','Cash','| Odd'];
+ const two=await page({totals:Object.fromEntries(names.map((n,i)=>[n,i+1])),sources:Object.fromEntries(names.map(n=>[n,'src'])),at:ago(0)});
+ const tile=list=>list.kids.map(li=>li.kids[0].textContent),v=two.ventures.kids;
+ assert.deepEqual([v[0].textContent,tile(v[1]),v[2].textContent,tile(v[3]),v.length],['Acme',['Leads','Calls'],'Bold',['Leads'],4],'one section per venture, nothing mixed');
+ assert.deepEqual(tile(two.tiles),['Cash','| Odd'],'names with no venture stay in the first list');
+ const table=await page(null,[{day:'2026-12-14',totals:{'Acme | Leads':1,Cash:2},sources:{}}]);assert.deepEqual(table.days.tHead.kids[0].kids.map(c=>c.textContent),['Day','Acme: Leads','Cash'],'no raw separator in the history table');
+ globalThis.fetch=real;delete globalThis.document;}
+
 // The kit: the owner gets dashboard/ with SETUP.md in all three modes, the recommended one first; web and desktop steps
 // are clicks only (PD120 hard check); the terminal guide and its prompt file carry the four pinned safety lines.
 const {data,answers:asked}=await fixturePublication(),answers={...asked,daily_how:['own_site']};

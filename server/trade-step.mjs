@@ -80,8 +80,9 @@ export function tradeBlocks(v={},{fitsPack={}}={}){
  }
  const ind=typeof v.c1b==='string'&&v.c1b?v.c1b:null;
  if(!ind)return [];
- const full=ind===OTHER||v.c1b_sub==='other_trade'||fitsPack.main==='no';
  const pack=INDUSTRY_PACK_IDS.includes(ind)&&ind!==OTHER?ind:null;
+ // An industry with no coded pack is asked like Other: the full model questions.
+ const full=!pack||v.c1b_sub==='other_trade'||fitsPack.main==='no';
  return [{key:'main',mode:full?'full':'gap',pack,industry:ind,sub:typeof v.c1b_sub==='string'?v.c1b_sub:null,line:typeof v.c1b_line==='string'?v.c1b_line:'',nick:'',title:titleFor(t,full?'full':'gap',{pack})}];
 }
 export const questionCap=mode=>mode==='gap'?5:10;

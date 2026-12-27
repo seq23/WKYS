@@ -95,32 +95,6 @@ export async function resolveModelRoute(env,call,purpose){
  need(typeof env.SPRY_AI_KEY==='string'&&env.SPRY_AI_KEY.length>=12&&validModel(model),503,`AI ${role} model unavailable.`,'ROUTE_UNSET');
  return {role,provider:'openai',model,key:env.SPRY_AI_KEY,source:'legacy_environment'};
 }
-// Cloudflare Workers AI is a SECONDARY service, never an implicit replacement.
-// The founder must configure a restricted Workers AI token, exact account ID,
-// per-role model and conservative rates. Missing/corrupt settings fail closed.
-export async function resolveFallbackRoute(env,call,role){
- const [policy,choice]=await Promise.all([
-  one(call,'spry_ai_operations',{id:'eq.true',select:'paused'}),
-  one(call,'spry_ai_fallback_roles',{role:'eq.'+role,select:'role,provider,model,enabled,input_rate,output_rate,version'})
- ]);
- need(policy&&typeof policy.paused==='boolean',503,'Private AI operations policy unavailable.');
- if(policy.paused||!choice?.enabled)return null;
- need(choice.provider==='cloudflare'&&cloudflareModel(choice.model),503,'Invalid Cloudflare fallback configuration.');
- const route=configuredRoute(choice);
- const credential=await one(call,'spry_ai_provider_keys',{provider:'eq.cloudflare',select:'ciphertext,nonce,account_id'});
- need(/^[a-f0-9]{32}$/i.test(credential?.account_id||''),503,'Cloudflare Workers AI account ID missing.');
- const key=await decryptProviderKey(env,credential);
- return {...route,role,source:'owner_fallback',key,account_id:credential.account_id};
-}
-export async function ensureFallbackIndependence(call,role,route){
- if(role!=='independent_review')return;
- const [generation,generationFallback]=await Promise.all([
-  one(call,'spry_ai_model_roles',{role:'eq.blueprint_generation',select:'provider,model,enabled'}),
-  one(call,'spry_ai_fallback_roles',{role:'eq.blueprint_generation',select:'provider,model,enabled'})
- ]);
- need(!generation?.enabled||generation.provider!==route.provider||generation.model!==route.model,409,'Fallback QA must use a different model from generation.');
- need(!generationFallback?.enabled||generationFallback.provider!==route.provider||generationFallback.model!==route.model,409,'Fallback QA must use a different model from generation fallback.');
-}
 // Checkout guard (her ruling 10 Dec 2026: never take $1,500 for a Blueprint production cannot write).
 // The same resolver and checks the Blueprint job runs (assessmentModel): a writer route, an independent reviewer
 // route (release needs its QA), neither on Cloudflare, and each passing the private client-text lane (a Gemini key

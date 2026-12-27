@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {discoveryPlan,durableAssessmentResearch,withPriceList,priceListRow,limits,LEFT_OUT_RULES,LEFT_OUT_NOT_PRICED} from '../server/assessment-research.mjs';
 import {VENDOR_PRICES,LEFT_OUT,priceListEntry,fresh} from '../server/vendor-prices.mjs';
+import {hash,catalog} from '../server/commercial.mjs';
 import {releaseProfiles,profileAnswers} from './activation/p0-quality-profiles.mjs';
+import {normalizeIntakeV2,legacyProjection} from '../assets/intake-v2.js';
 
 const TEAM=['ChatGPT Business','Claude Team'];
 const has=(pool,name)=>pool.includes(name);
@@ -41,6 +43,14 @@ const rows=(await withPriceList([],discoveryPlan(coach).pool,now)).map(r=>r.prod
 for(const tool of ['ChatGPT Plus','Stripe','Trainerize'])assert.ok(rows.includes(tool),`coach: no row for ${tool} in ${rows.join(', ')}`);
 assert.ok(!rows.some(r=>/zorbly/i.test(r)),'a tool with no price-list entry got a row');
 for(const t of TEAM)assert.ok(!rows.includes(t),`coach: team plan ${t}`);
+// The same coach through the real intake: the form's own "AI: … . Suite: … . Daily software: …" line.
+const saved=JSON.parse(fs.readFileSync(new URL('./fixtures/intake-v2/buyer-solo-coach-v2.json',import.meta.url))).v2;
+const realRows=async v2=>(await withPriceList([],discoveryPlan(legacyProjection(normalizeIntakeV2(v2))).pool,now)).map(r=>r.product);
+const real=await realRows(saved);
+for(const tool of ['ChatGPT Plus','Google Workspace','Stripe','Trainerize'])assert.ok(real.includes(tool),`coach intake: no row for ${tool} in ${real.join(', ')}`);
+// The first name after every label is read, and a dot inside a name is not a full stop.
+const firsts=await realRows({...saved,c8:['claude_pro'],c10:[{tool:'Read.ai'},{tool:'Calendly'}],c19:'QuickBooks Online'});
+for(const tool of ['Claude Pro','Read.ai','Calendly','QuickBooks Online'])assert.ok(firsts.includes(tool),`coach intake: no row for ${tool} in ${firsts.join(', ')}`);
 
 // 4. "left_out" verdicts: every one is either a rule or a kind of product the price list holds nothing for.
 const verdicts=LEFT_OUT.map(v=>v.product);
@@ -76,7 +86,16 @@ for(const file of ['blueprint-tool-rows.sql','blueprint-tool-rows-smoke.sql'])as
  const answers=profileAnswers(releaseProfiles.find(p=>p.buyer==='solo'));
  assert.ok(discoveryPlan(answers).candidates.length>limits.live,'the case needs more rows than paid calls');
  await durableAssessmentResearch({SPRY_COMMERCIAL_ENABLED:'true',SPRY_FIRECRAWL_KEY:'k'},call,{answers},{id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555',reserved_microusd:0},now);
+ // Only the pages among the first limits.live candidates are bought, and only those the catalog has a page for.
+ const front=discoveryPlan(answers).candidates.slice(0,limits.live).filter(p=>Object.hasOwn(catalog,p));
+ assert.ok(front.length>=1&&front.length<=limits.liveScrapeCalls,'the case needs a page to buy and cache');
+ assert.deepEqual(scraped,front.map(p=>catalog[p]),'paid scrapes differ from the pages at the front of the list');
+ // Once those are cached, no paid call goes to a page further down the list.
+ scraped.length=0;
+ const evidence='Public vendor pricing description. '.repeat(5)+'\nPlan USD 20 per month';
+ const cached=await Promise.all(front.map(async product=>({product,source_url:catalog[product],checked_at:new Date(now-1000).toISOString(),evidence,evidence_hash:await hash(evidence)})));
+ await durableAssessmentResearch({SPRY_COMMERCIAL_ENABLED:'true',SPRY_FIRECRAWL_KEY:'k'},async(path,method,body)=>path.includes('spry_technology_evidence')&&method!=='POST'?cached:call(path,method,body),{answers},{id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555',reserved_microusd:0},now);
  globalThis.fetch=realFetch;
- assert.ok(scraped.length>=1&&scraped.length<=limits.liveScrapeCalls,`${scraped.length} paid scrapes for one research run`);}
+ assert.equal(scraped.length,0,`paid for ${scraped.join(', ')} although the front of the list was cached`);}
 
 console.log(`tool-rows: 11 buyer types, ${capped.length} row cap (worst ${worst} bytes), named tools, ${verdicts.length} left_out verdicts, SQL cap, scrape ceiling. ok`);

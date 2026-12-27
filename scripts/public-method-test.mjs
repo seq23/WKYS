@@ -1,9 +1,12 @@
-// Public-method check for the $0 question pages: the pages name the ingredients and never the recipe.
-// It fails setup steps, commands, scheduler or config names, limit numbers, "$0" with no subscription
-// line in the same block, "free"/"24/7"/"secure" as our claim, and GitHub Pages named as a business host.
-// This is the word-list reading. It catches the plain cases; it does not judge meaning.
+// Public-method check for the $0 question pages: a page never reveals how WKYS makes a Blueprint and never
+// overclaims ("$0" with no subscription line, "free"/"24/7"/"secure" as our claim, GitHub Pages named as a
+// business host). How-to steps a customer can follow are help, not a break. A model reads the pages for
+// meaning first (public-method-read.mjs). The word list below is the older, stricter fallback, used only
+// where no model reading can be trusted: it also refuses setup steps, commands, config names and limit numbers, and knows only
+// the plainest wording of a method reveal ("we ... prompt/model/pipeline/research steps").
 import assert from 'node:assert/strict';
 import PAGES from '../site/pages/zero-questions.mjs';
+import { judge } from './public-method-read.mjs';
 
 const strings = value => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(strings) : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
 // Link targets are sources, not page words.
@@ -19,6 +22,8 @@ const blocks = page => [
 ].map(b => ({...b, text: words(b.text.filter(Boolean).join(' \n '))}));
 
 const RECIPE = [
+  // The one thing that is private, kept here too so a run with no model reading still refuses it.
+  ['how we make a Blueprint', /\b(we|our)\b[^.?!\n]*\b(prompts?|pipeline|research steps?|(first|second|another|AI) models?)\b/i],
   ['a command', /`|```|\b(npm|npx|yarn|pnpm|sudo|brew|pip|curl|ssh|wrangler)\b|\bgit (clone|push|commit|init|pull)\b|(^|\s)--[a-z]{2,}/i],
   ['a scheduler or config name', /\b(cron|crontab|launchd|launchctl|systemd|task scheduler|github actions|cron triggers)\b|[\w-]+\.(toml|ya?ml|plist|json|env)\b|(^|\s)\.env\b/i],
   ['a setting', /\b(go to|open) (the )?[\w ]{0,20}(settings|dashboard)\b|\bclick (on |the )|\bnameservers?\b|\b(CNAME|TXT|MX|AAAA?) records?\b|\bbuild (command|output directory)\b/],
@@ -59,6 +64,7 @@ const clean = {slug: 'fixture', title: 'Host a site', description: 'Your site on
 const bad = extra => ({...clean, sections: [{h2: 'Bad', ...extra}]});
 assert.deepEqual(findings(clean), [], 'the clean fixture passes');
 for (const [name, page, expect] of [
+  ['how we make it', bad({p: ['We make your Blueprint by running our writer prompt on one AI model.']}), 'how we make a Blueprint'],
   ['setup steps', bad({list: {items: ['Create a repository.', 'Add your files.', 'Deploy the site.']}}), 'a list of setup steps'],
   ['a numbered step', bad({p: ['Step 1 is the account.']}), 'a numbered setup step'],
   ['a command', bad({p: ['Then npm install it.']}), 'a command'],
@@ -74,6 +80,8 @@ for (const [name, page, expect] of [
 ]) assert.ok(findings(page).some(f => f.includes(expect)), `the check must fail on ${name}`);
 
 assert.ok(PAGES.length >= 17, `expected the 17 $0 pages, read ${PAGES.length}`);
-const found = PAGES.flatMap(findings);
-assert.equal(found.length, 0, `public-method check failed:\n${found.join('\n')}`);
-console.log(`public-method: ${PAGES.length} pages read, 12 bad fixtures refused, no setup recipe found`);
+const texts = PAGES.map(p => ({slug: p.slug, text: blocks(p).map(b => `[${b.at}] ${b.text}`).join('\n')}));
+const verdict = await judge(texts, () => PAGES.flatMap(findings));
+for (const line of verdict.unconfirmed || []) console.warn(`::warning::public-method: flagged but not confirmed: ${line}`);
+assert.equal(verdict.findings.length, 0, `public-method check failed, judged by ${verdict.by}:\n${verdict.findings.join('\n')}`);
+console.log(`public-method: ${PAGES.length} pages read, 13 bad fixtures refused by the word list, judged by ${verdict.by}; no Blueprint-method reveal or overclaim`);
