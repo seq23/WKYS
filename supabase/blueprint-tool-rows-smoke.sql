@@ -5,7 +5,11 @@ do $$
 declare
  c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used bigint;snap uuid;
  em text:=gen_random_uuid()::text||'@example.invalid';
- fifteen jsonb:=(select jsonb_agg(jsonb_build_object('n',n)) from generate_series(1,15) n);
+ -- A version 5 live-checked record as the app saves it, with the search model's own-site yes and a page check.
+ live jsonb:=jsonb_build_object('product','Synthetic Tool','source_url','https://getsynthetictool.example/pricing','provenance',
+  jsonb_build_object('version',5,'source_type','live_tool_check','retrieval_provider','gemini_grounded','origin','https://getsynthetictool.example',
+   'own_site',true,'page_check',jsonb_build_object('model','synthetic','line','Pro plan: USD 29 per month')));
+ fifteen jsonb:=jsonb_build_array(live)||(select jsonb_agg(jsonb_build_object('n',n)) from generate_series(2,15) n);
  sixteen jsonb:=(select jsonb_agg(jsonb_build_object('n',n)) from generate_series(1,16) n);
 begin
  if not coalesce((select paused from public.spry_automation_settings where id for update),false) or exists(select 1 from public.spry_automation_jobs where state='running') then raise exception 'pause and drain automation before this smoke test';end if;
@@ -30,6 +34,7 @@ begin
  snap:=public.spry_save_assessment_research(k,j.lease_id,fifteen);
  if snap is null then raise exception 'fifteen vendor rows were refused';end if;
  if (select jsonb_array_length(source_records) from public.spry_assessment_research_snapshots where id=snap)<>15 then raise exception 'fifteen vendor rows were not stored';end if;
+ if (select source_records->0 from public.spry_assessment_research_snapshots where id=snap) is distinct from live then raise exception 'a live-checked record did not come back as it was saved';end if;
  begin
   insert into public.spry_assessment_research_snapshots(client_id,job_id,attempt,draft_revision,source_records) values(w,k,99,1,sixteen);
   raise exception 'the table check accepted sixteen rows';
