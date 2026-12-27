@@ -40,12 +40,14 @@ function floor(f){
 function steps(way,row,f,id){
  const uses=row.system?` (${row.system})`:'',back=`"switch ${id} to ${row.rec}"`;
  const test='Run the Done-test above on made-up examples before it touches anything real.';
+ // The plan's own data rule for this workflow, beside every step that connects something to it.
+ const data=f.textRules?.[id]?` ${f.textRules[id]}`:'';
  const zero=f.zero?' You told us to spend $0: if it has no free plan, raise your cap first.':'';
  if(way==='BUY')return [
   `Pick the product. Use the one named above, or one you already have in mind: say "switch ${id} to BUY, using" and its name. No name yet? Ask your AI for two that do this job, each with the price from the maker's own pricing page.`,
   `Read the price on that pricing page before you sign up, and write it beside your tick in YOUR-SETUP.md.${zero}`,
   'Create the account and pay on the maker\'s own site.',
-  `In the product's own settings, connect what this job already uses${uses}. Give it only the access this job needs.`,
+  `In the product's own settings, connect what this job already uses${uses}. Give it only the access this job needs.${data}`,
   'Turn off anything that sends, books or charges without you.',
   test,
   `Changed your mind? Cancel on the maker's site, then say ${back}.`];
@@ -53,7 +55,7 @@ function steps(way,row,f,id){
   ...(f.runner==='phone'?['You can build on your phone: ask your AI which parts can run as scheduled tasks.']:[]),
   `Say to your AI: "Build ${id} the BUILD way, one step at a time."`,
   f.inside?'It builds only in your company\'s approved tools, using what you already have.':f.runner==='phone'?'It builds on free tools you already have: a spreadsheet and the scheduled tasks in your AI plan.':'It builds on free tools you already have: a spreadsheet and its built-in scripts, or a small script on your own computer. No new monthly bill without your yes.',
-  `It connects to what this job already uses${uses}, on a test copy with made-up examples first.`,
+  `It connects to what this job already uses${uses}, on a test copy with made-up examples first.${data}`,
   'If a step needs a key, create it on the maker\'s own site and save it in that tool\'s own secrets box, never in chat.',
   test,
   `Keep doing the job the old way until the test passes. Write in PLAN.md how to switch it off. To go back, say ${back}.`];
@@ -66,7 +68,7 @@ function steps(way,row,f,id){
  return [
   `Set up the ready-made part first: say to your AI "Set up ${id} the HYBRID way, one screen at a time."`,
   `Then add the one bought or built piece named above. Check its price on the maker's own pricing page before you agree.${zero}`,
-  `It connects to what this job already uses${uses}.`,
+  `It connects to what this job already uses${uses}.${data}`,
   test,
   `To go back, say ${back}.`];
 }

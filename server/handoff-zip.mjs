@@ -399,7 +399,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
  const rec=recommendMode(answers),family=buyerFamily(answers),lean={personal:family==='personal'||lane==='personal',builds:rec.mode==='terminal'};
  const setup=setupFacts(answers,{lane,family,inside:!!rec.inside,newTools:newToolsFromSections(approved.sections),
-  workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||''))}),rules=ruleBlock(setup);
+  workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'')),decisions,order:p.order}),rules=ruleBlock(setup);
  const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
