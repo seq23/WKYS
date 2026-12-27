@@ -30,6 +30,7 @@ import {REPLY_TO} from './contact.mjs';
 import {buyerSourceCitations,soloBuyer} from './buyer-voice.mjs';
 import {figureShape} from './benchmarks.mjs';
 import {monthYear} from './trade-research.mjs';
+import {weekParts} from './week-steps.mjs';
 import {plainDate,NOT_QUOTED,splitApproach,parseBlueprint,sourceLinkLabel} from '../assets/blueprint-view.js';
 
 export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
@@ -149,6 +150,18 @@ function recordTable(h,rows,nm){
   const options=h==='Implementation options'?tradeoffRows(r.tradeoff,r.approach):null;
   const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')&&!(sitLabel&&k==='kind')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v,nm.report))}</td></tr>`).join('');
   return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table>${options?`<p class="options-head">${esc(FIELD_LABEL.tradeoff||label('tradeoff'))}</p>${optionsTable(options)}`:''}</div>`;
+ }).join('');
+}
+// The week-by-week plan, set to be followed rather than read as one block a week: one line per sentence, a box on each step
+// the writer numbered, and what "done" means set apart with its own box. No word of the plan is added or dropped.
+const TICK='<span class="tick"></span>';
+function weekPlan(rows,nm){
+ return rows.map(r=>{
+  const {lead,steps,rest,done}=weekParts(readableField('actions',r.actions,nm.report));
+  const lines=list=>list.map(x=>`<p class="week-line">${esc(x)}</p>`).join('');
+  const who=['owner','hours'].filter(k=>str(String(r[k]??''))).map(k=>`${label(k)}: ${esc(r[k])}`).join(' · ');
+  const notes=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&!['week','actions','owner','hours'].includes(k)&&str(String(v??''))).map(([k,v])=>`<p class="week-note"><b>${esc(FIELD_LABEL[k]||label(k))}:</b> ${para(readableField(k,v,nm.report))}</p>`).join('');
+  return `<div class="week"><p class="week-head">${done?'':TICK}Week ${esc(String(r.week??'').replace(/^week\s*/i,''))}${who?`<span class="week-who">${who}</span>`:''}</p>${lines(lead)}${steps.length?`<ul class="steps">${steps.map(x=>`<li>${TICK}${esc(x)}</li>`).join('')}</ul>`:''}${lines(rest)}${done?`<p class="week-done">${TICK}${esc(done)}</p>`:''}${notes}</div>`;
  }).join('');
 }
 // Multi-line text (a drafted email, a checklist) arrives on one stored line with " ¶ " or "\n" markers, or real newlines:
@@ -306,6 +319,7 @@ body{margin:0;font-family:"Inter";font-size:10.5pt;line-height:15pt;color:${PALE
 h1,h2,.display{font-family:"Instrument Serif";font-weight:400;color:${PALETTE.forest}}
 h1{font-size:30pt;line-height:34pt;margin:0 0 14pt;break-after:avoid}h2{font-size:19pt;line-height:23pt;margin:0 0 8pt;break-after:avoid}
 p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:16pt}li{margin:0 0 3pt}
+.week{margin:0 0 16pt;border-top:1px solid #e3e0d4;padding-top:8pt}.week-head{font-weight:600;color:${PALETTE.forest};margin:0 0 6pt;break-after:avoid}.week-who{font-weight:400;color:${PALETTE.ink};margin-left:10pt}.week-line{margin:0 0 5pt;break-inside:avoid}ul.steps{list-style:none;margin:3pt 0 7pt;padding:0}ul.steps li,.week-done{position:relative;break-inside:avoid}ul.steps li{padding-left:18pt;margin:0 0 6pt}.tick{position:absolute;left:0;top:2.5pt;width:8pt;height:8pt;border:1.2px solid ${PALETTE.forest};border-radius:2px}.week-head:has(.tick){position:relative;padding-left:18pt}.week-done{background:#f3f1e8;border-radius:4pt;padding:6pt 8pt 6pt 26pt;margin:7pt 0}.week-done .tick{left:8pt;top:8.5pt}.week-note{font-size:9pt;line-height:13pt;color:#6b6a63;margin:0 0 4pt}
 .cover{page:cover;height:11in;background:${PALETTE.forest};color:${PALETTE.oat};padding:1.1in 0.9in;display:flex;flex-direction:column;justify-content:space-between}
 .cover .mark{font:600 13pt "Inter";letter-spacing:.02em;color:${PALETTE.lime}}.cover .display{color:${PALETTE.oat};font-size:52pt;line-height:54pt;margin:0}
 .cover .meta{font-size:10pt;line-height:15pt}.cover .cover-line{border-top:1px solid ${PALETTE.sage};padding-top:10pt;font-size:9pt}
@@ -404,7 +418,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
   bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
  addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
- addB('First five weeks',recordTable('First five weeks',arr(data.sections['First five weeks']),nm));
+ addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm));
  if(figures.length){bOut.push({kind:'section',title:FIGURES_TITLE,id:'blueprint-figures'});bBody.push(figuresHtml(figures,'blueprint-figures'));}
  const finished=arr(data.sections['Finished work']);
  if(finished.length){bOut.push({kind:'section',title:'Finished work',id:'blueprint-finished-work'});
