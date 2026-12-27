@@ -2,6 +2,9 @@
 -- All synthetic identities and rows are rolled back; no external provider calls.
 begin;
 update public.spry_commercial_settings set fulfillment_access_enabled=true where id;
+-- The synthetic agencies have no one-time code session, and a configured database hides everything from
+-- an agency without one. Off inside this rolled-back transaction only.
+update public.spry_commercial_settings set p4_private_code_required=false where id;
 do $$ declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); u uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); w uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); q uuid:=gen_random_uuid(); f uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); k text; x jsonb; begin
  insert into auth.users(id,email) values(u,u||'@example.invalid'),(v,v||'@example.invalid'),(w,w||'@example.invalid');
  insert into public.spry_clients(id,name,service_tier) values(c,'Synthetic customer identity','implementation');
