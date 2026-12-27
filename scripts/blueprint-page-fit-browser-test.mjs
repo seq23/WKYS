@@ -7,6 +7,7 @@ import {blueprintVolumes,withFonts} from '../server/blueprint-html.mjs';
 import {fontsFromDisk} from './replay/local-render.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
 import {BUYER_FIXTURES,fixtureKits} from './kit-fixture-kits.mjs';
+import {PDF_OPTIONS} from '../server/pdf-check.mjs';
 
 // Letter (8.5in) less the two 0.8in side margins of the template's @page rule, in CSS pixels.
 const WIDTH=Math.floor((8.5-1.6)*96);
@@ -49,6 +50,23 @@ try{
    assert.deepEqual(seen.over.slice(0,5),[],`${name} ${key}: ${seen.over.length} pieces of text run past the page's ${WIDTH}px text width`);
    volumes++;
   }
+ }
+
+ // "Your plan on one page" prints on one sheet for every buyer type (the ready line, 27 Dec 2026, pushed the closing
+ // notice to a second sheet until the section was tightened). Only that section is kept, then printed as production does.
+ // The unsure owner's Blueprint carries one more line ("Your dashboard", 27 Dec 2026); page 1 must still be one sheet with it in the plan.
+ const unsure=a=>a.v2?{...a,v2:{...a.v2,c27:['github','terminal','cloudflare','api_key'],site_has:'yes',domain_login:'me'}}:a;
+ for(const [name,amend] of [...BUYER_FIXTURES.map(n=>[n]),['buyer-owner',unsure]]){
+  const {answers,approved}=await fixtureKits(name,{n:4,amend});
+  if(amend)assert.ok(blueprintVolumes(approved,{answers}).blueprint.html.includes('<b>Your dashboard:</b>'),'the unsure owner case prints the dashboard line');
+  await page.setContent(withFonts(blueprintVolumes(approved,{answers,preparedFor:'Fixture (TEST)'}).blueprint.html,fonts),{waitUntil:'load'});
+  const kept=await page.evaluate(async()=>{
+   const one=document.getElementById('blueprint-executive-summary');if(!one)return false;
+   one.style.breakBefore='auto';document.body.replaceChildren(one);await document.fonts.ready;return true;
+  });
+  assert.ok(kept,`${name}: no "Your plan on one page" section`);
+  const sheets=(await page.pdf({...PDF_OPTIONS})).toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;
+  assert.equal(sheets,1,`${name}: "Your plan on one page" prints on ${sheets} sheets`);
  }
 }finally{await browser.close();}
 assert.equal(volumes,(BUYER_FIXTURES.length+1)*2);

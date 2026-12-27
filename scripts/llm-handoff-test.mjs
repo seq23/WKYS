@@ -235,6 +235,9 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
   // the ready-made setup blocks point the assistant at the interview and this block.
   for(const n of ['CLAUDE.md','ChatGPT Project or custom GPT instructions'])assert.match(/===== BEGIN NAME =====\n([\s\S]*?)\n===== END /.exec(t.replace('BEGIN '+n,'BEGIN NAME'))[1],/OPENING INTERVIEW[^\n]*HOW YOUR AI WORKS WITH YOU/,f+': '+n+' does not point at the interview');}
 }
+// The buyer never reads "not_sure" in the lines carried from their intake (panel 27 Dec 2026).
+{const t=renderLLMHandoff(data,{...answers,workflows:'1. Post invoices: 4 per month, in Xero, done by not_sure (not_sure people).',tools:'Xero, not_sure'},{setupFiles:true});
+ assert.ok(t.includes('in Xero, who does it: not sure.')&&t.includes('Xero, not sure')&&!t.includes('not_sure'),'"not sure" is said in words');}
 console.log('llm-handoff-test: ok');
 // A personal-lane kit never takes the business model's figure as its budget (hostile review 14 Dec 2026): it says no
 // budget is set instead.

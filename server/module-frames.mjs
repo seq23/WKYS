@@ -16,7 +16,7 @@
 // answers, and every pinned line in it is word for word.
 import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
-import {typeOf,industriesOf,INSIDE_COMPANY_TYPES,regulatedBuyer,hasSite,moveSiteOffered} from '../assets/intake-v2.js';
+import {unsurePick,typeOf,industriesOf,INSIDE_COMPANY_TYPES,regulatedBuyer,hasSite,moveSiteOffered} from '../assets/intake-v2.js';
 
 export const MODULE_FRAMES_VERSION=1;
 const str=v=>typeof v==='string'?v.trim():'';
@@ -47,7 +47,7 @@ const m1On=v=>['agents','mix'].includes(str(v.agents_pref));
 const unionOrWary=v=>v.d7==='yes'||MOOD_FIELDS.some(k=>v[k]==='wary');
 const companyPolicy=v=>POLICY_FIELDS.some(k=>v[k]==='yes');
 // Exported: the kit carries dashboard/ only for a buyer whose answers ask for a page (server/handoff-zip.mjs dashboardFiles).
-export const dashboardPage=v=>arr(v.daily_how).includes('own_site')||(typeOf(v)==='individual'?v.home_page==='page':DASH_HOME_TYPES.includes(typeOf(v))&&PAGE_HOMES.includes(str(v.dash_home)));
+export const dashboardPage=v=>arr(v.daily_how).includes('own_site')||!!unsurePick(v)||(typeOf(v)==='individual'?v.home_page==='page':DASH_HOME_TYPES.includes(typeOf(v))&&PAGE_HOMES.includes(str(v.dash_home)));
 const hasDomain=v=>dashboardPage(v)||(typeOf(v)!=='individual'&&(DASH_HOME_TYPES.includes(typeOf(v))||hasSite(v)));
 const clientServing=v=>packsOf(v).some(p=>CLIENT_SERVING_PACKS.includes(p));
 
