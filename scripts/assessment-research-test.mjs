@@ -15,6 +15,18 @@ assert.deepEqual(selectedVendors({tools:'HubSpot CRM and Zendesk'}),['HubSpot','
 assert(discoveryPlan({workflows:'Customer support tickets'}).pool.includes('Zendesk'));
 assert(discoveryPlan({workflows:'E-commerce online store and inventory'}).pool.includes('Shopify'));
 assert(discoveryPlan({workflows:'Project management milestones'}).pool.includes('Asana'));
+// The research model reads the buyer's words first. Only its own entry about a kind of software, with their sentence,
+// may overrule a matched word; a list of products alone says nothing about it.
+const worded={workflows:'We reconcile nothing. A volunteer counts inventory of donated coats by hand'};
+const has=(plan,name)=>plan.pool.includes(name);
+assert(has(discoveryPlan(worded),'Shopify'),'with no model the words still answer');
+const unsaid=discoveryPlan(worded,['Airtable'],null,{byModel:true});
+assert(has(unsaid,'Shopify')&&has(unsaid,'Airtable')&&unsaid.candidates.includes('Airtable'),'no entry about the group: the word decides, and the named product is priced too');
+const store={group:'online store and inventory',quote:'A volunteer counts inventory of donated coats by hand'};
+const books={group:'accounting and spreadsheets',quote:'We reconcile nothing.'};
+const set=discoveryPlan(worded,['Airtable'],null,{byModel:true,aside:[store,books]});
+assert(!has(set,'Shopify')&&!has(set,'QuickBooks Online')&&has(set,'Airtable')&&has(set,'ChatGPT Business'),'set aside with their sentence: no store software, the named product and the AI seats stay');
+assert(has(discoveryPlan(worded,[],null,{aside:[{...store,quote:'We reconcile nothing.'}]}),'Shopify'),'a sentence without the word does not overrule it');
 const {priceBasis,evidenceClaimMap}=await import('../server/assessment-research.mjs');
 assert.equal(priceBasis('Plan USD 20 per month'),'recurring');assert.equal(priceBasis('Setup fee USD 50 one-time'),'setup');assert.equal(priceBasis('Setup fee USD 50 monthly'),null);
 const claimDoc=structureFixture();claimDoc.sections['Cost assumptions'][0].setup_cost='E1: Plan USD 20 per month';assert.throws(()=>validateResearchCosts(claimDoc,e),/Unsupported/);

@@ -1184,9 +1184,11 @@ why: customer kit method files: safety and honesty rules | decided: 2026-12-19 |
 - When a method needs something you do not know yet, interview me first: one short message with numbered questions, then set it up and show me the result for my yes.
 
 ### `server/live-tool-research.mjs` · PLAN_PROMPT
-why: JSON shape for the job list; personal details are never written back (privacy) | decided: 2026-12-27 | verdict: keep
+why: JSON shape for the job list and for setting a word group aside with the buyer's own sentence, which code checks before it may overrule the word patterns; personal details are never written back (privacy) | decided: 2026-12-27 | verdict: keep
 
 - Never write a person's name, email address or phone number.
+- A word in the intake can suggest a kind of software the buyer does not need: they say they do not do it or do not want it, or the word is meant in another sense.
+- For each such group only, add one more entry {"not_needed": the group name exactly as written here, "quote": the buyer's own sentence that shows it, copied exactly}.
 - Return only a JSON array of {"job": short label, "category": the software category in your own words, "need": one or two sentences of the buyer facts that decide the choice (what they sell and how, customer counts, volume, team size, budget, compliance needs, tools they already use), "candidates": first every tool, app, website or service the buyer says they use, pay for or have tried for that job, however they typed it (lower case, mid-sentence, in passing), then current product names worth comparing}.
 
 ### `server/live-tool-research.mjs` · JOB_PROMPT
@@ -1609,18 +1611,18 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `server/assessment-qa.mjs` | PERSONAL_JARGON | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-07 |
 | `server/assessment-qa.mjs` | DIRECT_FINANCIAL_PERCENT | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-08 |
 | `server/assessment-qa.mjs` | PAGE_ONE_SECTION | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-07 |
-| `server/assessment-research.mjs` | aliases | 4 | tool names in buyer answers | no | meaning | pending | 2026-12-07 |
-| `server/assessment-research.mjs` | intents | 10 | what the buyer wants done | no | meaning | pending | 2026-12-07 |
-| `server/assessment-research.mjs` | PERSONAL_PLAN | 1 | which plan a buyer is on | no | meaning | pending | 2026-12-27 |
-| `server/assessment-research.mjs` | SPLIT | 1 | tool names in buyer answers | no | meaning | pending | 2026-12-27 |
-| `server/assessment-research.mjs` | LEFT_OUT_RULES | 1 | which tools to leave out | no | meaning | pending | 2026-12-27 |
+| `server/assessment-research.mjs` | aliases | 4 | tool names in buyer answers | yes: `server/tool-name-reader.mjs` readToolNames | meaning | keep | 2026-12-27 |
+| `server/assessment-research.mjs` | intents | 10 | what the buyer wants done | yes: `server/live-tool-research.mjs` PLAN_PROMPT | meaning | keep | 2026-12-27 |
+| `server/assessment-research.mjs` | PERSONAL_PLAN | 1 | which plan a buyer is on | yes: `server/tool-name-reader.mjs` readToolNames | meaning | keep | 2026-12-27 |
+| `server/assessment-research.mjs` | SPLIT | 1 | tool names in buyer answers | yes: `server/tool-name-reader.mjs` readToolNames | meaning | keep | 2026-12-27 |
+| `server/assessment-research.mjs` | LEFT_OUT_RULES | 1 | which tools to leave out | yes: `server/tool-name-reader.mjs` readToolNames | meaning | keep | 2026-12-27 |
 | `server/assessment-research.mjs` | discoveryHints | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
-| `server/assessment-research.mjs` | setupBasis | 1 | setup-fee wording on vendor pages | no | meaning | pending | 2026-12-05 |
+| `server/assessment-research.mjs` | setupBasis | 1 | setup-fee wording on vendor pages | yes: `server/price-reader.mjs` one_time | meaning | keep | 2026-12-27 |
 | `server/assessment-research.mjs` | explicitPriceLines | 3 | price wording on vendor pages | yes: `server/price-reader.mjs` readPrices | meaning | keep | 2026-12-26 |
-| `server/assessment-research.mjs` | explicitCapabilityLines | 2 | capability wording on vendor pages | no | meaning | pending | 2026-12-06 |
+| `server/assessment-research.mjs` | explicitCapabilityLines | 2 | picks which vendor-page sentence may be quoted as capability; reads no buyer words, and dynamic vendor retrieval is off | no | meaning | keep | 2026-12-27 |
 | `server/assessment-structure.mjs` | RECOMMENDED | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `server/assessment-structure.mjs` | parseStructure | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
-| `server/blueprint-founder-digest.mjs` | figureRole | 3 | what a figure means (founder-only flag; no saved model reading yet) | no | meaning | pending | 2026-12-26 |
+| `server/blueprint-founder-digest.mjs` | figureRole | 3 | only which percents the founder's internal list shows as unsourced; rewrites, drops and holds nothing, and the fact checker reads every claim with a model, so no second paid call | no | meaning | keep | 2026-12-27 |
 | `server/blueprint-html.mjs` | CRITERION_LEAD | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-13 |
 | `server/blueprint-plan.mjs` | priceOf | 4 | price wording | yes: `server/blueprint-plan.mjs` BILLED_FOR | meaning | keep | 2026-12-26 |
 | `server/blueprint-plan.mjs` | planFindings | 1 | price and plan wording | no | meaning | pending | 2026-12-11 |
@@ -1660,15 +1662,15 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `server/handoff-zip.mjs` | AFFILIATE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-13 |
 | `server/kit-picks.mjs` | LABEL | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/kit-picks.mjs` | splitByLabel | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
-| `server/live-tool-research.mjs` | INDEXED_SET | 1 | tool names | no | meaning | pending | 2026-12-07 |
-| `server/live-tool-research.mjs` | isIndexedTool | 1 | tool names | no | meaning | pending | 2026-12-07 |
-| `server/live-tool-research.mjs` | RECOMMENDATION_INTENTS | 22 | which industry or job the buyer asks about | no | meaning | pending | 2026-12-27 |
+| `server/live-tool-research.mjs` | INDEXED_SET | 1 | matches a product name against our own price list | no | structure | keep | 2026-12-27 |
+| `server/live-tool-research.mjs` | isIndexedTool | 1 | matches a product name against our own price list | no | structure | keep | 2026-12-27 |
+| `server/live-tool-research.mjs` | RECOMMENDATION_INTENTS | 22 | which industry or job the buyer asks about | yes: `server/live-tool-research.mjs` PLAN_PROMPT | meaning | keep | 2026-12-27 |
 | `server/live-tool-research.mjs` | PHONE_LOCAL | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-27 |
 | `server/live-tool-research.mjs` | SECRETS | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-27 |
 | `server/live-tool-research.mjs` | CONTACT_KEY | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-27 |
 | `server/live-tool-research.mjs` | intakeText | 3 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-27 |
-| `server/live-tool-research.mjs` | cleanCandidate | 3 | which words are a tool name | no | meaning | pending | 2026-12-07 |
-| `server/live-tool-research.mjs` | validToolToken | 1 | which words are a tool name (being loosened by research-breathe) | no | meaning | pending | 2026-12-07 |
+| `server/live-tool-research.mjs` | cleanCandidate | 3 | which words are a tool name | yes: `server/live-tool-research.mjs` PLAN_PROMPT | meaning | keep | 2026-12-27 |
+| `server/live-tool-research.mjs` | validToolToken | 1 | which words are a tool name, in the fallback only | yes: `server/live-tool-research.mjs` PLAN_PROMPT | meaning | keep | 2026-12-27 |
 | `server/live-tool-research.mjs` | validOfficialUrl | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-07 |
 | `server/money-keep.mjs` | MONEY_BANS | 2 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/order-financials.mjs` | FORBIDDEN_PROVIDER_RE | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-07 |

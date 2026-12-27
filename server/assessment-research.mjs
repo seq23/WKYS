@@ -24,15 +24,15 @@ const AI_SEAT_VENDORS=new Set(['Microsoft 365 Copilot','ChatGPT Business','ChatG
 const intents=[
  // Writer quality v2 (6 Dec 2026): AI seats first, so the tools a plan's AI work runs on carry a dated price.
  {rx:/\b(ai|chatgpt|claude|copilot|gemini|draft|drafting|summar|classif|extract)/i,query:'business AI assistant team plan official pricing',vendors:['ChatGPT Business','Claude Team','Google Workspace']},
- {rx:/\b(invoice|spreadsheet|rows?|reconcil|bookkeep|accounting)/i,query:'business spreadsheet and accounting workflow automation official pricing',vendors:['Google Workspace','QuickBooks','Airtable','Zapier','Make','Microsoft Power Automate']},
- {rx:/\b(crm|sales pipeline|sales lead|customer relationship|sales operations|lead qualification)\b/i,query:'business CRM sales workflow automation official pricing',vendors:['HubSpot','Airtable','Zapier','Microsoft Power Automate']},
- {rx:/\b(customer support|customer service|help desk|helpdesk|support tickets?)\b/i,query:'business customer support ticket workflow automation official pricing',vendors:['Zendesk','HubSpot','Resend','Zapier']},
- {rx:/\b(ecommerce|e-commerce|online store|inventory|fulfillment|order management)\b/i,query:'business ecommerce order inventory workflow official pricing',vendors:['Shopify','QuickBooks','Airtable','Zapier']},
- {rx:/\b(project management|task management|project planning|resource planning|team collaboration|milestones)\b/i,query:'business project management workflow automation official pricing',vendors:['Asana','Airtable','Notion','Microsoft Power Automate']},
- {rx:/\b(email|newsletter|outreach|mail|campaign)/i,query:'business transactional email automation official pricing',vendors:['Resend','HubSpot','Zapier','Make']},
- {rx:/\b(software|application|database|deploy|hosting|app|web development)\b/i,query:'managed business application database hosting official pricing',vendors:['Supabase','Cloudflare','OpenAI']},
- {rx:/\b(content|document|knowledge|writing|research|summari)/i,query:'AI business document assistant knowledge management official pricing',vendors:['OpenAI','Anthropic','Notion','Google Workspace']},
- {rx:/\b(automation|workflow|integration|process)\b/i,query:'business workflow automation integration official pricing',vendors:['Zapier','Make','n8n','Microsoft Power Automate']}
+ {group:'accounting and spreadsheets',rx:/\b(invoice|spreadsheet|rows?|reconcil|bookkeep|accounting)/i,query:'business spreadsheet and accounting workflow automation official pricing',vendors:['Google Workspace','QuickBooks','Airtable','Zapier','Make','Microsoft Power Automate']},
+ {group:'CRM and sales',rx:/\b(crm|sales pipeline|sales lead|customer relationship|sales operations|lead qualification)\b/i,query:'business CRM sales workflow automation official pricing',vendors:['HubSpot','Airtable','Zapier','Microsoft Power Automate']},
+ {group:'customer support',rx:/\b(customer support|customer service|help desk|helpdesk|support tickets?)\b/i,query:'business customer support ticket workflow automation official pricing',vendors:['Zendesk','HubSpot','Resend','Zapier']},
+ {group:'online store and inventory',rx:/\b(ecommerce|e-commerce|online store|inventory|fulfillment|order management)\b/i,query:'business ecommerce order inventory workflow official pricing',vendors:['Shopify','QuickBooks','Airtable','Zapier']},
+ {group:'project management',rx:/\b(project management|task management|project planning|resource planning|team collaboration|milestones)\b/i,query:'business project management workflow automation official pricing',vendors:['Asana','Airtable','Notion','Microsoft Power Automate']},
+ {group:'email and newsletters',rx:/\b(email|newsletter|outreach|mail|campaign)/i,query:'business transactional email automation official pricing',vendors:['Resend','HubSpot','Zapier','Make']},
+ {group:'software and hosting',rx:/\b(software|application|database|deploy|hosting|app|web development)\b/i,query:'managed business application database hosting official pricing',vendors:['Supabase','Cloudflare','OpenAI']},
+ {group:'documents and content',rx:/\b(content|document|knowledge|writing|research|summari)/i,query:'AI business document assistant knowledge management official pricing',vendors:['OpenAI','Anthropic','Notion','Google Workspace']},
+ {group:'workflow automation',rx:/\b(automation|workflow|integration|process)\b/i,query:'business workflow automation integration official pricing',vendors:['Zapier','Make','n8n','Microsoft Power Automate']}
 ];
 const factsText=answers=>{const f=intakeFacts(answers);return [f.tools,f.workflows,f.goals,f.friction,f.constraints].filter(Boolean).join('\n');};
 // read: the buyer's tools as a model read them (server/tool-name-reader.mjs). The word patterns are the fallback only.
@@ -90,18 +90,21 @@ function withoutLeftOut(answers,list,mine,read){
  const out=new Set(LEFT_OUT.flatMap(v=>LEFT_OUT_RULES[v.product]?.(answers,list,mine,read)||[]));
  return list.filter(n=>mine.has(productOf(n))||!out.has(productOf(n)));
 }
-export function discoveryPlan(answers,named=[],read=null){
- const text=factsText(answers),explicit=selectedVendors(answers,read),matched=intents.filter(x=>x.rx.test(text));
+// The research model reads the buyer's words first (her ruling 26 Dec 2026). byModel: it named the products for their
+// jobs, so those are priced too. aside: the groups it said this buyer does not need, each with their own sentence. A
+// word group is dropped only for such a sentence that holds the word; with no entry for it, the words decide.
+export function discoveryPlan(answers,named=[],read=null,{byModel=false,aside=[]}={}){
+ const text=factsText(answers),explicit=selectedVendors(answers,read),matched=intents.filter(x=>x.rx.test(text)&&!aside.some(a=>a.group===x.group&&x.rx.test(a.quote)));
  const aiExplicit=explicit.filter(v=>AI_SEAT_VENDORS.has(v)),aiMatched=matched.filter(x=>x===intents[0]).flatMap(x=>x.vendors).filter(v=>AI_SEAT_VENDORS.has(v));
  // A general assistant seat, or the model platform the buyer builds on, leads the list; a help desk or document add-on the
  // buyer also named follows it.
  const lead=[...aiExplicit,...aiMatched].filter(v=>ASSISTANTS.includes(v)||v==='AWS Bedrock');
- const first=planTier(answers,[...new Set([...lead,...aiExplicit,...aiMatched,...explicit])],read),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])],read);
+ const first=planTier(answers,[...new Set([...lead,...aiExplicit,...aiMatched,...explicit])],read),own=planTier(answers,[...new Set([...first,...(byModel?named.map(listedTool).filter(Boolean):[]),...matched.flatMap(x=>x.vendors)])],read);
  // Every tool the buyer names that the price list holds gets a place, researched catalog or not. A name a model read out
  // of their words is added only when the researched catalog does not already cover it.
  const held=new Set(explicit.map(productOf));
  const theirs=planTier(answers,(read?read.map(r=>listedTool(r.name)).filter(Boolean):buyerListed(answers)).filter(p=>!held.has(p)),read);
- const byName=named.map(listedTool).filter(p=>p&&!RESEARCHED.has(p));
+ const byName=named.map(listedTool).filter(p=>p&&(byModel||!RESEARCHED.has(p)));
  const mine=new Set([...explicit,...theirs].map(productOf));
  const seen=new Set();
  const pool=withoutLeftOut(answers,[...first,...theirs,...byName,...own].filter(n=>{const p=productOf(n);return !seen.has(p)&&seen.add(p);}),mine,read);
@@ -289,8 +292,10 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
   return {id:snapshot,evidence:project(saved.rows),candidates:saved.candidates,live_tool_notes:saved.live_tool_notes,rows:saved.rows};
  }
  const read=await buyerToolNames(env,call,a);
- const plan=discoveryPlan(a.answers,[],read);let selected=plan.candidates;let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
+ let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
  const live=await buyerToolResearch(env,call,a,now);
+ const byModel=live.targets?.planned==='model'&&!!live.named?.length,named=byModel?live.named:[];
+ const aside=live.set_aside||[],plan=discoveryPlan(a.answers,named,read,{byModel,aside});let selected=plan.candidates;
  // The one discovery search a job attempt may make: the model's own query for this buyer's trade, or, when no model
  // answered, the fixed one.
  const query=live.queries?.[0]||plan.query;
@@ -325,7 +330,7 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
  rows=await readPrices(env,rows);
  // Pages judged above already carry their verified price, so the price reader is not asked about them again.
  for(const row of observed)if(rows.length<limits.vendors)rows.push(row);
- rows=await withPriceList(rows,discoveryPlan(a.answers,live.named,read).pool,now);
+ rows=await withPriceList(rows,discoveryPlan(a.answers,live.named,read,{byModel,aside}).pool,now);
  rows=await withLiveTools(rows,items,now);
  const candidates=unverifiedCandidates(discoveredHints).filter(h=>!observed.some(o=>o.provenance.origin===h.origin&&rows.includes(o)));
  // A pick its own page has now confirmed reads as confirmed in the notes.

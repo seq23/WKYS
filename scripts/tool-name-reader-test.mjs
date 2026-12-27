@@ -33,7 +33,7 @@ try{
  assert.equal(await readToolNames({...env,SPRY_GEMINI_PAID_KEY_SHA256:'0'.repeat(64)},answers,{products,contactNames}),null,'the key is not the billed one, nothing sent');
  assert.equal(sent.length,0,'none of those reached the model');
  for(const bad of ['not json','{"tools":"none"}','{"tools":[{"written":"salesforce","product":"Slack"}]}']){answer=bad;assert.equal(await readToolNames(env,answers,{products,contactNames}),null,bad);}
- answer='{"tools":[]}';assert.deepEqual(await readToolNames(env,answers,{products,contactNames}),[],'a model that read no tool is not a failure');
+ answer='{"tools":[]}';assert.equal(await readToolNames(env,answers,{products,contactNames}),null,'an empty list is not a reading: the word match answers');
 }finally{globalThis.fetch=real;console.error=quiet;}
 
 // The word match alone (the fallback) misses these spellings and still reads the plain ones.
