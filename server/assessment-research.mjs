@@ -116,9 +116,12 @@ export function discoveryHints(results){
  }
  return out;
 }
-const recurringBasis=/\b(?:per\s+(?:month|year|seat|user|request|transaction|listing|(?:1M|million)\s+tokens)|monthly|annually|annual billing|monthly billing)\b/i;
+// Billing basis by shape, not a list of unit words: any "per <thing>" is a charge that recurs as it is used (per outcome,
+// per booking, per 1M tokens, a unit nobody has named yet), so a new word never drops a price.
+const periodBasis=/\b(?:per\s+(?:month|year|annum)|monthly|annually|annual billing|monthly billing)\b/i;
+const unitBasis=/(?<!\bas )\bper\s+(?:(?:\d+[km]?|million|thousand)\s+)?(?!the\b)[a-z][a-z-]*/i;
 const setupBasis=/\b(?:one[- ]time|setup fee|onboarding fee|implementation fee)\b/i;
-export function priceBasis(line){const recurring=recurringBasis.test(line),setup=setupBasis.test(line);return recurring===setup?null:setup?'setup':'recurring';}
+export function priceBasis(line){const period=periodBasis.test(line);if(setupBasis.test(line))return period?null:'setup';return period||unitBasis.test(line)?'recurring':null;}
 // Admit only a single unambiguous USD amount and billing basis. Ranges,
  // discounts, conversions and conditional quotes require human verification.
 export function explicitPriceLines(text){return [...new Set(lines(text).filter(s=>{
@@ -318,7 +321,7 @@ function vendorMatches(doc,row,e){const inv=doc.sections['Workflow inventory'].f
 // per-seat price can be written as the monthly total for the seats the plan needs and no amount is invented.
 const lineUsd=l=>{const m=/\bUSD\s*(\d+(?:\.\d{1,2})?)\b|\b(\d+(?:\.\d{1,2})?)\s*USD\b/i.exec(l);return m?Math.round(Number(m[1]??m[2])*100):null;};
 const priceLineOf=(doc,row,key,c,e,strictBasis)=>{if(!e||!vendorMatches(doc,row,e))return null;
- return (e.price_lines||[]).find(l=>{const unit=lineUsd(l);return unit>0&&c.cents%unit===0&&c.cents/unit<=1000&&(!strictBasis||priceBasis(l)===(key==='setup_cost'?'setup':'recurring'))&&(key==='setup_cost'||/month/i.test(l));})||null;};
+ return (e.price_lines||[]).find(l=>{const unit=lineUsd(l);return unit>0&&c.cents%unit===0&&c.cents/unit<=1000&&(!strictBasis||priceBasis(l)===(key==='setup_cost'?'setup':'recurring'))&&(key==='setup_cost'||/month/i.test(l)||!periodBasis.test(l));})||null;};
 export function costCitation(doc,row,key,evidence,{strictBasis=true}={}){
  const c=parseCostField(row[key]);if(!c||c.kind!=='usd')return null;const e=evidence.find(x=>x.id===c.source);
  const fragment=priceLineOf(doc,row,key,c,e,strictBasis);

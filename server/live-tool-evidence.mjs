@@ -30,7 +30,7 @@ function priceLine(item){
  if(item.is_estimate!==false||!item.price_usd||!item.price_unit)return '';
  const plan=/^[A-Za-z][A-Za-z +-]{0,30}$/.test(item.plan)?' '+item.plan.replace(/\s*\bplan$/i,'')+' plan':'';
  const amount=Number.isInteger(item.price_usd)?String(item.price_usd):item.price_usd.toFixed(2);
- const basis=item.price_unit==='one_time'?'one-time':item.per_seat?'per month per seat':'per month';
+ const basis=item.price_unit==='one_time'?'one-time':item.price_unit!=='month'?'per '+item.price_unit:item.per_seat?'per month per seat':'per month';
  const line=`${item.pick}${plan}: USD ${amount} ${basis}`;
  return explicitPriceLines(line).length===1&&safeLine(line)?line:'';
 }
