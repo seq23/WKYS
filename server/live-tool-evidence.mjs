@@ -1,0 +1,68 @@
+// A recommended tool we have no record of becomes a normal evidence row (provenance version 5), so the writer can cite it, the
+// totals can count its price and the reviewer can check it. Only picks the live search confirmed on the vendor's own page get one.
+import {hash} from './commercial.mjs';
+import {officialURL,explicitPriceLines,explicitCapabilityLines} from './assessment-research.mjs';
+import {validateModelInput} from './assessment-qa.mjs';
+import {vendorOwnSite} from './live-tool-research.mjs';
+
+export const LIVE_CHECK='live_tool_check';
+const ROWS_MAX=15;
+const NAME=/^[A-Za-z][A-Za-z0-9 .&+-]{2,79}$/;
+const DOLLARS=/\bUSD\b|\p{Sc}/iu;
+
+export function liveCheckIdentity(row){
+ const p=row?.provenance,u=officialURL(row?.source_url);
+ return !!u&&p?.version===5&&p.source_type===LIVE_CHECK&&p.retrieval_provider==='gemini_grounded'&&p.origin===u.origin&&NAME.test(row.product||'')&&vendorOwnSite(u.hostname.replace(/^www\./,''),row.product)&&Number.isFinite(Date.parse(row.checked_at));
+}
+
+// Vendor and model text reaches the writer only if it passes the same check as any other research fragment.
+function safeLine(line){
+ if(line.length<3||line.length>240)return false;
+ try{validateModelInput({},[{excerpt:line}]);return true;}catch{return false;}
+}
+
+// One dollar figure per record, the confirmed one: everything else is dropped if it mentions money, so it can never be counted.
+function priceLine(item){
+ if(item.is_estimate!==false||!item.price_usd||!item.price_unit)return '';
+ const plan=/^[A-Za-z][A-Za-z +-]{0,30}$/.test(item.plan)?' '+item.plan.replace(/\s*\bplan$/i,'')+' plan':'';
+ const amount=Number.isInteger(item.price_usd)?String(item.price_usd):item.price_usd.toFixed(2);
+ const basis=item.price_unit==='one_time'?'one-time':item.per_seat?'per month per seat':'per month';
+ const line=`${item.pick}${plan}: USD ${amount} ${basis}`;
+ return explicitPriceLines(line).length===1&&safeLine(line)?line:'';
+}
+
+function evidenceText(item){
+ const name=item.pick;
+ const head=[`${name} checked live on ${item.checked_date} on the vendor's page: ${item.source_url}`,
+  `${name} is a product not on our own list; this record comes from a live check of the vendor's page, not from our dated price list.`];
+ const does=item.does.map(d=>`${name} vendor page says it offers ${d.replace(/[.\s]+$/,'')}`).filter(l=>!DOLLARS.test(l)&&explicitCapabilityLines(l).length===1);
+ const data=item.business_data_controls
+  ?`${name} business plan with data controls, as the vendor page states: ${item.business_data_controls.replace(/[.\s]+$/,'')}.`
+  :`Business data controls are not confirmed for ${name}: use synthetic data until the vendor's data settings page is checked.`;
+ const phone=item.phone_app?`${name} has a phone app.`:`No phone app was confirmed for ${name}.`;
+ const price=priceLine(item);
+ return [...head,...(price?[price]:[]),...[...does,data,phone].filter(l=>!DOLLARS.test(l))].filter(safeLine).join('\n');
+}
+
+export async function liveToolRows(items,now=Date.now()){
+ const rows=new Map();
+ for(const item of items){
+  if(!item?.outside||!item.confirmed)continue;
+  const product=item.pick.trim(),key=product.toLowerCase();
+  if(rows.has(key))continue;
+  let url;try{url=new URL(item.source_url);}catch{continue;}
+  url.search='';url.hash='';
+  const evidence=evidenceText({...item,pick:product,source_url:url.href});
+  const row={product,source_url:url.href,evidence,evidence_hash:await hash(evidence),checked_at:new Date(now).toISOString(),provenance:{version:5,source_type:LIVE_CHECK,retrieval_provider:'gemini_grounded',origin:url.origin}};
+  // The name and source lines must both have survived, and the record must hold up like any other.
+  if(liveCheckIdentity(row)&&evidence.includes(url.href)&&evidence.length>100&&evidence.length<=2400)rows.set(key,row);
+ }
+ return [...rows.values()].slice(0,ROWS_MAX);
+}
+
+// The rows the research already holds, plus one per confirmed outside pick, within the fifteen an order stores.
+export async function withLiveTools(rows,items,now=Date.now()){
+ const held=new Set(rows.map(r=>r.product.toLowerCase()));
+ const outside=(await liveToolRows(items||[],now)).filter(r=>!held.has(r.product.toLowerCase()));
+ return outside.length?[...rows.slice(0,ROWS_MAX-outside.length),...outside]:rows;
+}
