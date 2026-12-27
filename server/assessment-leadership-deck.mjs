@@ -18,7 +18,44 @@ function box(id,name,xx,yy,w,h,lines,size,color,bold=false){return `<p:sp><p:nvS
 // per-character advances; never discard text. Explicit line breaks avoid an
 // automatic font-size reduction that would make slides unreadable.
 function wrap(s,limit=48){const chars=[...String(s)],out=[];const width=c=>/[\x20-\x7e]/.test(c)?(/[MW@%]/.test(c)?1.3:/[ilI.,:;!|' ]/.test(c)?0.45:0.85):1.45;let start=0;while(start<chars.length){let end=start,lastSpace=-1,w=0;while(end<chars.length&&w+width(chars[end])<=limit){w+=width(chars[end]);if(chars[end]===' ')lastSpace=end;end++;}if(end<chars.length&&lastSpace>start)end=lastSpace+1;out.push(chars.slice(start,end).join('').trimEnd());start=end;}return out.length?out:[''];}
-export function leadershipSlides(packet){const slides=[];for(const group of packet.slides){const lines=group.lines.flatMap(v=>wrap(v));for(let i=0;i<lines.length;i+=10)slides.push({title:group.title+(i?' (continued)':''),lines:lines.slice(i,i+10)});}return slides;}
+const segmenter=new Intl.Segmenter('en',{granularity:'sentence'});
+export const sentences=s=>[...segmenter.segment(String(s))].map(v=>v.segment);
+// Twelve lines of 20 point text fit a slide.
+const ROWS=12,WIDTH=64;
+// A block is one paragraph, or several that stay together. A block that fits a slide is never split; a longer one is
+// split between sentences, so no slide opens or closes in the middle of one.
+function paginate(blocks){
+ const pages=[];let page=[];
+ const turn=()=>{if(page.length)pages.push(page);page=[];};
+ const put=lines=>{if(page.length+lines.length>ROWS)turn();for(const l of lines){if(page.length===ROWS)turn();page.push(l);}};
+ for(const block of blocks){
+  const paras=[].concat(block),lines=paras.flatMap(p=>wrap(p,WIDTH));
+  if(lines.length<=ROWS){put(lines);continue;}
+  for(const p of paras){
+   let chunk='';
+   for(const s of sentences(p)){
+    if(page.length+wrap((chunk+s).trim(),WIDTH).length<=ROWS){chunk+=s;continue;}
+    if(chunk)put(wrap(chunk.trim(),WIDTH));
+    turn();chunk=s;
+   }
+   if(chunk)put(wrap(chunk.trim(),WIDTH));
+  }
+ }
+ turn();return pages;
+}
+export function leadershipSlides(packet){
+ const slides=[];
+ for(const group of packet.slides){
+  let blocks=group.lines;
+  if(group.summary){blocks=[group.lines[0]];for(const b of group.lines.slice(1))if(paginate([...blocks,b]).length<=2)blocks.push(b);}
+  // A group that needs a second page only because of the workflow names prints their numbers (the names are on
+  // "Plan at a glance").
+  let pages=paginate(blocks);
+  if(group.short&&pages.length>1&&paginate(group.short).length<pages.length)pages=paginate(group.short);
+  pages.forEach((lines,i)=>slides.push({title:pages.length>1?`${group.title} (${i+1} of ${pages.length})`:group.title,lines}));
+ }
+ return slides;
+}
 const themeColors={dk1:'18302F',lt1:'FFFFFF',dk2:'233C3A',lt2:'EEF4F1',accent1:'185B55',accent2:'C39C62',accent3:'4B716E',accent4:'657B7A',accent5:'A0B7B3',accent6:'6C6151',hlink:'185B55',folHlink:'6C6151'};
 const solid='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
 const theme=XML+`<a:theme xmlns:a="${A}" name="SPRY"><a:themeElements><a:clrScheme name="SPRY">${Object.entries(themeColors).map(([k,v])=>`<a:${k}><a:srgbClr val="${v}"/></a:${k}>`).join('')}</a:clrScheme><a:fontScheme name="Arial"><a:majorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="SPRY"><a:fillStyleLst>${solid.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${[6350,12700,19050].map(w=>`<a:ln w="${w}">${solid}<a:prstDash val="solid"/></a:ln>`).join('')}</a:lnStyleLst><a:effectStyleLst>${'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${solid.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>`;
@@ -32,4 +69,4 @@ export function leadershipDeck(packet,zip){const slides=leadershipSlides(packet)
  'ppt/slideLayouts/slideLayout1.xml':XML+`<p:sldLayout ${pRoot} type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${emptyTree}</p:spTree></p:cSld>${override}</p:sldLayout>`,
  'ppt/slideLayouts/_rels/slideLayout1.xml.rels':relations([['rId1','slideMaster','../slideMasters/slideMaster1.xml']]),
  'ppt/theme/theme1.xml':theme};
- slides.forEach((s,i)=>{files[`ppt/slides/slide${i+1}.xml`]=XML+`<p:sld ${pRoot}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="F7FAF8"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${emptyTree}${box(2,'Brand',0.65,0.28,12,0.4,['SPRY  /  PRIVATE DECISION BRIEF'],14,'185B55',true)}${box(3,'Title',0.65,0.82,12,1.12,wrap(s.title,40),27,'18302F',true)}${box(4,'Content',0.65,2.02,12,4.6,s.lines,22,'233C3A')}${box(5,'Provenance',0.65,6.83,12,0.35,[`Review and redact before sharing  |  Source ${packet.meta.source_sha256.slice(0,16)}  |  ${i+1}/${slides.length}`],12,'4B716E')}</p:spTree></p:cSld>${override}</p:sld>`;files[`ppt/slides/_rels/slide${i+1}.xml.rels`]=relations([['rId1','slideLayout','../slideLayouts/slideLayout1.xml']]);});return zip(files);}
+ slides.forEach((s,i)=>{files[`ppt/slides/slide${i+1}.xml`]=XML+`<p:sld ${pRoot}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="F7FAF8"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${emptyTree}${box(2,'Brand',0.65,0.28,12,0.4,[packet.header],14,'185B55',true)}${box(3,'Title',0.65,0.82,12,1.12,wrap(s.title,40),27,'18302F',true)}${box(4,'Content',0.65,2.02,12,4.6,s.lines,20,'233C3A')}${box(5,'Provenance',0.65,6.83,12,0.35,[`Review and redact before sharing  |  ${i+1}/${slides.length}`],12,'4B716E')}</p:spTree></p:cSld>${override}</p:sld>`;files[`ppt/slides/_rels/slide${i+1}.xml.rels`]=relations([['rId1','slideLayout','../slideLayouts/slideLayout1.xml']]);});return zip(files);}

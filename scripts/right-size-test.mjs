@@ -1,0 +1,83 @@
+// Every file a buyer opens fits the size of their business: a business of one is never briefed as a team, a larger
+// buyer keeps what fits them, and no file prints machine text. Through the real publication export on the recorded
+// intakes; no model.
+import assert from 'node:assert/strict';
+import {structureFixtureV3} from './assessment-structure-fixture.mjs';
+import {intakeAnswers} from './free-run-v7.mjs';
+import {attachFinancialModel,financialInputSnapshot,withPlanFromSections} from '../server/assessment-financial.mjs';
+import {calculateFinancialModel} from '../assets/assessment-financial.js';
+import {renderStructure} from '../server/assessment-structure.mjs';
+import {publicationExport,exportResponse} from '../server/assessment-exports.mjs';
+import {hash} from '../server/commercial.mjs';
+import {soloBuyer} from '../server/buyer-voice.mjs';
+import {trackerRows,planTracker,slideGroups,leadershipSlidesFile} from '../server/plan-tracker.mjs';
+import {leadershipSlides} from '../server/assessment-leadership-deck.mjs';
+import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
+
+async function publication(buyer,{change=d=>d,amend=a=>a}={}){
+ const answers=amend(intakeAnswers(buyer)),doc=change(structureFixtureV3(answers,{n:4}));
+ const report=attachFinancialModel(renderStructure(doc),answers,{draft:true}),sha=await hash(report),money=withPlanFromSections(answers,doc.sections);
+ const pub={report,report_sha256:sha,published_at:'2026-12-12T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:sha,sections:doc.sections,financial_model:calculateFinancialModel(money),financial_inputs:financialInputSnapshot(money),evidence:[]}};
+ return {pub,answers,data:await publicationExport(pub,answers),sha};
+}
+const unzip=b=>Object.fromEntries([...readStoredZip(new Uint8Array(b))].map(([n,v])=>[n,Buffer.from(v).toString('utf8')]));
+const slideTexts=files=>Object.keys(files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).map(n=>[...files[n].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m=>m[1]).join(' '));
+const owners=(who,list)=>d=>{d.sections['Prioritized opportunities'].forEach((r,i)=>{r.owner=list[i]||who;});return d;};
+
+// 1. A business of one: no owner column, no owner on a slide, no leadership briefing, and its own words for the yes.
+{const p=await publication('buyer-solo',{change:owners('You',[])});
+ assert.equal(soloBuyer(p.answers),true);
+ const t=trackerRows(p.data,p.answers);
+ assert.ok(!t.plan[0].includes('Owner role'),'solo tracker has no owner column');
+ assert.ok(t.plan[0].includes('Check before it goes out'),'solo tracker head');
+ assert.ok(!t.waiting[0].includes('Who switches it on'),'solo waiting sheet has no who column');
+ const files=unzip(await planTracker(p.data,p.answers)),book=files['xl/workbook.xml'];
+ assert.match(book,/name="What it waits on"/);assert.doesNotMatch(book,/Waiting on others/);
+ const widths=[...files['xl/worksheets/sheet1.xml'].matchAll(/<col [^>]*width="(\d+)"/g)].map(m=>Number(m[1]));
+ assert.ok(widths[t.plan[0].indexOf('Refresh')]>=widths[t.plan[0].indexOf('Workflow')],'the refresh column is wide enough to read');
+ const deck=slideTexts(unzip(leadershipSlidesFile(p.data,p.answers)));
+ assert.ok(deck.length>3,'slides rendered');
+ for(const s of deck){assert.doesNotMatch(s,/PRIVATE DECISION BRIEF|owner: |Who says yes/);assert.ok(!s.includes(p.sha.slice(0,16)),'no source code on a slide');}
+ assert.ok(deck.some(s=>s.includes('YOUR PLAN')&&s.includes('Your yes comes first')));}
+
+// 2. A sole owner whose plan names a second person (an outside accountant) keeps the column: nothing true is cut.
+{const p=await publication('buyer-solo',{change:owners('You',['Your accountant'])});
+ assert.ok(trackerRows(p.data,p.answers).plan[0].includes('Owner role'));
+ assert.ok(slideGroups(p.data,p.answers).find(g=>g.title==='Plan at a glance').lines[0].includes('owner: Your accountant'));}
+
+// 3. A firm keeps its owners and its private decision brief, and so does a firm of two.
+for(const [buyer,amend] of [['buyer-owner',a=>a],['buyer-solo',a=>({...a,buyer_family:'owner',automation_scope:'business',team:'me and one assistant'})]]){
+ const p=await publication(buyer,{amend,change:owners('Office manager',[])});
+ assert.equal(soloBuyer(p.answers),false,buyer);
+ assert.ok(trackerRows(p.data,p.answers).plan[0].includes('Owner role'),buyer);
+ const deck=slideTexts(unzip(leadershipSlidesFile(p.data,p.answers)));
+ assert.ok(deck.some(s=>s.includes('PRIVATE DECISION BRIEF')&&s.includes('owner: Office manager')),buyer);
+ assert.ok(deck.some(s=>s.includes('Who says yes')),buyer);}
+
+// 4. The go-live date is the plan's own, and a wait is never said twice.
+{const p=await publication('buyer-solo',{change:d=>{d.sections['Prioritized opportunities'][0].effort='About 4 hours of setup, live in week of Mon 4 Jan 2027 (week 3).';return d;}});
+ const id=p.data.sections['Prioritized opportunities'][0].workflow_id;p.pub.export_json.decisions={workflows:[{workflow_id:id,go_live_week:3}]};
+ const file=unzip(await (await exportResponse(p.pub,p.answers,'plan-tracker',{})).arrayBuffer());
+ assert.ok(file['xl/worksheets/sheet1.xml'].includes('Week of Mon 4 Jan 2027 (week 3)'),'the downloaded tracker carries the go-live date');}
+{const p=await publication('buyer-solo');
+ const [first]=p.data.sections['Prioritized opportunities'],id=first.workflow_id;
+ first.effort='About 4 hours of setup, live in week of Mon 4 Jan 2027 (week 3).';first.dependency='Access to the shared inbox.';
+ p.data.decisions={...p.data.decisions,workflows:[{workflow_id:id,go_live_week:3}]};
+ p.data.sections['30/60/90 roadmap']=[{workflow_id:id,window:'30',dependency:'Access to the shared inbox'},{workflow_id:id,window:'31-60',dependency:'none'},{workflow_id:id,window:'61-90',dependency:'A month of sent invoices.'}];
+ const t=trackerRows(p.data,p.answers);
+ assert.equal(t.plan[1][t.plan[0].indexOf('Go-live date')],'Week of Mon 4 Jan 2027 (week 3)');
+ const rows=t.waiting.filter(r=>r[0].startsWith(id+' '));
+ assert.equal(rows.length,1,'one waiting row per workflow');
+ assert.deepEqual(rows[0].slice(1,4),['Access to the shared inbox.','','A month of sent invoices.']);}
+
+// 5. A slide never opens or closes in the middle of a sentence, and a shared roadmap sentence prints once.
+{const long=Array.from({length:30},(_,i)=>`Sentence number ${i+1} keeps going until it has used most of a line of the slide.`).join(' ');
+ const pages=leadershipSlides({slides:[{title:'Long',lines:[long]}]});
+ assert.ok(pages.length>1);for(const page of pages)assert.match(page.lines.join(' '),/^Sentence number \d+ .*slide\.$/);
+ const p=await publication('buyer-owner');
+ p.data.sections['30/60/90 roadmap']=p.data.sections['Prioritized opportunities'].map((r,i)=>({workflow_id:r.workflow_id,window:'30',exit_gate:`Result ${i+1} is checked. The owner records it every Friday.`}));
+ const month=slideGroups(p.data,p.answers).find(g=>g.title==='The first 30 days').lines.flat().join('\n');
+ assert.equal(month.split('The owner records it every Friday.').length-1,1,'shared sentence printed once');
+ for(let i=1;i<=4;i++)assert.ok(month.includes(`Result ${i} is checked.`),'every row keeps its own words');}
+
+console.log('RIGHT_SIZE_TEST_PASS');
