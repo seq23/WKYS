@@ -59,7 +59,9 @@ function buyerTool(entry){
  for(let n=words.length;n>0;n=Math.min(n-1,lead)){const p=listedTool(words.slice(0,n).join(' '));if(p)return p;}
  return null;
 }
-const buyerListed=answers=>String(intakeFacts(answers).tools||'').split(/[,;\n/+&()]|\s-\s|\b(?:and|plus(?=\s+[A-Z]))\b/i).map(buyerTool).filter(Boolean);
+// The intake writes this line as "AI: … . Suite: … . Daily software: a; b. …", so a label's colon and a sentence's
+// full stop separate entries too ("Read.ai" keeps its dot); "built on" leads the website's platform.
+const buyerListed=answers=>String(intakeFacts(answers).tools||'').split(/[,;:\n/+&()]|\.(?=\s|$)|\s-\s|\b(?:and|built on|plus(?=\s+[A-Z]))\b/i).map(buyerTool).filter(Boolean);
 const productOf=name=>priceListEntry(name)?.product||name;
 // Each "left_out" verdict in data/tool-index.json that names listed tools, as the rule that keeps them out of a plan.
 // A tool the buyer names is theirs and always stays. A rule runs only while its verdict is still in the index.
