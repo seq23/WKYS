@@ -19,7 +19,7 @@ for(const n of businessKinds){const a={...legacyProjection(fx(n)),...plan},m=cal
  // The writer's summary is told before the plan exists: the return is freed time from the plan's hours, never "figures
  // incomplete" while Costs and capacity then shows those hours and their worth (paid TEST run 19 Dec 2026).
  {const said=financialVerdict(legacyProjection(v));assert.match(said,/freed staff time/);assert.doesNotMatch(said,/^not_modeled/);assert.match(financialVerdict({...legacyProjection(v),finance_hourly_value_usd:''}),/^not_modeled/,'a figure the plan cannot supply is still incomplete');}
- const out=renderFinancialModel({...legacyProjection(v),...plan});assert.match(out,/plan's own estimates, because you were not sure of the minutes; week 1 measures them/);
+ const out=renderFinancialModel({...legacyProjection(v),...plan});assert.match(out,/plan's own estimates, because you were not sure of the minutes; the plan measures them in its first weeks/);assert.doesNotMatch(out,/week \d measures/i);
  // Without the plan's hours nothing can be computed: still incomplete, never a 0-hour figure.
  assert.equal(calculateFinancialModel(legacyProjection(v)).status,'incomplete');}
 // 3. Every minute known (solo): the buyer's own hours, no "plan's own estimates" note.
@@ -42,7 +42,7 @@ for(const n of businessKinds){const a={...legacyProjection(fx(n)),...plan},m=cal
 // 6. Budget band "zero": a $0 ceiling, so any priced cost reads as over it.
 {const v=fx('buyer-champion');assert.equal(moneyInputs(v).finance_setup_usd,'0');assert.match(renderFinancialModel({...legacyProjection(v),...plan}),/Over the top of the budget band you picked/);}
 // 6b. Combined, minutes not sure: personal hours are measured in week 1, never asked for.
-{const out=renderFinancialModel({...legacyProjection(fx('buyer-combined')),...plan});assert.match(out,/week 1 measures them; no personal time figure/);assert.match(out,/no personal spending figure/);}
+{const out=renderFinancialModel({...legacyProjection(fx('buyer-combined')),...plan});assert.match(out,/the plan measures them in its first weeks; no personal time figure/);assert.match(out,/no personal spending figure/);}
 // 7. A v1 Blueprint's wording is unchanged (published ones verify byte for byte).
 {const v1={finance_total_hours_week:'10',finance_eligible_hours_week:'5',finance_hourly_value_usd:'50',finance_avoidable_cash_month_usd:'0',finance_setup_usd:'2000',finance_recurring_usd:'100',...plan};
  const out=renderFinancialModel(v1);assert.match(out,/Within the budget you entered: \$2,000\.00 setup and \$100\.00 a month\./);assert.match(out,/at your hourly value of \$50\.00;/);
@@ -61,7 +61,7 @@ for(const n of businessKinds){const a={...legacyProjection(fx(n)),...plan},m=cal
  for(const bad of ['0','-5','not_sure','abc'])assert.equal(moneyInputs({...fx('buyer-solo'),c15_exact:undefined,c14_exact:bad}).finance_budget_exact,undefined,bad);}
 // The writer's economics line (free run of 18 Dec 2026): minutes "Not sure" never reads as 0 hours a week.
 {const v=fx('buyer-ai-leader'),t=totals(v);assert.ok(t.to_measure>0);
- const line=lp(v).economics;assert.doesNotMatch(line,/About 0 hours/,'not-sure minutes never read as 0 hours: '+line);assert.match(line,/week 1 measures/);assert.match(line,/hourly value \$48 \(given\)/);
+ const line=lp(v).economics;assert.doesNotMatch(line,/About 0 hours/,'not-sure minutes never read as 0 hours: '+line);assert.match(line,/measures( them)? in its first weeks/);assert.doesNotMatch(line,/week \d/);assert.match(line,/hourly value \$48 \(given\)/);
  const known={...v,wf:v.wf.map(w=>({...w,minutes:'30'}))};assert.match(hoursLine(totals(known),known),/^About \d/,'known minutes keep the figure');
  const mixed={...v,wf:v.wf.map((w,i)=>i?w:{...w,minutes:'30'})};assert.match(hoursLine(totals(mixed),mixed),/whose minutes they gave, plus \d+ workflows? whose minutes they were not sure of/);}
 console.log('v2-money-test: ok');

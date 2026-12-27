@@ -193,3 +193,7 @@ console.log('ddf341c batch-read rules: PASS');
 {const p=(await import('../server/assessment-structure.mjs')).structurePrompt();
  assert.match(p,/software made for it/,'trade products are weighed');
  assert.match(p,/as a question for their counsel/,'the trade law goes to counsel');}
+// A PE buyer read found the COO holding Full control from the start and being granted it again in weeks 10 to 13,
+// and left out of week 1's access steps though they need the file in week 4: the writer is told one access story.
+assert.match(structurePrompt(),/before the week they need it/,'access is granted before it is needed');
+assert.match(structurePrompt(),/never grants access an earlier step already gave/,'access is granted once');
