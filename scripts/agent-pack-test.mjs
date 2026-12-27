@@ -195,4 +195,12 @@ assert.equal(RECORD_TRADES.length,5);
  ran();
 }
 
+// A home buyer reads no business wording in the agent's own files.
+for(const over of [custom,{...custom,agent_choice:'both'},{...custom,agent_when:'in_tool'}]){
+ const f=await one('individual',over),text=agentText(f);
+ assert.ok(text.includes('lavender'),'a home order with no agent file proves nothing');
+ assert.ok(!/your business|your firm|your company/i.test(text),`home ${over.agent_choice} ${over.agent_when} says business: ${text.match(/.{0,60}your (business|firm|company).{0,40}/i)?.[0]}`);
+ ran();
+}
+
 console.log(`agent pack: ${checks} checks over ${BUYER_FIXTURES.length} buyer fixtures, passed`);

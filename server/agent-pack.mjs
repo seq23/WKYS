@@ -99,7 +99,7 @@ function limits(pick){
 
 function productBlock(pick){
  const p=PRODUCTS[pick.product.id];
- const other=pick.product.id==='muse'?'':' If it is not available to you (plan, country or your company’s settings), use road 2.';
+ const other=pick.product.id==='muse'?'':` If it is not available to you (plan${pick.home?' or country':', country or your company’s settings'}), use road 2.`;
  return ['## The product',`**Recommended: ${p.name}**, because ${pick.product.why}. Dated ${CHECKED}.${other}`,facts(p),
   '### Other roads',
   num([`A ready-made agent (recommended): ${p.name}. It can work while your computer is off, within your AI plan’s limits.`,
@@ -121,7 +121,7 @@ function choiceBlock(pick){
    'If it is one of these, this is what it can take:',
    bul(Object.values(PRODUCTS).map(p=>`${p.name}: ${p.setup[1]} (Checked ${CHECKED}: ${p.links[0]})`)),NOT_AFFILIATED].filter(Boolean).join('\n\n');
   case 'custom':return ['## You are replacing the agent you have for this job',listed,
-   'Custom means the job, rules, limits and test written for your business. It runs on a ready-made product unless you have a developer. We do not build or host it.',
+   `Custom means the job, rules, limits and test written for ${pick.home?'your household':'your business'}. It runs on a ready-made product unless you have a developer. We do not build or host it.`,
    num(['Set up the new agent with the job card below.',`Run it beside ${name} for one week, on drafts only.`,`Then switch ${name} off for this job: turn off its scheduled tasks and disconnect this mailbox from it.`])].filter(Boolean).join('\n\n');
   case 'both':return ['## You are keeping yours and adding one',listed,
    'SPLIT.md in this folder says which agent owns which job. No email, file or task belongs to two agents.',
@@ -173,7 +173,7 @@ function helperFile(pick,{company,startName}){
   pick.emergency?`**${EMERGENCY_LINE}**`:'',
   '# A helper inside your tool',pick.reason,told(pick),kept,
   proof(startName),
-  '## What it does',bul([`Works for ${pick.venture||company||'your business'}, for the person signed in, and sees only what that person may see.`,
+  '## What it does',bul([`Works for ${pick.home?'your household':pick.venture||company||'your business'}, for the person signed in, and sees only what that person may see.`,
    'Your software looks up the records. The AI gets the typed question and only what it needs to answer it.',
    'Unsure? It offers the three nearest choices. It never guesses.',
    'It never changes a paid amount, refunds, deletes or spends, and it cannot agree prices, dates or terms.',
