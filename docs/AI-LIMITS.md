@@ -1449,7 +1449,6 @@ why: reads which tools the buyer uses by meaning, without counting dropped tools
 | `server/assessment-structure.mjs` | rankedChecks | 3 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/auto-revision.mjs` | plain | 300 | cuts long text | keeps one line or field inside its page slot | keep |
 | `server/auto-revision.mjs` | requestsText | 10 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
-| `server/auto-revision.mjs` | draft | MAX_SUGGESTIONS | cuts a list to a named cap | the named cap sets how many the page shows | keep |
 | `server/auto-revision.mjs` | draft | 480 | cuts long text | keeps one line or field inside its page slot | keep |
 | `server/auto-revision.mjs` | draft | 20 | cuts a short label or a list | keeps one line or field inside its page slot | keep |
 | `server/automation.mjs` | leftOutFindings | 4 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | pending |

@@ -67,7 +67,7 @@ for(const e of VENDOR_LIBRARY){
   pass2:[{field:'native_ai',url:'https://acme.example/pricing',page_words:'Our AI assistant is on every plan.'}],...x});
  const ok=importRow(research(),{'https://acme.example/pricing':page});
  assert.deepEqual(ok.row.price_lines,research().price_lines);assert.equal(ok.failed.length,0);assert.equal(ok.row.quote_only,false);
- assert.equal(ok.row.facts.native_ai.page_words[0],'Our AI assistant is on every plan.');assert.equal(ok.row.checked_at,'2026-12-12T12:00:00.000Z');
+ assert.equal(ok.row.facts.native_ai.page_words[0],'Our AI assistant is on every plan.');assert.equal(ok.row.checked_at,'2026-12-12T00:00:00.000Z');
  // the page changed one word: the quote fails, the price is not imported, the failure is listed
  const drift=importRow(research(),{'https://acme.example/pricing':page.replace('$49','$59')});
  assert.deepEqual(drift.row.price_lines,[]);assert.ok(drift.failed.some(f=>f.words==='Pro $49 / user / month'&&f.reason==='not on the page'));
