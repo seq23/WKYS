@@ -21,6 +21,9 @@ for(const [k,when] of Object.entries(days)){
  assert.ok(r.text.includes(line('files_reminder_daily').replace('{date}','December 23, 2026').replace('{link}',LINK)),k+' carries the pinned save-now line and link');
  assert.match(r.text,/we can’t resend it/);
  assert.doesNotMatch(r.text,/\bAI\b|model|Claude|OpenAI|prompt/i,k+' never says how a Blueprint is made');
+ // The installation offer is said in one email only (day 8), with its price and no promised credit amount.
+ assert.equal(/Rather have it built with you\? Our team can do it with you on a 30-day schedule for \$10,000, and an eligible Blueprint payment counts toward it\./.test(r.text),k==='delivery_drip_day8',k+': the offer is in day 8 only');
+ assert.equal(/\$10,000|\$1,500|\$8,500/.test(r.text),k==='delivery_drip_day8',k+': no price anywhere else');
  // a downloaded buyer: no "save them now", the same dates
  const d=deletionEmail(k,{latestDeliveredAt:PUB,link:LINK,now:at(when),downloaded:true});
  assert.match(d.text,/already downloaded your files, so there is nothing more to do/);assert.ok(!d.text.includes(LINK),k+' downloaded: no link to press');assert.match(d.text,/December 23, 2026/);
