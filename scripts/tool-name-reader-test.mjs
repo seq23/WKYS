@@ -53,21 +53,28 @@ assert.deepEqual(takers([]),[],'the reader found no meeting tool: note takers st
 assert.deepEqual(takers(null),[],'fallback: the misspelling is no word match');
 
 // The real route: the durable research run prices the tools the model read, under the names the catalog knows.
-const store=async(model)=>{
+const store=async(model,extra={})=>{
  const call=async path=>{
   if(path.includes('spry_jobs'))return [{last_error:''}];
   if(path.includes('spry_contacts'))return [{name:'Dana Reyes'}];
   if(path.includes('spry_save_assessment_research'))return '44444444-4444-4444-8444-444444444444';
   return [];
  };
- globalThis.fetch=async()=>reply(model);
+ globalThis.fetch=async(url,init)=>reply(typeof model==='function'?model(JSON.parse(init?.body||'{}').systemInstruction?.parts?.[0]?.text||''):model);
  const log=[console.warn,console.log,console.error];console.warn=console.log=console.error=()=>{};
  try{return await durableAssessmentResearch({...billed,AI:{run:async()=>({response:'[]'})}},call,
-  {id:'11111111-1111-4111-8111-111111111111',job_id:'22222222-2222-4222-8222-222222222222',client_id:'33333333-3333-4333-8333-333333333333',answers:{industry:'Candle studio',tools:'QBO and HOUSECALLPRO, plus clickup.com',workflows:'Orders come in by message and get copied by hand',constraints:'',automation_scope:'business'}},new Date('2026-12-26T12:00:00Z'));}
+  {id:'11111111-1111-4111-8111-111111111111',job_id:'22222222-2222-4222-8222-222222222222',client_id:'33333333-3333-4333-8333-333333333333',answers:{industry:'Candle studio',tools:'QBO and HOUSECALLPRO, plus clickup.com',workflows:'Orders come in by message and get copied by hand',constraints:'',automation_scope:'business',...extra}},new Date('2026-12-26T12:00:00Z'));}
  finally{globalThis.fetch=real;[console.warn,console.log,console.error]=log;}
 };
 const result=await store('{"tools":[{"written":"QBO","product":"QuickBooks Online"},{"written":"HOUSECALLPRO","product":"Housecall Pro"}]}');
 const titles=[...new Set(result.rows.map(r=>r.product))];
 for(const name of ['QuickBooks Online','Housecall Pro'])assert(titles.includes(name),`the ${name} price row is in the research (${titles.join(', ')})`);
+
+// The same route: a kind of software the research planner set aside with the buyer's sentence is not priced.
+const coats={tools:'',workflows:'We count inventory of donated coats by hand'};
+const planner=aside=>system=>system.startsWith('You plan software research')?JSON.stringify([{job:'Track coats',candidates:[]},...aside]):'{"tools":[]}';
+const priced=async aside=>(await store(planner(aside),coats)).rows.map(r=>r.product);
+assert((await priced([])).includes('Shopify'),'with no entry about the group the word still brings store software in');
+assert(!(await priced([{not_needed:'online store and inventory',quote:coats.workflows}])).includes('Shopify'),'set aside with their sentence, the research run prices no store software');
 
 console.log('tool names read in any spelling; names masked; word match is the fallback. ok');
