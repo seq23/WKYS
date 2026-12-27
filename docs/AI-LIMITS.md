@@ -1102,7 +1102,6 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 - Use only the AI your company has approved.
 - Copy a prompt as written and fill only the [square brackets].
 - Mistakes to avoid
-- # What only you can do
 - to {}: do not share it outside {}
 - personal AI account, never the one you use for work
 - work AI account, never your personal one
@@ -1141,7 +1140,7 @@ why: customer kit safety and one recommended pick per job | decided: 2026-12-27 
 ### `server/kit-picks.mjs` · steps
 why: customer kit safety and one recommended pick per job | decided: 2026-12-27 | verdict: keep
 
-- Give it only the access this job needs.
+- Give it only the access this job needs.{}
 - It builds only in your company's approved tools, using what you already have.
 - No new monthly bill without your yes.
 - If a step needs a key, create it on the maker's own site and save it in that tool's own secrets box, never in chat.
