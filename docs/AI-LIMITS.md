@@ -104,7 +104,7 @@ why: the separate reading call (JSON schema mode) says what the visitor meant be
 - - no money, cannot afford it, too expensive, budget is frozen, not buying anything now: "all".
 - asks_again: only an offer in "Already declined" that this line now wants or asks about again, with their exact words.
 - money_is_why: true only if cost or budget is why they refuse or hesitate.
-- scope: who it is for, only if the line says (combined = their business AND their own home life); else unknown.
+- scope: who it is for, only if the line says; else unknown.
 
 ### `server/alex-facts.mjs` · alexFactsText
 why: the only facts the chat may state about the offer | decided: 2026-12-23 | verdict: keep
