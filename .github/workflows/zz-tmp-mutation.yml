@@ -1,0 +1,21 @@
+name: Throwaway mutation matrix
+on:
+  push:
+    branches: ['mutation/wkys-alex-read-2']
+permissions:
+  contents: read
+jobs:
+  mutate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [control, A, B, C, D, E, G, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: python3 scripts/tmp-mutate.py ${{ matrix.id }}
