@@ -8,6 +8,8 @@ import {traceFigures,derivedPercent} from '../server/blueprint-founder-digest.mj
 import {priceClaimFindings,datedRow,priceSourced} from '../server/vendor-prices.mjs';
 import {writerFindings} from '../server/blueprint-writer.mjs';
 import {structureFindings} from '../server/blueprint-buyer-read.mjs';
+import {cleanText} from '../server/decided-facts.mjs';
+import {internalFindings} from '../server/blueprint-prose.mjs';
 
 // ---- The writer is told, and the checker walks it: the real prompts, not the constants alone ----
 assert.ok(structurePrompt().includes(BUILD_RULES),'every writer, repair and editor prompt carries the build requirements');
@@ -54,5 +56,27 @@ assert.deepEqual(ids({Risks:[{text:'A switch to Make is not priced here.'}]}),['
 assert.deepEqual(priceClaimFindings({'Implementation options':[record]},NOW+200*86400000),[],'a row past its print age prints no price, so the plan may say so');
 for(const [label,check] of [['the writer checks',s=>writerFindings(s,{})],['the code layer',s=>structureFindings({},s).findings]])
  assert.ok(check({'Implementation options':[record]}).some(f=>/price is missing or not verified/.test(f.issue)),label+' files it for repair');
+
+// ---- Build steps reach the buyer whole (free run of 26 Dec 2026) ----
+const formula='Paste =IF(B2="","","Variance "&TEXT(G2,"0.0%")&IF(ABS(G2)>=0.05,". CHECK: cause needed before this goes to the CFO","")) and lock column J.';
+assert.equal(cleanText(formula,{section:'Build specifications',field:'steps_text'}),formula,'a CHECK: inside a formula is the sheet\'s own text');
+assert.deepEqual(internalFindings({'Build specifications':[{workflow_id:'W1',build:formula}]}),[],'and is not filed as an internal line');
+for(const note of ['Lock column J. CHECK: confirm the seat price.','Use a 6" label. CHECK: confirm the seat price.']){
+ assert.ok(!cleanText(note,{section:'Build specifications',field:'build'}).includes('CHECK:'),'our own note is still removed: '+note);
+ assert.equal(internalFindings({'Build specifications':[{workflow_id:'W1',build:note}]}).length,1,'and still filed: '+note);
+}
+const rows=[{id:'E2',product:'Claude Team pricing page'}];
+const test='With C2 on the Holidays tab set to Monday 28 December 2026, D2 shows 100% and Past due, no draft in E2 shows 0.';
+assert.equal(cleanText(test,{section:'Build specifications',field:'acceptance',evidence:rows}),test,'a cell beside other cells is a cell, never an evidence ID');
+assert.match(cleanText('The seat price is on E2.',{section:'Risks',field:'text',evidence:rows}),/Claude Team pricing page/,'a leaked evidence ID is still named');
+
+// The two harmless percentages that draft was flagged for.
+assert.deepEqual(unsourced({'Build specifications':[{workflow_id:'W2',acceptance:test}]}),[],'an acceptance line that names sheet cells is a test row, not a claim');
+assert.deepEqual(unsourced({'Build specifications':[{workflow_id:'W2',acceptance:'Most teams reach 100% in week one.'}]}),['100%'],'a claim in that field with no cell still flags');
+assert.deepEqual(unsourced({'Build specifications':[{workflow_id:'W2',build:test}]}),['100%'],'only the acceptance field is read that way');
+const flag={'Build specifications':[{workflow_id:'W1',build:formula}],'Personalized prompt library':[{workflow_id:'W1',verification:'The 5% flag in the Commentary formula is proposed, for the CFO to confirm.'}]};
+assert.deepEqual(unsourced(flag),[],'the plan\'s own formula threshold restated is not a claim');
+assert.deepEqual(unsourced({...flag,'Personalized prompt library':[{workflow_id:'W1',verification:'Teams like yours cut close errors by 37% with this.'}]}),['37%'],'an invented figure in the same workflow still flags');
+assert.deepEqual(unsourced({...flag,'Personalized prompt library':[{workflow_id:'W3',verification:'The 5% flag applies here too, says the market.'}]}),['5%'],'another workflow\'s formula excuses nothing');
 
 console.log('Build walk, figure false alarms and price claims: passed.');

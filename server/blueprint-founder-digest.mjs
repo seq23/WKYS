@@ -9,6 +9,7 @@ import {FINISHED} from './assessment-structure.mjs';
 import {renderFinancialModel} from './assessment-financial.mjs';
 import {heldFindings,reviewFlags} from '../assets/held-findings.js';
 import {printedLegalLines} from './render-records.mjs';
+import {maskCellRefs} from './buyer-voice.mjs';
 import {SET_USE} from './line-sets.mjs';
 import {customerRevisionNote} from '../assets/founder-plain-words.js';
 
@@ -132,6 +133,18 @@ function sourceIndex(answers,evidence,financialBlock){
  for(const f of figuresIn(financialBlock))add(f.key,{kind:'computed',ref:'Costs and capacity (code, from the intake)'});
  return idx;
 }
+// The percentages each workflow's own formulas test against (ABS(G2)>=0.05 is the plan's 5% rule).
+function formulaRules(sections){
+ const out=new Map();
+ for(const rows of Object.values(sections&&typeof sections==='object'?sections:{}))for(const row of list(rows)){
+  const id=str(row?.workflow_id);if(!id)continue;
+  for(const v of Object.values(row)){
+   if(typeof v!=='string'||!/=\s?[A-Z]{2,}\(/.test(v))continue;
+   for(const m of v.matchAll(/(?:>=|<=|<>|>|<)\s*-?(0?\.\d+)(?![\d%])/g)){if(!out.has(id))out.set(id,new Set());out.get(id).add(+(Number(m[1])*100).toFixed(6));}
+  }
+ }
+ return out;
+}
 // "Numbers and their source fields" (PD20, IF27): every figure the model wrote in the sections, with the intake field,
 // library row or code block it came from. No source, or a source the writer named that does not hold it, is flagged.
 export function traceFigures(sections,answers={},evidence=[],financialBlock='',claimed=[],roles=[]){
@@ -142,6 +155,7 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
  // The model's own marks first: a figure it read as a target, threshold or sample ({where, figure, role}).
  const marked=new Map(list(roles).filter(r=>r&&typeof r==='object'&&FIGURE_ROLES.includes(str(r.role))).map(r=>[`${str(r.where)}|${str(r.figure).trim()}`,str(r.role)]));
  const claims=new Map(list(claimed).filter(c=>c&&typeof c==='object').map(c=>[`${str(c.where)}|${str(c.figure).trim()}`,str(c.field)]));
+ const rules=formulaRules(sections);
  for(const [heading,rows] of Object.entries(sections&&typeof sections==='object'?sections:{}))list(rows).forEach((row,i)=>{
   const fields=row&&typeof row==='object'?Object.entries(row):[['text',row]];
   for(const [field,value] of fields){
@@ -171,11 +185,12 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
     // A percent in a card's expected output whose number is in the same card's example input is that sample's data carried
     // through (paid run 3e81cc9, 20 Dec 2026: "Actual 4.1, Plan 3.0" in, "4.1% against 3.0%" out were 4 of the division's 7
     // founder flags). A percent the input does not hold (a wrong worked figure) still flags.
+    // A build spec's acceptance line that names sheet cells is the test the buyer runs on their copy ("D2 shows 100%").
     // Finished work's example input is made-up practice data by the schema (the same reading assessment-qa.mjs takes), and its
     // expected output carries it on, sign or no sign. A percent claim there is still read by the quality gate.
-    const size=v=>Math.abs(Number(String(v).replace(/[%,\s]/g,''))),practice=heading===FINISHED&&field==='example_input';
+    const size=v=>Math.abs(Number(String(v).replace(/[%,\s]/g,''))),practice=heading===FINISHED&&field==='example_input',testRow=heading==='Build specifications'&&field==='acceptance'&&maskCellRefs(value)!==value;
     const fromInput=field==='expected_output'&&typeof row?.example_input==='string'&&[...row.example_input.matchAll(/-?\d+(?:\.\d+)?/g)].some(m=>size(m[0])===size(f.raw));
-    if(!sources.length&&f.key.startsWith('pct:')){const role=marked.get(`${where}|${f.raw}`)||(practice||fromInput?'example':'')||figureRole(value,f.start,f.raw);
+    if(!sources.length&&f.key.startsWith('pct:')){const role=marked.get(`${where}|${f.raw}`)||(practice||testRow||fromInput?'example':'')||figureRole(value,f.start,f.raw)||(rules.get(str(row?.workflow_id))?.has(size(f.raw))?'threshold':'');
      if(role)sources=[{kind:'stated',ref:`a ${role==='example'?'sample value':role} the plan sets itself, not a claim about the world`}];}
     const named=claims.get(`${where}|${f.raw}`);
     if(named&&bareHolds(named,f.key)&&!sources.some(s=>s.kind==='intake'&&s.ref===named))sources=[...sources,{kind:'intake',ref:named}];

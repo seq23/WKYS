@@ -52,6 +52,10 @@ export function maskCellRefs(text){
  const blank=m=>' '.repeat(m.length);
  const masked=out.replace(/\$?\b[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d*\b|\$[A-Z]{1,3}\$?\d+\b|\b[A-Z]{1,3}\$\d+\b|\b(?:cells?|cell range)\s+[A-Z]{1,3}\d+\b(?:(?:\s*(?:,|and|or|to)\s*|:)[A-Z]{1,3}\d+\b)*|\b[A-Z]{1,3}\d+(?=\s*=)/g,blank);
  // Text that holds a formula or a cell range is spreadsheet text: every cell-shaped token in it is a cell
- // ("type Closed now in E1 with =COUNTIF(...) in E2"), never an evidence ID (15 Dec 2026 trial, K10).
- return masked===s?masked:masked.replace(/\b[A-Z]{1,3}\d+\b/g,blank);
+ // ("type Closed now in E1 with =COUNTIF(...) in E2"), never an evidence ID (15 Dec 2026 trial, K10). So does text naming a
+ // cell in columns A to D or F to K, which no evidence ID can be (free run of 26 Dec 2026: "D2 shows 100% ... E2 shows 0"
+ // was printed as "... the Claude Team pricing page shows 0").
+ return masked===s&&!/\b[A-DF-K][1-9]\d{0,2}\b/.test(s)?masked:masked.replace(/\b[A-Z]{1,3}\d+\b/g,blank);
 }
+// True when position `at` sits inside a double-quoted string that also closes: a formula's own text, never a note of ours.
+export function inQuotes(text,at){const s=String(text);return (s.slice(0,at).match(/"/g)||[]).length%2===1&&s.indexOf('"',at)>=0;}

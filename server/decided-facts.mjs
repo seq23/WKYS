@@ -11,7 +11,7 @@
 //  - cleanText / cleanSections / plainHours / weekNumber: mechanical shapes built by code before admission.
 import {rankCards,setupFor} from './blueprint-plan.mjs';
 import {FIRST_WEEKS,planHours} from './assessment-structure.mjs';
-import {maskLicenseSkus,maskCellRefs} from './buyer-voice.mjs';
+import {maskLicenseSkus,maskCellRefs,inQuotes} from './buyer-voice.mjs';
 import {listItems,joinList,LIST_SEP,LIST_FIELDS,ventureSignoffs,cardPackId,approvalLabels} from './card-parts.mjs';
 import {dataRule,typeOf,NOT_SURE} from '../assets/intake-v2.js';
 import {HOLIDAYS,planHolidays,decidedHolidays,planBlackouts} from './plan-facts.mjs';
@@ -489,7 +489,9 @@ export function cleanText(t,{section='',field='',evidence=[]}={}){
  // A CHECK: line inside sample text is the buyer's own marker, the line their AI writes (free run of 18 Dec 2026: this
  // removed "CHECK: Not in the procedure, if the text does not answer the question;" from a prompt, the checker held it as
  // broken four rounds running, and each editor fix was removed again). Outside sample text it is an internal line.
- for(const re of SAMPLE.has(field)?INTERNAL.slice(1):INTERNAL)s=s.replace(re,'');
+ // A CHECK: inside a formula's quoted text is what the buyer's sheet prints, never an internal line (free run of 26 Dec
+ // 2026: the Commentary formula was cut off at ". CHECK:" and could not be pasted).
+ for(const re of SAMPLE.has(field)?INTERNAL.slice(1):INTERNAL)s=s.replace(re,(m,at,all)=>inQuotes(all,at)?m:'');
  if(!EVIDENCE_SECTIONS.has(section))s=nameEvidence(s.replace(EVIDENCE_TAG,''),evidence);
  if(!SAMPLE.has(field))for(const [re,to] of MD)s=s.replace(re,to);
  // A card's or move's steps are numbered by code and each opens with who does it: a typed number ("1. ", "Step 2: ")
