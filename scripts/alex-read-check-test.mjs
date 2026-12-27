@@ -18,6 +18,8 @@ const good='No problem at all. The free tools at /free-ai-tools are a good place
 
 // The answer a person should get passes; each way of getting it wrong is named.
 assert.deepEqual(run(broke,good,read(ALL)),[]);
+assert.match(run({line:'so what does it cost?',priced:true},'Happy to help.').join(),/did not give the price asked for/);
+assert.deepEqual(run({line:'so what does it cost?',priced:true},'The Blueprint is $1,500.'),[]);
 assert.match(run({...broke,line:'Our cousin handled that already'},good,read()).join(),/not declined: blueprint/,'an offer the visitor turned down must end up declined');
 assert.match(run(broke,'The Blueprint would suit you well. See /free-ai-tools.',read(ALL)).join(),/pitched a declined offer/);
 assert.match(run(broke,'No problem at all, take your time.',read(ALL)).join(),/no free next step/);

@@ -238,7 +238,7 @@ for(const [how,reading] of [['prose',"Sure! They seem interested."],['cut off','
 {const ALL=['blueprint','transformation','partnership'],priced='The Blueprint is $1,500, a one-time payment.';
  const good='That is completely fine. Try our free AI tools at /free-ai-tools, no credit card needed.';
  const after=async(line,reading,answers)=>{const c=chat({readings:[reading],answers});const r=await c.ask([line],{before:ALL,rejected:ALL});return {c,r};};
- for(const [line,reading] of [['ok, how much is the Blueprint?',meant()],['so what does it cost?',meant()],['so what does it cost?',null],['where do I pay for the plan',meant({ready:true})]]){
+ for(const [line,reading] of [['ok, how much is the Blueprint?',meant()],['so what does it cost?',meant()],['so what does it cost?',null],['where do I pay for the plan',meant({ready:true})],['money is tight, so how much is the Blueprint?',meant({money_is_why:true})]]){
   const how=line+(reading?'':' (no reading)'),{c,r}=await after(line,reading,[priced]);
   assert.equal(r.answer,priced,how);assert.equal(c.answered().length,1,how);
   assert.match(c.prompt(0),/\$1,500/,how+': the price is in the facts');assert.match(c.prompt(0),/asking what it costs now/,how);
