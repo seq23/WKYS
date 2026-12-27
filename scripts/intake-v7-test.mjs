@@ -359,4 +359,7 @@ let startPageMeta;
  assert.ok(!rows(hh).find(r=>/internet/.test(r.what)).what.includes('coverage'),'only the insurance script carries it');
  assert.equal(F('i_bills').why,'Pick the kinds of bills only. No account numbers or logins.');
 }
+// A region left as "not sure" reaches the buyer's files in words, never as our code word (hand read, 27 Dec 2026).
+assert.match(I.legacyProjection({c1:'solo',c3_country:'US',c3_region:'not_sure'}).profile,/United States \(region not sure\)/);
+assert.match(I.legacyProjection({c1:'solo',c3_country:'US',c3_region:'Texas'}).profile,/United States Texas/);
 console.log('intake-v7: device, dash_home + You decide (4 branches), domain login, venture domain, household page + platform notes, it_modes, c21 lane, phone path, Buying for (checkout refusal, metadata, switch, pe block, outage refused), P2e fields + IF61 + IF150: PASS');

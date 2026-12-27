@@ -45,9 +45,14 @@ export function teamMessageText(names,family,out){
  return [...opening,'','Think of the last time you did one of these:','1. What slowed you down or went wrong?','2. What should always stay with a person?','',close].join('\n');
 }
 
-const interviewSection=(message,out)=>`## Your team's input
+// The company's own staff read this one, and the job names are the sponsor's words. The buyer's AI reads each name in
+// context and renames it; no word list (panel rule: never value creation, savings or headcount in front of them).
+const PE_FILE_NOTE=' People at the company will read this, so give any job named after your goals for the company (value creation, savings, headcount) the name its staff use for the work.';
+const PE_AI_NOTE=' People at the portfolio company read this message, so rename any job whose name shows the sponsor\'s goals (value creation, savings, headcount) to the plain name of the work itself, such as "the weekly progress update".';
 
-For the AI. In your reply straight after the interview, as you start the work, say exactly: "${TEAM_LEAD_IN}" Then give the message below in its own copy box. First read the "done by" lines in your files: leave out any job they do entirely themselves, and if that is every job, say nothing about a team and skip this whole section. Change nothing else in the message except the job names, which you may shorten to the two to four words the team would use. It never holds a step or a go-live date and is never marked "waits: you". If they tell you they do these jobs alone, leave it out. If they later say "ask my team about" a job, write the same message for that job.
+const interviewSection=(message,out,family)=>`## Your team's input
+
+For the AI. In your reply straight after the interview, as you start the work, say exactly: "${TEAM_LEAD_IN}" Then give the message below in its own copy box. First read the "done by" lines in your files: leave out any job they do entirely themselves, and if that is every job, say nothing about a team and skip this whole section. Change nothing else in the message except the job names, which you may shorten to the two to four words the team would use.${family==='pe'?PE_AI_NOTE:''} It never holds a step or a go-live date and is never marked "waits: you". If they tell you they do these jobs alone, leave it out. If they later say "ask my team about" a job, write the same message for that job.
 
 \`\`\`
 ${message}
@@ -82,6 +87,6 @@ export function teamMessage({p,answers,family,lane=''}){
  const names=jobs.map(w=>text(w.name||p.names[w.id])),out=keepOut(answers,family);
  const message=teamMessageText(names,family,out);
  return {message,jobs:jobs.map(w=>w.id),
-  file:`# ${family==='pe'?'Message to send to your company lead':'Message to send to your team'}\n\nCopy everything under the line and paste it where ${family==='pe'?'you already talk to them':'your team already talks'}. Paste the replies to your AI whenever they come. Take out any job only you do; if that is all of them, skip this file.\n\n---\n\n${message}\n`,
-  interview:interviewSection(message,out)};
+  file:`# ${family==='pe'?'Message to send to your company lead':'Message to send to your team'}\n\nCopy everything under the line and paste it where ${family==='pe'?'you already talk to them':'your team already talks'}. Paste the replies to your AI whenever they come. Take out any job only you do; if that is all of them, skip this file.${family==='pe'?PE_FILE_NOTE:''}\n\n---\n\n${message}\n`,
+  interview:interviewSection(message,out,family)};
 }
