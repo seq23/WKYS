@@ -334,7 +334,8 @@ export const additiveMigrations=[
   ["directory_suggest", "directory-suggestions.sql"],
   ["blueprint_tool_rows", "blueprint-tool-rows.sql"],
   ["review_findings_40", "review-findings-40.sql"],
-  ["read_usage_ledger", "read-usage-ledger.sql"]
+  ["read_usage_ledger", "read-usage-ledger.sql"],
+  ["invoice_paid", "invoice-paid.sql"]
 ];
 // All rollback-only fixtures, ordered with the repaired launch journey first.
 // The rollback fixtures `shared-wkys.mjs --apply --db-smoke` runs on the live database, in the order it
@@ -360,6 +361,7 @@ export const smokeFixtures=[
   "blueprint-finishing-part-smoke.sql",
   "blueprint-review-rounds-smoke.sql",
   "blueprint-writer-room-smoke.sql",
+  "invoice-paid-smoke.sql",
   "blueprint-retry-allowance-smoke.sql",
   "blueprint-writer-resume-smoke.sql",
   "blueprint-no-call-cap-smoke.sql",
