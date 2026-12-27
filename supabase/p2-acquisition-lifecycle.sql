@@ -4,7 +4,9 @@ begin;
 alter table public.spry_lifecycle_jobs add column p2_preflight_retries integer not null default 0 check(p2_preflight_retries between 0 and 2);
 insert into public.spry_campaign_templates(kind,marketing,subject,body,enabled) values
  ('p2_diagnostic',true,'Your next practical AI step','Use the result of your free tool to choose one reversible workflow. Record its baseline and acceptance criteria before investing. A personalized $1,500 SPRY AI Blueprint can help you prioritize and plan implementation.',false),
- ('p2_sample',true,'See how an AI Blueprint is structured','Explore the short fictional previews of the 19 Blueprint sections and the separate bring-your-own-AI implementation handoff. Use the worksheet to define what success means for your own scope.',false),
+ ('p2_sample',true,'See how an AI Blueprint is structured','Look through the short fictional previews of the Blueprint and the Workbook, section by section.
+
+Then write down the one result you want from your own first 30 days, and the number that would show it. That is what to measure any plan against.',false),
  ('p2_checkout',true,'Considering your SPRY AI Blueprint?','If you are still considering a Blueprint, review the offer and sample previews. No action is required. Contact our concierge if you have questions.',false),
  ('p2_upgrade',true,'Your implementation options','Your approved Blueprint and implementation proposal are available in your private portal. Self-service remains an option; if you want help, review your approved scope and contact concierge. No additional purchase is required.',false);
 -- Never re-enable consultation promotions; correct legacy education copy without changing its activation.

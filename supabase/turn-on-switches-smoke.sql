@@ -42,4 +42,11 @@ do $$ declare c uuid; e uuid:=gen_random_uuid(); s jsonb; begin
  exception when others then if sqlerrm not like '%contact mismatch%' then raise;end if;
  end;
 end $$;
+-- Sample follow-up (switch 8): the turn-on SQL replaces the words that promised 19 sections and a worksheet.
+update public.spry_campaign_templates set body='Explore the short fictional previews of the 19 Blueprint sections and the separate bring-your-own-AI implementation handoff. Use the worksheet to define what success means for your own scope.' where kind='p2_sample';
+\ir switches/sample-followup-on.sql
+do $$ declare b text; begin
+ select body into b from public.spry_campaign_templates where kind='p2_sample';
+ if b ~* '19 |worksheet|handoff' or b !~ 'Workbook' then raise exception 'sample follow-up still promises what the previews do not show: %',b;end if;
+end $$;
 rollback;
