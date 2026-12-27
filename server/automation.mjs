@@ -21,6 +21,8 @@ import {growthContext,growthFrames,sponsorContext,sponsorFrame,GROWTH,SPONSOR} f
 import {writerSteps,stepSha,RUN_WINDOW_MS} from './writer-steps.mjs';
 import {decidedInput} from './decided-facts.mjs';
 import {structureFindings,withStructure,frameFindings} from './blueprint-buyer-read.mjs';
+import {wordCheck,splitCtx} from './blueprint-prose.mjs';
+import {confirmWords} from './tool-name-reader.mjs';
 import {renderRecords} from './render-records.mjs';
 import {moduleFrames} from './module-frames.mjs';
 import {researchLane,researchPass,orderResearch,normsFromSets,withNormaliser,writerBlock,RESEARCH_RETRY} from './trade-research.mjs';
@@ -65,6 +67,9 @@ export function liveToolRules(evidence,notes,analysis){
 export async function advancedDraft(env,a,evidence=[],call=null,job=null,candidates=[],snapshotId=null,analysis=null,liveToolNotes=[],resume=null){
  need(job&&typeof call==='function',503,'Durable generation requires database reservation.');validateModelInput(a.answers,evidence);const run=(messages,purpose='generation',{whole=false}={})=>assessmentModel(env,call,messages,{purpose,job,whole}).then(r=>r.value);
  let publication=null,receipt=null;const warnings=new Set();
+ // A word a pattern flags (a tool outside the plan, an owner outside its roles) is read by a model before it can cost a
+ // paid rewrite; the buyer's own name is masked first, and with no answer the pattern stands.
+ const names=wordCheck(items=>confirmWords(env,items,{contactNames:async()=>((await rest(call,'spry_contacts',{client_id:'eq.'+a.client_id,select:'name',limit:'1'}))||[]).map(c=>c.name).filter(Boolean)}));
  // Waived refusals (root fix 19 Dec 2026; funnel.mjs withWaived): after its three tries a refusal that is not hard
  // (refusalClass) stops holding the draft. Its exact message is waived for this draft from then on (every later check and
  // render runs under it) and it rides to founder review as a flag: red for the red list, a flag for a note; cleanup is
@@ -86,10 +91,12 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // (A fault inside a check that a waiver let run on is no refusal of the draft: the draft is held exactly as before.)
  // One check of one report: its verdict, publication snapshot and receipt travel together, so a draft filed for the founder
  // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
+ const prose=()=>({facts:[input],checked:[...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS],names});
  const checkOnce=async(report,purpose)=>{const slips=[],verified=underWaiver(()=>publicationDetails(report,a.answers,evidence,{soft:slips}));need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,...(Array.isArray(verified.structured.sections[CARD])?{card_frames:cardFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[GROWTH])?{growth_frames:growthFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[SPONSOR])?{sponsor_frame:sponsorFrame(a.answers,a.answers?.v2?.c2)}:{}),module_frames:moduleFrames(a.answers),...(enteredName(a.answers)?{prepared_for:enteredName(a.answers)}:{}),financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence,...(written?.decided?.decisions?{decisions:written.decided.decisions}:{})}};
  // The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
  // finding, so it is rewritten within the same bounded rounds and, still open after them, held for the founder.
- const structure=structureFindings(a.answers,verified.structured.sections,report,{evidence,today:resume?.today,...(written?.decided?{decided:written.decided}:{}),prose:{facts:[input],checked:[...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS]}}),frames=frameFindings(pub.export);
+ await names.confirm(...splitCtx(verified.structured.sections,prose()));
+ const structure=structureFindings(a.answers,verified.structured.sections,report,{evidence,today:resume?.today,...(written?.decided?{decided:written.decided}:{}),prose:prose()}),frames=frameFindings(pub.export);
  // The founder digest's records (server/render-records.mjs) are sealed into this export before the check binds it, so they
  // always describe this exact draft. calls_used counts the check about to run.
  pub.export.render_records=renderRecords({answers:a.answers,ex:pub.export,report,structure,frames,callsUsed:Number.isSafeInteger(job?.ai_calls)?job.ai_calls+1:null,research:a.trade_research??null,today:resume?.today,facts:[input]});
@@ -117,7 +124,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let round=0,structured,repairs=0,written;
  const resumed=saved&&[2,1,0].map(n=>[n,saved.get('draft:'+n)]).find(([,d])=>d&&typeof d==='object'&&d.structured&&d.written);
  let edited=false,desk_notes=null;
- const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{})}}):null;
+ const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{})}}):null;
  // Held, never failed (her words 16 Dec 2026: "fix all of this and then just re-run all 11"; three strikes, 15 Dec): a draft
  // refusal still standing after its rewrites never ends a job. The latest draft is filed for the founder exactly as an
  // unresolved review is (REVIEW_UNRESOLVED: the draft and its findings saved privately, never sent), with the refusal as a
@@ -131,11 +138,11 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   catch{report=heldText(doc);}
   const review=JSON.stringify({version:REVIEW_VERSION,verdict:'fail',findings:[finding],held:code,founder_flags:[{section:'Global',kind:'held after three tries',text:issue}],repairs:repairs+(written?.repairs||0),writer_calls:written?.calls??null,...(written?.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
   return new AssessmentJobError('REVIEW_UNRESOLVED','Assessment held for the founder after three tries; founder resolution required.',{findings:[finding],report,review,structured:doc});};
- if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];if(resumed[1].editor_not_applied===true)warnings.add('EDITOR_NOT_APPLIED');}
+ if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];names.restore(written.names);if(resumed[1].editor_not_applied===true)warnings.add('EDITOR_NOT_APPLIED');}
  else{
  // A writer call still refused after its three tries is held with what it wrote, marked incomplete: the founder runs it
  // again (a held draft's review fails, and publishing needs a passing receipt, so it can never go out as is).
- try{written=await writeBlueprint(run,rules,input,{left:WRITER_REWRITES_MAX},resume?{steps:saved,today:resume.today}:{});}
+ try{written=await writeBlueprint(run,rules,input,{left:WRITER_REWRITES_MAX},{names,...(resume?{steps:saved,today:resume.today}:{})});}
  // Unfinished, first attempt (root fix 19 Dec 2026): the job runs once more on its own (its finished writer steps are kept,
  // writer-steps.mjs), before anything is filed for the founder.
  catch(e){if(!holds(e))throw e;if(job?.attempts===1)throw new AssessmentJobError('WRITER_STOPPED_RETRY','The writer stopped before the draft was finished; the job runs once more on its own.',{retryable:true});
@@ -193,7 +200,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // The managing editor (blueprint-editor.mjs): the desk readers and the editor go over the whole admitted draft before anyone judges it. An answer
  // that cannot be used leaves the admitted draft as it was, says so on the review record, and the check still decides.
  const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
- const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:{facts:[input],checked:[...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS]},underWaiver,notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);},keepBatch:findings?null:async(d,rest,dec)=>{structured=d;desk_notes=rest;if(dec)written.decided=dec;await keep(0,structured);}});
+ const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:prose(),underWaiver,notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);},keepBatch:findings?null:async(d,rest,dec)=>{structured=d;desk_notes=rest;if(dec)written.decided=dec;await keep(0,structured);}});
  // An edit the admission checks left out goes back to the editor with the reason, in the next round (individual free run,
  // 18 Dec 2026: the same step-7 fix was refused in four rounds, unseen, and the blank step shipped to the checker each time).
  let leftOut=[];

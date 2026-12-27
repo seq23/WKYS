@@ -309,7 +309,7 @@ export function createIntakeCoach({
     current_answer:activeKey?(getAnswer(activeKey)||''):'',
     scope_context:getScopeContext(),
     unanswered_keys:getUnansweredKeys(),
-    answer_context:String(getAnswerContext()||'').slice(0,1500),
+    answer_context:String(getAnswerContext()||'').slice(0,6000),
     messages:payloadMessages
    });
    if(!isCurrent())return;

@@ -1,35 +1,10 @@
 // Durable assessment generation. All authoritative state transitions and cost
 // reservations are made by service-only database RPCs, never browser input.
 import {HttpError,need,rpc,CREDIT_EXHAUSTED} from './funnel.mjs';
-// Class H (16 Dec 2026): the database keeps at most 12 findings in 16,000 bytes, and saves a held draft only with a review
-// of at most 16,000 characters (supabase/blueprint-save-flagged-drafts.sql). Over either limit the finish was refused or
-// the draft was not saved, so the founder saw no flags. Both are cut to fit, longest issue first, only when over the limit;
-// every finding keeps its section, and the verdict stays a fail.
-const FINDINGS_MAX=12,FINDINGS_BYTES=16000,REVIEW_CHARS=16000;
-// The database measures octet_length(p_findings::text): PostgreSQL prints jsonb with a space after every comma and colon
-// between members (Codex review on PR 178), so the size is measured the way the database prints it.
-const jsonbText=v=>Array.isArray(v)?'['+v.map(jsonbText).join(', ')+']':v&&typeof v==='object'?'{'+Object.entries(v).filter(([,x])=>x!==undefined).map(([k,x])=>JSON.stringify(k)+': '+jsonbText(x)).join(', ')+'}':JSON.stringify(v)??'null';
-const bytes=v=>new TextEncoder().encode(jsonbText(v)).length;
-function shorten(list,over){
- const out=list.map(f=>({...f}));
- while(over(out)){let i=-1;for(let k=0;k<out.length;k++)if(typeof out[k].issue==='string'&&out[k].issue.length>40&&(i<0||out[k].issue.length>out[i].issue.length))i=k;
-  if(i<0)break;const t=out[i].issue;out[i].issue=t.slice(0,Math.max(40,Math.floor(t.length*0.8))-1).trimEnd()+'\u2026';}
- return out;
-}
-export {jsonbText};
-export function fitFindings(findings){
- const list=(Array.isArray(findings)?findings:[]).filter(f=>f&&typeof f==='object').slice(0,FINDINGS_MAX);
- return bytes(list)<=FINDINGS_BYTES?list:shorten(list,l=>bytes(l)>FINDINGS_BYTES);
-}
-export function fitReview(review){
- if(typeof review!=='string'||review.length<=REVIEW_CHARS)return review;
- let v;try{v=JSON.parse(review);}catch{return review;}
- if(!v||typeof v!=='object')return review;
- const size=x=>JSON.stringify(x).length;
- if(Array.isArray(v.writer_flags)&&size(v)>REVIEW_CHARS)v={...v,writer_flags:v.writer_flags.slice(0,3)};
- if(Array.isArray(v.findings))v={...v,findings:shorten(v.findings.slice(0,FINDINGS_MAX),l=>size({...v,findings:l})>REVIEW_CHARS)};
- return JSON.stringify(v);
-}
+// Class H (16 Dec 2026): a finish over the database's limits was refused or saved no draft, so the founder saw no flags.
+// The limits, and the cut a database still on the old ones needs, are in server/review-storage.mjs.
+import {jsonbText,fitFindings,fitReview,pastOld,refusedByDatabase,OLD} from './review-storage.mjs';
+export {jsonbText,fitFindings};
 export class AssessmentJobError extends HttpError {
  constructor(code,message,{retryable=false,findings=[],report='',review='',structured=null,publication=null,receipt=null,pause=null}={}){super(502,message);this.code=code;this.pause=pause;this.retryable=retryable;this.findings=findings;this.report=report;this.review=review;this.structured=structured;this.publication=publication;this.receipt=receipt;}
 }
@@ -174,7 +149,9 @@ export async function executeAssessmentJob(env,call,job,generate){
  // A lost response is not treated as failure: the database lease will recover it.
  const a=await rpc(call,'spry_begin_assessment_job',{p_job:job.id,p_lease:job.lease_id});
  const finish=async(outcome,code='',report='',review='',findings=[])=>{
-  const state=await rpc(call,'spry_finish_assessment_job',{p_job:job.id,p_lease:job.lease_id,p_outcome:outcome,p_code:code,p_report:report,p_review:review,p_findings:findings});
+  const send=(text,list)=>rpc(call,'spry_finish_assessment_job',{p_job:job.id,p_lease:job.lease_id,p_outcome:outcome,p_code:code,p_report:report,p_review:text,p_findings:list});
+  let state;try{state=await send(review,findings);}
+  catch(e){if(!refusedByDatabase(e)||!pastOld(findings,review))throw e;state=await send(fitReview(review,OLD),fitFindings(findings,OLD));}
   need(['queued','done','failed','skipped'].includes(state),409,'Assessment job lease lost.');
   return {processed:true,id:job.id,state};
  };

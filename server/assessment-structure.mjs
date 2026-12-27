@@ -115,6 +115,11 @@ export function rowRange(heading,n){
  if(PER_WORKFLOW.includes(heading))return [n,n];
  return ({[GROWTH]:[1,11],[SPONSOR]:[1,1],'Executive summary':[1,1],'Current technology':[2,6],[SUGGESTED]:[1,Math.max(1,SUGGEST_TO-n)],[UNPLANNED]:[1,80],[ROADMAP]:[3*n,3*n],[QUICK_WINS]:[3,3],[SKIP]:[2,3],[FIRST_WEEKS]:[5,5],[SITUATION]:[1,12],[PROMPTS]:[Math.max(5,2*n),Math.max(9,3*n)],'Learning curriculum':[Math.max(2,Math.min(n,6)),Math.max(6,n)],'Ownership transfer':[3,Math.max(9,2*n)]})[heading];
 }
+// The prompt asks for rowRange. A list that runs long in these sections is accepted up to twice its top (no petty caps, her
+// ruling 6 Dec 2026): one good extra record never costs a paid repair. Twice is only a stop for a runaway repeat; the
+// report's size is bounded by REPORT_MAX. Every other section is one per workflow, per week or per quick win; For your situation has its own count per buyer family.
+export const LONG_LISTS=Object.freeze(['Current technology','Personalized prompt library','Learning curriculum','Ownership transfer','What we would skip']);
+export function rowAccept(heading,n){const [min,max]=rowRange(heading,n);return [min,LONG_LISTS.includes(heading)?max*2:max];}
 // Character floors per field (v3). Set below the shortest field of the five passing TEST Blueprints of 5 Dec 2026 where
 // that field was already substantive, so a natural draft clears them and a thin one does not.
 // Reference fields (her bar 6 Dec 2026: "Shorter and denser beats longer. Aim for about 20-28 pages, all of it specific to
@@ -181,7 +186,7 @@ const sponsorIn=x=>object(x)&&Object.hasOwn(x,SPONSOR);
 export function shapeOk(sections){
  if(!object(sections))return false;const v=inferVersion(sections),n=Array.isArray(sections['Workflow inventory'])?sections['Workflow inventory'].length:0,defs=writtenSections(v,n,Object.hasOwn(sections,UNPLANNED),sponsorIn(sections));
  if(Object.keys(sections).length!==defs.length||defs.some(s=>!Array.isArray(sections[s.heading])))return false;
- return defs.every(s=>{const rows=sections[s.heading],[min,max]=v>=3?(s.heading===FINISHED?[Math.min(3,n),n]:rowRange(s.heading,n)):[s.min,s.max],keys=[...fieldsFor(s,v),'fact_key','fact_quote','unknowns_or_assumptions'];return rows.length>=min&&rows.length<=max&&rows.every(r=>{const ks=[...keys,...optionalPresent(s,r)];return object(r)&&Object.keys(r).length===ks.length&&ks.every(k=>typeof r[k]==='string');});});
+ return defs.every(s=>{const rows=sections[s.heading],[min,max]=v>=3?(s.heading===FINISHED?[Math.min(3,n),n]:rowAccept(s.heading,n)):[s.min,s.max],keys=[...fieldsFor(s,v),'fact_key','fact_quote','unknowns_or_assumptions'];return rows.length>=min&&rows.length<=max&&rows.every(r=>{const ks=[...keys,...optionalPresent(s,r)];return object(r)&&Object.keys(r).length===ks.length&&ks.every(k=>typeof r[k]==='string');});});
 }
 // The figures the customer typed (hours, value, cash, setup, monthly). The financial model owns the maths; the writer
 // sees them only so it never tells the customer a figure they entered is unknown (5 Dec 2026: 2 of 4 TEST Blueprints
@@ -280,7 +285,7 @@ export {personalHours};
 export const planHours=value=>{const s=hoursNumber(value);return /^(?:[1-9]\d{0,5}|0)(?:\.\d{1,2})?$/.test(s)?Number(s):NaN;};
 function v3Fields(sections){
  const roles=teamRoles(sections['Executive summary'][0].team_roles);
- if(!roles.length||roles.length>12||roles.some(r=>r.length>60)||new Set(roles.map(r=>r.toLowerCase())).size!==roles.length)fail('Executive summary team_roles must list 1 to 12 different role names separated by semicolons');
+ if(!roles.length||roles.length>30||roles.some(r=>r.length>120)||new Set(roles.map(r=>r.toLowerCase())).size!==roles.length)fail('Executive summary team_roles must list 1 to 30 different role names separated by semicolons');
  for(const r of sections['Prioritized opportunities']){const h=planHours(r.hours_week);if(!(h>0&&(h<=168||!personalHours(r.hours_week))))fail('Prioritized opportunities hours_week must be a plain number of hours a week above 0 with at most 2 decimals, such as 3, 4.5 or 0.75 (a personal-lane workflow: 2 personal, at most 168)');}
  // Money fix (6 Dec 2026): one shape per cost field, so Costs and capacity can add up the plan's own costs.
  for(const r of sections['Cost assumptions'])for(const k of ['setup_cost','recurring_cost']){const issue=costFieldIssue(r[k],k);if(issue)fail(issue+' ('+String(r.workflow_id).slice(0,3)+')');}
@@ -367,10 +372,10 @@ export function parseStructure(raw,answers,{version:required,soft=null}={}){
  const definitions=writtenSections(v,n,object(doc.sections)&&Object.hasOwn(doc.sections,UNPLANNED),v>=5&&sponsorIn(doc.sections)),facts=intakeFacts(answers);
  if(!exact(doc,['version','sections'])||!exact(doc.sections,definitions.map(s=>s.heading)))fail('Unexpected version or section set.');
  const common=['fact_key','fact_quote','unknowns_or_assumptions'];
- for(const s of definitions){const rows=doc.sections[s.heading],[min,max]=v>=3?rowRange(s.heading,n):[s.min,s.max],fields=fieldsFor(s,v);
-  const countSlip=Array.isArray(rows)&&(rows.length<min||rows.length>max)&&[FINISHED,SKIP,FIRST_WEEKS,SITUATION].includes(s.heading)&&rows.length>0&&rows.every(object);
+ for(const s of definitions){const rows=doc.sections[s.heading],[min,max]=v>=3?rowRange(s.heading,n):[s.min,s.max],top=v>=3?rowAccept(s.heading,n)[1]:max,fields=fieldsFor(s,v);
+  const countSlip=Array.isArray(rows)&&(rows.length<min||rows.length>top)&&[FINISHED,SKIP,FIRST_WEEKS,SITUATION].includes(s.heading)&&rows.length>0&&rows.every(object);
   if(soft&&countSlip)soft.push({section:s.heading,issue:`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${rows.length}`});
-  else if(!Array.isArray(rows)||rows.length<min||rows.length>max)fail(v>=3?`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${Array.isArray(rows)?rows.length:0}`:'Invalid row count: '+s.heading);
+  else if(!Array.isArray(rows)||rows.length<min||rows.length>top)fail(v>=3?`Depth floor: ${s.heading} needs ${min===max?min:min+' to '+max} records for ${n} workflow${n===1?'':'s'}, got ${Array.isArray(rows)?rows.length:0}`:'Invalid row count: '+s.heading);
   for(const r of rows){
    // A week names no workflow of its own: a stray id the model added is dropped, never printed, never a repair.
    if(s.heading===FIRST_WEEKS&&object(r))delete r.workflow_id;

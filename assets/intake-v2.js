@@ -730,7 +730,7 @@ export function answerContext(v={}){
  const say=id=>{const txt=answerText(v,id);if(txt)parts.push(`${fieldLabel(ALL_FIELDS.get(id),t)}: ${txt}`);};
  if(TYPE_IDS.includes(v.c1))parts.push(`Buyer: ${BUYER_TYPES.find(b=>b.id===t).label}`);
  for(const id of ['c1b','c1b_sub','c1b_line','c3_country','channels','billing','biz_customers','site_services','top_offer','money_mix','o3','site_has','site_works','c4_goals','c4_line'])say(id);
- return parts.join('. ').slice(0,1500);
+ return parts.join('. ').slice(0,6000);
 }
 export function wfFieldsFor(t,w,v){return WF_FIELDS.filter(f=>visibleFor(f,t)&&!f.hiddenField&&(!f.pattern||w?.pattern===f.pattern)&&(!f.showIfW||f.showIfW(w||{},v)));}
 export function answered(f,v){
