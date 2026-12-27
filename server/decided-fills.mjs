@@ -81,58 +81,8 @@ const rulesLine=d=>{const t=[['Paste rule',pasteRule(d)],['Folder access rule',d
 // v8 D-N1: a sheet's five edge-row rules, decided once, as the first sentence of its build steps.
 const bare=t=>str(t).replace(/[.;\s]+$/,'');
 const sheetLine=sh=>`Sheet rules: in ${bare(sh.file)}, a row with no date: ${bare(sh.no_date)}; a blank count: ${bare(sh.no_count)}; recurring items: ${bare(sh.recurring)}; delivered or closed rows: ${bare(sh.closed)}; empty rows: ${bare(sh.empty_rows)}.`;
-// v-next (27 Dec 2026, buyer read): a workflow whose sheet code built gets ONE build, code's file. Code removes only
-// what is a second build by shape alone: a formula with a function call, and the formula lines under a step. The
-// instruction around a formula stays. Everything else a second sheet looks like (a new tab, a heading row, a cell, a
-// range, a rival "Done when") is a finding the writer repairs (sheet-designs designFindings): naming a tab or a code is
-// meaning, and a pattern never deletes on meaning.
-const REF=/^(?:'[^']*'!|[A-Za-z]+!)?\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?(?![A-Za-z0-9])/;
-// The end of the quoted text or bracket group that opens at i, or null when it never closes.
-const quoted=(s,i)=>{for(let j=i+1;j<s.length;j++)if(s[j]==='"'){if(s[j+1]==='"')j++;else return j+1;}return null;};
-const group=(s,i)=>{let depth=0;for(let j=i;j<s.length;j++){if(s[j]==='"'){const q=quoted(s,j);if(q==null)return null;j=q-1;}else if(s[j]==='(')depth++;else if(s[j]===')'&&!--depth)return j+1;}return null;};
-const term=(s,i)=>{
- if(s[i]==='"')return quoted(s,i);if(s[i]==='(')return group(s,i);
- const rest=s.slice(i),call=rest.match(/^[A-Z][A-Z0-9.]*(?=\()/);if(call)return group(s,i+call[0].length);
- const m=rest.match(REF)||rest.match(/^\d+(?:\.\d+)?%?(?![A-Za-z0-9])/);return m?i+m[0].length:null;
-};
-// Where each formula on a line starts and ends: "=NAME(" anywhere, or a line that opens with "=".
-function formulas(line){
- const spans=[];
- for(let i=line.indexOf('=');i>=0;i=line.indexOf('=',i+1)){
-  if(spans.length&&i<spans[spans.length-1][1])continue;
-  const opens=!line.slice(0,i).trim();
-  if(!opens&&!(/[\s:("'`]/.test(line[i-1])&&/^=[A-Z][A-Z0-9.]*\(/.test(line.slice(i))))continue;
-  let end=term(line,i+1);if(end==null)continue;
-  for(;;){const op=line.slice(end).match(/^\s*(?:<>|<=|>=|[-+*/&=<>^])\s*/),next=op?term(line,end+op[0].length):null;if(next==null)break;end=next;}
-  spans.push([i,end]);
- }
- return spans;
-}
-// A line without its formulas; empty when only a step number, a cell label or punctuation is left.
-function unformula(line,spans){
- let out='',at=0;for(const [a,b] of spans){out+=line.slice(at,a);at=b;}
- out=(out+line.slice(at)).replace(/""|''|``/g,'').replace(/\s+([.,;:])/g,'$1').replace(/[ \t]{2,}/g,' ').trim();
- return /^(?:Step \d+:)?[\s\W]*(?:(?:[Cc]ells?|[Cc]olumn)\s+)?\$?(?:[A-Z]{1,2}\$?\d*)?[\s\W]*$/.test(out)?'':out;
-}
-// "Done when" is a list of acceptance lines: a sentence that carries a formula goes, every other one stays.
-function plainSentences(line){
- const spans=formulas(line);if(!spans.length)return line;
- const cuts=[0,...[...line.matchAll(/[.!?]\s+(?=[A-Z-])/g)].map(m=>m.index+m[0].length).filter(i=>!spans.some(([a,b])=>i>a&&i<=b)),line.length];
- return cuts.slice(1).map((end,n)=>[cuts[n],end]).filter(([a,b])=>!spans.some(([x])=>x>=a&&x<b)).map(([a,b])=>line.slice(a,b).trim()).join(' ');
-}
-export function withoutRivalBuild(text){
- const lines=str(text).split(/\s*¶\s*|\n+/).filter(Boolean);
- if(!lines.some(l=>formulas(l).length))return str(text);
- const out=[];let done=false;
- for(const line of lines){
-  done=done||/^Done when\b/.test(line);
-  const spans=formulas(line),kept=!spans.length?line:done?plainSentences(line):unformula(line,spans);
-  if(kept)out.push(kept);
- }
- // A "Done when" header with nothing left under it says nothing.
- if(/^Done when\b.*:$/.test(out[out.length-1]||''))out.pop();
- let n=0;return out.map(l=>l.replace(/^Step \d+:/,()=>`Step ${++n}:`)).join(' ¶ ');
-}
+// Buyer read, 27 Dec 2026: a workflow whose sheet code built gets ONE build, the file of code. Code removes nothing the
+// writer wrote: what looks like a second build is a finding the writer repairs in context (sheet-designs designFindings).
 function hoursLine(c,w){
  const pool=poolWords(c,w.personal),now=hrs(num(w.hours_now)),freed=round2(num(w.hours_freed));
  return pool?`Hours: this work takes ${now} of ${pool}; the plan aims to free ${freed} of them${measured(w)}.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan aims to free ${freed} of them${measured(w)}.`;
@@ -260,13 +210,12 @@ export const FILLS=Object.freeze([
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
  // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
- {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name),t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;},
-  keep:(rest,w)=>{const d=designFor(w?.sheet,w?.sheet_name);return d?withoutRivalBuild(rest):rest;}},
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name),t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
 const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[f.section])){if(!r||typeof r!=='object')continue;
- const w=Object.hasOwn(r,'workflow_id')?c.ws.get(r.workflow_id)||null:null;fn(f,r,f.compose(c,w,r),w);}};
+ const w=Object.hasOwn(r,'workflow_id')?c.ws.get(r.workflow_id)||null:null;fn(f,r,f.compose(c,w,r));}};
 // The writer sometimes repeats code's lead sentence, whole or cut short (quick wins, 15 Dec 2026): a leading sentence that is code's sentence, or its start, is dropped.
 const firstSentence=t=>{const m=/[.!?](?:\s|$)/.exec(t);return m?t.slice(0,m.index+1):t;};
 // Or the same opening clause, up to code's colon, then the writer's own ending (individual free run, 18 Dec 2026: "Open the
@@ -300,8 +249,7 @@ export function applyOrder(x){
 export function applyFills(sections,decided){
  applyOrder(sections);
  const c=fillContext(decided);if(!c)return sections;
- each(sections,c,(f,r,value,w)=>{if(!value)return;if(f.mode==='whole'){r[f.field]=value;return;}
-  const rest=without(r[f.field],value);r[f.field]=[value,f.keep?f.keep(rest,w):rest].filter(Boolean).join(' ');});
+ each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,without(r[f.field],value)].filter(Boolean).join(' ');});
  return sections;
 }
 export function stripFills(sections,decided){

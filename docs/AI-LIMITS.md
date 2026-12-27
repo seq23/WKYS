@@ -1533,8 +1533,10 @@ why: the plan tells the buyer to open the built file, so nothing is typed twice 
 - It is its own file: the tabs, headings, dropdowns and formulas are already set, so the only typing is your data.
 
 ### `server/sheet-designs.mjs` · designFindings
-why: a cell or tab the supplied file does not hold cannot be followed, so the writer is told to use what the file has | decided: 2026-12-27 | verdict: keep
+why: a cell or tab the supplied file does not hold cannot be followed, so the writer is told to use what the file has; steps that rebuild a supplied file are rewritten whole by the writer, since a half-cut step cannot be followed | decided: 2026-12-27 | verdict: keep
 
+- A step whose only job is to build what the file already has goes completely.
+- Check every step and "Done when" line, not only these.
 - Use only what the file has, or say what to count by hand.
 
 ## Not a prompt

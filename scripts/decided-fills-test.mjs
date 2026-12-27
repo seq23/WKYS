@@ -243,27 +243,33 @@ console.log('aim sentence ok');
  a.steps='Sheet rules: hide rows with no date. '+a.steps;applyFills(s,d);assert.equal((a.steps.match(/Sheet rules: /g)||[]).length,1,'a writer\'s own sheet rules are replaced, never printed beside code\'s');
  stripFills(s,d);assert.equal(a.steps,'1. Add the Status formula.','stripped back to the writer\'s steps');}
 console.log('sheet rules ok');
-// Buyer read, 27 Dec 2026: a sheet code built is the only build. Its file leads; a second build's formulas are left
-// out, every instruction stays, and a second pass changes nothing.
+// Buyer read, 27 Dec 2026: a sheet code built is the only build. Code leads with its file and removes nothing the
+// writer wrote, formulas included (a half-cut step is one the buyer cannot follow); a second pass changes nothing.
 {const sheet={file:'Requests',closed:'a row marked Done leaves the chase list',design:{use:'follow-up',item:'Client'}};
- const d=make(2,{w:i=>i===1?{sheet}:{}}),s={'Build specifications':[{workflow_id:'W1',steps:'Sheet rules: hide rows with no date. ¶ Step 1: Requests tab, row 1 headings: A Client. ¶ Step 2: Paste in J2 and fill down: ¶ =IF(A2="","",1) ¶ Step 3: In Gmail Settings, turn on Templates.'}]};applyFills(s,d);
+ const wrote='Step 1: Add the Status formula: =IF(A2="","",1) ¶ Step 2: Tell the COO.';
+ const d=make(2,{w:i=>i===1?{sheet}:{}}),s={'Build specifications':[{workflow_id:'W1',steps:'Sheet rules: hide rows with no date. ¶ '+wrote}]};applyFills(s,d);
  const [a]=s['Build specifications'];
- assert.match(a.steps,/^Open Requests\.xlsx, already built/);assert.match(a.steps,/ Step 2: Paste in J2 and fill down: ¶ Step 3: In Gmail Settings, turn on Templates\.$/,a.steps);
- assert.doesNotMatch(a.steps,/=IF\(A2="","",1\)/);
+ assert.match(a.steps,/^Open Requests\.xlsx, already built/);assert.ok(a.steps.endsWith(' Sheet rules: hide rows with no date. ¶ '+wrote),a.steps);
  const once=a.steps;applyFills(s,d);assert.equal(a.steps,once);}
-// The writer keeps a second sheet's words through its repair: the plan is not held, it ships with a founder flag.
-{const a={...multiAnswersFixture,buyer_family:'technology',automation_scope:'department'},doc=structureFixtureV3(a,{n:4}),repairs=[];
+// The writer path on recorded replies: rival steps are rewritten once with the finding. A reply that clears them leaves
+// no flag; a reply that does not ships as written with one founder flag, never held.
+{const a={...multiAnswersFixture,buyer_family:'technology',automation_scope:'department'},doc=structureFixtureV3(a,{n:4});
  const planned=doc.sections['Workflow inventory'].map(r=>({workflow_id:r.workflow_id,name:'Job '+r.workflow_id,lane:'business',intake_workflow:'added'}));
- const step='Step 1: Paste in J2 and fill down.';
- const reply=async m=>{const d=JSON.parse(writerReply(doc,m));
-  for(const w of d.decisions?.workflows||[])if(w.workflow_id==='W1')w.sheet={file:'Weekly log',no_date:'it shows flagged for review',no_count:'it counts as zero and shows flagged',recurring:'one new row each period',closed:'a row marked Done leaves the chase list',empty_rows:'they stay blank',...w.sheet,design:{use:'follow-up',item:'Client'}};
-  for(const r of d.sections?.['Build specifications']||[])if(r.workflow_id==='W1')r.steps=step;
-  repairs.push(...m.filter(x=>x.role==='system'&&/may build a second sheet/.test(x.content)));return JSON.stringify(d);};
- const out=await writeBlueprint(reply,'',JSON.stringify({answers:a,decided_facts:{workflow_ranking:{planned,not_planned:[]}},public_vendor_evidence:[]}),{left:1},{today:'2026-12-14'});
- assert.equal(repairs.length,1,'the part with the second sheet words is rewritten, with the finding');
- assert.ok(JSON.parse(out.raw).sections['Build specifications'].find(r=>r.workflow_id==='W1').steps.endsWith(step),'the words stay: code never deletes them');
- const flag=out.flags.filter(f=>/may build a second sheet/.test(f.issue));
- assert.equal(flag.length,1,'what the repair left is flagged for the founder');assert.equal(flag[0].section,'Build specifications');}
+ const rival='Step 1: Add the Status formula: =IF(A2="","",TODAY()-A2) ¶ Step 2: Tell the COO.',cleared='Step 1: Tell the COO. ¶ Done when the COO has the list.';
+ const run=async repaired=>{const repairs=[];
+  const reply=async m=>{const d=JSON.parse(writerReply(doc,m)),asked=m.filter(x=>x.role==='system'&&/may build a second sheet/.test(x.content));repairs.push(...asked);
+   for(const w of d.decisions?.workflows||[])if(w.workflow_id==='W1')w.sheet={file:'Weekly log',no_date:'it shows flagged for review',no_count:'it counts as zero and shows flagged',recurring:'one new row each period',closed:'a row marked Done leaves the chase list',empty_rows:'they stay blank',...w.sheet,design:{use:'follow-up',item:'Client'}};
+   for(const r of d.sections?.['Build specifications']||[])if(r.workflow_id==='W1')r.steps=asked.length?repaired:rival;
+   return JSON.stringify(d);};
+  const out=await writeBlueprint(reply,'',JSON.stringify({answers:a,decided_facts:{workflow_ranking:{planned,not_planned:[]}},public_vendor_evidence:[]}),{left:1},{today:'2026-12-14'});
+  assert.equal(repairs.length,1,'the part with the second sheet is rewritten once, with the finding');
+  assert.ok(repairs[0].content.includes('=IF(A2=""'),'the repair sees the whole step, formula included');
+  return {steps:JSON.parse(out.raw).sections['Build specifications'].find(r=>r.workflow_id==='W1').steps,flags:out.flags.filter(f=>/may build a second sheet/.test(f.issue))};};
+ const clean=await run(cleared);
+ assert.ok(clean.steps.endsWith(cleared),clean.steps);assert.doesNotMatch(clean.steps,/=IF\(A2="",""/);assert.deepEqual(clean.flags,[],'a repair that clears it leaves no flag');
+ const left=await run(rival);
+ assert.ok(left.steps.endsWith(rival),'what the repair left ships as written: code never cuts it');
+ assert.equal(left.flags.length,1,'and is flagged for the founder');assert.equal(left.flags[0].section,'Build specifications');}
 console.log('one build ok');
 // v8 D-N2: the two named rules are code's one first sentence of Executive summary constraints, under their one names.
 {const d=make(1),s={'Executive summary':[{constraints:'Paste rule: strip only names. No budget beyond the seats.'}]};applyFills(s,d);
