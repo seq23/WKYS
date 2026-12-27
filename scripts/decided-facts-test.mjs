@@ -300,6 +300,9 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const raw=(extra={})=>JSON.stringify({version:5,sections:structuredClone(shared),...extra});
  assert.throws(()=>checkShared(raw(),ranking),/decisions missing/,'the shared call without decisions is refused by name');
  const got=checkShared(raw({decisions:dec}),ranking);assert.deepEqual(got.decisions,dec);assert.ok(!('decisions' in got.doc),'decisions never enter the printed document');
+ // A buyer who named no busy time gets none: a season the writer adds anyway is dropped, never a failed check.
+ const season={name:'Tax season',quote:'extension-deadline season',why:'the team is full',from:'2027-03-01',to:'2027-04-15',holds:['W1']};
+ assert.equal(checkShared(raw({decisions:{...dec,blackouts:[season]}}),ranking).decisions.blackouts,undefined,'an industry season the buyer never gave is not planned');
  // The wires: the shared part and every repair carry code's values, whatever the model typed.
  {const p=got.doc.sections['Prioritized opportunities'];assert.equal(p[0].hours_week,'3','hours_week is the decision, not the typed figure');assert.match(p[0].effort,/^3 hours of setup in week 1;/,'the shared part is filled by code');}
  {const d={decisions:dec,planned:ranking.workflow_ranking.planned.map(x=>({...x,name:x.workflow_id+' work'})),data:approved,today:'2026-12-14'},full=applyFills(structuredClone(structureFixtureV3(multiAnswersFixture,{n:2}).sections),d);let seen=null;
