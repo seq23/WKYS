@@ -44,11 +44,19 @@ assert.match(decisionsIssue(ok,['W1','W2'],{roles,data:never}),/must be none/,'a
  assert.equal(pasteVerdict('Gemini in Google Workspace',records,lists),'names');
  for(const [tool,kind,data] of [['ChatGPT Plus',records,lists],['Gemini Advanced',records,{...lists,customer_text:'fine',fine:[records]}],['ChatGPT Business','not listed',lists],['ChatGPT Business','Passwords',lists],['ChatGPT Business',records,{...lists,customer_text:'never'}],['ChatGPT Business',records,{...lists,customer_text:'open'}]])
   assert.equal(pasteVerdict(tool,kind,data),'none',`${tool} / ${kind} / ${data.customer_text}`);
- const rows={what:'client ledgers',kind:'not listed',columns:['Date','Payee','Amount'],by:'ai'};
+ const rows={what:'client ledgers',kind:'not listed',columns:['Date','Payee','Amount'],never:['account number'],by:'ai'};
  assert.match(bad(d=>{d.workflows[0].rows=rows;d.workflows[1].rows=null;}),/W1 puts client ledgers into .*do not allow.*by to "sheet"/s,'rows the rules do not allow never go into an AI');
  assert.equal(bad(d=>{d.workflows[0].rows={...rows,by:'sheet'};d.workflows[1].rows=null;}),null,'the same rows done by the sheet are admitted');
  assert.match(bad(d=>{d.workflows[0].rows=null;}),/W2 needs "rows"/);
- assert.match(bad(d=>{d.workflows[0].rows={what:'client ledgers'};d.workflows[1].rows=null;}),/rows needs what, kind, columns and by/);
+ assert.match(bad(d=>{d.workflows[0].rows={what:'client ledgers'};d.workflows[1].rows=null;}),/rows needs what, kind, columns, never and by/);
+ assert.match(bad(d=>{const {never,...old}=rows;d.workflows[0].rows={...old,by:'sheet'};d.workflows[1].rows=null;}),/rows needs what, kind, columns, never/,'new rows say what stays out');
+ // Free run 27 Dec 2026: the paste rule listed the claim and ticket numbers the data line said never enter an AI. One
+ // field in both lists is refused, however each list writes it.
+ {const fine={...approved,approved_tools_only:['Claim records']};
+  const run=(columns,never)=>{const d=structuredClone(ok);d.workflows[0].rows={what:'claim tickets',kind:'Claim records',columns,never,by:'ai'};d.workflows[1].rows=null;return decisionsIssue(d,['W1','W2'],{roles,data:fine});};
+  assert.match(run(['Claim','Carrier','Notes'],['claim numbers']),/pastes "Claim" and also never pastes it/);
+  assert.match(run(['McLeod ticket','Notes'],['McLeod ticket number']),/pastes "McLeod ticket"/);
+  assert.equal(run(['Carrier','Damage notes'],['claim number','McLeod ticket number']),null,'notes pasted, numbers kept out');}
 }
 for(const s of [DECIDED_RULE,DECIDED_CHECK])assert.match(s,/mask, redact or anonymize[\s\S]*anonymous, de-identified or compliant/,'the writer and the checker are both told');
 // Who approves each kind of item (free run of 18 Dec 2026): a team plan groups every label of its approvals answer by who

@@ -24,16 +24,23 @@ const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Exe
 const P='Prioritized opportunities',S='Security and permissions',C='Cost assumptions';
 
 // The data rule sentence is code's, word for word (panel wkys-safe-to-paste C1 and C6).
-{const d=make(2,{w:i=>({client_text_tool:'ChatGPT Business',rows:i===1?{what:'client requests',kind:'Customer records and contact details',columns:['Date','Amount','Note'],by:'ai'}:{what:'client ledgers',kind:'not listed',columns:['Date','Payee','Amount'],by:'sheet'}})});
+{const d=make(2,{w:i=>({client_text_tool:'ChatGPT Business',rows:i===1?{what:'client requests',kind:'Customer records and contact details',columns:['Date','Amount','Note'],never:['Account number'],by:'ai'}:{what:'client ledgers',kind:'not listed',columns:['Date','Payee','Amount'],never:[],by:'sheet'}})});
  d.decisions.redaction_rule='Mask names first.';
  const s=applyFills(blank(2),d),text=JSON.stringify(s);
- const c1='Client names may go into ChatGPT Business. Paste only Date, Amount, Note. Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.';
+ const c1='From client requests, paste only Date, Amount, Note into ChatGPT Business; names may stay. Never paste Account number from them. Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.';
  const c6='Do not paste client ledgers into an AI, even with the names out. This workflow uses the sheet instead.';
  assert.ok(s['Executive summary'][0].constraints.startsWith(`Paste rule: ${c1} ${c6.slice(0,-1)}.`),s['Executive summary'][0].constraints);
  assert.ok(!text.includes('Mask names first'),'the model\'s own paste rule is replaced, not added to');
  const rule=s[S].map(r=>r.tool_data_rules);
  assert.ok(!rule[0].includes('Do not paste'),'a workflow whose rows may go in carries no ban');
  assert.ok(rule[1].startsWith(c6),rule[1]);
+ // One source: the workflow's own data line (governance/rules.md, the workflow file) says what the Paste rule says.
+ assert.equal(s[S][0].data_classification,'From client requests, only Date, Amount, Note go into ChatGPT Business; names may stay. Never pasted into any AI: Account number, card, bank, tax or ID numbers, passwords, health details.');
+ assert.equal(s[S][1].data_classification,'Never pasted into any AI: client ledgers. This workflow uses the sheet instead.');
+ // An older decision (no never list) keeps the writer's own line.
+ const old=structuredClone(d);for(const w of old.decisions.workflows)delete w.rows.never;
+ const kept=blank(2);for(const r of kept[S])r.data_classification='The words this report was delivered with.';
+ assert.deepEqual(applyFills(kept,old)[S].map(r=>r.data_classification),Array(2).fill('The words this report was delivered with.'));
 }
 
 for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stringify(s);
