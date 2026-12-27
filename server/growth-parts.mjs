@@ -110,15 +110,16 @@ export function growthIssue(rows,ctx,soft=null){
 
 // The worth unit as one printed sentence (batch B item 20). The pack rows hold short metric fragments ("returns per season → target",
 // "DSO; unapplied cash"); the buyer reads "What it is worth: <fragment>" and finds no number and no sentence. Code turns the
-// pack's own fragment into "Measure it by ..., against your week-1 count." (never a model figure; a missing row falls back to the week-1 count).
+// pack's own fragment into "Measure it by ..., against your starting count." (never a model figure; a missing row falls back to the starting count).
+// A growth move starts weeks after the workflows, so it is never measured against a week-1 count (buyer read pe-3, item 6).
 export function worthSentence(worth){
  let w=str(worth).replace(/`/g,'').replace(/\s+/g,' ').trim();
  if(/^Measure it\b/.test(w))return /[.!?]$/.test(w)?w:w+'.'; // already a sentence (a stored frame run through twice)
  w=w.replace(/[.;:]+$/,'');
- if(!w)return 'Measure it against your week-1 count, the number you write down before anything changes.';
+ if(!w)return 'Measure it against your starting count, the number you write down before this move begins.';
  const parts=w.replace(/\btheir own\b/gi,'your own').split(/;\s*/).map(x=>x.replace(/\s*→\s*target\b/i,', against a target you set').replace(/\s*→\s*(.+)$/,' moving to $1')).filter(Boolean);
  w=parts.length>2?parts.slice(0,-1).join(', ')+', and '+parts.at(-1):parts.join(' and ');
- return `Measure it by ${w}${/week-1/i.test(w)||/against a target you set/.test(w)||/your own answers/.test(w)?'':', against your week-1 count'}.`;
+ return `Measure it by ${w}${/week-1|starting count/i.test(w)||/against a target you set/.test(w)||/your own answers/.test(w)?'':', against your starting count'}.`;
 }
 // A library move the writer retitled for this buyer's own work ("Speed to lead" became "Work each new denial while its
 // appeal window is wide") is measured by the move's own one number, not the library row's fragment (AI-leader paid run
@@ -126,7 +127,7 @@ export function worthSentence(worth){
 function movedWorth(move,row,title){
  const n=str(move?.one_number).replace(/\s+/g,' ').replace(/[.;:]+$/,'');
  if(title&&row&&title.toLowerCase()!==str(row.opportunity).toLowerCase()&&n.length>=3&&n.length<=160)
-  return `Measure it by ${n[0].toLowerCase()+n.slice(1)}${/\bagainst\b|week-1/i.test(n)?'':', against your week-1 count'}.`;
+  return `Measure it by ${n[0].toLowerCase()+n.slice(1)}${/\bagainst\b|week-1|starting count/i.test(n)?'':', against your starting count'}.`;
  return worthSentence(row?.worth);
 }
 // One full move's code parts: the expert lens, the worth unit from the library row (none for a move from their answers:

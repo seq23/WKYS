@@ -85,7 +85,10 @@ function dataLimits(answers,{a,ai,inside,personal,decisions,order}){
   else say(`customer text goes into ${t} and no other AI tool`,'keep customer email, files and records away from it');
  }
  let inbox={ok:true,tools};
+ // A connected mailbox hands the AI every message in it. A buyer who keeps fund or LP information out of every AI tool
+ // holds it in that mailbox, so the kit does not connect it (buyer read pe-3, item 5); they paste the one message instead.
  if(never)inbox={ok:false,tools:[],why:'Your data rules keep customer text out of every AI tool.'};
+ else if(rules?.never?.includes('Fund or LP information'))inbox={ok:false,tools:[],why:'Your mailbox can hold fund and LP mail, and your data rules keep that out of every AI tool. Paste in only the message the job needs.'};
  else if(personal&&ws.some(usesAi))inbox={ok:false,tools:[],why:'Your plan gives AI only text you have cleaned first.'};
  else if(!personal&&ws.length&&!tools.some(same))inbox={ok:false,tools,why:tools.length?`Your plan: customer text goes into ${andList(tools)} and no other AI tool.`:'Your plan: no customer text goes into any AI tool.'};
  else if(!inside&&!personal&&rules?.customer_text==='approved'&&consumer)inbox={ok:false,tools:[],why:'Your data rules allow customer records only in approved business tools, and this is not a business plan.'};
@@ -143,7 +146,7 @@ export function ruleBlock(f){
   'Before you set up a workflow, read which way is ticked for it under "Build or buy" in YOUR-SETUP.md and follow that way in its workflow file. When I say "switch W1 to BUY" (or CONFIGURE, BUILD, HYBRID), move the tick first.',
   'Always on, whatever I pick:',...alwaysOn(f).map(x=>`- ${x}`),
   `Money: ${f.money.line}`,...safetyLines(f),
-  ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, mask names before anything leaves them, and check the data settings of my AI plan before the first real record.`]:[]),
+  ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, send only the columns the job needs, never card, bank, tax or ID numbers or passwords, and check the data settings of my AI plan before the first real record.`]:[]),
   ...(f.phone?[]:['Night shift: off unless PLAN.md says a computer stays on and your-ai-system/skills/night-shift/SKILL.md is in my folder. Then ask me to switch it on as the AI setup step ends, after IT allows scheduled runs where IT decides. Never switch it on while every open item waits on me.']),
   'End every sitting with three lines at the top of PLAN.md: done, next, waits on you.'].join('\n');
 }
@@ -213,7 +216,7 @@ export function clientData(f){
  return ['## Client data: settle this before your AI reads anything',
   [regimes.length?`- You told us these rules apply: ${regimes.join(', ')}.`:'',never.length?`- You marked these as never going into an AI tool: ${never.join(', ')}.`:'',
    f.phone?'- Keep client records only in tools you or your firm have approved. Never put them in a code repository or a hosted runner.':'- Keep client records on your computer or in tools your firm has approved. Never put them in a code repository or a hosted runner.',
-   '- Where a job needs a client example, use a copy with names and numbers masked.',
+   '- Where a job needs a client example, use made-up rows. Where a real record is needed and your data rules allow it, send only the columns the job needs.',
    '- Before the first job that touches client data, check your AI plan\'s data settings and any agreement you need (a BAA or other).'].filter(Boolean).join('\n')].join('\n\n');
 }
 

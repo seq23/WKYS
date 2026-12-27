@@ -17,7 +17,7 @@ const EVERY_WAY=doc=>{for(const row of doc.sections['Implementation options']){
 const all=kits=>kits.flatMap(k=>Object.entries(k.files).filter(([,t])=>typeof t==='string').map(([name,text])=>({at:`${k.lane||'kit'} ${name}`,text})));
 const hits=(files,re)=>files.filter(f=>re.test(f.text)).map(f=>f.at);
 
-let buyers=0,kept=0,steps=0;
+let buyers=0,steps=0;const kept=[];
 for(const buyer of BUYER_FIXTURES){
  buyers++;
  // The plan lets customer text go into one tool that is not the kit's AI.
@@ -33,12 +33,14 @@ for(const buyer of BUYER_FIXTURES){
  if(hits(before,CONNECT).length){
   // A company's approved AI has no product name, so its connection is named to the plan's tool; a personal lane takes cleaned text only.
   const connects=hits(allowed,/Connect (?:Google|Microsoft|Apple) email and calendar/);
-  if(connects.length)kept++;else assert.match(buyer,/individual|combined/,`${buyer}: the mail connection the plan allows is gone`);
+  if(connects.length)kept.push(buyer);else if(buyer!=='buyer-pe')assert.match(buyer,/individual|combined/,`${buyer}: the mail connection the plan allows is gone`);
  }
 }
 assert.equal(buyers,BUYER_FIXTURES.length);assert.ok(buyers>=13,'every TEST buyer type was read');
-// The company buyers and the PE partner keep theirs. A buyer on a one-person plan whose records may only go to approved tools does not.
-assert.ok(kept>=4,`buyers whose allowed connection stayed: ${kept}`);
+// The company buyers keep theirs. A buyer on a one-person plan whose records may only go to approved tools does not, and nor
+// does the PE partner: their answers keep fund and LP information out of every AI tool, and their mailbox holds it, so even a
+// plan that lets customer text into the kit's AI connects no mail (buyer read pe-3, item 5).
+assert.deepEqual([...kept].sort(),['buyer-ai-leader','buyer-champion','buyer-division'],'buyers whose allowed connection stayed');
 assert.ok(steps>0,'no buy or build step was read, so the data rule beside it was not checked');
 
 // No decisions (an older plan): the buyer's own answer that no customer data may go into AI is enough.

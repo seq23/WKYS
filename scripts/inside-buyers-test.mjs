@@ -118,7 +118,7 @@ for(const k of ['cash and AR','reporting and KPIs','team capacity and training',
 // A retitled library move is measured by its own number.
 {const a={c1:'ai_leader',c1b:'other'},row=growthLibrary(growthPackId(a))[0];
  const f=growthFrame({move_id:row.id,expert_kind:'reporting and KPIs',title:'Work each new denial while its appeal window is wide',one_number:'Denials that passed their deadline unworked, each month'},a);
- assert.equal(f.worth,'Measure it by denials that passed their deadline unworked, each month, against your week-1 count.');}
+ assert.equal(f.worth,'Measure it by denials that passed their deadline unworked, each month, against your starting count.');}
 
 // A team that bills no customers gets no payment ideas; card ideas only when cards are named.
 {const film=moneyKeep({answers:{c1:'division',c9:'microsoft'},pack:'other'}).rows.map(r=>r.what).join(' ');

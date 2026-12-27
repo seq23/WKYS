@@ -7,7 +7,7 @@ import {repairSections,REVIEW_VERSION,DECIDED_CHECK,reviewRules} from '../server
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
-import {toolDataIssue,CONSUMER_NEVER,nameFindings,DECIDED_RULE,DECISIONS_SHAPE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,SHEET_RULES,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
+import {pasteVerdict,toolDataIssue,CONSUMER_NEVER,nameFindings,DECIDED_RULE,DECISIONS_SHAPE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,SHEET_RULES,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
 import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {editorPrompt,readerPrompt,DESK_READERS} from '../server/blueprint-editor.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
@@ -38,6 +38,19 @@ assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound 
 const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
 assert.match(bad(d=>{d.workflows[0].client_text_tool='ChatGPT Plus';}),/never a consumer plan/,'customer text to a consumer plan is refused when the buyer allows approved tools only');
 assert.match(decisionsIssue(ok,['W1','W2'],{roles,data:never}),/must be none/,'any AI tool for customer text is refused when the buyer allows none');
+// One data rule per workflow, decided by code from the buyer's answer and the plan of the receiving tool (D1).
+{const lists={customer_text:'approved',approved_tools_only:['Customer records and contact details'],fine:[],never:['Passwords']},records='Customer records and contact details';
+ assert.equal(pasteVerdict('ChatGPT Business',records,lists),'names');
+ assert.equal(pasteVerdict('Gemini in Google Workspace',records,lists),'names');
+ for(const [tool,kind,data] of [['ChatGPT Plus',records,lists],['Gemini Advanced',records,{...lists,customer_text:'fine',fine:[records]}],['ChatGPT Business','not listed',lists],['ChatGPT Business','Passwords',lists],['ChatGPT Business',records,{...lists,customer_text:'never'}],['ChatGPT Business',records,{...lists,customer_text:'open'}]])
+  assert.equal(pasteVerdict(tool,kind,data),'none',`${tool} / ${kind} / ${data.customer_text}`);
+ const rows={what:'client ledgers',kind:'not listed',columns:['Date','Payee','Amount'],by:'ai'};
+ assert.match(bad(d=>{d.workflows[0].rows=rows;d.workflows[1].rows=null;}),/W1 puts client ledgers into .*do not allow.*by to "sheet"/s,'rows the rules do not allow never go into an AI');
+ assert.equal(bad(d=>{d.workflows[0].rows={...rows,by:'sheet'};d.workflows[1].rows=null;}),null,'the same rows done by the sheet are admitted');
+ assert.match(bad(d=>{d.workflows[0].rows=null;}),/W2 needs "rows"/);
+ assert.match(bad(d=>{d.workflows[0].rows={what:'client ledgers'};d.workflows[1].rows=null;}),/rows needs what, kind, columns and by/);
+}
+for(const s of [DECIDED_RULE,DECIDED_CHECK])assert.match(s,/mask, redact or anonymize[\s\S]*anonymous, de-identified or compliant/,'the writer and the checker are both told');
 // Who approves each kind of item (free run of 18 Dec 2026): a team plan groups every label of its approvals answer by who
 // approves it; a missing, repeated or made-up label, or a who outside team_roles, is refused.
 {const team={intake_version:2,v2:{c1:'owner',c5:['customer_messages','spending','pay_change'],c5_spend_over:750}},L=decidedInput(team).approvals;
@@ -287,6 +300,9 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const raw=(extra={})=>JSON.stringify({version:5,sections:structuredClone(shared),...extra});
  assert.throws(()=>checkShared(raw(),ranking),/decisions missing/,'the shared call without decisions is refused by name');
  const got=checkShared(raw({decisions:dec}),ranking);assert.deepEqual(got.decisions,dec);assert.ok(!('decisions' in got.doc),'decisions never enter the printed document');
+ // A buyer who named no busy time gets none: a season the writer adds anyway is dropped, never a failed check.
+ const season={name:'Tax season',quote:'extension-deadline season',why:'the team is full',from:'2027-03-01',to:'2027-04-15',holds:['W1']};
+ assert.equal(checkShared(raw({decisions:{...dec,blackouts:[season]}}),ranking).decisions.blackouts,undefined,'an industry season the buyer never gave is not planned');
  // The wires: the shared part and every repair carry code's values, whatever the model typed.
  {const p=got.doc.sections['Prioritized opportunities'];assert.equal(p[0].hours_week,'3','hours_week is the decision, not the typed figure');assert.match(p[0].effort,/^3 hours of setup in week 1;/,'the shared part is filled by code');}
  {const d={decisions:dec,planned:ranking.workflow_ranking.planned.map(x=>({...x,name:x.workflow_id+' work'})),data:approved,today:'2026-12-14'},full=applyFills(structuredClone(structureFixtureV3(multiAnswersFixture,{n:2}).sections),d);let seen=null;
@@ -313,18 +329,19 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  assert.equal(snapHours({hours_pool:{business:4.25,personal:null},workflows:[{workflow_id:'W1',hours_now:1.25,hours_freed:1},{workflow_id:'W2',hours_now:3,hours_freed:2}]},[{workflow_id:'W1',hours_week_now:1.27,lane:'business'},{workflow_id:'W2',hours_week_now:3,lane:'business'}]).workflows[0].hours_now,1.25,'a snap that would pass the pool is not made');
  assert.equal(snapHours({workflows:[{workflow_id:'W1',hours_now:1.3,hours_freed:1.3}]},[{workflow_id:'W1',hours_week_now:1.27}]).workflows[0].hours_freed,1.27,'freed is held at the snapped figure');}
 
-// Busy seasons (v8 P2b, frozen v7 §C3 and PD78): the buyer's off-limits line and the industry pack's busy seasons reach the
-// shared call as decided_facts.busy; each becomes one record quoted from its source; code keeps every held go-live out of it.
+// Busy seasons (v8 P2b, frozen v7 §C3 and PD78): only the buyer's off-limits line reaches the
+// shared call as decided_facts.busy; each period becomes one record quoted from it; code keeps every held go-live out of it.
 {const inp=decidedInput({v2:{c1:'business',c1b:'accounting',c16_off:'  two weeks at Easter '}});
  assert.equal(inp.busy.intake,'two weeks at Easter','the buyer\'s off-limits line reaches the writer as typed');
- assert.match(inp.busy.pack,/^15 Jan–15 Apr/,'the accounting pack\'s busy seasons reach the writer');
- assert.equal(decidedInput({v2:{c1:'business',c1b:'law_other'}}).busy,undefined,'a pack whose busy seasons are "none" and no buyer line adds nothing');
- const T='2026-12-16',busy={intake:'two weeks at Easter',pack:inp.busy.pack},opt={roles,data:approved,busy,today:T};
+ assert.deepEqual(inp.busy,{intake:'two weeks at Easter'},'the industry\'s usual busy season is never assumed for this buyer');
+ assert.equal(decidedInput({v2:{c1:'business',c1b:'law_other'}}).busy,undefined,'no busy period said, none assumed');
+ const T='2026-12-16',busy={intake:'two weeks at Easter, and tax season 15 Jan–15 Apr'},opt={roles,data:approved,busy,today:T};
  const tax={name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-15',to:'2027-04-15',holds:['W2'],moves:'new work is practice only'};
  const withB=bs=>({...structuredClone(ok),blackouts:bs});
  assert.match(decisionsIssue(structuredClone(ok),['W1','W2'],opt),/decisions blackouts must be a list/,'busy sources with no blackouts decision are refused');
  assert.equal(decisionsIssue(withB([]),['W1','W2'],opt),null,'no busy period inside the plan is an empty list');
  assert.equal(decisionsIssue(withB([tax]),['W1','W2'],opt),null,'a quoted, dated period that holds a workflow going live before it is admitted');
+ assert.match(decisionsIssue(withB([tax]),['W1','W2'],{...opt,busy:{intake:'two weeks at Easter',pack:'15 Jan–15 Apr'}}),/quote must be words copied/,'a season only the industry list names is not this buyer\'s');
  assert.match(decisionsIssue(withB([{...tax,quote:'January to April'}]),['W1','W2'],opt),/quote must be words copied/,'a period the sources never name is refused');
  assert.match(decisionsIssue(withB([{...tax,from:'15 Jan'}]),['W1','W2'],opt),/real dates/,'dates are ISO days');
  assert.match(decisionsIssue(withB([{...tax,from:'2027-05-01'}]),['W1','W2'],opt),/real dates/,'from after to is refused');
