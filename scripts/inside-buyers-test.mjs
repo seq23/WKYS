@@ -97,7 +97,7 @@ assert.ok(!/one small business/i.test(readFileSync('server/trade-route.mjs','utf
  assert.ok(div.includes('network_limits')&&div.includes('volume'),'division keeps the safety and volume questions');}
 
 // 5. The sponsor memo knows a division's approvers and measures (d2 is a multi-pick; it read as blank before).
-{const s=sponsorContext({v2:{c1:'division',d2:['cfo','cio'],d9:['margin','on_time']}});assert.equal(s.role,'cfo, cio');assert.equal(s.metric,'margin, on_time');}
+{const s=sponsorContext({v2:{c1:'division',d2:['cfo','cio'],d9:['margin','on_time']}});assert.equal(s.role,'Corporate CFO, CIO');assert.ok(!/\bon_time\b/.test(s.metric)&&s.metric.split(', ').length>=2,'the measures in the words picked, never ids');}
 
 // 6. Money in model text carries commas (paid run 3e81cc9 printed "$25000").
 {const p=I.legacyProjection({c1:'division',c5:['spending'],c5_spend_over:'25000',c14_exact:'12500'});

@@ -160,9 +160,30 @@ export function decideHouseholdHome(v={}){
  return techCount(v)>=4?{home:'page',reason:'We picked the private page plus the morning email, because you already have most of the basics set up; you can choose email only instead.'}
   :{home:'email_only',reason:'We picked the morning email only, because a page is optional and the email needs no extra setup; you can choose the page instead.'};
 }
+/** A buyer unsure about a dashboard gets the page the expert rule picks (11 Dec 2026: every Blueprint ships one;
+ *  her yes 27 Dec 2026). Unsure = the home says "Not sure", or it was left blank and the daily view is "Not sure".
+ *  Null for every clear no, a phone or tablet, the health rule (practice software), a pick that is email only
+ *  (nothing changes: the email is already the plan) and a new domain on a zero budget. */
+export function unsurePick(v={}){
+ const t=typeOf(v),field=DASH_HOME_TYPES.includes(t)?'dash_home':t==='individual'?'home_page':null;
+ if(!field||phonePath(v)||healthSignal(v))return null;
+ if(v[field]!==NOT_SURE&&!(v[field]===undefined&&v.daily_view===NOT_SURE))return null;
+ const how=[].concat(v.daily_how||[]);
+ if(how.length&&!how.some(x=>x==='own_site'||x==='you_decide'||x===NOT_SURE))return null; // they said how they want to see it
+ const p=field==='dash_home'?decideBusinessHome(v):decideHouseholdHome(v);
+ if(!UNSURE_DASH_LINES[p.home]||(p.home==='new_domain'&&v.c14==='zero'&&!v.c14_exact))return null;
+ return {...p,field,decided:true};
+}
+/** The one Blueprint line for that buyer. No morning-email claim: it names only what the kit sets up. */
+export const UNSURE_DASH_LINES=Object.freeze({
+ keep_site:'You were not sure, so we picked a private page only you can open. Your domain’s DNS moves to Cloudflare; your site and email keep working. Steps are in your kit.',
+ new_domain:'You were not sure, so we picked a private page only you can open, on a new web address (about $10 a year). Steps are in your kit.',
+ page:'You were not sure, so we picked a private page only you can open. Steps are in your kit.',
+});
 /** The dashboard home the buyer will get, with the reason when we picked it ("You decide"), or null when not asked. */
 export function homePick(v={}){
- const t=typeOf(v);
+ const t=typeOf(v),unsure=unsurePick(v);
+ if(unsure)return unsure;
  if(DASH_HOME_TYPES.includes(t)&&v.dash_home!==undefined&&v.dash_home!==NOT_SURE)return v.dash_home==='you_decide'?{...decideBusinessHome(v),field:'dash_home',decided:true}:{home:v.dash_home,field:'dash_home',decided:false};
  if(t==='individual'&&!phonePath(v)&&v.home_page!==undefined&&v.home_page!==NOT_SURE)return v.home_page==='you_decide'?{...decideHouseholdHome(v),field:'home_page',decided:true}:{home:v.home_page,field:'home_page',decided:false};
  return null;
@@ -1037,6 +1058,12 @@ export function moneyInputs(v={}){
  const ex=[eo&&'setup',em&&'monthly'].filter(Boolean);if(ex.length)out.finance_budget_exact=ex.length===2?'both':ex[0];
  return out;
 }
+// Who does a workflow, as the buyer gave it: their own words, else the role they picked. A "not_sure" stays as it is here,
+// because the Blueprint quotes this text back as intake evidence; the handoff says it in words (assessment-llm-handoff.mjs).
+const whoDoes=(w,t)=>{
+ const who=w.who||(w.who_role&&w.who_role!=='other'&&w.who_role!==NOT_SURE?lbl(WF_BY_ID.get('who_role'),t,w.who_role):'');
+ return who?`, done by ${who}`:'';
+};
 /** The v1 answer keys the current engine reads, written from the v2 intake. */
 export function legacyProjection(raw={}){
  const v=raw,t=typeOf(v),F_=id=>ALL_FIELDS.get(id),g=id=>g0(id)+(Array.isArray(v.suggested)&&v.suggested.includes(id)?' (suggested by our AI, not confirmed by them)':''),g0=id=>v[id]===undefined||v[id]===''?'not given':typeof v[id]==='string'&&!F_(id).opts?v[id]:F_(id).kind==='multi'?many(F_(id),t,v[id]):F_(id).kind==='rows'?(v[id]===NOT_SURE?'not sure':v[id].map(r=>Object.values(r).join(' / ')).join('; ')):F_(id).kind==='tri'?(v[id]===NOT_SURE?'not sure':Object.entries(dataRule(v)).filter(([,l])=>l.length).map(([k,l])=>`${k}: ${l.join(', ')}`).join('; ')):F_(id).kind==='tags'||F_(id).kind==='order'?(v[id]===NOT_SURE?'not sure':v[id].join(', ')):lbl(F_(id),t,v[id]);
@@ -1045,7 +1072,7 @@ export function legacyProjection(raw={}){
  const basics=shownCore(['c1b','c1b_sub','c1b_line','inside_owns','reg_lead','t_cf','dash_who','ref_example','phone_cost','channels','billing','biz_customers','site_services','top_offer','money_mix','o3','after_hours','export_counts','lead_time','archive','c27','device','it_modes','i2_phone','i2_computer','i4','i5','i6_ai','i_access','mv_dash_domain','site_platform','site_features','site_plan_cost','site_renewal','dash_home','site_pages','dash_dns','domain_login','domain_email','dash_people','home_page']);
  const hp=homePick(v),homeLine=(hp&&hp.decided?` Dashboard home (we picked): ${lbl(F_(hp.field),t,hp.home)}. ${hp.reason}`:'')+(hp?.home==='move_site'&&sitePages(v).source==='default'?` Site pages: ${SITE_PAGES_DEFAULT} assumed (not given).`:'');
  const tot=totals(v),ranked=rankWorkflows(v);
- const wfText=ranked.map(r=>{const w=v.wf.find(x=>x.id===r.id);return `${r.rank}. ${w.name||'Workflow'} [${r.plan==='full'?'full plan':'ranked'}]: ${w.freq_per==='seasonal'?'a few times a year':w.freq_per===NOT_SURE||w.freq_n===NOT_SURE||!w.freq_n?'frequency not sure':`${w.freq_n} ${lbl(WF_BY_ID.get('freq_per'),t,w.freq_per)}`} in total, ${w.minutes===NOT_SURE||!w.minutes?'minutes not sure':lbl(WF_BY_ID.get('minutes'),t,w.minutes)+' minutes each'}, in ${w.tool||'?'}${w.who?`, done by ${w.who}`:''}${w.people?` (${w.people} people)`:''}; starts with ${lbl(WF_BY_ID.get('starts'),t,w.starts)}, ends as ${lbl(WF_BY_ID.get('ends'),t,w.ends)}${w.per_month?`; ${w.per_month} projects or bids a month`:''}${w.venture?`; venture ${w.venture}`:''}${w.lane?`; ${w.lane==='shared'?`both sides (business share ${w.biz_share&&w.biz_share!==NOT_SURE?w.biz_share+'%':'not given: no dollars'})`:w.lane+' side'}`:''}${w.win?`; would win: ${lbl(WF_BY_ID.get('win'),t,w.win)}`:''}${w.otherwise?`; otherwise needs: ${lbl(WF_BY_ID.get('otherwise'),t,w.otherwise)}`:''}${w.other_team?`; needs another team: ${w.other_team}`:''}${w.peak_weeks||w.peak_runs?`; peaks ${w.peak_runs?w.peak_runs+' a week':''} ${w.peak_weeks||''}`.trimEnd():''}${w.good?`; good result: ${w.good}`:''}${w.example?`; example: ${w.example}`:''}${w.notes?`; notes: ${w.notes}`:''}. ${r.measure?'Hours: '+MEASURE:'About '+r.hours+' h/week'}.`;}).join('\n');
+ const wfText=ranked.map(r=>{const w=v.wf.find(x=>x.id===r.id);return `${r.rank}. ${w.name||'Workflow'} [${r.plan==='full'?'full plan':'ranked'}]: ${w.freq_per==='seasonal'?'a few times a year':w.freq_per===NOT_SURE||w.freq_n===NOT_SURE||!w.freq_n?'frequency not sure':`${w.freq_n} ${lbl(WF_BY_ID.get('freq_per'),t,w.freq_per)}`} in total, ${w.minutes===NOT_SURE||!w.minutes?'minutes not sure':lbl(WF_BY_ID.get('minutes'),t,w.minutes)+' minutes each'}, in ${w.tool||'?'}${whoDoes(w,t)}${w.people?` (${w.people} people)`:''}; starts with ${lbl(WF_BY_ID.get('starts'),t,w.starts)}, ends as ${lbl(WF_BY_ID.get('ends'),t,w.ends)}${w.per_month?`; ${w.per_month} projects or bids a month`:''}${w.venture?`; venture ${w.venture}`:''}${w.lane?`; ${w.lane==='shared'?`both sides (business share ${w.biz_share&&w.biz_share!==NOT_SURE?w.biz_share+'%':'not given: no dollars'})`:w.lane+' side'}`:''}${w.win?`; would win: ${lbl(WF_BY_ID.get('win'),t,w.win)}`:''}${w.otherwise?`; otherwise needs: ${lbl(WF_BY_ID.get('otherwise'),t,w.otherwise)}`:''}${w.other_team?`; needs another team: ${w.other_team}`:''}${w.peak_weeks||w.peak_runs?`; peaks ${w.peak_runs?w.peak_runs+' a week':''} ${w.peak_weeks||''}`.trimEnd():''}${w.good?`; good result: ${w.good}`:''}${w.example?`; example: ${w.example}`:''}${w.notes?`; notes: ${w.notes}`:''}. ${r.measure?'Hours: '+MEASURE:(w.minutes==='120plus'?'At least ':'About ')+r.hours+' h/week'}.`;}).join('\n');
  const scope=TYPE_SCOPE[t];
  const out={intake_version:2,buyer_family:t,automation_scope:scope,tracks:t==='individual'?['personal']:t==='combined'?['business','personal']:['business'],
   profile:`${BUYER_TYPES.find(b=>b.id===t).label}, plan name ${g('c2')}, ${g('c3_country')}${v.c3_region?' '+v.c3_region:''}.${basics?' '+basics+'.':''}${safetyCritical(v)?' Safety-critical trade.':''}${homeLine} ${pack}`,

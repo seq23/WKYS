@@ -34,6 +34,7 @@ const block=name=>{const m=new RegExp(`Where it goes: ([^\\n]+)\\n===== BEGIN ${
 for(const k of ['business_scope','data','security','approval_boundary','customer_notes','tools','team','goals'])assert.ok(txt.includes(answers[k]),'intake answer missing from the handoff: '+k);
 assert.ok(txt.includes('Organization: Brightline Studio'));
 assert.ok(!/Not specified/.test(txt),'handoff prints Not specified');
+assert.ok(txt.includes('Report fingerprint (SHA-256): '+digest));assert.doesNotMatch(txt,/Blueprint ID \(SHA/,'the report fingerprint is never called the Blueprint ID');
 assert.ok(txt.includes('Ready-to-send texts (sent only after the approver\'s yes): Ready-to-send text "Invoice reminder"'),'a workflow\'s texts reach the kit (v8 P4)');
 assert.equal((txt.match(/Ready-to-send texts \(/g)||[]).length,1,'a workflow with no texts prints no empty line');
 assert.ok(txt.includes('Roles in this plan (use these names exactly): '),'roles line');
@@ -234,6 +235,9 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
   // the ready-made setup blocks point the assistant at the interview and this block.
   for(const n of ['CLAUDE.md','ChatGPT Project or custom GPT instructions'])assert.match(/===== BEGIN NAME =====\n([\s\S]*?)\n===== END /.exec(t.replace('BEGIN '+n,'BEGIN NAME'))[1],/OPENING INTERVIEW[^\n]*HOW YOUR AI WORKS WITH YOU/,f+': '+n+' does not point at the interview');}
 }
+// The buyer never reads "not_sure" in the lines carried from their intake (panel 27 Dec 2026).
+{const t=renderLLMHandoff(data,{...answers,workflows:'1. Post invoices: 4 per month, in Xero, done by not_sure (not_sure people).',tools:'Xero, not_sure'},{setupFiles:true});
+ assert.ok(t.includes('in Xero, who does it: not sure.')&&t.includes('Xero, not sure')&&!t.includes('not_sure'),'"not sure" is said in words');}
 console.log('llm-handoff-test: ok');
 // A personal-lane kit never takes the business model's figure as its budget (hostile review 14 Dec 2026): it says no
 // budget is set instead.

@@ -72,4 +72,32 @@ console.log('BLUEPRINT_BUYER_VOICE_PASS volumes: handoff not reprinted, no propo
  assert.equal(citeIds('seat price (E2) and listed in E2',m),'seat price (source 2) and listed in source 2');
  // K5 (hostile read 15 Dec 2026): every formula keeps its cell references, whatever follows them; prose citations still read as sources.
  for(const f of ['=IF(ISBLANK(I2),MAX(0,TODAY()-E2),0)','=SUM(E2,E3)','=AND($C2<>"",E2-TODAY()<=7)','=MIN(E2)','check cell E2'])assert.equal(citeIds(f,m),f,'formula rewritten: '+f);
+ // Where the words say to work in a column, it is a cell (solo read 9: "in E2 paste =IF(" printed as "in source 1 paste").
+ for(const f of ['in E2 paste =IF(OR(A2="",B2=""),"",B2)','copy E2 down the column','then in E2, type =B2-A2','put =SUM(B2:B9) in E2','Click E2 and use =MIN(B2)'])assert.equal(citeIds(f,m),f,'cell rewritten: '+f);
+ assert.equal(citeIds('E2 lists the seat at USD 7',m),'Source 2 lists the seat at USD 7','a bare code at a sentence start is still a source');
+ assert.equal(citeIds('priced in E2.',m),'priced in source 2.');
+ assert.equal(citeIds('put =SUM(B2:B9) in E2',new Map([['E2',2]])),'put =SUM(B2:B9) in E2');
  assert.equal(citeIds('the pricing page (E1, E2), checked. E2 prices Notion',new Map([['E1',1],['E2',2]])),'the pricing page (sources 1 and 2), checked. Source 2 prices Notion');}
+// A formula is never touched, whatever its commas and brackets look like (coordinator run, 27 Dec 2026: "=IF(E2, E2, "")"
+// printed as "=IF(E2, source 5, "")"). Every formula of every tested sheet design, with E1 to E30 all real sources.
+{const {citeIds}=await import('../assets/blueprint-view.js');const {designFor,DESIGN_USES}=await import('../server/sheet-designs.mjs');
+ const all=new Map(Array.from({length:30},(_,i)=>['E'+(i+1),i+1]));
+ const same=(t,why)=>assert.equal(citeIds(t,all),t,why);
+ for(const f of ['=NETWORKDAYS.INTL(E2, E2, "0000011", Holidays!A:A)','=IF(E2, E2, "")','Fill down C2, E2, F2','J2 =IF(E2, "a) ; (b", E2) then fill down','K2: =IF(OR(E2="", E2 = ""), "", TEXT(E2, "yyyy")) | E2 =SUM(E2, E3)',"=SUM('My Tab'!E2, E3)",'Paste in E2: =IF(A2="", "", E2 & " , " & E3)'])same(f,f);
+ assert.equal(citeIds('the price (E2, E5) was read; see E2, E5.',all),'the price (sources 2 and 5) was read; see sources 2 and 5.','real source lists still convert');
+ for(const f of ['Type each log baseline into WeekAvg E1 and E2, then read F2.','Excel reads the blank E2 as 0, so F2 suggests 6.','shows 6 when E2 is blank and D2 is 6.',"=SUM(E2,E3)\nExpected output: Excel reads the blank E2 as 0."])same(f,f);
+ assert.equal(citeIds('Prices were checked in Q3, E5.',all),'Prices were checked in Q3, source 5.','a quarter is not a cell');
+ assert.equal(citeIds('Tab: C1 Rows after | D1 Minutes before | E1 Minutes after (E3)',all),'Tab: C1 Rows after | D1 Minutes before | E1 Minutes after (source 3)','a heading keeps its cell and numbers its source');
+ assert.equal(citeIds('=IF(E2, E2, "") prices the seat (E3).',all),'=IF(E2, E2, "") prices the seat (source 3).','a source beside a formula still converts');
+ const specs=[{use:'clock-log',target_hours:8,holidays:['2027-01-01'],stops_at:'sent'},{use:'follow-up',soon_days:7,stale_days:7},
+  {use:'checklist',steps:['Bank reconciled','Card reconciled'],due_day:3,money_check:true,holidays:['2027-01-01']},{use:'reminder-log',offsets:[1,7,14],holidays:['2027-01-18']},
+  {use:'periodic-report',period:'week',columns:['Site','Revenue','Loads'],measures:[{name:'Revenue',sum:'Revenue',target:5},{name:'Per load',sum:'Revenue',per:'Loads'},{name:'Rows',count:true}]},
+  {use:'time-log',workflows:['Close','Chase'],before:['2027-01-04','2027-01-17'],after:['2027-02-01','2027-02-07']}];
+ assert.deepEqual(specs.map(s=>s.use).sort(),[...DESIGN_USES].sort(),'every design use is walked');
+ let formulas=0;
+ for(const design of specs){const made=designFor({file:'Plan sheet',design});assert.ok(made,design.use+' builds');
+  same(made.text,design.use+' printed text');
+  for(const tab of made.tabs){for(const c of tab.columns||[])if(c.f){for(const r of [2,3,4,5]){const f=c.f(r),x=f.startsWith('=')?f:'='+f;same(x,design.use+' '+x);formulas++;}}
+   for(const c of tab.cells||[])if(c.f){const x=c.f.startsWith('=')?c.f:'='+c.f;same(x,design.use+' '+x);same(c.ref+' '+x,c.ref);formulas++;}}}
+ assert.ok(formulas>50,'the designs carry formulas: '+formulas);
+ console.log('FORMULAS_NEVER_CITED_PASS '+formulas+' formulas');}

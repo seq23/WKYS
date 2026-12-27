@@ -195,21 +195,68 @@ const eids=s=>s.match(/E[1-9]\d?/g)||[];
 const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s+E[1-9]\d?|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?|skus?)\b))\b/gi;
 // Spreadsheet cells and ranges ("E2:E1000", "$E2", "=E2") are never evidence IDs: a kit step read "select source 2:E1000".
 // A cell reference is never a source id (hostile read 15 Dec 2026: "TODAY()-E2" became "TODAY()-source 2"): after an operator or a
-// function's open paren or a comma with no space, as in formulas; around a colon range; or after the word cell.
-const CELL=/\$E\$?[1-9]\d*\b|\bE[1-9]\d*(?=:\$?[A-Z])|(?<=:\$?)E[1-9]\d*\b|(?<=[=(,+*\/-]\s?)E[1-9]\d*(?=[*+\/<>=-])|(?<=[=+*\/<>&^-]|[A-Za-z0-9_]\(|,)E[1-9]\d*\b|(?<=\bcells?\s)E[1-9]\d*\b/gi;
+// function's open paren or a comma with no space, as in formulas; around a colon range; after the word cell; or where the
+// words say to work in it ("in E2 paste =IF(...", "copy E2 down"; solo read 9 printed "in source 1 paste").
+const CELL=/\$E\$?[1-9]\d*\b|\bE[1-9]\d*(?=:\$?[A-Z])|(?<=:\$?)E[1-9]\d*\b|(?<=[=(,+*\/-]\s?)E[1-9]\d*(?=[*+\/<>=-])|(?<=[=+*\/<>&^-]|[A-Za-z0-9_]\(|,)E[1-9]\d*\b|(?<=\bcells?\s)E[1-9]\d*\b|\bE[1-9]\d*(?=,?\s+(?:paste|type|enter|down|across)\b)|\bE[1-9]\d*(?=[^.!?\n]{0,30}?=\s?[A-Z]{2,}\()|(?<==[A-Z]{2,}\([^\n]{0,200}\)\s{1,3}(?:in|into)\s)E[1-9]\d*\b/gi;
 export const maskLicenseSkus=text=>typeof text==='string'?text.replace(SKU,'M365_SKU'):text;
+// Every spreadsheet formula in a text, as [start,end]: from its "=" through the bracket that closes it, with quoted
+// strings and quoted sheet names skipped, calls nested, and spaces after commas or not. The one formula reader for the
+// source numbering here and for the checker's cell mask (server/buyer-voice.mjs maskCellRefs). A bracket left open is
+// not a formula, so a broken one never hides the rest of its line.
+export function formulaSpans(text){
+ const spans=[];
+ for(let i=0;i<text.length;i++){
+  if(text[i]!=='='||!/[A-Za-z0-9($+\-"']/.test(text[i+1]||'')||(i&&!/[\s("'`:|[{¶]/.test(text[i-1])))continue;
+  let depth=0,quote='',j=i+1;
+  for(;j<text.length&&text[j]!=='\n';j++){const c=text[j];
+   if(quote){if(c===quote)quote='';continue;}
+   if(c==='"'||(c==="'"&&(depth>0||text[j-1]==='=')&&/[=(,+*\/&<>\s-]/.test(text[j-1])))quote=c;
+   else if(c==='(')depth++;
+   else if(c===')'){if(--depth<0)break;}
+   // Outside every bracket a space ends it, unless an operator carries it on ("=D2 - E2").
+   else if(depth===0&&/\s/.test(c)&&!/^\s*[+*\/&<>=^-]+\s*(?:\$?[A-Z]{1,3}\$?\d|\d|"|\(|[A-Z][A-Z.]*\()/.test(text.slice(j,j+40)))break;
+  }
+  if(depth<=0&&!quote){spans.push([i,j]);i=j-1;}
+ }
+ return spans;
+}
+// Spreadsheet text: it holds a formula, or names a cell in columns A to D or F to K, which no source can be ("type each
+// baseline into E1 and E2, then read F2"). A half year (H1, H2) is not a cell. The checker's cell mask reads the same
+// column rule (server/buyer-voice.mjs maskCellRefs).
+export const OTHER_COLUMN=/\b(?!H[12]\b)[A-DF-K][1-9]\d{0,2}\b/;
+// In spreadsheet text an E and a number is a cell, unless it is written the way a source is cited: alone in brackets
+// "(E2, E5)", or after "see" or "source".
+const IDS=`${'E[1-9]\\d?'}(?:\\s*(?:,|and|&|/|or)\\s*E[1-9]\\d?)*`;
+const CITED=new RegExp(`\\(\\s*${IDS}\\s*\\)|\\b(?:see|sources?)\\s+${IDS}\\b`,'gi');
+function sheetCells(text,formulas){
+ if(!formulas.length&&!OTHER_COLUMN.test(text))return [];
+ const cited=[...text.matchAll(CITED)].map(m=>[m.index,m.index+m[0].length]);
+ return [...text.matchAll(/\bE[1-9]\d?\b/g)].filter(m=>!cited.some(([a,z])=>m.index>=a&&m.index<z)).map(m=>[m.index,m.index+m[0].length]);
+}
+// Formulas and cell references, all found on the untouched text, then set aside as one piece each.
+function setAside(text,kept){
+ const spans=formulaSpans(text);
+ spans.push(...sheetCells(text,spans));
+ for(const re of [SKU,CELL])for(const m of text.matchAll(re))spans.push([m.index,m.index+m[0].length]);
+ spans.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
+ let out='',at=0;
+ for(let k=0;k<spans.length;){const [from]=spans[k];let [,to]=spans[k];
+  for(k++;k<spans.length&&spans[k][0]<to;k++)to=Math.max(to,spans[k][1]);
+  out+=text.slice(at,from)+`\u0000KEPT${kept.push(text.slice(from,to))-1}\u0000`;at=to;}
+ return out+text.slice(at);
+}
 export function citeIds(text,map){
  if(typeof text!=='string'||!EANY.test(text))return text;
- const skus=[];
- const masked=text.replace(SKU,(m)=>{skus.push(m);return `\u0000SKU${skus.length-1}\u0000`;}).replace(CELL,(m)=>{skus.push(m);return `\u0000SKU${skus.length-1}\u0000`;});
+ const kept=[];
+ const masked=setAside(text,kept);
  if(!EANY.test(masked))return text;
  let out=masked.replace(ESOURCE_WORD,(all,list)=>listText(eids(list),map)||'a vendor page');
  out=out.replace(/\s*\(([^()]*)\)/g,(all,inner)=>{if(!EANY.test(inner))return all;const kept=eids(inner).some(i=>map.has(i));
   return kept?all.replace(ELIST,m=>listText(eids(m),map)||'a vendor page'):'';});
  out=out.replace(EPREP,(all,list)=>{const t=listText(eids(list),map);return t?all.replace(list,t):'';});
  out=out.replace(ELIST,(m,at,whole)=>{const t=listText(eids(m),map)||'a vendor page';const start=at===0||/[.!?:]\s*$/.test(whole.slice(0,at));return start?t.charAt(0).toUpperCase()+t.slice(1):t;});
- out=out.replace(/\u0000SKU(\d+)\u0000/g,(_,i)=>skus[Number(i)]);
- return out.replace(/ {2,}/g,' ').replace(/ +([.,;:])/g,'$1');
+ // Tidy the prose first, then put the formulas and names back, so they come out byte for byte.
+ return out.replace(/ {2,}/g,' ').replace(/ +([.,;:])/g,'$1').replace(/\u0000KEPT(\d+)\u0000/g,(_,i)=>kept[Number(i)]);
 }
 function citeSources(sections,firstStepEarly=false){
  const app=sections.find(s=>s.appendix),found=new Map();

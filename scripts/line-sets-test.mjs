@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {LINES,LINE_IDS,line,linesFor,A3_SETS,NORMALISER_SETS,PACK_ONLY_SETS,MISSING_WORDING,SUPERSEDED_VARIANTS,expertLens,SPANISH_NATIVE_CHECK,spanishChecked,ES_PAIR,fillAfterHours,r5GoLive,AFTER_HOURS_BRACKETS} from '../server/line-sets.mjs';
+import {LINES,LINE_IDS,line,linesFor,A3_SETS,NORMALISER_SETS,PACK_ONLY_SETS,MISSING_WORDING,SUPERSEDED_VARIANTS,expertLens,SPANISH_NATIVE_CHECK,spanishChecked,ES_PAIR,fillAfterHours,r5GoLive,AFTER_HOURS_BRACKETS,pinnedSetsFor} from '../server/line-sets.mjs';
 import {PACKS,PACK_IDS,expertRole} from '../server/packs.mjs';
 
 const R5=A3_SETS.r5_safety,HEALTH=A3_SETS.health_privacy;
@@ -157,13 +157,23 @@ assert.throws(()=>expertLens(''),TypeError);
  for(const [f,ids] of Object.entries(found))if(!FROZEN_SHA256[f])assert.deepEqual(ids,[],`pinned words copied outside server/line-sets.mjs in ${f}: read line(id), or a build marker`);
 }
 // Owner run 20 Dec 2026: linesFor had no caller, so no Blueprint printed its pack's sets (the gas/CO line among them).
+// A line speaks in the buyer's own trade: a bookkeeper never reads a contractor's WIP and surety or a landlord's tenant.
+{const books=linesFor(PACKS.accounting,{normaliserSets:['financial_schedule','review_requests']}),said=books.ids.map(line).join(' ');
+ assert.doesNotMatch(said,/WIP|surety|cost to complete|your PM|patient|tenant/);
+ assert.ok(books.ids.includes('schedule_line')&&books.ids.includes('review_universal_line_plain'));
+ const groups=pinnedSetsFor(PACKS.accounting,{normaliserSets:['financial_schedule','review_requests']});
+ assert.deepEqual(groups.find(g=>g.set==='financial_schedule').lines,[line('schedule_line')],'the variant keeps its own heading');
+ assert.deepEqual(groups.find(g=>g.set==='review_requests').lines,[line('review_universal_line_plain')]);
+ for(const p of [PACKS.construction,PACKS.home_services])assert.ok(linesFor(p,{normaliserSets:['financial_schedule']}).ids.includes('wip_line'),`${p.id} keeps the WIP line`);
+ for(const p of [PACKS.health_practice,PACKS.property_mgmt])assert.ok(linesFor(p,{normaliserSets:['review_requests']}).ids.includes('review_universal_line'),`${p.id} keeps patient and tenant`);
+ assert.ok(linesFor(PACKS.other,{hipaaTick:true,normaliserSets:['review_requests']}).ids.includes('review_universal_line'),'a HIPAA tick keeps patient');}
 // The Workbook now prints them (blueprint-html.mjs pinnedWords) and the digest expects exactly what it prints.
 {
  const {pinnedWords,WORDS_TITLE}=await import('../server/blueprint-html.mjs');
  const {legalLines}=await import('../server/render-records.mjs');
  const hs={v2:{c1:'business',c1b:'home_services'}};
  const html=pinnedWords(hs,'');
- for(const id of ['r5_gas_co_line','texting_line','review_universal_line','financing_line','money_owed_reminders'])assert.ok(html.includes(line(id).replace(/'/g,'&#39;').replace(/"/g,'&quot;')),`home services Workbook misses ${id}`);
+ for(const id of ['r5_gas_co_line','texting_line','review_universal_line_plain','financing_line','money_owed_reminders'])assert.ok(html.includes(line(id).replace(/'/g,'&#39;').replace(/"/g,'&quot;')),`home services Workbook misses ${id}`);
  assert.ok(html.includes(WORDS_TITLE));
  const plain=html.replace(/<[^>]+>/g,' ').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&');
  const ll=legalLines(plain,hs,null);for(const s of ll.expected.slice(1))assert.ok(ll.fired[s]>0,`${s} expected and not printed`);

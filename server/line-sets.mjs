@@ -271,6 +271,7 @@ export const LINES=Object.freeze([
  L("auto_renewal_line","home_services","Check your state's automatic-renewal and cancellation notice rules before an agreement renews on its own, and send any notice they require.","B1; A3","agreement / renewal cards (auto-renewal set)"),
  L("wip_starter","construction","WIP check: the AI compares this month's job-cost export with last month's WIP and lists jobs whose fade or over/under moved more than your threshold, for the PM and controller; the PM gives every estimate to complete; the controller prepares and signs the WIP schedule.","PD94","B10 surety-ready WIP starter and G2 row"),
  L("wip_line","construction","AI never estimates cost to complete or prepares the WIP schedule or any figure for your surety, lender or auditor; it lists changes for your PM and controller to review.","PD94; A2 financial_schedule; B10","every pack with a WIP or financial schedule (construction, manufacturing, accounting, distribution, PE); role names follow the pack"),
+ L("schedule_line","accounting","AI never estimates a figure or prepares a schedule that goes to a lender, auditor or investor; it lists changes for a person to review.","PD94; A2 financial_schedule","wip_line outside construction and home services (solo read 15)"),
  L("specialty_sub_exclusions","construction","Your proposal's exclusions and qualifications are your contract terms; AI drafts from your approved list and never adds or drops one.","PD94; B10","specialty sub proposal cards, beside the price-hold line"),
  L("lien_waiver_line","construction","Never sign or send an unconditional lien waiver until the payment has cleared.","PD16; V10","lien_waiver pattern cards"),
  L("lien_notice_line","construction","Deadlines and forms for lien and preliminary notices vary by state and by your role; confirm them with a construction attorney.","PD16","lien and preliminary notice cards (no template)"),
@@ -361,6 +362,7 @@ export const LINES=Object.freeze([
  L("email_blueprint_ready","emails","Our team has approved it for release, and it is ready to download until {date}.","PD101; PD72","blueprint_ready"),
  L("receipt_approved_published","emails","Approved Blueprint published","PD101","receipt in assessment-auto-publication.sql"),
  L("review_universal_line","reviews","Ask every customer, not only happy ones. Never offer anything in return for a review, positive or not; never write, buy, filter or hide reviews, and never post a review by an owner, employee or relative without saying so. Never write a review for a customer to post. Reply to reviews without confirming anyone is your client, patient or tenant, and without any detail about them.","PD8; V6","every business, review-request cards"),
+ L("review_universal_line_plain","reviews","Ask every customer, not only happy ones. Never offer anything in return for a review, positive or not; never write, buy, filter or hide reviews, and never post a review by an owner, employee or relative without saying so. Never write a review for a customer to post. Reply to reviews without confirming anyone is your customer or client, and without any detail about them.","PD8; V6","review_universal_line for trades with no patients or tenants (solo read 15)"),
  L("testimonials_line_v6","reviews","Get the client's written OK; never invent, combine or edit one; regulated industries follow their testimonial rules.","V6","testimonials"),
  L("g2_worth_line","growth","These figures are your own numbers restated as capacity. They are not a forecast, projection, valuation or promise of sales, revenue or profit.","G2.6","under every G2 worth figure"),
  L("g2_footer","growth","Growth moves are business ideas for you to judge. They are not legal, tax, accounting or investment advice; have a licensed professional review them where your rules require it (see the Notices).","G2.6","G2 footer"),
@@ -476,6 +478,9 @@ export function r5GoLive(texts){
 // The pinned lines one pack (one venture, one lane) prints. Returns {ids, lines, refused}: refused names each set that
 // was asked for and not switched on, with who asked, for the founder digest. Every business lane opens with the
 // automated-reply line; a safety flag outside the two R5 packs adds danger_911, never R5 (PD59, PD84).
+const CONTRACTOR_PACKS=Object.freeze(['construction','home_services']);
+const PATIENT_OR_TENANT_PACKS=Object.freeze(['health_practice','property_mgmt']);
+const OWN_LINE=Object.freeze({schedule_line:'wip_line',review_universal_line_plain:'review_universal_line'});
 export function linesFor(pack,{sub=null,c7bSets=[],normaliserSets=[],safetyFlag=false,hipaaTick=false,clinicalOnCall=false,spanish=false,now=Date.now(),nativeCheck=SPANISH_NATIVE_CHECK}={}){
  if(!pack||typeof pack!=='object'||typeof pack.id!=='string')throw new TypeError('linesFor needs a pack');
  const ids=[],refused=[],add=id=>{if(!BY_ID.has(id))throw new Error(`UNKNOWN_LINE ${id}`);if(!ids.includes(id))ids.push(id);};
@@ -491,6 +496,11 @@ export function linesFor(pack,{sub=null,c7bSets=[],normaliserSets=[],safetyFlag=
  if(safetyFlag&&pack.safety_critical!==true)A3_SETS.danger_911.forEach(add);
  if(hipaaTick&&pack.id!=='health_practice'){add('health_privacy_baa');add('health_privacy_reminders');}
  for(const id of [...list(pack.lines),...list(pack.lines_by_sub?.[sub])])add(id);
+ // A line speaks in the buyer's own trade: the WIP and surety wording is for contractors, and patients and tenants are
+ // named only to a business that has them. Each pair says the same rule.
+ for(const [own,other,keep] of [['wip_line','schedule_line',CONTRACTOR_PACKS.includes(pack.id)],['review_universal_line','review_universal_line_plain',PATIENT_OR_TENANT_PACKS.includes(pack.id)||hipaaTick]]){
+  const i=ids.indexOf(own);if(i>=0&&!keep)ids.splice(i,1,other);
+ }
  if(ids.includes('health_emergency_en')){
   if(sub==='veterinary'){ids.splice(ids.indexOf('health_emergency_en'),1,'health_emergency_vet_en');for(const id of HIPAA_ONLY)if(ids.includes(id))ids.splice(ids.indexOf(id),1);}
   else{const i=ids.indexOf('health_emergency_en');const extra=[HEALTH_SUB_ADD[sub],clinicalOnCall&&'health_emergency_after_hours_add_en'].filter(Boolean);ids.splice(i+1,0,...extra.filter(x=>!ids.includes(x)));}
@@ -562,8 +572,8 @@ export function pinnedSetsFor(pack,opts={}){
  if(!pack||typeof pack!=='object'||typeof pack.id!=='string')return [];
  const {ids}=linesFor(pack,opts),out=[];
  const inSet=new Set(Object.values(A3_SETS).flat());
- for(const [set,members] of Object.entries(A3_SETS)){const chosen=ids.filter(id=>members.includes(id));if(chosen.length)out.push({set,use:SET_USE[set],lines:chosen.map(line)});}
+ for(const [set,members] of Object.entries(A3_SETS)){const chosen=ids.filter(id=>members.includes(OWN_LINE[id]||id));if(chosen.length)out.push({set,use:SET_USE[set],lines:chosen.map(line)});}
  // The pack's own lines (pack.lines), which belong to no A3 set, print as one group.
- const own=ids.filter(id=>!inSet.has(id));if(own.length)out.push({set:'industry',use:INDUSTRY_USE,lines:own.map(line)});
+ const own=ids.filter(id=>!inSet.has(OWN_LINE[id]||id));if(own.length)out.push({set:'industry',use:INDUSTRY_USE,lines:own.map(line)});
  return out;
 }

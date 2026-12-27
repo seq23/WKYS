@@ -2,7 +2,7 @@
 // The build/buy switch in the setup kit: the recommended way is ticked, every listed way has its own steps.
 import assert from 'node:assert/strict';
 import {pickRows,pickSection,pickList,splitByLabel,priceNote} from '../server/kit-picks.mjs';
-import {setupFacts,yourSetupPage,alwaysOn} from '../server/your-setup.mjs';
+import {setupFacts,yourSetupPage,alwaysOn,usesGitHub,gatherItems,runWherePage} from '../server/your-setup.mjs';
 import {firstSteps} from '../server/handoff-zip.mjs';
 import {laneAnswers} from '../server/blueprint-lanes.mjs';
 import {readFileSync} from 'node:fs';
@@ -193,4 +193,12 @@ assert.match(phoneWants,/\| Your website \| A site builder with a phone app/);
 const insideRec=alwaysOn(setupFacts({},{inside:true})).at(-1);
 assert.match(insideRec,/company's approved tools/);
 assert.doesNotMatch(insideRec,/computer/);
+// A portfolio company's files stay in the company's system: no GitHub step and no GitHub folder for a PE buyer.
+const peSetup=setupFacts({c9:'microsoft'},{family:'pe'});
+assert.equal(usesGitHub(peSetup),false);
+assert.ok(!gatherItems(peSetup).some(i=>/GitHub/.test(JSON.stringify(i))),'a PE buyer is not asked to open a GitHub account');
+assert.match(yourSetupPage(peSetup),/The company's SharePoint or OneDrive, on a company account/);
+assert.doesNotMatch(yourSetupPage(peSetup),/GitHub/);
+assert.doesNotMatch(runWherePage(peSetup),/GitHub/,'company jobs are not moved to a personal hosted runner');
+assert.match(yourSetupPage(setupFacts({},{family:'solo'})),/Private folders in GitHub/,'a solo business still keeps its folders in GitHub');
 console.log('kit phone-site and company-records checks pass');

@@ -421,4 +421,12 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
   assert.ok(!I.dataRule(v).approved.includes(kids.label)&&!I.dataRule(v).fine.includes(kids.label),`${t}: never counted as allowed`);}
  const chose={c1:'individual',c7a:{children:'approved'}};const {applyPrefill}=await import('../assets/intake-v2-form.js');applyPrefill(chose);assert.equal(chose.c7a.children,'approved','a buyer\'s own pick is never overwritten');}
 
+// Who does a workflow and its hours, as the writer and the handoff read them (panel 27 Dec 2026: "done by not_sure", and
+// a PE pack that said both "10 hours a week today" and "About 2 h/week" from a "2h+" answer).
+{const v=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-pe-v2.json',import.meta.url))),base=v.v2||v,line=w=>JSON.stringify(I.legacyProjection({...base,wf:[{...base.wf[0],...w}]}));
+ assert.ok(line({}).includes('done by Finance analyst')&&line({}).includes('At least 2 h/week')&&!line({}).includes('About 2 h/week'),'a "2h+" answer is a floor, not an exact figure');
+ assert.ok(line({minutes:'60'}).includes('About 1 h/week'),'a closed bucket stays "About"');
+ assert.ok(line({who:'not_sure',people:'not_sure'}).includes('done by not_sure (not_sure people)'),'the evidence text a Blueprint quotes is unchanged');
+ assert.ok(line({who:'',who_role:'csr'}).includes('done by Customer service rep'),'a picked role reaches the writer');}
+
 console.log('intake-v2: 11 buyers, packs per type, required/optional, Not sure, uncapped same-minimum cards, free-writing boxes, warnings + timestamped confirmation, v1 load, stable IDs, contradictions, real save route, agents/ads/website, personal lane + extra asks, security level: PASS');
