@@ -101,3 +101,4 @@ returns boolean language sql stable security invoker set search_path='' as $$
       )
   );
 $$;
+insert into public.spry_schema_version(migration) values('invoice-paid') on conflict do nothing;
