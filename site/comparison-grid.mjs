@@ -4,7 +4,8 @@
 // "our aim" stay; no named agency on the grid or headline; never "same as" or "equivalent"; no savings
 // promise; agency figures are sourced and dated. A grid cell changes only when the delivered Blueprint
 // carries it and, for the agency column, when a published source does.
-import { OFFERS } from './data.mjs';
+// No node: imports here or below: the welcome-series email renders these rows inside the Worker.
+import { offerFacts } from '../assets/offer-facts.js';
 import { flagOn } from './flags.mjs';
 
 export const GRID_SLUG = 'agency-ai-assessment-vs-ai-blueprint';
@@ -41,10 +42,11 @@ const ROWS = [
   { id: 'price', email: true, label: 'Price', agency: AGENCY_RANGE, blueprint: price => `${price}, once` },
 ];
 
-// The Blueprint's price comes from the one price source (assets/offer-facts.js, through OFFERS).
-export const gridPrice = (offers = OFFERS) => offers.find(o => o.id === 'assessment').display;
+// The Blueprint's price comes from the one price source (assets/offer-facts.js).
+const PRICES = Object.freeze([{ id: 'assessment', display: offerFacts.assessment.display }]);
+export const gridPrice = (offers = PRICES) => offers.find(o => o.id === 'assessment').display;
 
-export const gridRows = (offers = OFFERS) => ROWS.filter(r => !r.flag || flagOn(r.flag))
+export const gridRows = (offers = PRICES) => ROWS.filter(r => !r.flag || flagOn(r.flag))
   .map(r => ({ ...r, blueprint: typeof r.blueprint === 'function' ? r.blueprint(gridPrice(offers)) : r.blueprint }));
 
 export const emailRows = offers => gridRows(offers).filter(r => r.email);

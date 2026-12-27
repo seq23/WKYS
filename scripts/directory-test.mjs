@@ -269,7 +269,7 @@ console.log('DIRECTORY_FOLLOWUP_PASS');
     t = store(); await form(t, false); assert.equal(t.pref, null); assert.equal((await confirmationTick(full, t.call)).processed, false);
     // Never re-opened by a tick: opted out, bounced, or a confirmation that is still good. And at most 50 a day.
     for (const p of [{ unsubscribed_at: ago(DAY) }, { suppressed_at: ago(DAY) }, { consent_at: ago(DAY) }]) { t = store({ ...p }); assert.equal(await F.guideOptin(full, t.call, { id: cid }), false); assert.deepEqual(t.pref, p); }
-    { const sql = await readFile('supabase/commercial-operations.sql', 'utf8'); assert.ok(sql.includes('values' + F.EDUCATION_DAYS.map((d, i) => `(${i},${d})`).join(',') + ') v(n,d)'), 'same days as the database'); }
+    { const sql = await readFile('supabase/grid-welcome-email.sql', 'utf8'); assert.ok(sql.includes('values' + F.EDUCATION_DAYS.map((d, i) => `(${i},${d})`).join(',') + ') v(n,d)'), 'same days as the database'); }
     assert.equal(await F.guideOptin(full, store(null, null, 50).call, { id: cid }), false, 'daily limit');
     // A confirmation that ran out: ticking again sends a new one.
     t = store({ consent_at: ago(9 * DAY), confirmed_at: null, unsubscribed_at: null, suppressed_at: null }, { state: 'done', attempts: 1 }); assert.equal(await F.guideOptin(full, t.call, { id: cid }), true); assert.equal((await confirmationTick(full, t.call)).state, 'done'); assert.equal(mails.length, 2);

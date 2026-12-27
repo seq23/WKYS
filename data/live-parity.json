@@ -3,6 +3,10 @@
   "why": "ae898325 (4 Dec 2026) is the owner's 497f15ee Direct Upload source (34a3d7c: 2 Dec remediation zip + Ask Alex hotfix) with one change she approved that day: the refund policy heading no longer names the test code (\"yes and yes\"). 497f15ee before that was her last Direct Upload; it is the design and copy target.",
   "allowChanged": [
     {
+      "path": "/assets/launch-founder.js",
+      "why": "Founder-only: the welcome series' grid email takes its words and rows from the website, so its template editor now says only Enabled applies (her yes, 27 Dec 2026: grid email approved)."
+    },
+    {
       "path": "/assets/provider-routing.js",
       "why": "Founder-only: the model routing panel no longer offers Cloudflare as a backup for private Blueprint data, which the server always refused and which turned a temporary writer error into a failed job (26 Dec 2026). No buyer-visible page changes."
     },

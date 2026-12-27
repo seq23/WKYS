@@ -56,8 +56,8 @@ export async function guideUndo(env,call,token){
 // reader confirms. It keeps that function's rules: at most 50 new opt-ins a day, and never anyone who opted out, bounced,
 // already confirmed, or has a confirmation email that is still good (7 days).
 export const CONSENT_MS=7*86400000;
-// Days after confirming for steps 0 to 5, as in spry_marketing_confirm.
-export const EDUCATION_DAYS=Object.freeze([0,2,5,8,12,30]);
+// Days after confirming for steps 0 to 6, as in spry_marketing_confirm.
+export const EDUCATION_DAYS=Object.freeze([0,2,5,8,12,20,30]);
 export async function guideOptin(env,call,contact){
   const now=new Date(),id=contact.id;
   const row=(await rest(call,'spry_marketing_preferences',{contact_id:eq(id),select:'consent_at,confirmed_at,unsubscribed_at,suppressed_at',limit:'1'}))?.[0];
