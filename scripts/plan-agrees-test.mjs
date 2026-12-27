@@ -80,4 +80,19 @@ assert.deepEqual(designFindings({'Measurement':[{workflow_id:'W3',gate:'Count th
 assert.equal(designFindings({'Measurement':[{workflow_id:'W3',gate:'Count the open rows on the Practice tab.'}]},kitTwo).length,1,'a tab no file in the kit has is still caught');
 assert.deepEqual(designFindings({'Measurement':[{workflow_id:'W3',gate:'Read Summary B9.'}]},{workflows:[{workflow_id:'W3'}]}),[],'a sheet the writer designed is not judged by this');
 
+// The printed words are the sheet's words (free run, 27 Dec 2026: a solo plan said "showing Check"; the file reads Open).
+const kitClose={workflows:[{workflow_id:'W3',sheet:close}]},said=text=>designFindings({'Measurement':[{workflow_id:'W3',gate:text}]},kitClose);
+const wrong=said('Done when the file holds every client, each December row showing Check until its Closed date is typed.');
+assert.equal(wrong.length,1);assert.equal(wrong[0].design,true);
+assert.match(wrong[0].issue,/says something shows "Check"/);assert.match(wrong[0].issue,/Status: Open; Overdue; Closed; Marked closed, not complete/);
+assert.deepEqual(said('Done when each December row shows Open until its Closed date is typed, or reads Closed. Marked closed, not complete means a step is unanswered. The bank shows Friday.'),[]);
+// A built sheet carries code's words: the month it starts from, what each worked column shows, and its own edge rows.
+const [made]=stampSheets([{workflow_id:'W3',sheet:{...close,no_date:'shows Check',closed:'Check until closed',design:{...close.design,from:'2020-01-01'}}}],'2026-12-27');
+assert.equal(made.sheet.design.from,'2026-12-01',"code sets the first month run, never the writer");
+assert.deepEqual(made.sheet.shows['Closed on time'],['Yes','No','Open']);
+for(const key of ['no_date','closed'])assert.match(made.sheet[key],/^handled by the built file: Status shows only Open; Overdue; Closed/);
+assert.doesNotMatch(JSON.stringify(made.sheet),/\bCheck\b/);
+assert.match(designFor(made.sheet).text,/Status shows only: Open; Overdue; Closed; Marked closed, not complete/);
+assert.equal('from' in stampSheets([{workflow_id:'W3',sheet:{...close,design:{...close.design,from:'2020-01-01'}}}])[0].sheet.design,false,'no plan date, no start month');
+
 console.log('plan-agrees: ok');
