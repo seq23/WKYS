@@ -3,12 +3,12 @@
 // vendor's own page, never from the model. No source means the suggestion is dropped, with the reason kept.
 import {officialURL,discoveredVendor,explicitPriceLines,explicitCapabilityLines} from './assessment-research.mjs';
 import {priceListEntry,fresh} from './vendor-prices.mjs';
+import {OUTSIDE_HEADING,OUTSIDE_NOTE} from '../assets/blueprint-view.js';
 
 // Three keeps a reply readable; a reply longer than a short list is a new tool audit, not an answer.
 export const MAX_SUGGESTIONS=3;
 const PAGE_BYTES=600000,PAGE_MS=10000;
-export const OUTSIDE_HEADING='Tools to check';
-export const OUTSIDE_NOTE='Suggestions outside the tools you named. Each line is quoted from the vendor page shown, with the date it was checked. Not part of the plan, costs or totals above.';
+export {OUTSIDE_HEADING,OUTSIDE_NOTE};
 
 const one=s=>String(s??'').replace(/\s+/g,' ').trim();
 const day=t=>new Date(t).toISOString().slice(0,10);

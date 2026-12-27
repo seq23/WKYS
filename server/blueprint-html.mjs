@@ -421,6 +421,9 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // retired PDF's appendix; design v7 PD298: a vendor fact prints with its source and date).
  const sources=parseBlueprint(str(data.report))?.sections.find(x=>x.appendix)?.appendix||[];
  if(sources.length){wOut.push({kind:'section',title:'Sources we checked',id:'workbook-sources'});wBody.push(`<section class="section reference" id="workbook-sources"><h1>Sources we checked</h1><p>The public vendor pages read for this Blueprint, numbered as the text cites them. Prices and features are as each page showed them on the date checked; confirm with the vendor before you buy.</p>${sources.map(e=>`<div class="record"><p class="record-head">${esc(e.title)}</p>${e.pairs.length?`<table class="fields"><tbody>${e.pairs.map(sourceRow).join('')}</tbody></table>`:''}${(e.lines||[]).map(l=>`<p>${esc(l)}</p>`).join('')}</div>`).join('')}</section>`);}
+ // Tools the client asked about after delivery, outside the ones they named: their own section, never mixed into sources.
+ const outside=parseBlueprint(str(data.report))?.sections.find(x=>x.suggestions);
+ if(outside){wOut.push({kind:'section',title:outside.heading,id:'workbook-tools-to-check'});wBody.push(`<section class="section reference" id="workbook-tools-to-check"><h1>${esc(outside.heading)}</h1><p>${esc(outside.note)}</p>${outside.suggestions.map(e=>`<div class="record"><p class="record-head">${esc(e.title)}</p>${e.pairs.length?`<table class="fields"><tbody>${e.pairs.map(sourceRow).join('')}</tbody></table>`:''}</div>`).join('')}</section>`);}
  // The pinned lines this order's pack and trade switch on (line-sets.mjs pinnedSetsFor), word for word, each set under
  // where it is used. A line already printed above or in the notices is not repeated. Wired 20 Dec 2026: until then no
  // Blueprint printed them (linesFor had no caller) and the founder digest flagged every set as missing.

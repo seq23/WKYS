@@ -4,6 +4,7 @@ import {need,rpc} from './funnel.mjs';
 import {buildDigest,heldClock,stuckQueue} from './blueprint-founder-digest.mjs';
 import {schema,parseStructure,renderStructure,structurePrompt,inferVersion,ROADMAP,buyerFamily} from './assessment-structure.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
+import {outsideBlock} from './outside-suggestion.mjs';
 import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
 import {consistencyIssues,allowedFigures} from './blueprint-consistency.mjs';
 import {researchAppendix} from './assessment-research.mjs';
@@ -25,14 +26,15 @@ const current=async(rpc,client)=>{assertId(client);const d=await rpc('spry_bluep
 const checked=async(rpc,client,revision)=>{const d=await current(rpc,client);need(Number.isSafeInteger(revision)&&d.revision===revision,409,'Blueprint revision changed; reload.');return d;};
 import {intakeSummary} from '../assets/intake-v2.js';
 import {CLIENT_NOTES_MAX} from '../assets/founder-plain-words.js';
-export function buildEditedBlueprint(sections,answers,evidence,previous){
+// `suggestions` is the checked list of tools outside the plan (outside-suggestion.mjs); left out, the previous revision's list is carried.
+export function buildEditedBlueprint(sections,answers,evidence,previous,suggestions){
  const parsed=parseStructure(JSON.stringify({version:inferVersion(previous?.sections?.[ROADMAP]?previous.sections:sections),sections}),answers);
  validateModelInput(answers,evidence);
  validateAssessmentQuality(parsed,answers,evidence);
- const report=attachFinancialModel(renderStructure(parsed),answers,{draft:true})+(evidence.length?researchAppendix(evidence,parsed.sections):'');
+ const report=attachFinancialModel(renderStructure(parsed),answers,{draft:true})+(evidence.length?researchAppendix(evidence,parsed.sections):'')+outsideBlock(suggestions??previous?.outside_suggestions??[]);
  const canonical=publicationDetails(report,answers,evidence);
  need(canonical.report===report,409,'Edited Blueprint did not preserve canonical financial or research evidence.');
- return {report,sections:canonical.structured.sections};
+ return {report,sections:canonical.structured.sections,outside_suggestions:canonical.outside_suggestions};
 }
 // The database hands a section back with its fields in another order, so a one-section change was listed as 24 (21 Dec 2026).
 // Fields are compared by name; the order of rows still counts.
@@ -90,7 +92,9 @@ export function applySectionEdits(sections,edits,editable){
  }
  return {sections:out,applied,unapplied};
 }
-export async function generateClientRevision({d,cleanNotes,cleanOrders,targetSections=[],generate,editMode=false}){
+export async function generateClientRevision({d,cleanNotes,cleanOrders,targetSections=[],generate,editMode=false,suggestions}){
+ // A new or removed suggestion is a change in itself: then the writer may rightly leave every section as it is.
+ const outsideChanged=Boolean(suggestions)&&JSON.stringify(suggestions)!==JSON.stringify(d.export_json.outside_suggestions||[]);
  const editableHeadings=new Set(schema.filter(s=>s.min>0).map(s=>s.heading));
  const sections=d.export_json.sections,answers=d.intake,evidence=d.export_json.evidence;
  const targetRule=editMode?EDIT_RULE:targetSections.length
@@ -102,19 +106,19 @@ export async function generateClientRevision({d,cleanNotes,cleanOrders,targetSec
  let unapplied=[];
  if(editMode){
   need(parsedReply&&typeof parsedReply==='object'&&Array.isArray(parsedReply.edits),502,'Client revision model returned an invalid edits payload.');
-  const ed=applySectionEdits(sections,parsedReply.edits,editableHeadings);
-  need(ed.applied>=1,502,'None of the writer\'s edits matched the Blueprint text, so nothing changed.');
+  const ed=outsideChanged&&!parsedReply.edits.length?{sections:{},applied:0,unapplied:[]}:applySectionEdits(sections,parsedReply.edits,editableHeadings);
+  need(ed.applied>=1||outsideChanged,502,'None of the writer\'s edits matched the Blueprint text, so nothing changed.');
   parsedReply={sections:ed.sections};unapplied=ed.unapplied;
  }
  need(parsedReply&&typeof parsedReply==='object'&&!Array.isArray(parsedReply)&&parsedReply.sections&&typeof parsedReply.sections==='object'&&!Array.isArray(parsedReply.sections),502,'Client revision model returned an invalid sections payload.');
  const returnedKeys=Object.keys(parsedReply.sections);
- need(returnedKeys.length>=1,502,'Client revision model proposed no section updates.');
+ need(returnedKeys.length>=1||outsideChanged,502,'Client revision model proposed no section updates.');
  for(const k of returnedKeys){
   need(editableHeadings.has(k),502,'Client revision model returned an invalid section heading.');
   if(targetSections.length)need(targetSections.includes(k),502,'Client revision model modified an unselected section.');
  }
  const mergedSections={...sections,...parsedReply.sections};
- const generated=buildEditedBlueprint(mergedSections,answers,evidence,d.export_json);
+ const generated=buildEditedBlueprint(mergedSections,answers,evidence,d.export_json,suggestions);
  const consistency_warnings=consistencyIssues(generated.sections,{...allowedFigures(answers,evidence,renderFinancialModel(answers)),eligibleHours:Number(answers?.finance_eligible_hours_week),answers});
  return {generated,consistency_warnings,diff:proposedComparison(sections,generated.sections),unapplied};
 }

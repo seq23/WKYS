@@ -9,6 +9,7 @@ const ROW_LIMIT=200;
 import {attachFinancialModel,renderFinancialModel,FINANCIAL_HEADING,withPlanFromSections,withPlanFromReport,pageOneFigures} from './assessment-financial.mjs';
 import {consistencyIssues,allowedFigures,pageOneIssues} from './blueprint-consistency.mjs';
 import {validateResearchCosts,researchAppendix,validatedCapability,evidenceClaimMap} from './assessment-research.mjs';
+import {splitOutside,outsideBlock,OUTSIDE_HEADING} from './outside-suggestion.mjs';
 export const QA_VERSION='assessment-qa-v9';
 const reject=(code,location,status=400)=>need(false,status,`Assessment QA ${code}: ${location}. Correct the indicated field and retry.`);
 const normalized=s=>s.normalize('NFKC');
@@ -251,7 +252,10 @@ export function validateModelInput(answers,evidence){validateIntakeSafety(answer
 export function publicationDetails(report,answers,evidence=[],{soft=null}={}){
  validateIntakeSafety(answers);
  if(typeof report!=='string'||!report.includes('\n--- SPRY FINANCIAL MODEL v1 ---\n')||!report.includes('\n--- END SPRY FINANCIAL MODEL ---'))reject('FINANCIAL_BOUNDARY',FINANCIAL_HEADING);
- const fixed=attachFinancialModel(report,answers);const lines=fixed.split('\n');let pos=0;const doc={version:1,sections:{}};
+ // A trailing "Tools to check" block (code-quoted suggestions, outside-suggestion.mjs) is not part of the plan's
+ // section contract: it is split off, the plan is checked alone, and the block goes back exactly as it came.
+ let outside;try{outside=splitOutside(report);}catch{reject('OUTSIDE_SUGGESTIONS_CHANGED',OUTSIDE_HEADING);}
+ const fixed=attachFinancialModel(outside.body,answers);const lines=fixed.split('\n');let pos=0;const doc={version:1,sections:{}};
  const expect=(v,loc)=>{if(lines[pos++]!==v)reject('REPORT_FORMAT',loc);};
  for(const [index,s] of schema.entries()){
   if((s.optional||s.since>1)&&lines[pos]!==s.heading)continue; // version 4 sections are absent from older reports // Suggested next workflows (fewer than three listed) and the unplanned list (more than WORKFLOW_MAX)
@@ -282,6 +286,6 @@ export function publicationDetails(report,answers,evidence=[],{soft=null}={}){
  const checked=validateAssessmentQuality(doc,answers,effective,400,{soft});
  const canonical=attachFinancialModel(renderStructure(checked),answers,{draft:true})+(effective.length?researchAppendix(effective,checked.sections):'');
  if(canonical!==fixed)reject('NONCANONICAL_REPORT','report');
- return {report:canonical,structured:checked,evidence:effective};
+ return {report:canonical+outsideBlock(outside.list),structured:checked,evidence:effective,outside_suggestions:outside.list};
 }
 export function publicationReport(report,answers,evidence=[]){return publicationDetails(report,answers,evidence).report;}
