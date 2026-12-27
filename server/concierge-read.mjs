@@ -32,7 +32,7 @@ asks_again: only an offer in "Already declined" that this line now wants or asks
 money_is_why: true only if they hesitate over cost or budget.
 delivery: done_for_you = they ask US to do it ("just do it for me", "we need hands, not a plan") or ask about the Transformation; custom = work across teams or companies, or asking about the Partnership; self_service = they will do it themselves; else unknown. A relative or consultant doing it is unknown.
 scope: who it is for if the line says, else unknown.
-sensitive: people = choosing, judging or writing up a person (hiring, firing, screening applicants or tenants, performance warnings, credit, diagnosis); patients = patient records; records = legal, tax or financial records; else none. A type of business alone is none.
+sensitive: people = a choice or write-up about a person (hiring, firing, screening applicants, approving tenants, who gets a loan, performance warnings, credit, diagnosis); patients = patient records; records = legal, tax or financial records; else none. A type of business alone is none.
 ready: true if they ask the price, what to buy, or how to start.`;
 
 export const readMessages=(line,context)=>[{role:'system',content:readSystem(context)},{role:'user',content:line}];
