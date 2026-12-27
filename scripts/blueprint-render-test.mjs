@@ -174,7 +174,11 @@ console.log('blueprint-render-test: ok');
   assert.equal(times(t,'SPRY AI Transformation'),1,b+': the offer is named once');
   assert.doesNotMatch(e,/installation/i,b+': one name for one thing');
   assert.equal(v.blueprint.outline.filter(x=>x.title==='Your next step').length,1,b+': one closing page');
-  assert.doesNotMatch(w,/Rather have|SPRY AI Transformation|\$10,000 30-day/,b+': the Workbook carries no offer');}
+  assert.doesNotMatch(w,/Rather have|SPRY AI Transformation|\$10,000 30-day/,b+': the Workbook carries no offer');
+  // A free or sample run has no Blueprint ID and no payment: no file names the test code or a missing ID.
+  for(const complimentary of [true,null,false]){const x=read({...legacyProjection(v2),v2},{complimentary,paidCents:complimentary===false?150000:null}),doc=x.t+' '+x.w;
+   assert.doesNotMatch(doc,/TEST100|not assigned/i,`${b} complimentary=${complimentary}: no test code, no missing-ID line`);
+   assert.equal(/A complimentary Blueprint carries no refund or \$1,500 credit\./.test(doc),complimentary!==false,`${b} complimentary=${complimentary}: the free-order money line`);}}
  // Credit branches. The words around the price are the whole claim.
  const price=a=>{const e=end(read(answers,a).t);assert.match(e,/SPRY AI Transformation/,'the offer shows whatever the order says');return e.slice(e.indexOf('Price:'),e.indexOf('To say yes'));};
  assert.match(price({complimentary:false,paidCents:150000}),/\$1,500 you paid for this Blueprint counts toward it, which leaves \$8,500 to pay\./);

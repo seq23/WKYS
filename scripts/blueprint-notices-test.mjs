@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // both volumes (the HTML each PDF is printed from), as a buyer sees it.
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 import {renderStructure} from '../server/assessment-structure.mjs';
-import {notices,noticeFindings,NOTICE_IDS,BACKUP_DAYS,neverRelaxLines} from '../server/blueprint-notices.mjs';
+import {notices,noticeFindings,printedNoticeFindings,NOTICE_IDS,BACKUP_DAYS,neverRelaxLines} from '../server/blueprint-notices.mjs';
 import {line} from '../server/line-sets.mjs';
 import {attachFinancialModel} from '../server/assessment-financial.mjs';
 import {volumeText} from './volume-text.mjs';
@@ -53,7 +53,13 @@ const owner={...answersFixture,automation_scope:'department'};
 // 4. A missing order field is refused, never printed as a blank; an invalid Blueprint ID is never printed as an ID.
 assert.throws(()=>notices({customer:'',releaseDate:'x',version:'1',contact:'c'}),/NOTICE_FIELD_MISSING customer/);
 assert.throws(()=>notices({customer:'A',releaseDate:'x',version:'1'}),/NOTICE_FIELD_MISSING contact/);
-assert.match(notices({customer:'A',releaseDate:'x',version:'1',contact:'c',blueprintId:'BP-<script>'})[10].text,/Blueprint ID not assigned to this order\./);
+// No stored ID (or a value that is not one): notice 11 says nothing about an ID, keeps every other word, and the
+// publication check accepts the printed page.
+{const none=notices({customer:'A',releaseDate:'x',version:'1',contact:'c',blueprintId:'BP-<script>'})[10].text;
+ assert.match(none,/^11\. Version and contact\. This Blueprint was released on x as version 1\. The SHA-256 fingerprint/);
+ assert.doesNotMatch(none,/Blueprint ID|not assigned|script/);
+ for(const blueprintId of [null,'BP-2222-2222-2222']){const page=notices({customer:'A',releaseDate:'x',version:'1',contact:'c',blueprintId}).map(n=>n.text).join('\n')+'\n'+neverRelaxLines().map(l=>l.text).join('\n');
+  assert.deepEqual(printedNoticeFindings(page),[],'a page '+(blueprintId?'with':'without')+' an ID passes the publication check');}}
 
 // 5. A Blueprint with no security records still prints the access-codes line (its own never-relax page).
 {const {data}=await render(owner),vols=blueprintVolumes({...data,sections:{...data.sections,'Security and permissions':[]}},{answers:owner,preparedFor:'Fixture Holdings LLC'}),text=shownText(vols.blueprint.html)+' '+shownText(vols.workbook.html);

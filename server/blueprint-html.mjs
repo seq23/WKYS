@@ -22,7 +22,7 @@ import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from '
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,listItems,rowStop} from './card-parts.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
-import {notices,neverRelaxLines,blueprintIdText,NO_BLUEPRINT_ID} from './blueprint-notices.mjs';
+import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
 import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,UPGRADE_BALANCE_CENTS,usd as usdCents} from './prices.mjs';
@@ -359,7 +359,7 @@ function securityPlanHtml(f){
 function noticesSection(list,{complimentary}){
  const inner=list.map(n=>`<p class="notice"><span class="lead">${esc(n.lead)}</span> ${esc(n.body)}</p>`).join('')
   +`<div class="callout never"><p class="callout-label">Never relax, for everyone</p>${neverRelaxLines().map(l=>`<p>${esc(l.text)}</p>`).join('')}</div>`
-  +(complimentary?'<p class="notice">Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.</p>':'');
+  +(complimentary?'<p class="notice">A complimentary Blueprint carries no refund or $1,500 credit.</p>':'');
  return `<section class="section notices" id="blueprint-notices"><h1>Important notices</h1>${inner}</section>`;
 }
 
@@ -473,7 +473,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const rowsHtml=known.rows.map(r=>`<div><dt>${esc(r.label)}</dt><dd>${esc(r.text)}${r.suggested?` <em class="suggested">(${esc(SUGGESTED_MARK)})</em>`:''}</dd></div>`).join('');
   const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
   bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
- addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p>${id===NO_BLUEPRINT_ID?'':`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>`}${tilesHtml}<p class="intro">${para(exec.outcome)}</p><div class="callout r4b"><p>${esc(coverLine)}</p></div>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}`);
+ addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p>${id?`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>`:''}${tilesHtml}<p class="intro">${para(exec.outcome)}</p><div class="callout r4b"><p>${esc(coverLine)}</p></div>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}`);
  // The dashboard we picked for an unsure buyer is named here: page 1 is full, and one more row prints it on two sheets.
  const dash=unsurePick(answers?.v2||answers),dashHtml=dash?`<p class="dashboard-line"><b>Your dashboard:</b> ${esc(UNSURE_DASH_LINES[dash.home])}</p>`:'';
  addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
@@ -509,7 +509,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const closing=nextStepHtml({family,c1:allAnswers?.v2?.c1,plans:cards.slice(0,3).map((c,i)=>cardTitle(c,i,nm)),complimentary,paidCents,blueprintId:id===data.blueprint_id?id:''});
  bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1>${closing}</section>`);
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
- const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}${id===NO_BLUEPRINT_ID?'':`<br>Blueprint ID ${esc(id)}`}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
+ const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
 
  // The Workbook (the plan).
@@ -539,7 +539,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const words=pinnedWords(answers,[...bBody,...wBody].join(' ')+' '+list.map(n=>n.lead+' '+n.body).join(' '));
  if(words){wOut.push({kind:'section',title:WORDS_TITLE,id:'workbook-words-to-keep'});wBody.push(words);}
  wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary!==false}).replace('id="blueprint-notices"','id="workbook-notices"'));
- const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}${id===NO_BLUEPRINT_ID?'':`<br>Blueprint ID ${esc(id)}`}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
+ const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};
  return {blueprint,workbook,notices:list,version:CURRENT_VERSION};
 }

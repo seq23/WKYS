@@ -258,12 +258,12 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
     if(/AI budget: USD/.test(one))assert.match(one,v2.c14_exact?/AI budget: USD [\d,.]+ a month[^\n]*, (the figures you gave|your exact figure where you gave one)/:/AI budget: USD [\d,.]+ a month[^\n]*, the top of the budget band you picked/,'v2 budget said as what it is: their figure or the band top');}}}
  // A non-combined buyer has no personal kit.
  await assert.rejects(exportResponse(pub,answers,'kit-personal'),e=>e.status===404,'a non-combined buyer is refused the personal kit (not on their file list)');}
-// Z13 CHECKSUMS.txt names the Blueprint ID the kit belongs to (PD142); an order from before IDs says so, never a blank;
+// Z13 CHECKSUMS.txt names the Blueprint ID the kit belongs to (PD142); an order with no ID says nothing about one, and
 // the file still verifies with the system checker.
 {const {newBlueprintId}=await import('../server/plan-facts.mjs');const id=newBlueprintId();
  const head=async p=>{const r=await exportResponse(p,answers,'handoff-zip',{preparedFor:'Brightline Studio'});return Buffer.from(readStoredZip(new Uint8Array(await r.arrayBuffer())).get('CHECKSUMS.txt')).toString('utf8').split('\n')[0];};
  const withId=await head({...pub,blueprint_id:id});assert.ok(withId.startsWith('#')&&withId.includes(id),'the ID heads CHECKSUMS.txt: '+withId);
- const none=await head(pub);assert.ok(none.startsWith('#')&&/not assigned to this order/.test(none),'no ID: said plainly: '+none);}
+ const none=await head(pub);assert.equal(none,'# SHA-256 of every file in this kit','no ID: no word about one');}
 // The writer's " ¶ " marks reach the buyer as line breaks, never as the mark itself; a list item's next line stays inside it.
 {const d=structuredClone(data);d.sections['For your situation'].push({...d.sections['For your situation'][0],kind:'approval_request',title:'Access request',body:'To: IT security ¶ Subject: Access for the invoice tool ¶ Please approve it this week.'});
  d.sections['First five weeks'][0].actions='Week 1: send the note below. ¶ Subject: Access for the invoice tool';

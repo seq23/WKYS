@@ -83,8 +83,8 @@ console.log('Export route: authenticated membership, suspension, draft denial, u
 // Notices (design v7 R4: the 11 notices from server/line-sets.mjs replace the six v6 blocks): TEST100 is named only on a
 // TEST100 order. A paid order omits it; a failed contact or order read keeps it (the legal text wins over a cleaner page).
 {
- const {line}=await import('../server/line-sets.mjs');const notice11=line('notice_11').split(' {release date}')[0];
- const test100='Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.';
+ const {line}=await import('../server/line-sets.mjs');const notice11=line('notice_11').split(' {release date}')[0].replace(', Blueprint ID and contact',' and contact');// this publication has no Blueprint ID
+ const test100='A complimentary Blueprint carries no refund or $1,500 credit.';
  const flat=t=>t.replace(/\s+/g,' ');
  let order='paid',orderReads=0,amount=150000;
  globalThis.fetch=async(url)=>{const p=new URL(url).pathname;{const r7=p7(p);if(r7)return r7;}if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status:'published',answers}]);if(p.endsWith('/spry_assessment_publications'))return Response.json([structured]);

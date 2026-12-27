@@ -19,10 +19,11 @@ const fill=(text,map)=>Object.entries(map).reduce((t,[k,v])=>t.split('{'+k+'}').
 // The notices for one Blueprint, in order, each {id, lead, body, text}. customer: the name on the cover; releaseDate:
 // the published date as words; version: the report version; blueprintId: the PD142 ID (an older order with none says so);
 // contact: the reply-to address. household: the buyer is an individual (family 'personal').
-export const NO_BLUEPRINT_ID='not assigned to this order';
 // PD142: the ID printed on page 1 and in notice 11. A published order prints its stored ID; the founder's unpublished
-// preview says the ID comes at publication; an order with no stored ID says none is assigned, and its cover and page one leave the line out.
-export const blueprintIdText=(id,{preview=false}={})=>typeof id==='string'&&BLUEPRINT_ID_RE.test(id)?id:preview?'assigned at publication':NO_BLUEPRINT_ID;
+// preview says the ID comes at publication; an order with no stored ID prints nothing about one, anywhere.
+export const blueprintIdText=(id,{preview=false}={})=>typeof id==='string'&&BLUEPRINT_ID_RE.test(id)?id:preview?'assigned at publication':'';
+// Notice 11 without an ID: the clause and the heading word drop out; every other word stays.
+const NO_ID_CUTS=[['11. Version, Blueprint ID and contact.','11. Version and contact.'],[', Blueprint ID {ID}','']];
 export function notices({customer,releaseDate,version,blueprintId=null,contact,household=false,preview=false}){
  for(const [k,v] of Object.entries({customer,releaseDate,version,contact}))if(typeof v!=='string'&&typeof v!=='number'||!String(v).trim())throw new TypeError('NOTICE_FIELD_MISSING '+k);
  const id=blueprintIdText(blueprintId,{preview});
@@ -31,7 +32,7 @@ export function notices({customer,releaseDate,version,blueprintId=null,contact,h
   let text;
   if(household&&HOUSEHOLD[nid]){const [lead,hid]=HOUSEHOLD[nid];text=lead+' '+line(hid);}
   else text=line(nid);
-  if(nid==='notice_11')text+=' '+line('notice_11_email_addition');
+  if(nid==='notice_11'){text+=' '+line('notice_11_email_addition');if(!id)for(const [from,to] of NO_ID_CUTS)text=text.replace(from,to);}
   text=fill(text,map);
   if(LEFT.test(text))throw new Error('NOTICE_PLACEHOLDER_LEFT '+nid);
   const m=/^(\d{1,2}\. [^.]+\.)\s([\s\S]+)$/.exec(text);
@@ -65,7 +66,8 @@ const ANY='[\\s\\S]{1,200}?';
 const shape=text=>squash(text).replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\u0001[CDVM]\u0001|BP-2222-2222-2222/g,ANY);
 export function printedNoticeFindings(renderedText,{household=false}={}){
  const t=squash(renderedText),out=[];let at=-1;
- for(const n of notices({...SENT,household})){const re=new RegExp(shape(n.text),'g'),hits=[...t.matchAll(re)];
+ const noId=notices({...SENT,blueprintId:null,household});
+ for(const [i,n] of notices({...SENT,household}).entries()){const re=new RegExp('(?:'+shape(n.text)+'|'+shape(noId[i].text)+')','g'),hits=[...t.matchAll(re)];
   if(!hits.length){out.push({id:n.id,issue:`${n.id} is missing or altered`});continue;}
   if(hits.length>1)out.push({id:n.id,issue:`${n.id} prints more than once`});
   if(hits[0].index<at)out.push({id:n.id,issue:`${n.id} prints out of order`});

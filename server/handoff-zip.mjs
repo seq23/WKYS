@@ -587,9 +587,9 @@ export function checkHandoffTree(files,workflowIds,opts){
 const sha256=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof b==='string'?new TextEncoder().encode(b):b)),x=>x.toString(16).padStart(2,'0')).join('');
 // CHECKSUMS.txt (PD88): the SHA-256 of every file, in the sha256sum format, so `sha256sum -c` or any checker reads it,
 // headed by the order's Blueprint ID (PD142) as a # comment line, so the kit names the Blueprint it belongs to; an order
-// from before Blueprint IDs says so (blueprintIdText), never a blank.
+// with no ID gets a plain heading and no word about one.
 export async function withChecksums(files,{blueprintId=null,preview=false}={}){
- const lines=[`# Blueprint ID: ${blueprintIdText(blueprintId,{preview})}`];for(const [n,b] of Object.entries(files))lines.push(`${await sha256(b)}  ${n}`);
+ const id=blueprintIdText(blueprintId,{preview}),lines=[id?`# Blueprint ID: ${id}`:'# SHA-256 of every file in this kit'];for(const [n,b] of Object.entries(files))lines.push(`${await sha256(b)}  ${n}`);
  return {...files,'CHECKSUMS.txt':lines.join('\n')+'\n'};
 }
 // One kit, or for a combined buyer the business kit (lane 'business') or the personal kit (lane 'personal'). The business
