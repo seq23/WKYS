@@ -5,7 +5,7 @@ do $$
 declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used bigint;rid uuid;finish_result text;em text:=gen_random_uuid()::text||'@example.invalid';h text:=repeat('a',64);
  prop_h text:=encode(sha256(convert_to('','UTF8')),'hex');
  rep text:=repeat('Synthetic Blueprint report line for the forty findings smoke test. ',4);
- many jsonb;too_many jsonb;verdict jsonb;review text;
+ many jsonb;too_many jsonb;verdict jsonb;review text;founder_u uuid:=gen_random_uuid();pub uuid;arev integer;
 begin
  if not coalesce((select paused from public.spry_automation_settings where id for update),false) or exists(select 1 from public.spry_automation_jobs where state='running') then raise exception 'pause and drain automation before forty-findings smoke';end if;
  select coalesce(sum(reserved_microusd),0) into used from public.spry_ai_reservations where created_at>now()-interval '24 hours';
@@ -43,5 +43,17 @@ begin
  finish_result:=public.spry_finish_assessment_job(k,j.lease_id,'failed','REVIEW_UNRESOLVED',rep,review,many);
  if finish_result<>'failed' then raise exception 'finish with 40 findings returned %',finish_result;end if;
  if (select jsonb_array_length((a.ai_review::jsonb)->'findings') from public.spry_assessments a where a.client_id=w) is distinct from 40 then raise exception 'held draft lost findings';end if;
+ -- The same findings reach the founder's exception record: from the failed job, and from a rejected publication review.
+ if (select jsonb_array_length(e.details->'findings') from public.spry_assessment_exceptions e where e.client_id=w and e.code='REVIEW_UNRESOLVED') is distinct from 40 then raise exception 'job exception lost findings';end if;
+ insert into auth.users(id,aud,role,email,email_confirmed_at,created_at,updated_at)
+ values(founder_u,'authenticated','authenticated',founder_u::text||'@example.invalid',now(),now(),now());
+ insert into public.spry_founders(user_id) values(founder_u);
+ insert into public.spry_blueprint_owners(user_id) values(founder_u);
+ select revision into arev from public.spry_assessments where client_id=w;
+ pub:=public.spry_reserve_assessment_provider('gemini','publication_review','synthetic-checker',1000,3000,null,null,w,arev,founder_u);
+ if pub is null then raise exception 'publication review reservation refused';end if;
+ if not public.spry_record_assessment_usage(pub,'received',1000,1600) then raise exception 'publication usage not recorded';end if;
+ if public.spry_record_assessment_review(pub,h,prop_h,false,verdict) is distinct from pub then raise exception 'publication review with 40 findings refused';end if;
+ if (select jsonb_array_length(e.details->'findings') from public.spry_assessment_exceptions e where e.event_key='review:'||pub::text) is distinct from 40 then raise exception 'publication exception lost findings';end if;
 end $$;
 rollback;

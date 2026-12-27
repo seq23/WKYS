@@ -54,7 +54,9 @@ const sql=readFileSync(new URL('../supabase/review-findings-40.sql',import.meta.
 assert.match(code,/^\s*begin;/,'one transaction');assert.match(code,/commit;\s*$/);
 assert.match(code,/insert into public\.spry_schema_version\(migration\) values\('review-findings-40'\) on conflict do nothing;/,'schema_version row');
 assert.doesNotMatch(code,/\bdrop\s+(?:table|column|function|index|policy|trigger)\b|\btruncate\b|\brename\b|\bdelete\s+from\b|\bupdate\s+public\./i,'no data or object removed');
-assert.deepEqual([...code.matchAll(/drop constraint if exists (\w+)/g)].map(m=>m[1]),['spry_assessment_reviews_verdict_check'],'the only drop is the check it replaces');
+assert.deepEqual([...code.matchAll(/drop constraint if exists (\w+)/g)].map(m=>m[1]),['spry_assessment_reviews_verdict_check','spry_assessment_exceptions_details_check'],'the only drops are the two checks it replaces');
+for(const name of ['spry_assessment_reviews_verdict_check','spry_assessment_exceptions_details_check'])assert.ok(code.includes('add constraint '+name+' check('),name+' is added back wider');
+assert.ok(Number(code.match(/octet_length\(details::text\)<=(\d+)\)/)?.[1])>FULL.bytes,'the exception record holds every finding the review may keep');
 assert.match(code,new RegExp(`octet_length\\(verdict::text\\)<=${FULL.bytes}\\)`));
 for(const n of [`>${FULL.max}`,`>${FULL.bytes}`,`>${FULL.chars}`,`between 2 and ${FULL.chars}`])assert.ok(code.includes(n),'database limit '+n+' matches server/review-storage.mjs');
 assert.ok(additiveMigrations.at(-1)[1]==='review-findings-40.sql'&&smokeFixtures.includes('review-findings-40-smoke.sql')&&schemaProbeSQL.includes(' as review_findings_40'),'registered for CI and activation');

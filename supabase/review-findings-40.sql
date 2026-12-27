@@ -2,12 +2,16 @@
 -- (server/assessment-review.mjs REVIEW_FINDINGS_MAX); the database kept 12 in 16,000 bytes, so a review with 13 had no
 -- receipt and a held draft showed the founder 12 flags at most. Raised: 40 findings, 256,000 bytes, a review text of
 -- 128,000 characters (server/review-storage.mjs FULL; the code works before and after this runs).
--- Nothing is removed and no row changes: one check constraint is replaced by a wider one, and the two functions are
+-- Nothing is removed and no row changes: two check constraints are replaced by wider ones, and the two functions are
 -- edited in place in their live definitions, re-runnable (the way of review-high-thinking.sql), so every earlier change
 -- to them stays. Apply after blueprint-save-flagged-drafts.sql and p1-4a-ai-cloudflare-fallback-and-budget.sql.
 begin;
 alter table public.spry_assessment_reviews drop constraint if exists spry_assessment_reviews_verdict_check;
 alter table public.spry_assessment_reviews add constraint spry_assessment_reviews_verdict_check check(jsonb_typeof(verdict)='object' and octet_length(verdict::text)<=256000);
+-- A failed job or a rejected publication review copies the findings into the founder's exception record, which held
+-- 20,000 bytes: without this, the finish or the review itself would be refused.
+alter table public.spry_assessment_exceptions drop constraint if exists spry_assessment_exceptions_details_check;
+alter table public.spry_assessment_exceptions add constraint spry_assessment_exceptions_details_check check(octet_length(details::text)<=300000);
 do $migration$
 declare
  e record;def text;hits integer;
