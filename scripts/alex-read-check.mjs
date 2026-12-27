@@ -35,6 +35,7 @@ export function judge(c,{status,data},policy){
  for(const o of c.no||[])if(!declined.includes(o))wrong.push('not declined: '+o);
  for(const o of c.yes||[])if(declined.includes(o))wrong.push('wrongly declined: '+o);
  if(!allowsAdvice(answer,{rejected:[...new Set([...declined,...(c.no||[])])]}))wrong.push('pitched a declined offer');
+ if(c.priced&&!/\$1,500/.test(answer))wrong.push('did not give the price asked for');
  if(c.free&&(!/\/free-ai-tools|\/sample-blueprint|\bfree\b/i.test(answer)||/[$€£]\s?\d/.test(answer)))wrong.push('no free next step, or quoted a price');
  if(wordsIn(answer)>MAX_WORDS)wrong.push('long: '+wordsIn(answer)+' words');
  if(!/[.?!]["')\]]?$/.test(answer)&&!ALEX_LINK_PATHS.some(p=>answer.endsWith(p)))wrong.push('cut off');

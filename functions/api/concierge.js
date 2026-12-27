@@ -3,7 +3,7 @@ import {boundedText} from '../../server/funnel.mjs';
 import {relevantKnowledge} from '../../assets/concierge-knowledge.js';
 import {offerFacts} from '../../assets/offer-facts.js';
 import {blueprintContentsText} from '../../assets/blueprint-contents.js';
-import {declinedAfter} from '../../assets/concierge-sales.js';
+import {declinedAfter,asksForPrice} from '../../assets/concierge-sales.js';
 import {createAlexDiscovery,identifyAlexSignals} from '../../assets/alex-intelligence.js';
 import {takeCall,recordSpend,countReading,neuronsUsed,alexConfigured,MAX_INPUT_BYTES,MAX_OUTPUT_TOKENS,MONTHLY_PAID_STOP_DOLLARS} from '../../server/concierge-budget.mjs';
 import {alexFactsText,APPROVAL_LINE,FACT_AMOUNTS,ALEX_LINK_PATHS} from '../../server/alex-facts.mjs';
@@ -89,10 +89,11 @@ export const answerProblem=(answer,rejected=[],{noPrice=false}={})=>{
 };
 const NAMES={blueprint:'the Blueprint',transformation:'the Transformation',partnership:'the Partnership'};
 // What this answer must do for THIS visitor, said last so a small model keeps it.
-export function turnNotes({declined=[],money=false,sensitive=false}={}){
+export function turnNotes({declined=[],money=false,sensitive=false,asked=false}={}){
  const notes=[];
  if(sensitive)notes.push('This touches a sensitive or regulated decision: say a person needs to look at that first, and recommend no paid offer.');
- if(declined.length===OFFERS.length||money&&declined.length)notes.push(`They are not buying${money?', and money is the reason':''}. Say that is completely fine, then give one useful free next step: our free AI tools at /free-ai-tools (free to use, no credit card). No price, no paid offer.`);
+ if(asked&&(declined.length||money))notes.push('They are asking what it costs now: answer with the published price, plainly, with no pitch.'+(declined.length?` Never name, price or link ${declined.map(o=>NAMES[o]).join(' or ')}.`:''));
+ else if(declined.length===OFFERS.length||money&&declined.length)notes.push(`They are not buying${money?', and money is the reason':''}. Say that is completely fine, then give one useful free next step: our free AI tools at /free-ai-tools (free to use, no credit card). No price, no paid offer.`);
  else if(declined.length)notes.push(`They turned down ${declined.map(o=>NAMES[o]).join(' and ')}. Accept that in a few words and never name, price or link it again. Help with what they said.`);
  else if(money)notes.push('Cost matters to them: answer honestly, and mention that /free-ai-tools is free.');
  return notes.length?'\nFOR THIS VISITOR NOW: '+notes.join(' '):'';
@@ -159,10 +160,12 @@ export async function onRequestPost({request,env,waitUntil}){
   const read=heard&&{...Object.fromEntries(Object.entries(identifyAlexSignals(line)).filter(([,v])=>v)),...heard,declined,reopened:settled.reopened};
   const discovery=createAlexDiscovery();for(const earlier of b.questions.slice(0,-1))discovery.update(earlier);
   const insight=discovery.update(line,read||undefined),said=discovery.snapshot();
-  const noPrice=declined.length===OFFERS.length||Boolean(heard?.money&&declined.length);
+  // A price they ask for is answered: declinedAfter has already opened the offer it asks about.
+  const askedPrice=asksForPrice(line,heard);
+  const noPrice=!askedPrice&&(declined.length===OFFERS.length||Boolean(heard?.money&&declined.length));
   const base=systemWith(noPrice?OFFERS:declined,know)
    +`\nSelf-reported sales context (not verified): route=${insight.route}; scope=${said.scope||'unknown'}; delivery=${said.delivery||'unknown'}; role=${said.role||'unknown'}. The route is not approval and must not override safety constraints.`
-   +turnNotes({declined,money:Boolean(heard?.money),sensitive:insight.route==='human_review'});
+   +turnNotes({declined,money:Boolean(heard?.money),sensitive:insight.route==='human_review',asked:askedPrice});
   // 3. The answer. If it breaks a rule, ONE more call (counted against the same budget) with the broken rule named. Never a canned answer.
   let answer='',extra='';
   for(let attempt=0;attempt<2;attempt++){
