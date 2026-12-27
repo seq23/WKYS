@@ -114,6 +114,9 @@ const rewrites=calls=>calls.filter(m=>/failed structure admission: facts sheet/.
 // The attempt dies on the rewrite after the word was read; the retry reuses the saved answer.
 {const store=new Map(),asked=[],[first]=model(false,asked);
  await assert.rejects(write(first,store,[],true));assert.equal(asked.length,1);
+ // The answer is on the flagged part's own saved step before its rewrite is paid for, not only on a neighbour's.
+ const own=[...store.values()].find(v=>typeof v.raw==='string'&&v.raw.includes('Relay the first batch'));
+ assert.equal(own?.names?.length,1,'the word answer is saved with the part that asked for it');
  const [second]=model(false,asked),calls=[];await write(second,store,calls);
  assert.equal(asked.length,1,'the retry does not pay for the same hit again');assert.equal(rewrites(calls).length,1);}
 
