@@ -7,10 +7,12 @@ import {buyerOnly,teamJobs,TEAM_FILE,TEAM_LINE,TEAM_LEAD_IN} from '../server/tea
 const SHOWN={'buyer-owner':'owner','buyer-multi-venture':'owner','buyer-combined/business':'owner','buyer-pe':'pe','buyer-champion':'lead','buyer-functional':'lead','buyer-division':'lead','buyer-division-film':'lead','buyer-ai-leader':'lead','buyer-technology':'lead'};
 const ABSENT=['buyer-individual','buyer-solo','buyer-solo-coach','buyer-combined/personal'];
 const ASK='Think of the last time you did one of these:\n1. What slowed you down or went wrong?\n2. What should always stay with a person?';
+// The job titles sit one to a line, one to three of them, between the opening and the ask.
+const JOBS='\\n(- .+\\n){1,3}\\n';
 const VOICE={
- owner:[/^We're setting up AI to help with .+\. You know this work best, so I'd like your take\./,/Reply here, or just to me, next time you're on shift\. Please leave out [a-z ]+\.$/],
- lead:[/^Our team is setting up AI to help with .+\. You know this work best, so I'd like your take\./,/Reply here, or just to me, during work hours\. Please leave out [a-z ]+\.$/],
- pe:[/^We're setting up AI to help with .+\. Could you forward this to the people who do that work, and send me what comes back\?/,/Please reply during work hours and leave out [a-z ]+\.$/]};
+ owner:[new RegExp(`^We're setting up AI to help with:${JOBS}You know this work best, so I'd like your take\\.\\n\\nThink of`),/Reply here, or just to me, next time you're on shift\. Please leave out [a-z ]+\.$/],
+ lead:[new RegExp(`^Our team is setting up AI to help with:${JOBS}You know this work best, so I'd like your take\\.\\n\\nThink of`),/Reply here, or just to me, during work hours\. Please leave out [a-z ]+\.$/],
+ pe:[new RegExp(`^We're setting up AI to help with:${JOBS}Could you forward this to the people who do that work, and send me what comes back\\?\\n\\nThink of`),/Please reply during work hours and leave out [a-z ]+\.$/]};
 const OUT={'buyer-ai-leader':'patient details','buyer-technology':'passwords and access details'};
 const shown=(files,key,voice,out)=>{
  const file=files[TEAM_FILE];assert.ok(file,`${key}: no message to the team in ready-to-send/`);
@@ -40,11 +42,11 @@ for(const buyer of BUYER_FIXTURES)for(const {lane,files} of (await fixtureKits(b
 }
 assert.deepEqual(seen.sort(),[...Object.keys(SHOWN),...ABSENT].sort(),'every buyer kit was read');
 
-// The one kit's job names: the owner fixture has more than three, and each sits mid-sentence with its own names kept.
+// The job names: the owner fixture has more than three workflows; the message lists the first three, each as typed.
 const names=async(buyer,amend)=>(await fixtureKits(buyer,{n:4,amend})).kits[0].files;
-const owner=(await names('buyer-owner'))[TEAM_FILE];
-assert.ok(owner.includes('help with after-hours and web-form lead replies with booking options; maintenance-plan renewal reminders; and technician job notes to invoice-ready summaries.'),'three jobs, in order, in the buyer\'s own titles');
-assert.ok((await names('buyer-pe'))[TEAM_FILE].includes('weekly KPI and variance pack for the COO and board'),'an acronym keeps its capitals');
+const listedIn=async buyer=>(await names(buyer))[TEAM_FILE].split('\n').filter(l=>l.startsWith('- ')).map(l=>l.slice(2));
+assert.deepEqual(await listedIn('buyer-owner'),['After-hours and web-form lead replies with booking options','Maintenance-plan renewal reminders','Technician job notes to invoice-ready summaries'],'every job, in order, in the buyer\'s own titles');
+assert.deepEqual(await listedIn('buyer-pe'),['Weekly KPI and variance pack for the COO and board','Freight damage claim first-response and evidence checklist drafts','Weekly 100-day value-creation tracker roll-up into one sponsor brief'],'an acronym keeps its capitals');
 
 const who=(value,role)=>a=>({...a,v2:{...a.v2,wf:a.v2.wf.map(w=>({...w,who:value,who_role:role,people:1}))}});
 assert.equal((await names('buyer-owner',who('','owner')))[TEAM_FILE],undefined,'an owner who picks Owner for every job gets no message');

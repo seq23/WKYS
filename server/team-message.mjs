@@ -30,33 +30,19 @@ export function teamJobs({p,answers,family,lane=''}){
  return jobs.slice(0,TEAM_JOBS_MAX);
 }
 
-const strings=x=>typeof x==='string'?[x]:x&&typeof x==='object'?Object.values(x).flatMap(strings):[];
-// A job title sits mid-sentence: its first letter drops to lower case unless the word is a name (KPI, P1, QuickBooks,
-// or a word the buyer also capitalises in the middle of a sentence, such as Jira).
-function inSentence(name,answers){
- const title=text(name).replace(/[.;:,\s]+$/,''),first=title.split(/[\s/-]/)[0];
- if(!/^[A-Z][a-z']*$/.test(first))return title;
- const proper=new RegExp(`[a-z,;] ${first}\\b`);
- return strings(answers).some(s=>proper.test(s))?title:title[0].toLowerCase()+title.slice(1);
-}
-const listed=names=>{
- if(names.length<2)return names.join('');
- const long=names.some(n=>/,| and /.test(n)),head=names.slice(0,-1).join(long?'; ':', ');
- return `${head}${long?'; and ':' and '}${names.at(-1)}`;
-};
-
 function keepOut(answers,family){
  if(family==='technology')return 'passwords and access details';
  const v=answers?.v2||answers||{};
  return healthSignal(v)||v.p1_sector==='healthcare'?'patient details':'customer names';
 }
+// Each job title sits on its own line, as the buyer typed it (hand review 27 Dec 2026: real titles read badly in a sentence).
 export function teamMessageText(names,family,out){
- const help=`setting up AI to help with ${listed(names)}.`,ask='You know this work best, so I\'d like your take.';
- const opening=family==='pe'?`We're ${help} Could you forward this to the people who do that work, and send me what comes back?`
-  :OWNER_VOICE.includes(family)?`We're ${help} ${ask}`:`Our team is ${help} ${ask}`;
+ const jobs=names.map(n=>`- ${n}`),ask='You know this work best, so I\'d like your take.';
+ const opening=family==='pe'?["We're setting up AI to help with:",...jobs,'','Could you forward this to the people who do that work, and send me what comes back?']
+  :[OWNER_VOICE.includes(family)?"We're setting up AI to help with:":'Our team is setting up AI to help with:',...jobs,'',ask];
  const close=family==='pe'?`A few words is plenty. Please reply during work hours and leave out ${out}.`
   :`A few words is plenty. Reply here, or just to me, ${OWNER_VOICE.includes(family)?'next time you\'re on shift':'during work hours'}. Please leave out ${out}.`;
- return [opening,'','Think of the last time you did one of these:','1. What slowed you down or went wrong?','2. What should always stay with a person?','',close].join('\n');
+ return [...opening,'','Think of the last time you did one of these:','1. What slowed you down or went wrong?','2. What should always stay with a person?','',close].join('\n');
 }
 
 const interviewSection=(message,out)=>`## Your team's input
@@ -93,7 +79,7 @@ If nothing changes, say only: "**Your team's input is in.** Nothing in the plan 
 export function teamMessage({p,answers,family,lane=''}){
  const jobs=teamJobs({p,answers,family,lane});
  if(!jobs.length)return null;
- const names=jobs.map(w=>inSentence(w.name||p.names[w.id],answers)),out=keepOut(answers,family);
+ const names=jobs.map(w=>text(w.name||p.names[w.id])),out=keepOut(answers,family);
  const message=teamMessageText(names,family,out);
  return {message,jobs:jobs.map(w=>w.id),
   file:`# ${family==='pe'?'Message to send to your company lead':'Message to send to your team'}\n\nCopy everything under the line and paste it where ${family==='pe'?'you already talk to them':'your team already talks'}. Paste the replies to your AI whenever they come. Take out any job only you do; if that is all of them, skip this file.\n\n---\n\n${message}\n`,
