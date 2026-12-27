@@ -71,4 +71,11 @@ assert.match(cron,/if: steps\.live\.outputs\.rc == '0'\n\s+run: grep -q 'ALEX_LI
 assert.match(cron,/- name: ALEX_LIVE_OK\n\s+if: steps\.live\.outputs\.rc == '0'\n\s+uses: actions\/upload-artifact@v4\n\s+with:\n\s+name: ALEX_LIVE_OK/);
 assert.doesNotMatch(cron,/3-hourly|every 3 hours|40 a day/);
 for(const f of readdirSync(join(REPO,'.github/workflows')))assert.doesNotMatch(wf(f),/live-endpoints-check\.mjs[^\n]*\|\s*tee[^\n]*;\s*rc=\$\{PIPESTATUS/,f+': a bare rc=${PIPESTATUS} after a failing pipeline never runs under bash -eo pipefail');
+// 8. The read check: only after a deploy that asked Alex, never per commit; 0 green, a failed score red, NOT_TESTED a warning.
+assert.match(deploy,/alex_mode: \$\{\{ steps\.alex\.outputs\.mode \}\}/);assert.match(deploy,/needs: production\n\s+if: needs\.production\.outputs\.alex_mode == 'ask'/);
+for(const f of readdirSync(join(REPO,'.github/workflows')))if(f!=='deploy.yml')assert.doesNotMatch(wf(f),/alex-read-check\.mjs/,f+': the live score is never a per-commit or scheduled run');
+{const read=step(deploy,'Real phrasings on the live model');
+ const asked=code=>{writeFileSync(join(bin,'node'),`#!/usr/bin/env bash\necho "stub node $*"\nexit ${code}\n`);return sh(read.run,{cwd:REPO,env:{PATH:bin+':'+process.env.PATH,GITHUB_STEP_SUMMARY:join(bin,'summ')}});};
+ assert.equal(asked(0).status,0);assert.match(asked(0).stdout,/alex-read-check\.mjs --site https:\/\/wekeepyouspry\.com/);
+ assert.equal(asked(1).status,1,'a failed score is red');const nt=asked(3);assert.equal(nt.status,0);assert.match(nt.stdout,/::warning::ALEX_READ_NOT_TESTED/);}
 console.log('alex-changed checks passed');

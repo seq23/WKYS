@@ -8,10 +8,17 @@ const O='https://wekeepyouspry.com';
 const good='Start with the intake step; your first plan covers the biggest time sinks.';
 const run=async(handler,argv=[O])=>{const out=[];const code=await main(argv,{fetcher:async(u,o)=>handler(String(u),o),log:x=>out.push(x),wait:async()=>{}});return {code,out:out.join('\n')};};
 const J=(status,body)=>new Response(typeof body==='string'?body:JSON.stringify(body),{status});
-const okReads=u=>u.includes('availability')||u.includes('terms')||u.endsWith('scheduling')?J(200,{enabled:false}):null;
+const okReads=u=>u.includes('availability')||u.includes('terms')||u.endsWith('scheduling')?J(200,{enabled:false}):u.endsWith('/api/health/alex')?J(200,{ok:true,reading:'ok'}):null;
 const alex=(res)=>(u,o)=>u.endsWith('/api/concierge')?res(o):okReads(u);
 // green: a real answer and every read
 {const r=await run(alex(()=>J(200,{ok:true,answer:good})));assert.equal(r.code,0);assert.match(r.out,/ALEX_LIVE OK/);assert.equal((r.out.match(/ENDPOINT_LIVE OK/g)||[]).length,READS.length);}
+// The reading count: often_missing is red after a real question and on a setup-only deploy; too few lines to judge is said, not failed; a count
+// that cannot be read is never a pass.
+{const health=body=>u=>u.endsWith('/api/health/alex')?body():u.endsWith('/api/concierge')?J(200,{ok:true,answer:good}):okReads(u);
+ for(const argv of [[O],[O,'--no-model']]){
+  const bad=await run(health(()=>J(200,{ok:true,reading:'often_missing'})),argv);assert.equal(bad.code,2,argv.join());assert.match(bad.out,/NAMED STOP \[ALEX_READING_MISSING\]/,argv.join());
+  const few=await run(health(()=>J(200,{ok:true,reading:'unknown'})),argv);assert.equal(few.code,0,argv.join());assert.match(few.out,/ALEX_READING unknown/);}
+ const gone=await run(health(()=>J(503,{ok:false,error:'budget_unreadable'})));assert.equal(gone.code,2);assert.match(gone.out,/NAMED STOP \[ENDPOINT_UNKNOWN\] \/api\/health\/alex/);}
 // the question is the one she named, sent as a real consented POST from the site's own origin
 {let seen;await run(alex(o=>{seen=o;return J(200,{ok:true,answer:good});}));assert.equal(JSON.parse(seen.body).questions[0],ALEX_QUESTION);assert.equal(seen.headers.Origin,O);assert.equal(JSON.parse(seen.body).consent,true);}
 // every way Alex can be dead is red

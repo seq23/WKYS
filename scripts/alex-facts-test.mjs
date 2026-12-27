@@ -12,7 +12,7 @@ import {fakeD1} from './lib/fake-d1.mjs';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const strip=h=>h.replace(/<[^>]+>/g,' ').replace(/&nbsp;|&#160;/g,' ').replace(/\s+/g,' ');
 const ask=(env,q,ip='192.0.2.7')=>onRequestPost({request:new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':ip},body:JSON.stringify({consent:true,questions:[q]})}),env});
-const mk=reply=>{const seen=[];return {seen,env:{SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{seen.push(i);return {response:reply};}}}};};
+const mk=reply=>{const seen=[];return {seen,env:{SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{if(i.response_format)return {response:null};seen.push(i);return {response:reply};}}}};};
 
 // 1. One source: the numbers are the policy's, and the pages Alex points to still say them.
 assert.equal(REFUND_CANCEL_HOURS,24);assert.equal(REFUND_FEE_DOLLARS,50);assert.equal(REFUND_DOLLARS,1450);assert.equal(REFUND_DOLLARS,offerFacts.assessment.price-REFUND_FEE_DOLLARS);
@@ -24,7 +24,7 @@ assert.ok(!/\$1,450|\$50\b/.test(refundSource),'/refund-policy retypes a refund 
 assert.match(read('scripts/build.mjs'),/@refund:\(hours\|amount\|fee\)/,'the build no longer fills the refund tokens');
 for(const s of ['do not use customer inputs to train','never sell','card numbers','Workers AI','keeps no inputs or outputs'])assert.ok(privacyPage.includes(s),'/privacy no longer says: '+s);
 for(const f of ['assets/funnel-client.js','assets/order-financials-founder.js','server/contract-library.mjs','server/alex-facts.mjs'])assert.ok(/refundFacts/.test(read(f))&&!/\$1,450|\$50\b/.test(read(f)),f+' retypes the refund figures instead of using refundFacts');
-assert.deepEqual([...ALEX_LINK_PATHS],['/refund-policy','/privacy','/sample-blueprint','/solutions']);
+assert.deepEqual([...ALEX_LINK_PATHS],['/refund-policy','/privacy','/sample-blueprint','/solutions','/free-ai-tools']);
 assert.match(read('site/sample-preview.mjs'),/sample-blueprint/,'the sample page is built by the site');
 
 // The built-page guard (p1-7-refund-policy-test, CI) catches a page that states another refund figure.

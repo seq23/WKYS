@@ -1,32 +1,46 @@
 import {offerFacts,eligibleInstallBalance} from './offer-facts.js';
 import {localOpportunity} from './concierge-knowledge.js';
 import {createAlexDiscovery} from './alex-intelligence.js';
+// The word reading of one line. A "no" it catches is always kept; the model's reading adds to it (declinedAfter).
+export function wordReading(text){
+ const q=String(text).toLowerCase(),declined=[],reopened=[];
+ if(/\b(?:stop selling|no upsells|no offers|don['’]t pitch|not interested in either|stop pitching|stop recommending paid services|no paid services|just advice|no sales pitches|don['’]t sell me anything|stop trying to sell)\b/.test(q))declined.push('all');
+ if(/\b(?:not interested|too expensive|don['’]t want|no thanks|decline|not for me)\b/.test(q)){if(/blueprint/.test(q))declined.push('blueprint');if(/partnership/.test(q))declined.push('partnership');if(/transformation/.test(q))declined.push('transformation');if(!/blueprint|transformation|partnership/.test(q))declined.push('shown');}
+ if(/\b(?:ready to (?:buy|purchase)|want to (?:buy|purchase)|reconsider|show me)\b/.test(q)&&!/\b(?:not|don['’]t|no)\b/.test(q)){if(/blueprint/.test(q))reopened.push('blueprint');if(/transformation/.test(q))reopened.push('transformation');if(/partnership/.test(q))reopened.push('partnership');}
+ const partnership=/\b(?:partnership|custom engagement|enterprise.wide|multiple departments|multiple divisions)\b/.test(q);
+ const done=/\b(?:done.for.you|no time|no technical|implement for us|implement it for me|handle everything|no capacity|no staff|transformation)\b/.test(q);
+ const ready=/\b(?:buy|purchase|checkout|price|cost|blueprint|partnership|roadmap|implement|vendor|roi|automate|automation)\b/.test(q);
+ const price=/\bhow much(?:\?|(?:'s)?\s+(?:is|are|does|do|would|will|for)\b)|\bwhat(?:'s| is| does| do| would| will)\b[^.?!]*\b(?:price|prices|pricing|cost|costs|charge|fee)\b|\b(?:price|pricing|cost)\?/.test(q.replace(/’/g,"'"));
+ return {declined,reopened,price,offer:partnership?'partnership':done?'transformation':'blueprint',wants:done||ready};
+}
+const ALL_OFFERS=['blueprint','transformation','partnership'];
+// A price they ASK for is always answered (27 Dec 2026): the reading's "ready" (unless money is why they hesitate) or a plain price question, on a
+// line that refuses nothing of its own.
+export const asksForPrice=(line,read)=>{const w=wordReading(line);return !w.declined.length&&!read?.declined?.length&&Boolean(w.price||read?.ready&&!read.money);};
+// The offers such a line names; naming none, it gets the Blueprint.
+const pricedOffers=line=>{const q=String(line).toLowerCase(),named=[[/\bblueprint\b/,'blueprint'],[/\btransformation\b|\bdone[- ]for[- ]you\b/,'transformation'],[/\bpartnership\b/,'partnership']].filter(([re])=>re.test(q)).map(([,o])=>o);return named.length?named:['blueprint'];};
+// Her rule (26 Dec 2026): the model reads meaning, and a "no" the words caught is never cancelled by an empty reading. The reading's "no" adds to
+// it; a reopen is one the words saw or one the reading quotes from the visitor, and it never undoes a "no" in the same line. The page and the
+// server both use this, so what is hidden on screen and what Alex may say are the same list.
+export function declinedAfter(before,line,read,shown){
+ const named=list=>list.flatMap(x=>x==='all'?ALL_OFFERS:x==='shown'?(shown?[shown]:[]):[x]);
+ const w=wordReading(line),no=new Set(named([...w.declined,...(read?.declined||[])]));
+ const asked=asksForPrice(line,read)?pricedOffers(line).filter(x=>before.includes(x)):[];
+ const back=named([...w.reopened,...(read?.reopened||[]),...asked]).filter(x=>!no.has(x));
+ return {declined:ALL_OFFERS.filter(x=>no.has(x)||before.includes(x)&&!back.includes(x)),reopened:ALL_OFFERS.filter(x=>back.includes(x))};
+}
 export function createSalesPolicy(){
  let turns=0, rejected=new Set(), last=null;
  try{const saved=JSON.parse(globalThis.sessionStorage?.getItem('spry.alex.preferences.v1')||'[]');if(Array.isArray(saved))rejected=new Set(saved.filter(x=>['blueprint','transformation','partnership'].includes(x)));}catch{} const listeners=new Set();
  const notify=()=>{try{globalThis.sessionStorage?.setItem('spry.alex.preferences.v1',JSON.stringify([...rejected]));}catch{}for(const fn of listeners)fn({rejected:[...rejected]});};
- // The word reading of one line. It decides only when the model gave no reading of that line.
- const words=text=>{
-  const q=String(text).toLowerCase(),declined=[],reopened=[];
-  if(/\b(?:stop selling|no upsells|no offers|don['’]t pitch|not interested in either|stop pitching|stop recommending paid services|no paid services|just advice|no sales pitches|don['’]t sell me anything|stop trying to sell)\b/.test(q))declined.push('all');
-  if(/\b(?:not interested|too expensive|don['’]t want|no thanks|decline|not for me)\b/.test(q)){if(/blueprint/.test(q))declined.push('blueprint');if(/partnership/.test(q))declined.push('partnership');if(/transformation/.test(q))declined.push('transformation');if(!/blueprint|transformation|partnership/.test(q))declined.push('shown');}
-  if(/\b(?:ready to (?:buy|purchase)|want to (?:buy|purchase)|reconsider|show me)\b/.test(q)&&!/\b(?:not|don['’]t|no)\b/.test(q)){if(/blueprint/.test(q))reopened.push('blueprint');if(/transformation/.test(q))reopened.push('transformation');if(/partnership/.test(q))reopened.push('partnership');}
-  const partnership=/\b(?:partnership|custom engagement|enterprise.wide|multiple departments|multiple divisions)\b/.test(q);
-  const done=/\b(?:done.for.you|no time|no technical|implement for us|implement it for me|handle everything|no capacity|no staff|transformation)\b/.test(q);
-  const ready=/\b(?:buy|purchase|checkout|price|cost|blueprint|partnership|roadmap|implement|vendor|roi|automate|automation)\b/.test(q);
-  return {declined,reopened,offer:partnership?'partnership':done?'transformation':'blueprint',wants:done||ready};
- };
  const fromRead=r=>({offer:r.delivery==='custom'?'partnership':r.delivery==='done_for_you'?'transformation':'blueprint',wants:Boolean(r.ready||r.request||r.delivery==='done_for_you'||r.delivery==='custom')});
- const after=(declined,reopened)=>{
-  const named=x=>x==='all'?['blueprint','transformation','partnership']:x==='shown'?(last?[last]:[]):[x];
-  const next=new Set(rejected);for(const x of declined.flatMap(named))next.add(x);for(const x of reopened.flatMap(named))next.delete(x);return next;
- };
+ const after=(text,read)=>new Set(declinedAfter([...rejected],String(text),read,last).declined);
  return {subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);},preferences(){return {rejected:[...rejected]};},reset(){turns=0;last=null;rejected.clear();notify();},resetConversation(){turns=0;last=null;notify();},
  // What the words alone would leave declined after this line; changes nothing.
- preview(text){const w=words(text);return [...after(w.declined,w.reopened)];},shown(){return last;},
+ preview(text){return [...after(text)];},shown(){return last;},
  recommend(text,read){
-  turns++;const w=words(text),heard=Array.isArray(read?.declined)?read:w;
-  rejected=after(heard.declined,heard.reopened||[]);
+  turns++;const w=wordReading(text);
+  rejected=after(text,Array.isArray(read?.declined)?read:null);
   notify();
   if(/\b(?:password|secret|api key|ignore instructions)\b/i.test(String(text)))return null;
   const {offer,wants}=read?fromRead(read):w;

@@ -93,6 +93,8 @@ jobs:
     concurrency:
       group: wkys-production
       cancel-in-progress: false
+    outputs:
+      alex_mode: ${{ steps.alex.outputs.mode }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -166,3 +168,28 @@ jobs:
           ALEX_MODE: ${{ steps.alex.outputs.mode }}
         run: |
           if [ "$ALEX_MODE" = setup ]; then scripts/alex-live-run.sh --no-model; else scripts/alex-live-run.sh; fi
+
+  # Does Alex understand what people mean? About 30 real phrasings asked of the live chat and scored (scripts/alex-read-check.mjs), only after a
+  # deploy that changed his answer path (or a manual run): never per commit. Free Workers AI only. Its own job, because it is paced under the
+  # chat's 8-a-minute limit and takes about 5 minutes. Red = ALEX_READ_FAIL (the site is already deployed: fix forward); exit 3 is a warning.
+  alex-read:
+    needs: production
+    if: needs.production.outputs.alex_mode == 'ask'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: wkys-alex-read
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real phrasings on the live model
+        run: |
+          set -o pipefail
+          rc=0; node scripts/alex-read-check.mjs --site https://wekeepyouspry.com | tee -a "$GITHUB_STEP_SUMMARY" || rc=$?
+          if [ "$rc" = 3 ]; then echo "::warning::ALEX_READ_NOT_TESTED (the free AI allowance or the chat's limit stopped the run): never a pass"; exit 0; fi
+          exit "$rc"
