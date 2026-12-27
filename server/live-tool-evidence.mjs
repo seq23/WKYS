@@ -41,7 +41,10 @@ function evidenceText(item){
   :`Business data controls are not confirmed for ${name}: use synthetic data until the vendor's data settings page is checked.`;
  const phone=item.phone_app?`${name} has a phone app.`:`No phone app was confirmed for ${name}.`;
  const price=priceLine(item);
- return [...head,...(price?[price]:[]),...[...does,data,phone].filter(l=>!DOLLARS.test(l))].filter(safeLine).join('\n');
+ // The excerpt the writer reads is 1200 characters: price, data controls and phone go first, "does" lines give way.
+ const lines=[...head,...(price?[price]:[]),...[data,phone,...does].filter(l=>!DOLLARS.test(l))].filter(safeLine);
+ while(lines.length&&lines.join('\n').length>1200)lines.pop();
+ return lines.join('\n');
 }
 
 export async function liveToolRows(items,now=Date.now()){
@@ -55,7 +58,7 @@ export async function liveToolRows(items,now=Date.now()){
   const evidence=evidenceText({...item,pick:product,source_url:url.href});
   const row={product,source_url:url.href,evidence,evidence_hash:await hash(evidence),checked_at:new Date(now).toISOString(),provenance:{version:5,source_type:LIVE_CHECK,retrieval_provider:'gemini_grounded',origin:url.origin}};
   // The name and source lines must both have survived, and the record must hold up like any other.
-  if(liveCheckIdentity(row)&&evidence.includes(url.href)&&evidence.length>100&&evidence.length<=2400)rows.set(key,row);
+  if(liveCheckIdentity(row)&&evidence.includes(url.href)&&evidence.length>100&&evidence.length<=1200)rows.set(key,row);
  }
  return [...rows.values()].slice(0,ROWS_MAX);
 }
