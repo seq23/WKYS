@@ -480,7 +480,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const note=str(data.owner_notes).trim();
  if(note){bOut.push({kind:'section',title:'A note from our team',id:'blueprint-owner-note'});bBody.push(`<section class="section" id="blueprint-owner-note"><h1>A note from our team</h1>${note.split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join('')}</section>`);}
  // The one closing offer and the free call (nextStepHtml), before the notices.
- const closing=nextStepHtml({family,c1:allAnswers?.v2?.c1,plans:cards.slice(0,3).map((c,i)=>cardTitle(c,i,nm)),complimentary,paidCents,blueprintId:id});
+ const closing=nextStepHtml({family,c1:allAnswers?.v2?.c1,plans:cards.slice(0,3).map((c,i)=>cardTitle(c,i,nm)),complimentary,paidCents,blueprintId:id===data.blueprint_id?id:''});
  bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1>${closing}</section>`);
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;

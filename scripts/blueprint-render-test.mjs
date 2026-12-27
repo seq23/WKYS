@@ -178,6 +178,10 @@ console.log('blueprint-render-test: ok');
   assert.match(p,/^Price: \$10,000\. If you are eligible, what you paid for this Blueprint can count toward it\.\s*$/,'discounted ('+paidCents+'): no amount promised');}
  for(const o of [{complimentary:true,paidCents:150000},{complimentary:true},{complimentary:null,paidCents:150000},{}])
   assert.match(price(o),/^Price: \$10,000\.\s*$/,'free or unread order: no credit claim '+JSON.stringify(o));
+ // The buyer quotes a Blueprint ID only when there is one: an older order or a preview is never asked for it.
+ const say=d=>{const e=end(shownText(blueprintVolumes(d,{answers,complimentary:false,paidCents:150000}).blueprint.html));return e.slice(e.indexOf('To say yes'),e.indexOf('We confirm'));};
+ assert.match(say({...noGrowth,blueprint_id:'BP-2222-2222-2222'}),/“Build it with me” and your Blueprint ID, BP-2222-2222-2222\.\s*$/);
+ for(const d of [{...noGrowth,blueprint_id:undefined},{...noGrowth,preview:true}])assert.match(say(d),/“Build it with me”\.\s*$/,'no ID, none asked for');
  // A publication saved with no cards and no first five weeks still prints, with the offer and no empty list or heading.
  const bare={...noGrowth,sections:{...noGrowth.sections,[CARD]:[],'First five weeks':[]}};
  const old=shownText(blueprintVolumes(bare,{answers,complimentary:false,paidCents:150000}).blueprint.html);
