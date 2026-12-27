@@ -12,6 +12,7 @@ import {HttpError,need,reply,enabled,db,rest,boundedText,uuid,publicRate} from '
 import {acceptanceEmail,acceptanceOwnerEmail} from './checkout-mode.mjs';
 import {assertNoSecrets} from './assessment-qa.mjs';
 import {assertClientTextRoute} from './client-text-lanes.mjs';
+import {recordedRead,withClientReadLedger} from './read-ledger.mjs';
 import {questions,modules,scopes,buyers,intakeQuestions,optionalIntakeQuestions} from '../assets/assessment-questions.js';
 import {ALL_FIELDS,SUGGEST_FIELDS,fieldLabel} from '../assets/intake-v2.js';
 
@@ -158,19 +159,21 @@ export function parseCoachResponse(rawText,fallbackQuestionKey=null){
  };
 }
 
-export async function callCoachProvider(route,{system,messages,maxTokens=COACH_MAX_TOKENS},fetcher=globalThis.fetch){
+/** meter is env carrying the usage record for this call (server/read-ledger.mjs); purpose names it in that record. */
+export async function callCoachProvider(route,{system,messages,maxTokens=COACH_MAX_TOKENS,meter={},purpose='intake_coach'},fetcher=globalThis.fetch){
  const controller=new AbortController();
- const timer=setTimeout(()=>controller.abort(),COACH_TIMEOUT_MS);
- try{
+ let timer;
+ // One provider call, giving back the provider's own reply so its billed tokens can be read. The time limit starts
+ // here, so writing the usage row does not eat into the provider's time.
+ const send=async()=>{
+  timer=setTimeout(()=>controller.abort(),COACH_TIMEOUT_MS);
   if(route.provider==='cloudflare'){
    const run=route.ai.run(route.model,{
     messages:[{role:'system',content:system},...messages.map(m=>({role:m.role,content:m.content}))],
     max_tokens:maxTokens,temperature:COACH_TEMPERATURE,response_format:{type:'json_object'}
    });
    const timeout=new Promise((_,rej)=>controller.signal.addEventListener('abort',()=>rej(Error('timeout'))));
-   const value=workersAiText(await Promise.race([run,timeout]));
-   need(value.trim().length>0,502,'Alex returned an empty response. Please try again.');
-   return value;
+   return Promise.race([run,timeout]);
   }
   if(route.provider==='anthropic'){
    const r=await fetcher('https://api.anthropic.com/v1/messages',{
@@ -192,9 +195,7 @@ export async function callCoachProvider(route,{system,messages,maxTokens=COACH_M
    });
    const data=await r.json().catch(()=>null);
    if(!r.ok)throw new HttpError(r.status===429?429:502,'Alex Intake Coach is temporarily busy. Please try again in a moment.');
-   const value=data?.content?.filter(x=>x?.type==='text').map(x=>x.text).join('')||'';
-   need(value.trim().length>0,502,'Alex returned an empty response. Please try again.');
-   return value;
+   return data;
   }
   if(route.provider==='gemini'){
    const r=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(route.model)+':generateContent',{
@@ -214,14 +215,21 @@ export async function callCoachProvider(route,{system,messages,maxTokens=COACH_M
    const data=await r.json().catch(()=>null);
    if(!r.ok){
     const errMsg=String(data?.error?.message||'');
-    if(/free_tier/i.test(errMsg))throw new HttpError(503,'Alex Intake Coach requires a private paid AI route.');
-    throw new HttpError(r.status===429?429:502,'Alex Intake Coach is temporarily busy. Please try again in a moment.');
+    // Gemini does not bill a request it answers with an HTTP error: the usage record shows it at nothing.
+    if(/free_tier/i.test(errMsg))throw Object.assign(new HttpError(503,'Alex Intake Coach requires a private paid AI route.'),{unbilled:true});
+    throw Object.assign(new HttpError(r.status===429?429:502,'Alex Intake Coach is temporarily busy. Please try again in a moment.'),{unbilled:true});
    }
-   const value=data?.candidates?.[0]?.content?.parts?.filter(p=>typeof p?.text==='string'&&p.thought!==true).map(p=>p.text).join('')||'';
-   need(value.trim().length>0,502,'Alex returned an empty response. Please try again.');
-   return value;
+   return data;
   }
-  throw new HttpError(503,'Unsupported private AI coach route.');
+ };
+ try{
+  need(['cloudflare','anthropic','gemini'].includes(route.provider),503,'Unsupported private AI coach route.');
+  const data=await recordedRead(meter,{provider:route.provider,purpose,model:route.model,request:JSON.stringify({system,messages}),maxOutputTokens:maxTokens},send);
+  const value=route.provider==='cloudflare'?workersAiText(data)
+   :route.provider==='anthropic'?data?.content?.filter(x=>x?.type==='text').map(x=>x.text).join('')||''
+   :data?.candidates?.[0]?.content?.parts?.filter(p=>typeof p?.text==='string'&&p.thought!==true).map(p=>p.text).join('')||'';
+  need(value.trim().length>0,502,'Alex returned an empty response. Please try again.');
+  return value;
  }catch(e){
   if(e instanceof HttpError)throw e;
   throw new HttpError(502,'Alex Intake Coach could not be reached. You can continue filling out your answers directly.');
@@ -293,9 +301,11 @@ export async function runIntakeCoach({env,request,user,userCall,call,body,fetche
 
  const system=buildCoachPrompt({mode,questionKey,questionLabel,currentAnswer,scopeContext,unansweredKeys,answerContext});
  let parsed=null,route=null,lastError=null;
+ // A copy for the usage record only: the door above knows env itself, not a copy of it.
+ const meter=withClientReadLedger(env,call,clientId);
  for(const lane of routes){
   try{
-   const raw=await callCoachProvider(lane,{system,messages},fetcher);
+   const raw=await callCoachProvider(lane,{system,messages,meter},fetcher);
    const p=parseCoachResponse(raw,questionKey);
    // Checked before the buyer sees it: an answer that is not Alex's JSON goes to the next lane (the last lane's plain
    // reply is still shown, as before, rather than nothing).

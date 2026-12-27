@@ -263,7 +263,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
 // 15 minutes later, at most twice (supabase/trade-research-retry-v7.sql), never by sleeping in a run; the state is saved
 // as a writer step first, so a retry never repeats a lane that ran. It never fails or blocks the job: if the retry cannot
 // be queued, the draft goes on without the missing rows and render_records flags it for the founder.
-export async function tradePreStep(env,call,a,j,steps,intake,runLane=o=>researchLane(env,o),check=r=>checkFigures(withReadLedger(env,call,j),r)){
+export async function tradePreStep(env,call,a,j,steps,intake,runLane=o=>researchLane(withReadLedger(env,call,j),o),check=r=>checkFigures(withReadLedger(env,call,j),r)){
  let rows=[];
  try{rows=await rest(call,'spry_trade_sets',{client_id:'eq.'+a.client_id,state:'eq.ready',select:'block,attempt,state,normaliser'});}
  catch(e){console.warn('TRADE_SETS_UNREAD',/\(404\)/.test(String(e?.message||''))?'absent':'error');}

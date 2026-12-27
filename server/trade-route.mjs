@@ -8,6 +8,7 @@
 import {HttpError,need,rest,publicRate} from './funnel.mjs';
 import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {callCoachProvider,DEFAULT_ANTHROPIC_MODEL,DEFAULT_GEMINI_MODEL} from './intake-coach.mjs';
+import {withClientReadLedger} from './read-ledger.mjs';
 import {line,NORMALISER_SETS} from './line-sets.mjs';
 import {defaultLog} from './safe-fetch.mjs';
 import {typeOf,ALL_FIELDS,INSIDE_COMPANY_TYPES,INDUSTRIES,BUYER_TYPES} from '../assets/intake-v2.js';
@@ -91,11 +92,11 @@ export function parseObject(raw){
  return null;
 }
 /** One JSON call over the open routes in order; the next route only after a failure. Never a route the door refused. */
-async function callJson(routes,env,system,user,fetcher,log){
+async function callJson(routes,env,meter,system,user,fetcher,log){
  for(const route of routes){
   try{
    await assertClientTextRoute(route,env);
-   const raw=await callCoachProvider(route,{system,messages:[{role:'user',content:JSON.stringify(user)}],maxTokens:TRADE_MAX_TOKENS},fetcher);
+   const raw=await callCoachProvider(route,{system,messages:[{role:'user',content:JSON.stringify(user)}],maxTokens:TRADE_MAX_TOKENS,meter,purpose:'trade_step'},fetcher);
    const obj=parseObject(raw);
    if(obj)return {obj,route};
    log({event:'TRADE_CALL_UNPARSEABLE',provider:route.provider});
@@ -190,10 +191,11 @@ export async function runTradeStep({env,request=null,call,clientId,assessment,bo
  need(row&&row.id,503,'Questions for your trade are unavailable right now.');
  const left=MAX_SETS-attempt;
  const inputs=tradeInputs(v,block);
- const n=await callJson(routes,env,NORMALISER_SYSTEM(),inputs,fetcher,log);
+ const meter=withClientReadLedger(env,call,clientId);
+ const n=await callJson(routes,env,meter,NORMALISER_SYSTEM(),inputs,fetcher,log);
  const norm=validateNormaliser(n?n.obj:null);
  const mode=block.mode==='gap'&&norm.fits_pack==='no'?'full':block.mode;
- const qr=await callJson(routes,env,QUESTION_SYSTEM(mode,inputs),{...inputs,trade:norm.trade_noun||TRADE_COPY.fallback_noun,max_questions:questionCap(mode),asked_next:fixedQuestionsFor(v,{...block,mode}).map(q=>q.label)},fetcher,log);
+ const qr=await callJson(routes,env,meter,QUESTION_SYSTEM(mode,inputs),{...inputs,trade:norm.trade_noun||TRADE_COPY.fallback_noun,max_questions:questionCap(mode),asked_next:fixedQuestionsFor(v,{...block,mode}).map(q=>q.label)},fetcher,log);
  const qs=validateQuestions(qr?.obj?.questions,{mode,asked:askedLabels()});
  if(qs.word_list)log({event:'TRADE_REPEATS_WORD_LIST',questions:qs.word_list});
  const starters=validateNames(qr?.obj?.starters,{min:8,max:12});

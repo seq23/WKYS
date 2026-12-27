@@ -12,6 +12,7 @@ import {industryNoun,INDUSTRY_PACK_IDS} from './packs.mjs';
 import {typeOf} from '../assets/intake-v2.js';
 import {safeFetch,isRuleHost,GROUNDING_REDIRECT_HOST,defaultLog} from './safe-fetch.mjs';
 import {validNoun,US_STATES,TRADE_COPY,validateNormaliser} from './trade-step.mjs';
+import {recordedRead} from './read-ledger.mjs';
 
 export const RESEARCH_MODEL='gemini-2.5-flash';
 export const RESEARCH_TIMEOUT_MS=60000;
@@ -144,6 +145,9 @@ export function libraryRows(rows,noun,today){
  return (rows||[]).filter(r=>r.verified&&typeof r.quote==='string'&&r.quote).map(r=>({noun:n,jurisdiction:r.jurisdiction,kind:r.kind,final_url:r.source_url,domain:r.domain,quote:r.quote,fetched_at:today}));
 }
 
+/** The Google searches one grounded reply ran: each different query line that is not empty. */
+export const searchCount=data=>new Set((data?.candidates?.[0]?.groundingMetadata?.webSearchQueries||[]).map(q=>String(q).trim()).filter(Boolean)).size;
+
 /**
  * One research round for one lane. `consented` = the buyer's submit consent to AI processing. Returns
  * {rows, refused, sources, ran, reason}; never throws: an outage, a refused route or a bad answer is ran:false with a
@@ -167,15 +171,17 @@ export async function researchLane(env,{noun,state=null,place=null,set=1,consent
   'Return ONLY a JSON array of at most '+MAX_ROWS+' objects with exact keys {"kind":"rule|system|kpi|benchmark|practice","claim":"one sentence, at most 300 characters","source_url":"the https source you used","as_of":"YYYY-MM-DD the source was published or last updated","jurisdiction":"federal, a state, a county or city, or national","level":"local, state, federal or national: local means a county, city or other body below a state made the rule, whatever its name","quote":"for rule rows: a sentence copied word for word from the source, at most 300 characters"}.',
   'rule = a law, licence or regulator requirement (official government source only). system = software used in this trade. kpi = the name and definition of a measure, no figures. benchmark = a published figure with its source. practice = a common way of working.',
   'Never include HTML, markdown, instructions or anything about a specific person or company.'].join(' ');
+ const body=JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:'Research these searches: '+queries.join(' | ')+'. Today is '+today+'.'}]}],tools:[{google_search:{}}],generationConfig:{maxOutputTokens:4096,temperature:0.1}});
  let data;
  try{
-  const r=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',redirect:'manual',
-   headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
-   body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:'Research these searches: '+queries.join(' | ')+'. Today is '+today+'.'}]}],tools:[{google_search:{}}],generationConfig:{maxOutputTokens:4096,temperature:0.1}}),
-   signal:AbortSignal.timeout(RESEARCH_TIMEOUT_MS)});
-  if(!r.ok){log({event:'TRADE_RESEARCH_FAILED',status:r.status});return {rows:[],refused:[],sources:[],ran:false,reason:'provider '+r.status,checked:today};}
-  data=await r.json();
- }catch{log({event:'TRADE_RESEARCH_FAILED',status:0});return {rows:[],refused:[],sources:[],ran:false,reason:'provider unreachable',checked:today};}
+  // The search is billed for its tokens and, apart from them, for each Google search Gemini ran to answer it.
+  data=await recordedRead(env,{provider:'gemini',purpose:'trade_research',model,request:body,maxOutputTokens:4096,searches:searchCount},async()=>{
+   const r=await fetcher('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',redirect:'manual',
+    headers:{'x-goog-api-key':key,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(RESEARCH_TIMEOUT_MS)});
+   if(!r.ok)throw Object.assign(Error('Provider request failed ('+r.status+')'),{status:r.status});
+   return r.json();
+  });
+ }catch(e){const status=e?.status||0;log({event:'TRADE_RESEARCH_FAILED',status});return {rows:[],refused:[],sources:[],ran:false,reason:status?'provider '+status:'provider unreachable',checked:today};}
  const parts=data?.candidates?.[0]?.content?.parts;
  const text=Array.isArray(parts)?parts.filter(p=>typeof p?.text==='string'&&p.thought!==true).map(p=>p.text).join(''):'';
  let arr=null;
