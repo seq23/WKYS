@@ -213,3 +213,17 @@ console.log('page-one-test: ok');
  const none=pageOneFacts({answers:fixtureAnswers?.v2||{},money:{page1:{new_spend_line:'New monthly spend in this plan: $0'}}});
  assert.equal(none.options_line,'No new tools; everything uses what you already pay for.');assert.equal(none.new_spend_line,'New monthly spend in this plan: $0');
  console.log('page 1 names tools priced on request or billed by use');}
+
+// Free run, 27 Dec 2026: a fund partner read "put toward growing the business", and page 1 said "Card 1 names the number
+// to track" without showing it. A report published before edition 2 keeps its words.
+{const v2={...fixtureAnswers.v2,c1:'pe',time_back:['grow'],wf:fixtureAnswers.v2.wf.map(({metric,good,...w})=>w)};
+ const top=rankCards(v2).full.filter(r=>r.lane==='business')[0].id;
+ const rows=[{workflow_id:top,hours_week:'2',outcome:'Aim: invoices out by Friday at the close log, read in week 5 (the week of Mon 25 Jan 2027). This is a target to measure, not a guarantee.'}];
+ const tiles=opts=>pageOneTiles(pageOneFor({v2},{'Prioritized opportunities':rows},opts)).map(x=>x.text);
+ const now=tiles({edition:2}),old=tiles({edition:1});
+ assert.match(now[0],/put toward value creation/);assert.doesNotMatch(now[0],/growing the business/);
+ assert.equal(now[2],'Invoices out by Friday at the close log, read in week 5 (the week of Mon 25 Jan 2027).');
+ assert.match(old[0],/put toward growing the business/);assert.equal(old[2],'Card 1 names the number to track in week 1.');
+ assert.match(pageOneTiles(pageOneFor({v2:{...v2,c1:'owner'}},{},{edition:2}))[0].text,/put toward growing the business/,'an owner keeps the owner words');
+ assert.equal(pageOneTiles(pageOneFor({v2},{},{edition:2}))[2].text,'Card 1 names the number to track in week 1.','no aim written: the old line, never an invented number');
+ console.log('page 1: fund words for a fund, card 1 aim shown, published reports unchanged');}

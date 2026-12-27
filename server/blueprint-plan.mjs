@@ -381,15 +381,18 @@ const TIME_BACK_DEFAULT='growing the business';
 const TIME_BACK_WORDS=Object.freeze({grow:'growing the business',serve:'serving customers better',plan:'thinking and planning',lead:'leading the team',build:'building something new',family:'family and life',rest:'rest',health:'your health',learning:'learning',career:'your career',side_project:'a side project'});
 // A team inside a company grows its area, not "the business" (the intake labels the pick "Grow my area" for them; AI-leader
 // paid run c222a69, 20 Dec 2026: a health system's AI lead read "put toward growing the business").
-const timeBackWords=answers=>{const inside=INSIDE_COMPANY_TYPES.includes(typeOf(answers)),id=arr(answers.time_back).find(x=>x&&x!==NOT_SURE);
+// A fund partner does not grow "the business": the freed time goes to the fund's own work (free run, 27 Dec 2026).
+// A report published before edition 2 keeps its words.
+const timeBackWords=(answers,edition)=>{const t=typeOf(answers),inside=INSIDE_COMPANY_TYPES.includes(t),id=arr(answers.time_back).find(x=>x&&x!==NOT_SURE);
+ if(t==='pe'&&edition>=2&&(!id||id==='grow'))return 'value creation';
  if(inside&&(!id||id==='grow'))return 'your area\'s work';return id?TIME_BACK_WORDS[id]||String(id):TIME_BACK_DEFAULT;};
-export function capacity(answers={},ranked=rankCards(answers)){
+export function capacity(answers={},ranked=rankCards(answers),edition=2){
  const t=typeOf(answers),packId=getPack(answers.c1b).id,trade=answers.trade&&typeof answers.trade==='object'?answers.trade:{};
  const spec=packId==='other'?{constraint:['role','physical','demand'].includes(trade.constraint)?trade.constraint:'role',roles:arr(trade.capacity_roles),unit:str(trade.unit_noun),count:null}
   :t==='solo'?{constraint:'role',roles:['owner'],unit:'clients',count:null,solo:true}:CAPACITY[packId]||{constraint:'role',roles:[],unit:'',count:null};
  const cards=ranked.full.filter(r=>r.lane==='business'),byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
  const hours=r1(cards.reduce((a,r)=>a+r.hours,0));
- const timeBack=timeBackWords(answers);
+ const timeBack=timeBackWords(answers,edition);
  const unit=spec.unitBySub?.[answers.c1b_sub]||(spec.unitCommercial&&arr(answers.ins_lines).includes('commercial')?spec.unitCommercial:spec.unit);
  const out={pack:packId,constraint:spec.constraint,hours_week:hours,unit:unit||null,volume_field:spec.volume||null,win_unit:spec.bid?unitWord(answers):null,role_hours_week:0,units:null,unit_minutes:null,role_cards:[],priced:spec.priced===true||spec.solo===true,bid:spec.bid===true,solo:spec.solo===true,line:null,hire_counts:false,fte:null};
  if(spec.constraint!=='role'){
@@ -429,7 +432,7 @@ export function capacity(answers={},ranked=rankCards(answers)){
 // answers; tile 3 card 1's tracked number and target. Personal items never print on page 1 for a non-individual buyer.
 // The money section's base case counts this share of the freed hours (assets/assessment-financial.js scenarios, base 50%).
 const COUNTED_SHARE=0.5;
-export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(answers,ranked),money=null,setup=null,new_tools=[],quoted=[],blueprint_id=null,freed=null}={}){
+export function pageOneFacts({answers={},ranked=rankCards(answers),edition=2,cap=capacity(answers,ranked,edition),money=null,setup=null,new_tools=[],quoted=[],blueprint_id=null,freed=null,aims=null}={}){
  const t=typeOf(answers),individual=t==='individual',byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
  const lane=individual?'personal':'business',cards=ranked.full.filter(r=>r.lane===lane);
  // Hours back = what the plan frees (its Prioritized opportunities, written by code from the decided hours), never the
@@ -453,8 +456,10 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  else if(usdRate!=null&&hours>0)tile2={kind:'time_value',usd_year:about(exact*usdRate*52*COUNTED_SHARE),label:'time value, not cash',rate_label:rate.label};
  else tile2={kind:'none',usd_year:null};
  const first=cards[0]&&byId.get(cards[0].id);
- const tile3=first&&str(first.metric)?{metric:str(first.metric),line:`${str(first.metric)}: your week-1 count → ${str(first.good)||'your target'}`}:{metric:null,line:null};
- const timeBack=timeBackWords(answers);
+ // With no number of the buyer's own, page 1 shows card 1's aim, never "card 1 names it" (free run, 27 Dec 2026).
+ const aim=edition>=2&&cards[0]?aims?.get(cards[0].id):null;
+ const tile3=first&&str(first.metric)?{metric:str(first.metric),line:`${str(first.metric)}: your week-1 count → ${str(first.good)||'your target'}`}:{metric:null,line:aim||null};
+ const timeBack=timeBackWords(answers,edition);
  const tools=arr(new_tools).filter(x=>(x?.lane==='personal'?'personal':'business')===lane);
  const monthly=tools.reduce((a,x)=>a+nn(x.usd_month),0);
  const onRequest=arr(quoted).filter(q=>!q.byUse).map(q=>q.what),byUse=arr(quoted).filter(q=>q.byUse).map(q=>q.what);
@@ -494,13 +499,16 @@ export function setupFor(answers={},cards=0){
 // Page 1 from the real order: the v2 answers, the Money rows (PD127) and the plan's priced new tools from the verified
 // sections, worked out once in code. The writer gets it on the facts sheet (restates, never recomputes); the Blueprint
 // volume prints its three tiles. sections: the shared or published sections (their cited monthly costs give figure A).
-export function pageOneFor(answers={},sections={},{now}={}){
+// The aim code wrote on each plan row (decided-fills.mjs aimLine), read back from that code-built sentence.
+const rowAims=sections=>new Map(arr(sections?.['Prioritized opportunities']).map(r=>{const a=/^Aim: (.+?)\. This is a target to measure/.exec(str(r?.outcome))?.[1];
+ return [r?.workflow_id,a?a[0].toUpperCase()+a.slice(1):null];}));
+export function pageOneFor(answers={},sections={},{now,edition=2}={}){
  const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
  if(!arr(v.wf).length)return null;
  const individual=typeOf(v)==='individual',lane=individual?'personal':'business';
  const new_tools=newToolsFromSections(sections||{},()=>lane),quoted=quotedToolsFromSections(sections||{});
  const money=moneyKeep({answers:v,pack:cardPackId(answers),new_tools,...(Number.isFinite(now)?{now}:{})});
- return pageOneFacts({answers:v,money,new_tools,quoted,freed:freedHours(sections,individual)});
+ return pageOneFacts({answers:v,money,new_tools,quoted,freed:freedHours(sections,individual),edition,aims:rowAims(sections)});
 }
 // The plan's freed hours in this lane, or null when the plan rows are missing or unreadable.
 export function freedHours(sections={},personal=false){
