@@ -76,6 +76,8 @@ jobs:
         run: npm run build
       - name: Sales pages never scroll sideways in Chromium (320 and 390 px)
         run: node scripts/phone-width-browser-test.mjs
+      - name: Saved-priorities switches on and off, a code saved then cancelled, privacy request wording (320 and 390 px)
+        run: node scripts/diagnostic-switch-browser-test.mjs
       - name: Suggest a workflow form and founder queue in Chromium (320 and 390 px, light and dark)
         run: SUGGEST_SHOTS=suggest-shots node scripts/directory-suggest-browser-test.mjs
       - name: Keep the suggestion form screenshots

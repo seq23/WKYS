@@ -69,7 +69,7 @@ const L=Object.fromEntries(['early_delete_tick','early_delete_warning','legal_ho
 const client='11111111-1111-4111-8111-111111111111',user='22222222-2222-4222-8222-222222222222',contact='33333333-3333-4333-8333-333333333333';
 const env={SPRY_FUNNEL_ENABLED:'true',SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',SPRY_FUNNEL_SERVICE_KEY:'fixture-service-key'};
 const {onRequest}=await import('../functions/api/funnel/[[path]].js');
-let exportFixture=null,answersFixture={},owner='fixture@example.com',hold=false,status='published',windows={applies:true,files_delete_on:'2026-12-23T15:00:00+00:00'},windowsStatus=200,deletes=[];
+let exportFixture=null,answersFixture={},owner='fixture@example.com',hold=false,status='published',windows={applies:true,files_delete_on:'2026-12-23T15:00:00+00:00'},windowsStatus=200,deletes=[],imports=[],importsStatus=200;
 const original=globalThis.fetch;
 globalThis.fetch=async(url,opts={})=>{const u=new URL(url),p=u.pathname;
  if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});
@@ -84,6 +84,7 @@ globalThis.fetch=async(url,opts={})=>{const u=new URL(url),p=u.pathname;
  if(p.endsWith('/rpc/spry_order_windows'))return windowsStatus===200?Response.json(windows):new Response('{}',{status:windowsStatus});
  if(p.endsWith('/rpc/spry_delete_delivered_blueprint')){deletes.push(JSON.parse(opts.body));return Response.json({deleted:true,client_id:client,files_deleted_at:'2026-12-12T18:00:00Z'});}
  if(p.endsWith('/spry_privacy_deletion_events'))return Response.json([{}]);
+ if(p.endsWith('/spry_diagnostic_imports')){assert.equal(u.searchParams.get('user_id'),'eq.'+user);assert.equal(u.searchParams.get('client_id'),'eq.'+client);return importsStatus===200?Response.json(imports):new Response('{}',{status:importsStatus});}
  throw Error('Unexpected '+p);};
 const early=(body)=>onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/early-delete',{method:'POST',headers:{Authorization:'Bearer mock.jwt.value','Content-Type':'application/json',Origin:'https://wekeepyouspry.com'},body:JSON.stringify({client_id:client,...body})}),env,params:{path:['assessment','early-delete']}});
 const view=async()=>(await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment?client='+client,{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment']}})).json();
@@ -107,6 +108,12 @@ try{
  // A forged client id is refused before any erasure (membership is checked on the id in the request).
  const forged=await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/early-delete',{method:'POST',headers:{Authorization:'Bearer mock.jwt.value','Content-Type':'application/json',Origin:'https://wekeepyouspry.com'},body:JSON.stringify({client_id:'44444444-4444-4444-8444-444444444444',saved_files:true,no_revision:true})}),env,params:{path:['assessment','early-delete']}});
  assert.notEqual(forged.status,200);assert.equal(deletes.length,1);
+ // Diagnostic privacy request: offered only with the switch on, after submission, to a buyer who imported; a failed read hides it.
+ {const offered=async()=>(await view()).diagnostic_privacy_request_enabled;status='submitted';imports=[{source_event_id:contact}];
+  assert.equal(await offered(),false,'switch off');env.SPRY_DIAGNOSTIC_PRIVACY_REQUEST_ENABLED='true';assert.equal(await offered(),true,'switch on, imported');
+  imports=[];assert.equal(await offered(),false,'nothing was imported');imports=[{source_event_id:contact}];
+  importsStatus=500;const down=await view();assert.equal(down.status,'submitted','the page still loads');assert.equal(down.diagnostic_privacy_request_enabled,false,'unknown is not offered');
+  importsStatus=200;delete env.SPRY_DIAGNOSTIC_PRIVACY_REQUEST_ENABLED;status='published';imports=[];}
  // Dates: live with the routine, absent (and not live) before it.
  let v=await view();assert.deepEqual(v.deletion_lines,L,'the pinned lines come from server/line-sets.mjs');assert.equal(v.deletion_live,true);assert.equal(v.windows.files_delete_on,'2026-12-23T15:00:00+00:00');
  windowsStatus=404;v=await view();assert.equal(v.deletion_live,false);assert.equal(v.windows,null);

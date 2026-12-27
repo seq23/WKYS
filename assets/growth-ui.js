@@ -19,7 +19,7 @@ fetch('/api/funnel/diagnostic-reuse-availability',{cache:'no-store'}).then(r=>r.
  const section=el('div',null), label=el('label','Private reuse code for cancellation'), field=el('input',null,{type:'password',autocomplete:'off',maxlength:'101',id:'diagnostic-cancel-code'}), button=el('button','Cancel unused reuse code',{type:'button'}), message=el('p',null,{role:'status'});
  label.htmlFor=field.id;section.append(label,field,button,message);save.after(section);
  button.addEventListener('click',async()=>{
-  if(!/^[0-9a-f-]{36}\\.[0-9a-f]{64}$/i.test(field.value.trim())){message.textContent='Enter your full private reuse code.';return;}
+  if(!/^[0-9a-f-]{36}\.[0-9a-f]{64}$/i.test(field.value.trim())){message.textContent='Enter your full private reuse code.';return;}
   button.disabled=true;
   try{const response=await fetch('/api/funnel/diagnostic-revoke',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:field.value.trim()})});if(!response.ok)throw Error('Cancellation unavailable. Try again or contact support.');field.value='';message.textContent='Cancellation request processed. Valid unused codes are now revoked. Already imported answers require withdrawal in your account.';}
   catch(err){message.textContent=err.message;}finally{button.disabled=false;}
