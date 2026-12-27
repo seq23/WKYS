@@ -80,3 +80,14 @@ assert.deepEqual(unsourced({...flag,'Personalized prompt library':[{workflow_id:
 assert.deepEqual(unsourced({...flag,'Personalized prompt library':[{workflow_id:'W3',verification:'The 5% flag applies here too, says the market.'}]}),['5%'],'another workflow\'s formula excuses nothing');
 
 console.log('Build walk, figure false alarms and price claims: passed.');
+
+// Day counts given as a reason are recomputed; the calendar hands the writer the dates.
+{const {dayCountFindings}=await import('../server/build-walk.mjs'),{writerFindings,planCalendar}=await import('../server/blueprint-writer.mjs'),{structureFindings}=await import('../server/blueprint-buyer-read.mjs');
+ const wrong={'Implementation options':[{workflow_id:'W1',tradeoff:'BUY: Time to go live: past day 90, given the 30-60 day buying cycle; Upkeep: held by the vendor.'}]};
+ assert.equal(dayCountFindings(wrong).length,1,'a count the cycle cannot reach is found');
+ assert.match(dayCountFindings(wrong)[0].issue,/day 60/);
+ for(const tradeoff of ['Time to go live: past day 45, given the 30-60 day buying cycle.','A 30-60 day buying cycle comes first. Review the pack after day 90.','Time to go live: past day 90, after two month-end closes.','Run a 30-60 day parallel test and review it after day 90.'])
+  assert.deepEqual(dayCountFindings({'Implementation options':[{workflow_id:'W1',tradeoff}]}),[],tradeoff);
+ assert.ok(writerFindings(wrong).some(f=>/30-60 day/.test(f.issue)),'the writer pass hands it back');
+ assert.ok(structureFindings({},wrong).findings.some(f=>/30-60 day/.test(f.issue)),'the code layer hands it back');
+ assert.match(planCalendar('2026-12-27'),/60 days on is 26 February 2027/);}
