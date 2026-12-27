@@ -1,18 +1,638 @@
 {
  "rows": [
-  {"product":"Rentec Direct","category":"property management","sells":["services"],"source_url":"https://www.rentecdirect.com/pricing","checked_on":"2026-12-26","page_words":["Starter $25 /mo Flat monthly rate","Pro $50 /mo Save $60 , billed","PM $50 /mo Save $60 , billed"],"price_lines":["Rentec Direct Starter plan on monthly billing: USD 25 per month","Rentec Direct Pro plan on monthly billing: USD 50 per month","Rentec Direct PM plan on monthly billing: USD 50 per month"],"worth_buying":true,"hard_to_rebuild":"tenant screening, bank rent collection and trust-style ledgers","lock_in":"ledger history must be exported and rebuilt","free_tier":"free trial offered","buy_when":"you are a small landlord or manager who wants a flat monthly fee","instead_when":"you have one or two units and collect rent by bank transfer already"},
-  {"product":"TurboTenant","category":"property management","sells":["services"],"source_url":"https://www.turbotenant.com/pricing/","checked_on":"2026-12-26","page_words":["Essentials Scale as your needs grow Starting at $12.42 per month Sign up for","Pro Run your rentals like a business Starting at $16.58 per month Sign up for"],"price_lines":["TurboTenant Essentials plan, entry price: USD 12.42 per month","TurboTenant Pro plan, entry price: USD 16.58 per month"],"worth_buying":true,"hard_to_rebuild":"listing syndication, screening and state lease forms","lock_in":"leases and payment history stay with them","free_tier":"free plan at $0 per month","buy_when":"you self-manage and want leases and rent collection in one place","instead_when":"the free plan covers listing and applications: pay only when you need the paid forms"},
-  {"product":"TenantCloud","category":"property management","sells":["services"],"source_url":"https://www.tenantcloud.com/pricing","checked_on":"2026-12-26","page_words":["Essentials $12.42 /month Sign Up for Es","Pro $16.58 /month Sign Up for Pr"],"price_lines":["TenantCloud Essentials plan, entry price: USD 12.42 per month","TenantCloud Pro plan, entry price: USD 16.58 per month"],"worth_buying":true,"hard_to_rebuild":"online rent, maintenance requests and accounting in one","lock_in":"tenant and payment history must be re-entered elsewhere","free_tier":"free plan at $0 per month","buy_when":"you want accounting and tenant messaging beyond a listing tool","instead_when":"you have one unit and no need for online rent collection"}
+  {
+   "product": "Rentec Direct",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.rentecdirect.com/pricing",
+   "checked_on": "2026-12-26",
+   "page_words": [
+    "Starter $25 /mo Flat monthly rate",
+    "Pro $50 /mo Save $60 , billed",
+    "PM $50 /mo Save $60 , billed"
+   ],
+   "price_lines": [
+    "Rentec Direct Starter plan on monthly billing: USD 25 per month",
+    "Rentec Direct Pro plan on monthly billing: USD 50 per month",
+    "Rentec Direct PM plan on monthly billing: USD 50 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "tenant screening, bank rent collection and trust-style ledgers",
+   "lock_in": "ledger history must be exported and rebuilt",
+   "free_tier": "free trial offered",
+   "buy_when": "you are a small landlord or manager who wants a flat monthly fee",
+   "instead_when": "you have one or two units and collect rent by bank transfer already"
+  },
+  {
+   "product": "TurboTenant",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.turbotenant.com/pricing/",
+   "checked_on": "2026-12-26",
+   "page_words": [
+    "Essentials Scale as your needs grow Starting at $12.42 per month Sign up for",
+    "Pro Run your rentals like a business Starting at $16.58 per month Sign up for"
+   ],
+   "price_lines": [
+    "TurboTenant Essentials plan, entry price: USD 12.42 per month",
+    "TurboTenant Pro plan, entry price: USD 16.58 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "listing syndication, screening and state lease forms",
+   "lock_in": "leases and payment history stay with them",
+   "free_tier": "free plan at $0 per month",
+   "buy_when": "you self-manage and want leases and rent collection in one place",
+   "instead_when": "the free plan covers listing and applications: pay only when you need the paid forms"
+  },
+  {
+   "product": "TenantCloud",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.tenantcloud.com/pricing",
+   "checked_on": "2026-12-26",
+   "page_words": [
+    "Essentials $12.42 /month Sign Up for Es",
+    "Pro $16.58 /month Sign Up for Pr"
+   ],
+   "price_lines": [
+    "TenantCloud Essentials plan, entry price: USD 12.42 per month",
+    "TenantCloud Pro plan, entry price: USD 16.58 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "online rent, maintenance requests and accounting in one",
+   "lock_in": "tenant and payment history must be re-entered elsewhere",
+   "free_tier": "free plan at $0 per month",
+   "buy_when": "you want accounting and tenant messaging beyond a listing tool",
+   "instead_when": "you have one unit and no need for online rent collection"
+  },
+  {
+   "product": "AppFolio",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.appfolio.com/pricing",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Starting at $1.49* Per Unit/Per Month",
+    "Starting at $3.20*",
+    "Starting at $5.00*"
+   ],
+   "price_lines": [
+    "AppFolio Core plan starting price: USD 1.49 per unit per month",
+    "AppFolio Plus plan starting price: USD 3.20 per unit per month",
+    "AppFolio Max plan starting price: USD 5.00 per unit per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "accounting, leasing, maintenance and owner statements in one system",
+   "lock_in": "the accounting ledger, owner records and resident portal all have to be migrated",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "you manage a few hundred units with staff and want accounting and leasing in one place",
+   "instead_when": "you are under the unit and spend minimums: a landlord tool costs far less"
+  },
+  {
+   "product": "Buildium",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.buildium.com/pricing/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Essential starting at $65/month Your portfolio",
+    "Growth starting at $202/month You're growing",
+    "Premium starting at $420/month You're operatin"
+   ],
+   "price_lines": [
+    "Buildium Essential plan, entry price: USD 65 per month",
+    "Buildium Growth plan, entry price: USD 202 per month",
+    "Buildium Premium plan, entry price: USD 420 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "trust accounting, owner statements, leasing and resident portal together",
+   "lock_in": "years of ledger and owner history must be exported and rebuilt",
+   "free_tier": "free trial offered",
+   "buy_when": "you manage rentals or associations for other owners and need proper accounting",
+   "instead_when": "you only own a few units and do your own books in a simpler landlord app"
+  },
+  {
+   "product": "EliseAI",
+   "category": "leasing automation",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://eliseai.com/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Contact Us"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "worth_buying": true,
+   "hard_to_rebuild": "AI that answers leasing and resident messages across channels and books tours",
+   "lock_in": "conversation flows and integrations with your management system need rebuilding",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "a large multifamily team loses leads because calls and messages go unanswered after hours",
+   "instead_when": "you run a small portfolio where one person can answer every enquiry"
+  },
+  {
+   "product": "Yardi Breeze",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.yardibreeze.com/pricing/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Breeze $1 per unit per month based on annual agreement",
+    "Breeze $2 per unit per month based on annual agreement",
+    "Breeze Premier $3 per unit per month based on annual agreement"
+   ],
+   "price_lines": [
+    "Yardi Breeze residential plan on annual agreement: USD 1 per unit per month",
+    "Yardi Breeze commercial plan on annual agreement: USD 2 per unit per month",
+    "Yardi Breeze Premier plan on annual agreement: USD 3 per unit per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "residential and commercial accounting with leasing and maintenance from a long-standing vendor",
+   "lock_in": "accounting data and reports are tied to their format until exported",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "you hold mixed residential and commercial property and want one vendor",
+   "instead_when": "monthly minimums exceed what your unit count would justify"
+  },
+  {
+   "product": "Avail",
+   "category": "landlord software",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.avail.co/pricing",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Unlimited Plus $9/unit Per Month"
+   ],
+   "price_lines": [
+    "Avail Unlimited Plus plan: USD 9 per unit per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "listings, applications, screening, leases and rent collection for individual landlords",
+   "lock_in": "leases and payment records stay in their system",
+   "free_tier": "free plan at $0 per unit",
+   "buy_when": "you self-manage a few units and want leases and screening without a subscription",
+   "instead_when": "you manage for other owners and need trust accounting and owner statements"
+  },
+  {
+   "product": "RentRedi",
+   "category": "landlord software",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://rentredi.com/pricing/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "RentRedi $16.58/mo"
+   ],
+   "price_lines": [
+    "RentRedi annual plan: USD 16.58 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "mobile rent collection, screening and maintenance requests at a flat price",
+   "lock_in": "tenant payment setup has to be redone elsewhere",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "you want a flat fee no matter how many units you add",
+   "instead_when": "you need full double-entry accounting and owner reporting"
+  },
+  {
+   "product": "Landlord Studio",
+   "category": "landlord accounting",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.landlordstudio.com/pricing",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Pro Most popular $12.00 /mo $144 annually Sav",
+    "Pro Plus For bigger portfolios $28.00 /mo $336 annually Sav"
+   ],
+   "price_lines": [
+    "Landlord Studio Pro plan on annual plan: USD 12 per month",
+    "Landlord Studio Pro Plus plan on annual plan: USD 28 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "income and expense tracking by property with tax-ready reports on a phone",
+   "lock_in": "expense history and receipts need exporting before a switch",
+   "free_tier": "free trial offered",
+   "buy_when": "your main pain is bookkeeping and receipts at tax time",
+   "instead_when": "you need leasing, maintenance and owner portals in the same tool"
+  },
+  {
+   "product": "Stessa",
+   "category": "landlord accounting",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.stessa.com/pricing/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Manage $12 /month, paid annually",
+    "Pro $28 /month, paid annually"
+   ],
+   "price_lines": [
+    "Stessa Manage plan on annual plan: USD 12 per month",
+    "Stessa Pro plan on annual plan: USD 28 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "rental property bookkeeping linked to bank feeds with investor-style reporting",
+   "lock_in": "categorised transaction history must be exported",
+   "free_tier": "free plan offered",
+   "buy_when": "you are an investor who wants performance and tax reports across properties",
+   "instead_when": "you manage other people's property and need a management system"
+  },
+  {
+   "product": "Hemlane",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.hemlane.com/pricing/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "$2.50 per unit / month Billed monthly, plus $34/mo platform fee"
+   ],
+   "price_lines": [
+    "Hemlane Basic plan billed monthly, on top of a platform fee: USD 2.50 per unit per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "software with optional local agents for showings and repairs",
+   "lock_in": "leases, listings and repair history stay on the platform",
+   "free_tier": "free trial offered",
+   "buy_when": "you own rentals at a distance and want help with showings or repairs without full management",
+   "instead_when": "a local manager already handles everything for you"
+  },
+  {
+   "product": "Propertyware",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.propertyware.com/pricing/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Basic $1 00 PER UNIT, PER MONTH $250 monthly minimum",
+    "Premium $2 00 PER UNIT, PER MONTH $450 monthly minimum"
+   ],
+   "price_lines": [
+    "Propertyware Basic plan, monthly minimum applies: USD 1 per unit per month",
+    "Propertyware Premium plan, monthly minimum applies: USD 2 per unit per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "configurable single-family management with custom fields and open API",
+   "lock_in": "custom fields, reports and integrations must be rebuilt, and there is an implementation fee",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "you manage a large single-family portfolio and need to shape the system to your process",
+   "instead_when": "you have too few units to clear the monthly minimum"
+  },
+  {
+   "product": "Rentvine",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.rentvine.com/pricing",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "As low as $1.50 per unit",
+    "Request Pricing"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "worth_buying": true,
+   "hard_to_rebuild": "trust accounting built for third-party residential managers",
+   "lock_in": "accounting and owner records need careful migration",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "you manage for other owners and want stronger trust accounting than a landlord app",
+   "instead_when": "you only manage property you own"
+  },
+  {
+   "product": "Entrata",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.entrata.com/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Book a demo"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "worth_buying": true,
+   "hard_to_rebuild": "a single platform for large multifamily leasing, payments, accounting and resident services",
+   "lock_in": "deep use across sites makes a switch a long project",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "you operate large apartment communities with a central operations team",
+   "instead_when": "you run single-family homes or a small portfolio"
+  },
+  {
+   "product": "Rent Manager",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.rentmanager.com/pricing/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Get Quote"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "worth_buying": true,
+   "hard_to_rebuild": "highly configurable accounting and operations across many property types",
+   "lock_in": "custom reports and workflows do not move over",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "your portfolio mixes property types or has unusual billing that simpler tools cannot handle",
+   "instead_when": "you want something running in a day with no configuration"
+  },
+  {
+   "product": "ResMan",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.myresman.com/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Request a Demo"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "worth_buying": true,
+   "hard_to_rebuild": "multifamily and affordable housing operations with accounting",
+   "lock_in": "compliance records and ledger history must be carried across",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "you run apartment communities including affordable programmes",
+   "instead_when": "your portfolio is scattered single-family homes"
+  },
+  {
+   "product": "Property Meld",
+   "category": "maintenance coordination",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://propertymeld.com/pricing/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Monthly Pricing OPS $2.00 / unit"
+   ],
+   "price_lines": [
+    "Property Meld OPS plan on monthly pricing: USD 2.00 per unit per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "work order routing with resident and vendor messaging and scheduling",
+   "lock_in": "work order history and vendor setup have to be recreated",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "maintenance calls are eating your coordinator's day across many doors",
+   "instead_when": "you have few enough repairs to schedule by text"
+  },
+  {
+   "product": "Showdigs",
+   "category": "leasing automation",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.showdigs.com/pricing",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "From $1.20 Per unit / month",
+    "$2.00 per unit / month $200 minimum"
+   ],
+   "price_lines": [
+    "Showdigs entry plan starting price: USD 1.20 per unit per month",
+    "Showdigs AI-powered Plus plan, monthly minimum applies: USD 2.00 per unit per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "showing scheduling, self-tour and on-demand showing agents",
+   "lock_in": "listing and lead history stay in their system",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "vacancies sit because nobody can get to showings quickly",
+   "instead_when": "vacancies are rare and you can show units yourself"
+  },
+  {
+   "product": "Tenant Turner",
+   "category": "leasing automation",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://tenantturner.com/pricing/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Annual plans starting at $1.17 per unit",
+    "Request a Quote"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "worth_buying": true,
+   "hard_to_rebuild": "lead pre-screening and showing scheduling tied to lockboxes",
+   "lock_in": "questionnaires and scheduling rules need rebuilding",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "your team spends hours on unqualified enquiries and showing scheduling",
+   "instead_when": "your management system already pre-screens and books tours well enough"
+  },
+  {
+   "product": "LeadSimple",
+   "category": "property management operations",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.leadsimple.com/pricing",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "$199 / month Includes 50 doors",
+    "$499 / month Includes 100 doors"
+   ],
+   "price_lines": [
+    "LeadSimple entry plan with 50 doors: USD 199 per month",
+    "LeadSimple larger plan with 100 doors: USD 499 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "process checklists and a sales pipeline built for property managers",
+   "lock_in": "your documented processes and automations would be rewritten",
+   "free_tier": "free trial offered",
+   "buy_when": "you are growing past what memory and spreadsheets can track for move-ins and owner onboarding",
+   "instead_when": "you have one person doing everything and few repeat processes"
+  },
+  {
+   "product": "PayHOA",
+   "category": "HOA management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.payhoa.com/pricing",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Plan for 1–25 units $49 /month"
+   ],
+   "price_lines": [
+    "PayHOA plan for the smallest associations: USD 49 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "dues billing, violations and resident communication for associations",
+   "lock_in": "dues history and homeowner records must be exported",
+   "free_tier": "free trial offered",
+   "buy_when": "you are a volunteer board or small manager replacing spreadsheets and mailed invoices",
+   "instead_when": "you manage large associations that need an enterprise system"
+  },
+  {
+   "product": "Snappt",
+   "category": "tenant screening",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://snappt.com/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Request a Demo"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "worth_buying": true,
+   "hard_to_rebuild": "detection of edited pay stubs and bank statements in applications",
+   "lock_in": "little to move: it is a check inside the application step",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "fake income documents have led to non-paying residents",
+   "instead_when": "applicant volume is low and you verify income directly with employers"
+  },
+  {
+   "product": "HappyCo",
+   "category": "maintenance coordination",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://happy.co/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Book a Demo"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "worth_buying": true,
+   "hard_to_rebuild": "mobile inspections and maintenance tracking for multifamily teams",
+   "lock_in": "inspection templates and history need rebuilding",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "site teams still inspect on paper across many units",
+   "instead_when": "you inspect a few homes a year with a phone camera"
+  },
+  {
+   "product": "Zego",
+   "category": "resident payments",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.gozego.com/",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Get Pricing"
+   ],
+   "price_lines": [],
+   "quote_only": true,
+   "worth_buying": true,
+   "hard_to_rebuild": "rent and utility payments plus resident engagement for managed communities",
+   "lock_in": "resident autopay enrolments have to be set up again",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "you need more payment options than your management system offers",
+   "instead_when": "your management software already collects rent online without complaint"
+  },
+  {
+   "product": "DoorLoop",
+   "category": "property management",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.doorloop.com/pricing",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Your price for 40 units $199 a month"
+   ],
+   "price_lines": [
+    "DoorLoop annual plan, price shown for 40 units: USD 199 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "rent collection, accounting, leases and maintenance in one",
+   "lock_in": "payment history, leases and tenant records must be moved by hand or export",
+   "free_tier": "no free plan shown on the page we read",
+   "buy_when": "you want a full management system without the minimums of the enterprise tools",
+   "instead_when": "you have a handful of units and a free landlord tool covers rent and applications"
+  },
+  {
+   "product": "Baselane",
+   "category": "landlord banking",
+   "sells": [
+    "services"
+   ],
+   "source_url": "https://www.baselane.com/pricing",
+   "checked_on": "2026-12-27",
+   "page_words": [
+    "Smart $20/mo. on an annual plan"
+   ],
+   "price_lines": [
+    "Baselane Smart annual plan: USD 20 per month"
+   ],
+   "worth_buying": true,
+   "hard_to_rebuild": "banking, rent collection and bookkeeping in separate accounts per property",
+   "lock_in": "moving bank accounts and automatic payments takes effort",
+   "free_tier": "free plan at $0 per month",
+   "buy_when": "you want rent to land in property-level accounts that categorise themselves",
+   "instead_when": "you want to stay with your current bank and only need bookkeeping"
+  }
  ],
- "verdicts": {
-
- },
+ "verdicts": {},
  "data_handling": {
-  "Rentec Direct": {"checked_on":"2026-12-26","read":["https://help.rentecdirect.com/article/744-download-to-excel-csv-data-export","https://www.rentecdirect.com/privacy-policy"],"residency":null,"training":null,"export":{"says":"Most Rentec Direct downloads are available as CSV files.","page_words":"Most downloads are available as CSV files, which you can open in spreadsheet programs like Microsoft Excel.","source_url":"https://help.rentecdirect.com/article/744-download-to-excel-csv-data-export"},"sso":null},
-  "TenantCloud": {"checked_on":"2026-12-26","read":["https://www.tenantcloud.com/privacy"],"residency":{"says":"TenantCloud says it processes and stores all information in the United States.","page_words":"If you are located outside of the United States, please be advised that we process and store all information in the United States.","source_url":"https://www.tenantcloud.com/privacy"},"training":null,"export":null,"sso":null},
-  "TurboTenant": {"checked_on":"2026-12-26","read":["https://www.turbotenant.com/security/","https://www.turbotenant.com/privacy-policy/"],"residency":null,"training":null,"export":null,"sso":null}
+  "Rentec Direct": {
+   "checked_on": "2026-12-26",
+   "read": [
+    "https://help.rentecdirect.com/article/744-download-to-excel-csv-data-export",
+    "https://www.rentecdirect.com/privacy-policy"
+   ],
+   "residency": null,
+   "training": null,
+   "export": {
+    "says": "Most Rentec Direct downloads are available as CSV files.",
+    "page_words": "Most downloads are available as CSV files, which you can open in spreadsheet programs like Microsoft Excel.",
+    "source_url": "https://help.rentecdirect.com/article/744-download-to-excel-csv-data-export"
+   },
+   "sso": null
+  },
+  "TenantCloud": {
+   "checked_on": "2026-12-26",
+   "read": [
+    "https://www.tenantcloud.com/privacy"
+   ],
+   "residency": {
+    "says": "TenantCloud says it processes and stores all information in the United States.",
+    "page_words": "If you are located outside of the United States, please be advised that we process and store all information in the United States.",
+    "source_url": "https://www.tenantcloud.com/privacy"
+   },
+   "training": null,
+   "export": null,
+   "sso": null
+  },
+  "TurboTenant": {
+   "checked_on": "2026-12-26",
+   "read": [
+    "https://www.turbotenant.com/security/",
+    "https://www.turbotenant.com/privacy-policy/"
+   ],
+   "residency": null,
+   "training": null,
+   "export": null,
+   "sso": null
+  }
  },
- "left_out": [
-
- ]
+ "left_out": []
 }
