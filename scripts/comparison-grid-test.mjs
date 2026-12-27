@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { OFFERS } from '../site/data.mjs';
 import { GRID_SLUG, gridRows } from '../site/comparison-grid.mjs';
-import { comparisonEmail } from './comparison-email.mjs';
+import { comparisonEmail } from '../server/comparison-email.mjs';
 import { teamMessageText } from '../server/team-message.mjs';
 import zeroQuestions from '../site/pages/zero-questions.mjs';
 

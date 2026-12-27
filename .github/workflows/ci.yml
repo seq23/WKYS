@@ -159,6 +159,8 @@ jobs:
           psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/unapplied/blueprint-id-v7.sql
           psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f supabase/unapplied/blueprint-id-v7-smoke.sql
           echo "P6 Blueprint ID migration applied and its fixture passed on the disposable database"
+      - name: A person mid-series keeps six emails through the grid migration (this disposable database only)
+        run: node scripts/grid-midseries-db-test.mjs
 
   e2e:
     # One e2e at a time across all branches: every run shares the Stripe TEST account and SignWell, and a run's
