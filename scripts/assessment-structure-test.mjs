@@ -189,3 +189,7 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
  assert.match(readableField('setup_cost','Unknown'),/costs and capacity figures use the budget you entered/,'an unquoted cost says where the modeled cost comes from');
  }
 console.log('ddf341c batch-read rules: PASS');
+// The writer is told to weigh the trade's own products and to hand the trade's named law to counsel (PE buyer read, 27 Dec 2026).
+{const p=(await import('../server/assessment-structure.mjs')).structurePrompt();
+ assert.match(p,/software made for it/,'trade products are weighed');
+ assert.match(p,/as a question for their counsel/,'the trade law goes to counsel');}
