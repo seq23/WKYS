@@ -171,6 +171,12 @@ assert.ok(!/MARK-PERSONAL|cb1_personal|daily_how_personal|c11_personal/.test(bus
 assert.match(priceNote('cost is a written quote from ServiceTitan, not yet verified'),/From our dated tool list\. .*written quote/);
 assert.match(priceNote('cost is a vendor quote not yet verified'),/Nobody has confirmed this price/);
 assert.equal(priceNote('cost is a monthly fee'),'');
+// The tool list holds names that are also everyday words; a cost sentence that only uses the word prints no price for them.
+for(const plain of ['cost of a front desk tool is not yet verified. Later phases add more','cost is not yet verified for Kitchenware'])
+ assert.match(priceNote(plain),/^Nobody has confirmed this price/,plain);
+assert.match(priceNote('cost of a Squarespace plan is not yet verified'),/Squarespace Core/);
+assert.doesNotMatch(priceNote('cost of a Squarespace plan is not yet verified'),/Square Plus/,'Squarespace is not Square');
+assert.match(priceNote('cost of Square is not yet verified'),/^From our dated tool list\. .*Square/);
 console.log('kit your-setup switch: ok');
 
 // Phone-only owner: the website row never sends them to a host they cannot set up from a phone.
