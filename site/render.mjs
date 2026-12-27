@@ -1,3 +1,4 @@
+import { gridTable, gridButton, gridSmallPrint } from './comparison-grid.mjs';
 import { SITE, OFFERS, FOOTER_GROUPS, fillPrices } from './data.mjs';
 
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -97,11 +98,12 @@ function firms(page) {
 
 function block(s, page) {
   if (s.firms) return firms(page);
+  if (s.grid) return `<section class="agency-compare"><h2>${esc(s.h2)}</h2>${gridTable()}${gridButton('grid')}<p class="grid-more"><a href="/sample-blueprint">See a sample Blueprint</a></p>${gridSmallPrint('#sources')}</section>`;
   let out = `<h2>${esc(s.h2)}</h2>` + (s.p || []).map(p => `<p>${text(p)}</p>`).join('');
   if (s.list) out += `<${s.list.type || 'ul'}>${s.list.items.map(i => `<li>${text(i)}</li>`).join('')}</${s.list.type || 'ul'}>`;
   if (s.table) out += `<div class="table-wrap"><table><thead><tr>${s.table.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map(r => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${text(c)}</th>` : `<td data-label="${esc(s.table.head[i])}">${text(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   if (s.after) out += s.after.map(p => `<p>${text(p)}</p>`).join('');
-  return `<section>${out}</section>`;
+  return `<section${s.id ? ` id="${s.id}" class="lp-${s.id}"` : ''}>${out}</section>`;
 }
 
 // Blueprint is the initial paid offer on every organic, profile and query entry.
@@ -112,7 +114,8 @@ const INQUIRE = { install: 'Ask about the Transformation', engagement: 'Ask abou
 const inquireAction = (o, position) => `<div class="lp-blueprint-action" data-inquire-cta="${position}"><a class="button lime cta-primary" href="#inquire" data-offer="${esc(o.formValue)}">${INQUIRE[o.id]} ↗</a><p>Tell us what you want built; a person reads every inquiry. Prefer to plan it yourself first? <a href="/blueprint">See the do-it-yourself Blueprint</a>.</p></div>`;
 const blueprintAction = position => `<div class="lp-blueprint-action" data-blueprint-cta="${position}"><a class="button lime cta-primary" href="/blueprint">Start your Blueprint ↗</a><p>Get a professional implementation plan to use yourself; a separate eligible build is optional.</p></div>`;
 // A page with its own Blueprint line names the price on the button and beside every Blueprint mention.
-const pricedAction = (position, line) => `<div class="lp-blueprint-action" data-blueprint-cta="${position}"><a class="button lime cta-primary" href="/blueprint">${text('Start the {assessment} Blueprint ↗')}</a><p>${text(line)}</p><p class="lp-more">${text('Or see [pricing](/pricing) and the [free AI tools](/free-ai-tools).')}</p></div>`;
+// A page with a heroNote keeps its first screen to one offer: the note under the button, no second exits.
+const pricedAction = (position, line, { href = '/blueprint', more = true } = {}) => `<div class="lp-blueprint-action" data-blueprint-cta="${position}"><a class="button lime cta-primary" href="${href}">${text('Start the {assessment} Blueprint ↗')}</a><p>${text(line)}</p>${more ? `<p class="lp-more">${text('Or see [pricing](/pricing) and the [free AI tools](/free-ai-tools).')}</p>` : ''}</div>`;
 const freeToolByIntent = Object.freeze({
  'ai-implementation-roadmap':'ai-ecosystem-builder',
  'how-much-do-ai-tools-cost-per-month':'ai-roi-calculator',
@@ -133,11 +136,11 @@ export function landing(page, all) {
   const isQuery = page.kind === 'question';
   const direct = page.kind === 'offer' && INQUIRE[page.offer] ? OFFERS.find(o => o.id === page.offer) : null;
   const priced = page.blueprintLine;
-  const action = position => priced ? pricedAction(position, priced) : blueprintAction(position);
+  const action = position => priced ? pricedAction(position, position === 'top' && page.heroNote || priced, { href: page.buyHref, more: !(position === 'top' && page.heroNote) }) : blueprintAction(position);
   const topFree = isQuery && !priced ? '<p><a href="/free-ai-tools">Explore all seven free AI resources ↗</a></p>' : '';
-  const micro = priced ? fillPrices('The {assessment} Blueprint is our hero offer · No call needed') : 'The Blueprint is our hero offer · Direct implementation inquiries welcome · No mandatory prerequisite';
+  const micro = priced ? fillPrices('{assessment} once · No call needed') : 'The Blueprint is our hero offer · Direct implementation inquiries welcome · No mandatory prerequisite';
   const intro = page.formIntro || fillPrices(`The ${priced ? '{assessment} ' : ''}Blueprint is available to purchase above without a call. Use this form if you have a question about a separately reviewed implementation.`);
-  const body = `<main id="main"><section class="lp-hero dark"><div class="lp-hero-in"><p class="eyebrow">${esc(page.eyebrow)}</p><h1>${esc(page.h1)}</h1><p class="answer">${text(page.heroAnswer || page.answer)}</p>${direct ? inquireAction(direct, 'top') : action('top')}${topFree}<p class="micro">${direct ? 'No Blueprint needed first · Scope and price confirmed in writing before any work' : micro}</p></div></section><article class="lp-body">${page.slug === 'pricing' ? pricingCards() : ''}${page.sections.filter(s => !(page.slug === 'pricing' && s.table && s.h2.startsWith('Compare the three'))).map(s => block(s, page)).join('')}${page.kind === 'offer' && page.slug !== 'pricing' ? '<aside class="other-paths"><h2>Compare before you decide</h2><p>Every package has a distinct purpose. <a href="/pricing">See the side-by-side package cards</a> and <a href="/faq">read the buying and handover FAQs</a>.</p></aside>' : ''}<section id="faq"><h2>Frequently asked questions</h2>${page.faq.map(f => `<details><summary>${esc(f.q)}</summary><p>${text(f.a)}</p></details>`).join('')}</section>${related.length ? `<section class="related"><h2>Related pages</h2><ul>${related.map(r => `<li><a href="/${r.slug}">${esc(r.linkText || r.h1)}</a></li>`).join('')}</ul></section>` : ''}${isQuery ? freeToolsAction(page) : ''}<p class="byline">By We Keep You Spry · Published <time datetime="${page.published}">${longDate(page.published)}</time> · Updated <time datetime="${page.updated}">${longDate(page.updated)}</time></p>${direct ? inquireAction(direct, 'bottom') : action('bottom')}</article>${inquiry({ eyebrow: direct ? 'PRIVATE INQUIRY' : 'OPTIONAL / PRIVATE INQUIRIES', heading: esc(page.formHeading || 'Discuss your scope.'), intro, picked:direct ? direct.formValue : '' })}</main>`;
+  const body = `<main id="main"><section class="lp-hero dark"><div class="lp-hero-in"><p class="eyebrow">${esc(page.eyebrow)}</p><h1>${esc(page.h1)}</h1><p class="answer">${text(page.heroAnswer || page.answer)}</p>${direct ? inquireAction(direct, 'top') : action('top')}${topFree}${page.heroNote ? '' : `<p class="micro">${direct ? 'No Blueprint needed first · Scope and price confirmed in writing before any work' : micro}</p>`}</div></section><article class="lp-body">${page.slug === 'pricing' ? pricingCards() : ''}${page.sections.filter(s => !(page.slug === 'pricing' && s.table && s.h2.startsWith('Compare the three'))).map(s => block(s, page)).join('')}${page.kind === 'offer' && page.slug !== 'pricing' ? '<aside class="other-paths"><h2>Compare before you decide</h2><p>Every package has a distinct purpose. <a href="/pricing">See the side-by-side package cards</a> and <a href="/faq">read the buying and handover FAQs</a>.</p></aside>' : ''}<section id="faq"><h2>Frequently asked questions</h2>${page.faq.map(f => `<details><summary>${esc(f.q)}</summary><p>${text(f.a)}</p></details>`).join('')}</section>${related.length ? `<section class="related"><h2>Related pages</h2><ul>${related.map(r => `<li><a href="/${r.slug}">${esc(r.linkText || r.h1)}</a></li>`).join('')}</ul></section>` : ''}${isQuery ? freeToolsAction(page) : ''}<p class="byline">By We Keep You Spry · Published <time datetime="${page.published}">${longDate(page.published)}</time> · Updated <time datetime="${page.updated}">${longDate(page.updated)}</time></p>${direct ? inquireAction(direct, 'bottom') : action('bottom')}</article>${inquiry({ eyebrow: direct ? 'PRIVATE INQUIRY' : 'OPTIONAL / PRIVATE INQUIRIES', heading: esc(page.formHeading || 'Discuss your scope.'), intro, picked:direct ? direct.formValue : '' })}</main>`;
   return { body, faq: page.faq.map(f => ({ q: f.q, a: plain(f.a) })) };
 }
 
@@ -176,7 +179,7 @@ export function withBase(ld, { path, title, description }) {
   return { '@context': 'https://schema.org', '@graph': [ORG, { '@type': 'WebPage', '@id': url + '#page', url, name: title, description, isPartOf: { '@id': SITE.url + '/#website' }, publisher: { '@id': ORG['@id'] } }, ...own.filter(n => n['@type'] !== 'Organization' && n['@type'] !== 'WebPage')] };
 }
 
-export function jsonld({ path, title, description, faq, home, offers, article, published, updated, crumb, parentCrumb, speakable }) {
+export function jsonld({ path, title, description, faq, home, offers, article, published, updated, crumb, crumbName, parentCrumb, speakable }) {
   const url = abs(path);
   const graph = [ORG];
   if (home) graph.push({ '@type': 'WebSite', '@id': SITE.url + '/#website', url: SITE.url + '/', name: SITE.name, alternateName: SITE.short, publisher: { '@id': ORG['@id'] } });
@@ -184,7 +187,7 @@ export function jsonld({ path, title, description, faq, home, offers, article, p
   if (!home && crumb) {
     const items = [{ '@type': 'ListItem', position: 1, name: SITE.name, item: SITE.url + '/' }];
     if (parentCrumb) items.push({ '@type': 'ListItem', position: 2, name: parentCrumb.name, item: abs(parentCrumb.path) });
-    items.push({ '@type': 'ListItem', position: items.length + 1, name: crumb, item: url });
+    items.push({ '@type': 'ListItem', position: items.length + 1, name: crumbName || crumb, item: url });
     graph.push({ '@type': 'BreadcrumbList', itemListElement: items });
   }
   if (offers) graph.push(service());

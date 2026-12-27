@@ -3,8 +3,8 @@
 // implementation for a fraction" and "U should also get blue ocean queries". Query data and the ranked list:
 // the PR that added this file. Every price is the seller's or publisher's own published figure, re-read on
 // READ; a row that could not be confirmed that day was dropped or corrected, never carried over.
-// None of these pages compares the Blueprint with a sprint (that claim lives only on the switched-off pages
-// in sprint.mjs).
+// None of these pages compares the Blueprint with a consulting engagement itself (that comparison lives
+// in sprint.mjs; the price guide only links the live one).
 const D = '2026-12-11';
 const READ = '11 December 2026';
 
@@ -53,7 +53,7 @@ export default [
       { q: 'Is the assessment fee credited toward the build?', a: 'Sometimes; ask before you sign. Ours: a verified eligible Blueprint payment can be credited toward a separately approved {install} Transformation under the agreement.' },
       { q: 'How current are these prices?', a: `Each was read on the seller's or publisher's own page on ${READ}, and each row links to that page. Prices change, so open the source before relying on one.` },
     ],
-    related: ['what-is-an-ai-readiness-assessment', 'ai-readiness-sprint-vs-ai-blueprint', 'what-does-an-ai-readiness-sprint-include', 'ai-assessment', 'diy-ai-roadmap-vs-hiring-an-ai-consultant'],
+    related: ['what-is-an-ai-readiness-assessment', 'agency-ai-assessment-vs-ai-blueprint', 'what-does-an-ai-readiness-sprint-include', 'ai-assessment', 'diy-ai-roadmap-vs-hiring-an-ai-consultant'],
     formHeading: 'Compare your quote with a written plan.',
   },
   {

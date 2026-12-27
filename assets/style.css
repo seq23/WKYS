@@ -362,3 +362,29 @@ img,video,iframe{max-width:100%;height:auto}
 .optin-hint{display:block;font-size:.85em;opacity:.8;margin-top:2px}
 /* the Ask Alex button is fixed to the bottom-right corner: leave room under the footer so it never sits on the last lines (the legal entity line) */
 footer{padding-bottom:5.5rem}
+/* Agency assessment vs Blueprint grid (site/comparison-grid.mjs). Desktop: a three-column table with our column dark. */
+.agency-grid{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;color:var(--ink);border:1px solid var(--line);font-size:15px;line-height:1.45}
+.agency-grid thead th:first-child{width:27%}.agency-grid thead th:nth-child(2){width:34%}
+.agency-grid th,.agency-grid td{padding:14px 16px;border-top:1px solid var(--line);vertical-align:middle}
+.agency-grid thead th{font-size:13px;letter-spacing:0;text-transform:none;border-top:0;color:var(--muted)}
+.agency-grid tbody th{color:var(--forest)}
+.agency-grid td:nth-of-type(1){color:var(--muted)}
+.agency-grid thead th:last-child,.agency-grid td:nth-of-type(2){background:var(--forest);color:var(--oat);border-color:#2b4036;font-weight:700}
+.agency-grid thead th:last-child{color:var(--lime);font-size:17px}
+.agency-grid tr[data-row="price"] td{font-size:20px}
+.grid-cta{margin:24px 0 0}
+.grid-more{margin:14px 0 0}
+.grid-source{margin:14px 0 0;font-size:12px;line-height:1.55;opacity:.85}
+.agency-compare{scroll-margin-top:90px}
+.section.agency-compare .agency-grid{max-width:1100px;margin-top:28px}
+@media(max-width:640px){
+.agency-grid,.agency-grid tbody,.agency-grid tr,.agency-grid th,.agency-grid td{display:block;width:auto}
+.agency-grid{background:none;border:0}
+.agency-grid thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.agency-grid tr{background:#fff;border:1px solid var(--line);margin-bottom:12px}
+.agency-grid th,.agency-grid td{border:0;padding:10px 14px}
+.agency-grid td::before{content:attr(data-label);display:block;margin-bottom:2px;font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase}
+.agency-grid td:nth-of-type(2)::before{color:var(--lime)}
+.grid-cta .button{display:flex;justify-content:center;width:100%}
+}
+.lp-sources p,.lp-sources h2{font-size:14px;line-height:1.5}

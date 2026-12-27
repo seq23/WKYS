@@ -53,7 +53,10 @@ for (const page of LANDING){
  const parts=[html.match(/<div class="lp-blueprint-action" data-blueprint-cta="top">([\s\S]*?)<\/div>/)?.[1],html.match(/<div class="lp-blueprint-action" data-blueprint-cta="bottom">([\s\S]*?)<\/div>/)?.[1]];
  // A page with its own Blueprint line names the price on the button (panel ruling: "Start the $1,500 Blueprint").
  const button=page.blueprintLine?`Start the ${OFFERS.find(o=>o.id==='assessment').display} Blueprint`:'Start your Blueprint';
- for(const part of parts)assert(part?.includes('href="/blueprint"')&&part.includes(button),page.slug+' must directly link to paid initial offer');
+ // A page may name the buy section of the same checkout page (buyHref); no other destination counts.
+ const buy=page.buyHref||'/blueprint';
+ assert(['/blueprint','/blueprint#buy'].includes(buy),page.slug+' buy link stays on the paid initial offer');
+ for(const part of parts)assert(part?.includes(`href="${buy}"`)&&part.includes(button),page.slug+' must directly link to paid initial offer');
  if(page.kind==='question'){
   assert(html.includes('href="/free-ai-tools"'),page.slug+' free tool hub');
   assert(html.includes('class="lp-free-tool"'),page.slug+' specific free tool');
