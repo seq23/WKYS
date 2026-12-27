@@ -22,7 +22,7 @@ import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from '
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,listItems,rowStop} from './card-parts.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
-import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
+import {localCodeTrade,notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
 import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,UPGRADE_BALANCE_CENTS,usd as usdCents} from './prices.mjs';
@@ -453,7 +453,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const family=buyerFamily(answers),household=family==='personal',nm=names(data);
  const cards=arr(data.sections[CARD]),frames=framesFor(data,answers);
  const customer=str(preparedFor)||(household?'you':'the customer named at checkout');
- const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,preview:data.preview===true,contact:REPLY_TO,household});
+ const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,preview:data.preview===true,contact:REPLY_TO,household,localCodeOnly:data.wording_edition>=2&&localCodeTrade(allAnswers)});
  const coverLine=line('r4b_cover_line');
  const id=blueprintIdText(data.blueprint_id,{preview:data.preview===true});
 

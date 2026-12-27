@@ -3,6 +3,7 @@
 // individuals (PD100), and checks a rendered Blueprint for every one of them. The model never writes or edits a notice.
 import {line} from './line-sets.mjs';
 import {BLUEPRINT_ID_RE} from './plan-facts.mjs';
+import {INDUSTRY_BY_ID,SAFETY_CRITICAL} from '../assets/intake-v2-industries.js';
 
 export const NOTICE_IDS=Object.freeze(Array.from({length:11},(_,i)=>'notice_'+(i+1)));
 // Household variants carry only the body; the numbered lead stays (notice 6 and 7 for individuals, PD100).
@@ -19,12 +20,22 @@ const fill=(text,map)=>Object.entries(map).reduce((t,[k,v])=>t.split('{'+k+'}').
 // The notices for one Blueprint, in order, each {id, lead, body, text}. customer: the name on the cover; releaseDate:
 // the published date as words; version: the report version; blueprintId: the PD142 ID (an older order with none says so);
 // contact: the reply-to address. household: the buyer is an individual (family 'personal').
+// Notice 7 names the gas utility only for a safety-critical trade (legal call, the owner's yes 27 Dec 2026): a trade
+// the intake knows and does not mark safety-critical reads "check them against your local code". No trade, "other", a
+// trade the intake does not know, or a safety flag from the trade step keeps the full line.
+const GAS_WORDS="your gas utility's guidance and ";
+export function localCodeTrade(answers={}){
+ const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers||{};
+ if(v.trade?.normaliser?.safety_flag===true)return false;
+ const ids=v.c1==='multi_venture'?(Array.isArray(v.mv1)&&v.mv1.length?v.mv1.map(r=>r?.industry):[undefined]):[v.c1b];
+ return ids.every(id=>id!=='other'&&INDUSTRY_BY_ID.has(id)&&!SAFETY_CRITICAL.includes(id));
+}
 // PD142: the ID printed on page 1 and in notice 11. A published order prints its stored ID; the founder's unpublished
 // preview says the ID comes at publication; an order with no stored ID prints nothing about one, anywhere.
 export const blueprintIdText=(id,{preview=false}={})=>typeof id==='string'&&BLUEPRINT_ID_RE.test(id)?id:preview?'assigned at publication':'';
 // Notice 11 without an ID: the clause and the heading word drop out; every other word stays.
 const NO_ID_CUTS=[['11. Version, Blueprint ID and contact.','11. Version and contact.'],[', Blueprint ID {ID}','']];
-export function notices({customer,releaseDate,version,blueprintId=null,contact,household=false,preview=false}){
+export function notices({customer,releaseDate,version,blueprintId=null,contact,household=false,preview=false,localCodeOnly=false}){
  for(const [k,v] of Object.entries({customer,releaseDate,version,contact}))if(typeof v!=='string'&&typeof v!=='number'||!String(v).trim())throw new TypeError('NOTICE_FIELD_MISSING '+k);
  const id=blueprintIdText(blueprintId,{preview});
  const map={customer:String(customer).trim(),'release date':String(releaseDate).trim(),version:String(version).trim(),ID:id,CONTACT:String(contact).trim(),N:String(BACKUP_DAYS)};
@@ -33,6 +44,7 @@ export function notices({customer,releaseDate,version,blueprintId=null,contact,h
   if(household&&HOUSEHOLD[nid]){const [lead,hid]=HOUSEHOLD[nid];text=lead+' '+line(hid);}
   else text=line(nid);
   if(nid==='notice_11'){text+=' '+line('notice_11_email_addition');if(!id)for(const [from,to] of NO_ID_CUTS)text=text.replace(from,to);}
+  if(nid==='notice_7'&&localCodeOnly)text=text.replace(GAS_WORDS,'');
   text=fill(text,map);
   if(LEFT.test(text))throw new Error('NOTICE_PLACEHOLDER_LEFT '+nid);
   const m=/^(\d{1,2}\. [^.]+\.)\s([\s\S]+)$/.exec(text);
@@ -64,10 +76,11 @@ export function noticeFindings(renderedText,expected){
 const SENT={customer:'\u0001C\u0001',releaseDate:'\u0001D\u0001',version:'\u0001V\u0001',blueprintId:'BP-2222-2222-2222',contact:'\u0001M\u0001'};
 const ANY='[\\s\\S]{1,200}?';
 const shape=text=>squash(text).replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\u0001[CDVM]\u0001|BP-2222-2222-2222/g,ANY);
-export function printedNoticeFindings(renderedText,{household=false}={}){
+export function printedNoticeFindings(renderedText,{household=false,localCodeOnly=false}={}){
  const t=squash(renderedText),out=[];let at=-1;
- const noId=notices({...SENT,blueprintId:null,household});
- for(const [i,n] of notices({...SENT,household}).entries()){const re=new RegExp('(?:'+shape(n.text)+'|'+shape(noId[i].text)+')','g'),hits=[...t.matchAll(re)];
+ // With and without a Blueprint ID; for a local-code trade also with and without the gas words (published files keep them).
+ const variants=[false,...(localCodeOnly?[true]:[])].flatMap(short=>[SENT,{...SENT,blueprintId:null}].map(s=>notices({...s,household,localCodeOnly:short})));
+ for(const [i,n] of variants[0].entries()){const re=new RegExp('(?:'+variants.map(v=>shape(v[i].text)).join('|')+')','g'),hits=[...t.matchAll(re)];
   if(!hits.length){out.push({id:n.id,issue:`${n.id} is missing or altered`});continue;}
   if(hits.length>1)out.push({id:n.id,issue:`${n.id} prints more than once`});
   if(hits[0].index<at)out.push({id:n.id,issue:`${n.id} prints out of order`});

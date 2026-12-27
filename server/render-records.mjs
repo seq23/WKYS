@@ -8,7 +8,7 @@
 //  - A record that cannot be built is recorded as unread with a flag, never left out quietly or filled with a pass.
 import {MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {blueprintVolumes} from './blueprint-html.mjs';
-import {printedNoticeFindings,NOTICE_IDS} from './blueprint-notices.mjs';
+import {printedNoticeFindings,localCodeTrade,NOTICE_IDS} from './blueprint-notices.mjs';
 import {pinnedSetsFor} from './line-sets.mjs';
 import {PACKS} from './packs.mjs';
 import {cardPackId,CARD} from './card-parts.mjs';
@@ -82,7 +82,7 @@ export function legalLines(text,answers,trade){
  const expected=['notices',...groups.map(g=>g.set)];
  const fired={};
  if(text===null)return {fired,expected};
- const missing=new Set(printedNoticeFindings(text,{household:buyerFamily(answers)==='personal'}).filter(f=>f.issue.endsWith('missing or altered')).map(f=>f.id));
+ const missing=new Set(printedNoticeFindings(text,{household:buyerFamily(answers)==='personal',localCodeOnly:localCodeTrade(answers)}).filter(f=>f.issue.endsWith('missing or altered')).map(f=>f.id));
  fired.notices=NOTICE_IDS.filter(id=>!missing.has(id)).length;
  const squash=s=>s.replace(/\s+/g,' ').trim(),flat=squash(text);
  for(const g of groups)fired[g.set]=g.lines.filter(t=>flat.includes(squash(t))).length;

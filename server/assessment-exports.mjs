@@ -84,7 +84,7 @@ export async function publicationExport(pub,answers={}){
    // mismatches are explicitly flagged, never silently rewritten.
    claims=evidenceClaimMap({version:1,sections:x.sections},publicEvidence,{strictBasis:false});
   }catch{fail();}
-  return {...base,format:'structured',...(storedName(x)?{prepared_for:storedName(x)}:{}),sections:x.sections,financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{}),...(Array.isArray(x.benchmarks)?{benchmarks:x.benchmarks.filter(figureShape)}:{}),...(x.growth_frames&&typeof x.growth_frames==='object'?{growth_frames:x.growth_frames}:{}),...(x.sponsor_frame&&typeof x.sponsor_frame==='object'?{sponsor_frame:x.sponsor_frame}:{}),...(x.module_frames&&!moduleFrameIssues(x.module_frames,answers).length?{module_frames:x.module_frames}:{})};
+  return {...base,format:'structured',...(storedName(x)?{prepared_for:storedName(x)}:{}),sections:x.sections,financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Number.isSafeInteger(x.wording_edition)?{wording_edition:x.wording_edition}:{}),...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{}),...(Array.isArray(x.benchmarks)?{benchmarks:x.benchmarks.filter(figureShape)}:{}),...(x.growth_frames&&typeof x.growth_frames==='object'?{growth_frames:x.growth_frames}:{}),...(x.sponsor_frame&&typeof x.sponsor_frame==='object'?{sponsor_frame:x.sponsor_frame}:{}),...(x.module_frames&&!moduleFrameIssues(x.module_frames,answers).length?{module_frames:x.module_frames}:{})};
  }
  // Legacy structured records can be recovered losslessly; numerical exports
  // are admitted only if persisted intake reproduces the exact printed block.

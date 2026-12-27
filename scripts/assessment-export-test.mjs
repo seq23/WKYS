@@ -98,6 +98,11 @@ console.log('Export route: authenticated membership, suspension, draft denial, u
   amount=135000;await legal();assert.ok(whole.includes('what you paid for this Blueprint can count toward it')&&!whole.includes(left),'discounted order: no amount');amount=150000;
   order='test100';const comp=await legal();assert.ok(whole.includes('SPRY AI Transformation')&&!whole.includes(left)&&!whole.includes('paid for this Blueprint'),'TEST100: the offer, no credit claim');assert.ok(comp.includes(test100),'TEST100 order: the TEST100 line prints');
   order='down';const unknown=await legal();assert.ok(whole.includes('SPRY AI Transformation')&&!whole.includes(left)&&!whole.includes('paid for this Blueprint'),'failed order read: the offer, no credit claim');assert.ok(unknown.includes(test100),'failed order read: the TEST100 line is kept');
+  // Notice 7 by trade travels the route: only a publication saved with the wording edition drops the gas words.
+  order='paid';answers.c1b='accounting';const gas="your gas utility's guidance";
+  try{const old=await legal();assert.ok(old.includes(gas),'published before the edition: word for word');
+   structured.export_json.wording_edition=2;const local=await legal();assert.ok(local.includes('check them against your local code')&&!local.includes(gas),'new Blueprint, accounting: local code');
+  }finally{delete answers.c1b;delete structured.export_json.wording_edition;}
  }finally{globalThis.fetch=originalFetch;}
  console.log('Notices: printed and filled on the real export route; TEST100 only on a TEST100 order or an unread order.');}
 

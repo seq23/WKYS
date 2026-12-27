@@ -149,6 +149,7 @@ console.log('blueprint-render-test: ok');
  const read=(a,opts={})=>{const v=blueprintVolumes(noGrowth,{answers:a,...opts});return {v,t:shownText(v.blueprint.html),w:shownText(v.workbook.html)};};
  const end=t=>t.slice(t.lastIndexOf('Your next step'),t.indexOf('Important notices',t.lastIndexOf('Your next step')));
  const times=(t,s)=>t.split(s).length-1;
+ const GAS_LINE="check them against your gas utility's guidance and your local code";
  const WEEKS_LINE='See “Your next step” at the end of this Blueprint.';
  // Which wording each of the 11 buyer types reads.
  const FIT={solo:/without spending your evenings building it\. We train you to run it, and you own every file and account\./,
@@ -178,7 +179,13 @@ console.log('blueprint-render-test: ok');
   // A free or sample run has no Blueprint ID and no payment: no file names the test code or a missing ID.
   for(const complimentary of [true,null,false]){const x=read({...legacyProjection(v2),v2},{complimentary,paidCents:complimentary===false?150000:null}),doc=x.t+' '+x.w;
    assert.doesNotMatch(doc,/TEST100|not assigned/i,`${b} complimentary=${complimentary}: no test code, no missing-ID line`);
-   assert.equal(/A complimentary Blueprint carries no refund or \$1,500 credit\./.test(doc),complimentary!==false,`${b} complimentary=${complimentary}: the free-order money line`);}}
+   assert.equal(/A complimentary Blueprint carries no refund or \$1,500 credit\./.test(doc),complimentary!==false,`${b} complimentary=${complimentary}: the free-order money line`);}
+  // Notice 7 by trade: new Blueprints only (wording_edition); a published one keeps every word. Individuals have their own line.
+  const seven=d=>{const x=blueprintVolumes(d,{answers:{...legacyProjection(v2),v2}});return shownText(x.blueprint.html)+' '+shownText(x.workbook.html);};
+  const fresh=seven({...noGrowth,wording_edition:2}),old=seven(noGrowth),local=['buyer-solo','buyer-pe','buyer-champion','buyer-division'].includes(b);
+  assert.equal(fresh.includes('check them against your local code'),!home&&local,`${b}: new Blueprint, local-code wording`);
+  assert.equal(fresh.includes(GAS_LINE),!home&&!local,`${b}: new Blueprint, full wording`);
+  assert.equal(old.includes(GAS_LINE),!home,`${b}: a published Blueprint keeps the full line`);}
  // Credit branches. The words around the price are the whole claim.
  const price=a=>{const e=end(read(answers,a).t);assert.match(e,/SPRY AI Transformation/,'the offer shows whatever the order says');return e.slice(e.indexOf('Price:'),e.indexOf('To say yes'));};
  assert.match(price({complimentary:false,paidCents:150000}),/\$1,500 you paid for this Blueprint counts toward it, which leaves \$8,500 to pay\./);
