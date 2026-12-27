@@ -170,6 +170,7 @@ assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
  const owner=pageOneFacts({answers:{c1:'owner',wf:[card('a','Quote follow-ups'),card('b','Invoice chasing')]}});
  assert.match(owner.one_call.line,/card 1, (Quote follow-ups|Invoice chasing)\.$/);assert.equal(owner.one_call.role,null);
  assert.match(pageOneFacts({answers:{c1:'division',d2:'the division president',wf:[card('a','x')]}}).one_call.line,/one yes you need, and from whom: the division president/);
+ for(const [p3,said] of [['coo','COO'],['other','your sponsor']])assert.equal(pageOneFacts({answers:{c1:'pe',p3,wf:[card('a','x')]}}).one_call.line,`The one yes you need, and from whom: ${said}`,'the sign-off prints as words, never its id');
  assert.deepEqual(pageOneLines({options_line:'No new tools; everything uses what you already pay for.'}).map(l=>l.label),['Options'],'a line with no fact is left out');
  assert.deepEqual(pageOneLines(null),[]);}
 console.log('page-one-test: ok');

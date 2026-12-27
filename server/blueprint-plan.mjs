@@ -10,7 +10,7 @@ import {planDates,longDate,PLAN_WEEKS,HOLIDAYS} from './plan-facts.mjs';
 import {buyerFamily,unfence,TRUE_NORTH} from './assessment-structure.mjs';
 import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
-import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE,techCount,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
+import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE,techCount,INSIDE_COMPANY_TYPES,answerText} from '../assets/intake-v2.js';
 import {MONEY_BANS,moneyKeep} from './money-keep.mjs';
 import {newToolsFromSections,quotedToolsFromSections,personalHours} from './assessment-financial.mjs';
 import {planHours} from './assessment-structure.mjs';
@@ -468,7 +468,9 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  // The one call (C4): the one yes and from whom for the types that need a sponsor's yes; for everyone else, which plan to
  // start with, the top-ranked card in the buyer's own words (rankCards, code), never a model's pick.
  const firstName=str(first?.name);
- const oneCall=ONE_CALL[t]?{role:str(answers[ONE_CALL[t]])||null,line:`The one yes you need, and from whom: ${str(answers[ONE_CALL[t]])||'your sponsor'}`}
+ // p3 is a pick, so the page prints its label (never the id), and "Other" is the sponsor.
+ const signer=t==='pe'?(answers.p3==='other'?'':answerText(answers,'p3')):str(answers[ONE_CALL[t]]);
+ const oneCall=ONE_CALL[t]?{role:signer||null,line:`The one yes you need, and from whom: ${signer||'your sponsor'}`}
   :firstName?{role:null,line:`The one call to make: start with card 1, ${firstName}.`}:null;
  const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
  return {blueprint_id,who:t==='solo'||t==='individual'?'your':'your team\'s',tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,volume_note:cap.volume_note||null,pm_line:cap.pm_line||null,tile2,tile3},
