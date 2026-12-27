@@ -58,7 +58,7 @@ for(const [name,text] of Object.entries(variants)){
  assert.ok(!/\bE\d+\b/.test(shown),'an evidence ID is shown: '+(shown.match(/.{0,40}\bE\d+\b.{0,40}/)||[''])[0]);
  for(const w of [/cached public vendor/i,/capability fragments/i,/research evidence/i,/pricing fragments/i])assert.ok(!w.test(shown),'internal wording shown: '+w);
  assert.ok(shown.includes('Sources we checked')&&shown.indexOf('1. Example Forms tool')>=0&&shown.indexOf('2. Example Sheets add-on')>shown.indexOf('1. Example Forms tool'),'sources numbered in first-citation order');
- assert.ok(shown.includes('$40 one-time setup (Example Forms tool public pricing page, source 1)')&&shown.includes('Example Sheets add-on lists “Creates Gmail drafts” on its public page (source 2).'),'citations use the source numbers');
+ assert.ok(shown.includes('$40 one-time setup (Example Forms tool public page, source 1)')&&shown.includes('Example Sheets add-on lists “Creates Gmail drafts” on its public page (source 2).'),'citations use the source numbers');
  assert.ok(shown.includes('Cheaper than the form seat priced in source 1 and the add-on (sources 1 and 2)'),'an ID inside a sentence reads as its source number in the web view (10 Dec 2026)');
  assert.ok(shown.includes('December 1, 2026')&&!/Not listed/i.test(shown)&&shown.split('Price on the page').length===2,'date checked in words; only the page that showed a price has a price row (never "Not listed")');
  assert.equal(text,before,'display changed the stored text');

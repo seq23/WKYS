@@ -269,7 +269,7 @@ function citeSources(sections,firstStepEarly=false){
  for(const [s,r] of visits)for(const f of r.fields){const m=CITE.exec(f.value);if(!m)continue;const src=found.get(m[1]),cost=/^(setup|recurring) cost$/.test(f.key);
   if(!src){f.value=cost?m[2]:'Seen on a vendor’s public page: “'+m[2]+'”';continue;}
   if(!order.includes(src))order.push(src);const n=order.indexOf(src)+1;src.uses.push({cost:cost?f.key.split(' ')[0]:null,text:m[2],where:s.heading});
-  f.value=cost?m[2]+' ('+src.vendor+' public pricing page, source '+n+')':src.vendor+' lists “'+m[2]+'” on its public page (source '+n+').';}
+  f.value=cost?m[2]+' ('+src.vendor+' public page, source '+n+')':src.vendor+' lists “'+m[2]+'” on its public page (source '+n+').';}
  // Batch B item 22: a source nothing cites is not listed (the old "checked for this Blueprint; not cited in the text" rows).
  // One whose number the text still names (inside a sentence, an unknown, a list) stays, so that number has an entry to point to.
  for(const s of sections){if(s.appendix)continue;const texts=[...s.records.flatMap(r=>[...r.fields.map(f=>f.value),...r.evidence,...r.unknowns]),...(s.financial||[]).map(l=>typeof l==='string'?l:JSON.stringify(l))];
