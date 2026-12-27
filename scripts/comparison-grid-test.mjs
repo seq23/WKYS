@@ -1,13 +1,14 @@
 // The agency-vs-Blueprint grid (her yes, 27 Dec 2026) is one set of rows shown in three places: the
 // landing page, the home page and the marketing email. Proves on a real build that no row differs
-// between them, that the team-interview row is off until its switch is on (then shows on both pages; the
-// email's six rows never include it), that the Blueprint price comes from the price list, and that both pages have their way to buy.
+// between them, that the team row shows on both pages (and leaves both when its switch is off; the
+// email's six rows never include it), that its two questions are the ones the kit writes, that the Blueprint price comes from the price list, and that both pages have their way to buy.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { OFFERS } from '../site/data.mjs';
 import { GRID_SLUG, gridRows } from '../site/comparison-grid.mjs';
 import { comparisonEmail } from './comparison-email.mjs';
+import { teamMessageText } from '../server/team-message.mjs';
 import zeroQuestions from '../site/pages/zero-questions.mjs';
 
 const SWITCH = 'WKYS_FLAG_TEAM_INTERVIEW_KIT';
@@ -53,8 +54,15 @@ function check(team, ids) {
 }
 
 try {
-  const { landing, home, mail } = check('', NINE);
-  for (const [name, t] of [['landing', landing], ['home', home], ['email', mail.html + mail.text]]) assert.ok(!t.includes(TEAM), `switch off: no team row on ${name}`);
+  const { landing, home, mail } = check('', TEN);
+  for (const [name, t] of [['landing', landing], ['home', home]]) assert.ok(t.includes(TEAM), `as committed: the team row is on ${name}`);
+  assert.ok(!(mail.html + mail.text).includes(TEAM), 'the email keeps its six rows, without the team row');
+  // The grid says "two questions" and "suggested plan changes": hold it to the message the kit really writes.
+  const questions = teamMessageText(['Quote follow-up'], 'owner', 'customer names').match(/^\d\. .+\?/gm) || [];
+  assert.equal(questions.length, 2, 'the kit writes the two questions the grid promises');
+  const team = pageRows(landing).find(r => r.id === 'team').blueprint;
+  assert.ok(/two questions/i.test(team) && /suggested plan changes/i.test(team), 'team cell: the message and the suggested changes');
+  assert.ok(!/interview|repl(y|ies) rate|\bwe\b|guarantee/i.test(team), 'team cell: no claim that we interview staff or that anyone answers');
 
   // The table keeps its headers, so a screen reader can name the column it is reading.
   for (const t of [landing, home]) {
@@ -118,11 +126,11 @@ try {
   assert.ok(comparisonEmail({ offers: other }).text.includes('$9,999, once'), 'the email reads the price list');
   assert.ok(!comparisonEmail({ offers: other }).text.includes(price), 'the email holds no typed price');
 
-  // Switched on, the row appears on both pages. The email's six rows never include it.
-  const on = check('on', TEN);
-  for (const [name, t] of [['landing', on.landing], ['home', on.home]]) assert.ok(t.includes(TEAM), `switch on: the team row is on ${name}`);
+  // Switched off, the row leaves both pages. The email's six rows never include it.
+  const off = check('off', NINE);
+  for (const [name, t] of [['landing', off.landing], ['home', off.home]]) assert.ok(!t.includes(TEAM), `switch off: no team row on ${name}`);
 } finally {
   delete process.env[SWITCH];
   build(''); // leave public/ as the committed build
 }
-console.log('comparison grid test passed: one set of rows on the landing page, home page and email; team row off; price from the price list');
+console.log('comparison grid test passed: one set of rows on the landing page, home page and email; team row on the pages; price from the price list');

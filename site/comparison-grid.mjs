@@ -34,8 +34,9 @@ const ROWS = [
   { id: 'prompts', email: true, label: 'Prompts and templates', agency: 'Rarely mentioned', blueprint: 'Written for your business, ready to copy' },
   { id: 'tools', label: 'Your AI tools', agency: 'Advice on what to buy or build', blueprint: 'Files that set up ChatGPT, Claude, Gemini and more' },
   { id: 'growth', label: 'Growing the business', agency: 'Rarely mentioned', blueprint: 'Ranked growth moves and a website kit' },
-  // Off until the team interview kit ships in the Blueprint (site/flags.mjs teamInterviewKit).
-  { id: 'team', flag: 'teamInterviewKit', label: 'Your team’s input', agency: 'Interviews on their schedule', blueprint: 'Questions you can send today' },
+  // The Blueprint cell claims only what the kit does (server/team-message.mjs): one message, two questions, and
+  // the buyer’s own AI suggests plan changes from the replies. We interview nobody and promise no reply.
+  { id: 'team', flag: 'teamInterviewKit', label: 'Your team’s input', agency: 'Interviews on their schedule', blueprint: 'One message, two questions, ready to send to your team. Your AI turns replies into suggested plan changes' },
   { id: 'time', email: true, label: 'Your time', agency: 'Hours of meetings over 2 to 6 weeks', blueprint: 'Answer online, no meetings. Our aim: 72 hours' },
   { id: 'price', email: true, label: 'Price', agency: AGENCY_RANGE, blueprint: price => `${price}, once` },
 ];

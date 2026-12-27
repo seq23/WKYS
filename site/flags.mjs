@@ -9,10 +9,10 @@
 // and stay out of sitemap.xml and llms.txt. On since her yes, 18 Dec 2026: "yes i want to make it public and do all
 // the things to give it hte best chance of getting inbounda nd going viral".
 // teamInterviewKit: the "Your team's input" row of the agency-vs-Blueprint grid (site/comparison-grid.mjs), on
-// the landing page and the home page. Off until the team interview kit ships in the Blueprint.
+// the landing page and the home page. On since the team message kit landed (WKYS PR #375, 27 Dec 2026).
 export const FLAGS = Object.freeze({
   sprintPages: false,
-  teamInterviewKit: false,
+  teamInterviewKit: true,
   directoryPublic: true,
   privacyBlock: true,
 });
