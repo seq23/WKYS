@@ -1,6 +1,6 @@
 // The plan tracker and the leadership slides (frozen v7 design PD87, PD153), built by code from the verified publication:
 // no model call, no money model. The tracker has one row per workflow (full and ranked) and a "Waiting on others" sheet;
-// the slides are 8 to 10 sections of editable slides for business buyers only. Combined buyers get each per lane
+// the slides are sections of editable slides for business buyers only. Combined buyers get each per lane
 // (blueprint-lanes.mjs). A business of one (soloBuyer, from the intake) reads them as its own: no owner or "who" column,
 // no leadership briefing header.
 import {buyerFamily} from './assessment-structure.mjs';
@@ -10,6 +10,8 @@ import {leadershipDeck,sentences} from './assessment-leadership-deck.mjs';
 import {cardFrames} from './card-parts.mjs';
 import {line} from './line-sets.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
+import {offerCopy} from './blueprint-html.mjs';
+import {IMPLEMENTATION_TOTAL_CENTS,usd as usdCents} from './prices.mjs';
 import {citeIds} from '../assets/blueprint-view.js';
 import {need} from './funnel.mjs';
 const arr=v=>Array.isArray(v)?v:[];
@@ -66,50 +68,84 @@ export function planTracker(data,answers={},{lane=''}={}){
  const drop=w=>oneOwner(l.data,l.answers)?w.filter((_,i)=>i!==4):w;
  return xlsxPackage([{name:'Plan',rows:plan,widths:drop([8,40,16,56,24,32,14,36,30,64])},{name:waitName,rows:waiting,widths:drop([40,50,40,40,28,14])},{name:'Read me',rows:read,widths:[24,90]}]);
 }
-// The leadership slides (PD87): from Your plan on one page, the plan at a glance, the dashboard metrics and the sponsor
-// edition where one exists. Business buyers only; a combined buyer's slides are the business lane only. Each group is a
-// list of items; the deck (assessment-leadership-deck.mjs) breaks pages between items or sentences, never inside one.
-// A workflow's row is never dropped. A summary group keeps the whole items that fit two slides; the rest is in the
-// Workbook and the tracker.
-const top=(rows,n)=>rows.slice(0,n);
+// The leadership slides (PD87, redrawn 27 Dec 2026): a deck a person can show, not the plan's paragraphs on a wall. Figures
+// as cards, comparisons as tables, one slide of actions per workflow for the first 30 days, and the build offer to close
+// for every buyer. Business buyers only; a combined buyer's slides are the business lane only. The deck
+// (assessment-leadership-deck.mjs) breaks a long block onto a continuation slide; nothing is cut or capped.
+const ABBREVIATION=/\b(Jr|Sr|St|Dr|Mr|Mrs|Ms|vs|No|Inc|Co|e\.g|i\.e)\.$/;
+// Prose as separate points: the plan's own paragraph and step marks first, then sentences.
+const points=text=>String(text??'').split(/[¶¦]/).flatMap(part=>sentences(str(part)).reduce((out,x)=>{
+ if(out.length&&ABBREVIATION.test(out.at(-1)))out[out.length-1]+=` ${x}`;else out.push(x);return out;},[])).filter(Boolean);
+// The holiday and busy-season sentences code puts ahead of the first workflow's action (plan-facts.mjs writes this one
+// shape: "Name, Weekday D Month YYYY (week N): ..."). They date the whole plan, so they get their own place on the slides.
+const DATE='[A-Z][a-z]+day \\d{1,2} [A-Z][a-z]+ \\d{4}';
+const CALENDAR=new RegExp(`^\\s*.{2,90}?, ${DATE}(?: to ${DATE})? \\(weeks? [\\d–-]+\\): .*?[.!?](?=\\s+[A-Z]|$)`);
+export function splitCalendar(action){
+ let rest=str(action);const dates=[];
+ for(let m=CALENDAR.exec(rest);m;m=CALENDAR.exec(rest)){dates.push(m[0].trim());rest=rest.slice(m[0].length).trim();}
+ return {dates,rest};
+}
 export function slideGroups(data,answers={}){
- const s=data.sections||{},solo=soloBuyer(answers),names=new Map(arr(s['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)]));
+ const s=data.sections||{},solo=soloBuyer(answers),alone=oneOwner(data,answers),names=new Map(arr(s['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)]));
  const nm=id=>`${id} — ${names.get(id)||id}`,exec=arr(s['Executive summary'])[0]||{};
- const opp=arr(s['Prioritized opportunities']);
+ const opp=arr(s['Prioritized opportunities']),road=arr(s['30/60/90 roadmap']);
  const frames=new Map((arr(data.card_frames).length?data.card_frames:cardFrames(s,answers,buyerFamily(answers))).map(f=>[f.workflow_id,f]));
+ const cards=new Map(arr(s['Workflow card']).map(c=>[c.workflow_id,c]));
+ const weeks=new Map(arr(data.decisions?.workflows).map(w=>[w.workflow_id,w.go_live_week]));
+ const hours=r=>str(r.hours_week).replace(/\s*(personal|business)$/,'');
+ const columns=(head,widths,rows,drop=-1)=>{const keep=v=>v.filter((_,i)=>i!==drop),all=widths.reduce((a,w)=>a+w,0),left=keep(widths).reduce((a,w)=>a+w,0);
+  return {table:{head:keep(head),widths:keep(widths).map(w=>w*all/left),rows:rows.map(keep)}};};
+ const groups=[],add=(title,blocks,more)=>groups.push({title,blocks,...more});
  const memo=arr(s['Sponsor memo'])[0];
- // Rows that say the same thing are printed once, under all their workflow numbers.
- const byText=rows=>{const m=new Map();for(const [id,text] of rows)if(text)m.set(text,[...(m.get(text)||[]),id]);
-  return [...m].map(([text,ids])=>`${ids.length>1?ids.join(', '):nm(ids[0])}: ${text}`);};
- // A sentence every row of a window says is printed once above them, never once per workflow. A row is never
- // emptied: when one has nothing else to say, the window prints as written. `by` names each row.
- const windows=(rows,by=nm)=>[...new Set(rows.map(r=>str(r.window)))].flatMap(w=>{
-  const set=rows.filter(r=>str(r.window)===w),parts=set.map(r=>sentences(str(r.exit_gate)||str(r.action)).map(x=>x.trim()).filter(Boolean));
-  let shared=set.length>1?parts[0].filter(x=>parts.every(p=>p.includes(x))):[];
-  if(parts.some(p=>p.every(x=>shared.includes(x))))shared=[];
-  const items=set.map((r,i)=>`${by(r.workflow_id)}: ${parts[i].filter(x=>!shared.includes(x)).join(' ')}`);
-  return shared.length?[[`All of these: ${shared.join(' ')}`,items[0]],...items.slice(1)]:items;});
- const groups=[];
- if(memo&&str(memo.metric_case))groups.push({title:'The metric this plan moves',summary:true,lines:[str(memo.metric_case),...str(memo.memo).split('¶').map(str)]});
- groups.push({title:'Your plan on one page',summary:true,lines:[str(exec.outcome),exec.first_monday?`First Monday: ${str(exec.first_monday)}`:'',str(exec.strategy)]});
- groups.push({title:'Plan at a glance',lines:opp.map((r,i)=>`${i+1}. ${nm(r.workflow_id)} · ${oneOwner(data,answers)?'':`owner: ${str(r.owner)} · `}${str(r.hours_week)} hours back a week`)});
- groups.push({title:solo?'Your yes comes first':'Who says yes',lines:byText(opp.map(r=>[r.workflow_id,str(frames.get(r.workflow_id)?.approval?.line)||'approval point set before go-live']))});
- const road=arr(s['30/60/90 roadmap']);
- // Each line is the exit gate, what is true at the check, so the title says finished, never "do this".
- groups.push({title:'Finished in the first 30 days',lines:windows(road.filter(r=>str(r.window)==='30')),short:windows(road.filter(r=>str(r.window)==='30'),id=>id)});
- groups.push({title:'Finished by day 90',lines:windows(road.filter(r=>str(r.window)!=='30')),short:windows(road.filter(r=>str(r.window)!=='30'),id=>id)});
- groups.push({title:'Your dashboard',lines:arr(s['Workflow card']).map(c=>`${nm(c.workflow_id)}: ${str(c.one_number)}`)});
- groups.push({title:'Guardrails',lines:byText(arr(s['Security and permissions']).map(r=>[r.workflow_id,str(r.human_review||r.permission)]))});
+ if(memo&&str(memo.metric_case)){add('The metric this plan moves',[{bullets:points(memo.metric_case)}]);add('The memo to your sponsor',[{bullets:points(memo.memo)}]);}
+ const price=usdCents(IMPLEMENTATION_TOTAL_CENTS),monday=points(exec.first_monday);
+ add('Your plan on one page',[
+  {cards:opp.map(r=>({big:hours(r),small:`hours back a week${weeks.get(r.workflow_id)?` · live in week ${weeks.get(r.workflow_id)}`:''}`,text:nm(r.workflow_id)}))},
+  ...(monday.length?[{callout:{label:'First Monday',text:monday.join(' ')}}]:[])],{foot:`Want it built with you? The SPRY AI Transformation is ${price}. Details on the last slide.`});
+ add('What changes',[{bullets:points(exec.strategy)}]);
+ add('Plan at a glance',[columns(['Workflow','Owner','Hours a week','Goes live','Number to watch'],[3.0,1.7,0.9,2.4,4.0],
+  opp.map(r=>[nm(r.workflow_id),str(r.owner),hours(r),goLive(r,weeks.get(r.workflow_id))||'Set before go-live',str(cards.get(r.workflow_id)?.one_number)||'Set in step 6']),alone?1:-1)]);
+ // One yes for every workflow is said once, above the checks; different ones get their own column.
+ const yes=opp.map(r=>str(frames.get(r.workflow_id)?.approval?.line)||'Approval point set before go-live');
+ const checks=new Map(arr(s['Security and permissions']).map(r=>[r.workflow_id,str(r.human_review||r.permission)]));
+ const one=new Set(yes).size===1;
+ add(solo?'Your yes comes first':'Who says yes',[
+  ...(one?[{callout:{label:'On every workflow',text:points(yes[0]).join(' ')}}]:[]),
+  columns(['Workflow',solo?'Your yes':'Yes needed','What is checked'],one?[3.2,0,8.8]:[2.8,4.2,5],opp.map((r,i)=>[nm(r.workflow_id),yes[i],checks.get(r.workflow_id)||'']),one?1:-1)]);
+ // The first 30 days: what to do, one workflow to a slide, with what is true at the check under it.
+ const month=road.filter(r=>str(r.window)==='30').map(r=>({id:r.workflow_id,...splitCalendar(r.action),gate:points(r.exit_gate)}));
+ // A gate sentence every workflow shares is said once, unless that would leave one with no gate of its own.
+ let shared=month.length>1?month[0].gate.filter(x=>month.every(m=>m.gate.includes(x))):[];
+ if(month.some(m=>m.gate.every(x=>shared.includes(x))))shared=[];
+ const dates=month.flatMap(m=>m.dates);
+ if(dates.length||shared.length)add('First 30 days: dates that shape them',[
+  {bullets:dates},
+  ...(shared.length?[{callout:{label:'Every workflow, by the day 30 check',text:shared}}]:[])]);
+ for(const m of month){const gate=m.gate.filter(x=>!shared.includes(x));
+  add(`First 30 days: ${nm(m.id)}`,[{bullets:points(m.rest)},...(gate.length?[{callout:{label:'Done at the day 30 check',text:gate.join(' ')}}]:[])]);}
+ // Day 60 and day 90 are checks, side by side, so a date never sits under the other one's heading.
+ const at=(id,w)=>road.filter(r=>r.workflow_id===id&&str(r.window)===w).map(r=>str(r.exit_gate)||str(r.action)).join(' ');
+ const later=[...new Set(road.filter(r=>str(r.window)!=='30').map(r=>r.workflow_id))];
+ // The check date every row opens with is said once: in that column's heading, or above the table when it also says
+ // why the date moved and would turn the heading into a paragraph.
+ const column=w=>{const cells=later.map(id=>at(id,w)),first=sentences(cells[0]||'')[0]||'',date=/^Checked on (.+)\.$/.exec(first);
+  if(!date||!cells.every(c=>c.startsWith(first)&&c.length>first.length))return {head:`By day ${w}`,cells,note:''};
+  const long=date[1].length>40;
+  return {head:long?`By day ${w}`:`By day ${w} (checked ${date[1]})`,cells:cells.map(c=>c.slice(first.length).trim()),note:long?`Day ${w}: checked ${date[1]}.`:''};};
+ if(later.length){const sixty=column('60'),ninety=column('90');
+  const when=[sixty.note,ninety.note].filter(Boolean);
+  add('Done by day 60 and day 90',[...(when.length?[{callout:{label:'When these are checked',text:when}}]:[]),columns(['Workflow',sixty.head,ninety.head],[2.6,4.7,4.7],later.map((id,i)=>[nm(id),sixty.cells[i],ninety.cells[i]]))]);}
  const moves=arr(s['Growth moves']);
- if(moves.length)groups.push({title:'Growth moves',lines:top(moves,4).map(m=>`${str(m.move_id)}: ${str(m.why)}`)});
- groups.push({title:'What we would skip for now',lines:top(arr(s['What we would skip']),5).map(r=>`${str(r.item)}: ${str(r.why)}`)});
+ if(moves.length)add('Growth moves',[columns(['Move','Why it pays','Number to watch'],[2.8,6.6,2.6],moves.map(m=>[str(m.title)||str(m.move_id),str(m.why),str(m.one_number)]))]);
+ const skip=arr(s['What we would skip']);
+ if(skip.length)add('What we would skip for now',[columns(['Not now','Why'],[4,8],skip.map(r=>[str(r.item),str(r.why)]))]);
+ const offer=offerCopy({family:buyerFamily(answers),c1:answers?.v2?.c1});
+ add(offer.title,[{bullets:[offer.lead,offer.weeks,offer.fix,offer.fit]},
+  {callout:{label:offer.price,text:offer.yes(data.preview===true?'':str(data.blueprint_id))}},{note:line('r4b_cover_line')}]);
  // No evidence code on a slide: it has no source list to point into (spreadsheet cells stay).
- const clean=b=>Array.isArray(b)?b.map(clean):citeIds(b,new Map());
- const out=groups.map(g=>({...g,lines:g.lines.filter(Boolean).map(clean),...(g.short&&{short:g.short.filter(Boolean).map(clean)})})).filter(g=>g.lines.length);
- // Ten groups at most, and the notice is never the one dropped: in a full deck it closes the last group.
- if(out.length<10)out.push({title:'Notices',lines:[line('r4b_cover_line')]});
- else{out.length=10;out[9].lines.push(line('r4b_cover_line'));}
- return out;
+ const clean=v=>typeof v==='string'?citeIds(v,new Map()):Array.isArray(v)?v.map(clean):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,k==='widths'?x:clean(x)])):v;
+ const empty=b=>Array.isArray(b.bullets)&&!b.bullets.length||b.table&&!b.table.rows.length||b.cards&&!b.cards.length;
+ return clean(groups.map(g=>({...g,blocks:g.blocks.filter(b=>!empty(b))})).filter(g=>g.blocks.length));
 }
 export function leadershipSlidesFile(data,answers={}){
  need(buyerFamily(answers)!=='personal',409,'Leadership slides are for business buyers.');

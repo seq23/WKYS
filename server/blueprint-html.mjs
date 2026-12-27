@@ -228,17 +228,23 @@ const OFFER_FIT={
  inside:'Your team learns to run it in two recorded training sessions, and your company owns every file and account. Need a yes from someone else? Forward them this page: it says what we build, what it costs and how to start.',
  pe:'The price covers this one company; each other company is scoped and priced on its own. Its team learns to run it in two recorded training sessions, and the company owns every file and account.',
  household:'We show you how to run it, and every file and account stays yours. Know someone who runs a business? Pass this page on to them.'};
-export function nextStepHtml({family='owner',c1='',plans=[],complimentary=null,paidCents=null,blueprintId=''}={}){
+// The build offer's own words, one source for the Blueprint's last page and the slides' last slide.
+export function offerCopy({family='owner',c1=''}={}){
  const kind=offerKind(family,c1),home=kind==='household';
- const price=`Price: ${usdCents(IMPLEMENTATION_TOTAL_CENTS)}.`,credit=creditSentence({complimentary,paidCents,inside:kind==='inside'});
+ return {kind,home,title:'Rather have it built with you?',lead:`The SPRY AI Transformation: ${OFFER_LEAD[kind]}, on a 30-day schedule.`,
+  weeks:home?'Week 1: we get your accounts and settings ready. Weeks 2 and 3: we set up and try out each plan with you. Week 4: we check it all works, show you how to run it and hand it over.'
+   :'Week 1: kickoff and the account settings each plan needs. Weeks 2 and 3: we build and test them with you, in AI tools you already use or choose. Week 4: acceptance tests with you, training and handover.',
+  fix:home?'Anything that does not pass those checks is fixed free for 30 days after you accept it.':'Anything that fails the agreed acceptance tests is fixed at no extra charge for 30 days after you accept it.',
+  fit:OFFER_FIT[kind],price:`Price: ${usdCents(IMPLEMENTATION_TOTAL_CENTS)}.`,
+  yes:(blueprintId='')=>`To say yes, email ${REPLY_TO} with the subject “Build it with me”${blueprintId?` and your Blueprint ID, ${blueprintId}`:''}. We confirm the scope with you, and nothing is binding until you sign a separate agreement.`};
+}
+export function nextStepHtml({family='owner',c1='',plans=[],complimentary=null,paidCents=null,blueprintId=''}={}){
+ const offer=offerCopy({family,c1}),{kind,home,price}=offer,credit=creditSentence({complimentary,paidCents,inside:kind==='inside'});
  const list=plans.length?`<p>${home?'We agree with you what to set up first, starting from:':'We agree the scope with you first, starting from:'}</p><ul>${plans.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:'';
- const weeks=home?'Week 1: we get your accounts and settings ready. Weeks 2 and 3: we set up and try out each plan with you. Week 4: we check it all works, show you how to run it and hand it over.'
-  :'Week 1: kickoff and the account settings each plan needs. Weeks 2 and 3: we build and test them with you, in AI tools you already use or choose. Week 4: acceptance tests with you, training and handover.';
- const fix=home?'Anything that does not pass those checks is fixed free for 30 days after you accept it.':'Anything that fails the agreed acceptance tests is fixed at no extra charge for 30 days after you accept it.';
  return `<p class="intro">Start with card 1 this week. Everything you need to set it up yourself is in this Blueprint and your Workbook.</p>${aiHandoffHtml()}`
-  +`<div class="offer"><p class="offer-title display">Rather have it built with you?</p><p>The SPRY AI Transformation: ${OFFER_LEAD[kind]}, on a 30-day schedule.</p>${list}<p>${weeks}</p><p>${fix}</p><p>${OFFER_FIT[kind]}</p>`
+  +`<div class="offer"><p class="offer-title display">${offer.title}</p><p>${offer.lead}</p>${list}<p>${offer.weeks}</p><p>${offer.fix}</p><p>${offer.fit}</p>`
   +`<p class="offer-price"><strong>${price}</strong>${credit?' '+esc(credit):''}</p>`
-  +`<p>To say yes, email ${esc(REPLY_TO)} with the subject “Build it with me”${blueprintId?` and your Blueprint ID, ${esc(blueprintId)}`:''}. We confirm the scope with you, and nothing is binding until you sign a separate agreement.</p></div>`
+  +`<p>${esc(offer.yes(blueprintId))}</p></div>`
   +`<p>Want to talk first? You can request one free 45-minute call with our team about this Blueprint within 30 days of delivery, subject to availability. Write to ${esc(REPLY_TO)} to ask.</p>`;
 }
 const weeksOfferLine=household=>`<p class="notice">You can do every step above yourself. Rather have our team ${household?'set it up':'build it'} with you? See “${CLOSING_TITLE}” at the end of this Blueprint.</p>`;

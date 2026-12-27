@@ -1,5 +1,7 @@
-// Dependency-free, editable PowerPoint slides; plain text only, no external
+// Dependency-free, editable PowerPoint slides: text boxes, tables and filled panels only, no external
 // relationships, scripts, images, macros, or embedded customer files.
+// A slide group is {title, blocks, foot?}. A block is {bullets}, {note}, {cards}, {table} or {callout}. Blocks flow down
+// the slide and break to a continuation slide between bullets or table rows. Nothing is ever cut.
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const P='http://schemas.openxmlformats.org/presentationml/2006/main';
 const A='http://schemas.openxmlformats.org/drawingml/2006/main';
@@ -12,49 +14,128 @@ const emptyTree='<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/><
 const clrMap='<p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/>';
 const override='<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
 const emu=n=>Math.round(n*914400);
-const line=(s,size,color,bold=false)=>`<a:p><a:pPr><a:lnSpc><a:spcPts val="${(size+6)*100}"/></a:lnSpc><a:spcAft><a:spcPts val="0"/></a:spcAft></a:pPr><a:r><a:rPr lang="en-US" sz="${size*100}" b="${bold?1:0}"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>${x(s)}</a:t></a:r><a:endParaRPr lang="en-US" sz="${size*100}"/></a:p>`;
-function box(id,name,xx,yy,w,h,lines,size,color,bold=false){return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${x(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${emu(xx)}" y="${emu(yy)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"/><a:lstStyle/>${lines.map(s=>line(s,size,color,bold)).join('')}</p:txBody></p:sp>`;}
-// Bound line widths conservatively using grapheme clusters and conservative
-// per-character advances; never discard text. Explicit line breaks avoid an
-// automatic font-size reduction that would make slides unreadable.
-function wrap(s,limit=48){const chars=[...String(s)],out=[];const width=c=>/[\x20-\x7e]/.test(c)?(/[MW@%]/.test(c)?1.3:/[ilI.,:;!|' ]/.test(c)?0.45:0.85):1.45;let start=0;while(start<chars.length){let end=start,lastSpace=-1,w=0;while(end<chars.length&&w+width(chars[end])<=limit){w+=width(chars[end]);if(chars[end]===' ')lastSpace=end;end++;}if(end<chars.length&&lastSpace>start)end=lastSpace+1;out.push(chars.slice(start,end).join('').trimEnd());start=end;}return out.length?out:[''];}
+const INK='233C3A',DARK='18302F',BRAND='185B55',SOFT='EEF4F1',MUTED='4B716E',GOLD='C39C62',WHITE='FFFFFF';
+// Bound line widths conservatively using grapheme clusters and conservative per-character advances; never discard text.
+// Explicit line breaks avoid an automatic font-size reduction that would make slides unreadable.
+function wrap(s,limit){const chars=[...String(s)],out=[];const width=c=>/[\x20-\x7e]/.test(c)?(/[MW@%]/.test(c)?1.3:/[ilI.,:;!|' ]/.test(c)?0.45:0.85):1.45;let start=0;while(start<chars.length){let end=start,lastSpace=-1,w=0;while(end<chars.length&&w+width(chars[end])<=limit){w+=width(chars[end]);if(chars[end]===' '||chars[end]==='-')lastSpace=end;end++;}if(end<chars.length&&lastSpace>start)end=lastSpace+1;out.push(chars.slice(start,end).join('').trimEnd());start=end;}return out.length?out:[''];}
 const segmenter=new Intl.Segmenter('en',{granularity:'sentence'});
-export const sentences=s=>[...segmenter.segment(String(s))].map(v=>v.segment);
-// Twelve lines of 20 point text fit a slide.
-const ROWS=12,WIDTH=64;
-// A block is one paragraph, or several that stay together. A block that fits a slide is never split; a longer one is
-// split between sentences, so no slide opens or closes in the middle of one.
-function paginate(blocks){
- const pages=[];let page=[];
- const turn=()=>{if(page.length)pages.push(page);page=[];};
- const put=lines=>{if(page.length+lines.length>ROWS)turn();for(const l of lines){if(page.length===ROWS)turn();page.push(l);}};
- for(const block of blocks){
-  const paras=[].concat(block),lines=paras.flatMap(p=>wrap(p,WIDTH));
-  if(lines.length<=ROWS){put(lines);continue;}
-  for(const p of paras){
-   let chunk='';
-   for(const s of sentences(p)){
-    if(page.length+wrap((chunk+s).trim(),WIDTH).length<=ROWS){chunk+=s;continue;}
-    if(chunk)put(wrap(chunk.trim(),WIDTH));
-    turn();chunk=s;
-   }
-   if(chunk)put(wrap(chunk.trim(),WIDTH));
+export const sentences=s=>[...segmenter.segment(String(s))].map(v=>v.segment.trim()).filter(Boolean);
+// Characters a line of this width holds at this size, and the height that many lines take, in inches.
+const fit=(width,size)=>width*106/size;
+const tall=(lines,size)=>lines*(size+5)/72;
+const LEFT=0.65,WIDE=12,TOP=1.55,BOTTOM=6.45,GAP=0.16;
+// Two type sizes, both readable on a laptop. The second is used only when it saves a slide.
+const SIZES=[{bullet:18,cell:14,call:16,note:15},{bullet:16,cell:13,call:15,note:13}];
+
+// ---- shapes ----
+const run=(s,size,color,bold)=>`<a:r><a:rPr lang="en-US" sz="${size*100}" b="${bold?1:0}"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>${x(s)}</a:t></a:r>`;
+function para(lines,size,color,{bold=false,bullet=false,after=0}={}){
+ const br=`<a:br><a:rPr lang="en-US" sz="${size*100}"/></a:br>`;
+ return `<a:p><a:pPr${bullet?' marL="228600" indent="-228600"':''}><a:lnSpc><a:spcPts val="${(size+5)*100}"/></a:lnSpc><a:spcAft><a:spcPts val="${after*100}"/></a:spcAft>${bullet?`<a:buClr><a:srgbClr val="${BRAND}"/></a:buClr><a:buFont typeface="Arial"/><a:buChar char="&#8226;"/>`:'<a:buNone/>'}</a:pPr>${[].concat(lines).map(l=>run(l,size,color,bold)).join(br)}<a:endParaRPr lang="en-US" sz="${size*100}"/></a:p>`;
+}
+function box(id,name,xx,yy,w,h,paras,fill=''){return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${x(name)}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${emu(xx)}" y="${emu(yy)}"/><a:ext cx="${emu(w)}" cy="${emu(h)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill?`<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill>`:'<a:noFill/>'}<a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${paras||'<a:p/>'}</p:txBody></p:sp>`;}
+const edge=(tag,color)=>color?`<a:${tag} w="9525"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill></a:${tag}>`:`<a:${tag} w="0"><a:noFill/></a:${tag}>`;
+const cell=(lines,color,fill,bold,size)=>`<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${para(lines,size,color,{bold})}</a:txBody><a:tcPr marL="${emu(0.1)}" marR="${emu(0.1)}" marT="${emu(0.06)}" marB="${emu(0.06)}">${edge('lnL')}${edge('lnR')}${edge('lnT','C9D8D4')}${edge('lnB','C9D8D4')}<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill></a:tcPr></a:tc>`;
+function table(id,yy,widths,head,rows,size){
+ const tr=(r,color,fill,bold)=>`<a:tr h="${emu(r.h)}">${r.cells.map((c,i)=>cell(c,color,fill,bold||(i===0&&widths.length>1),size)).join('')}</a:tr>`;
+ const height=head.h+rows.reduce((a,r)=>a+r.h,0),total=widths.reduce((a,w)=>a+w,0);
+ return `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="Table"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${emu(LEFT)}" y="${emu(yy)}"/><a:ext cx="${emu(total)}" cy="${emu(height)}"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${widths.map(w=>`<a:gridCol w="${emu(w)}"/>`).join('')}</a:tblGrid>${tr(head,WHITE,BRAND,true)}${rows.map((r,i)=>tr(r,INK,i%2?SOFT:WHITE,false)).join('')}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`;
+}
+
+// ---- layout: every block becomes pieces with a height; a page takes pieces until the next one would pass the foot ----
+const room=BOTTOM-TOP;
+function measureRow(cells,widths,size,bold=false){
+ const wrapped=cells.map((c,i)=>wrap(c,fit(widths[i]-0.2,size)*(bold?0.93:1)));
+ return {cells:wrapped,h:tall(Math.max(...wrapped.map(l=>l.length)),size)+0.14};
+}
+// A row taller than a slide continues in the next row, broken between the lines of its cells.
+function splitRow(row,max,size){
+ const per=Math.max(1,Math.floor((max-0.14)*72/(size+5))),n=Math.ceil(Math.max(...row.cells.map(c=>c.length))/per);
+ return Array.from({length:n},(_,k)=>{const cells=row.cells.map(c=>c.slice(k*per,(k+1)*per));return {cells:cells.map(c=>c.length?c:['']),h:tall(Math.max(...cells.map(c=>c.length)),size)+0.14};});
+}
+function pieces(block,sizes){
+ if(block.bullets||block.note){
+  const bullet=!!block.bullets,size=bullet?sizes.bullet:sizes.note;
+  return [].concat(block.bullets||block.note).filter(Boolean).flatMap(text=>{
+   const lines=wrap(text,fit(WIDE-(bullet?0.3:0),size)),per=Math.floor(room*72/(size+5));
+   const parts=[];for(let i=0;i<lines.length;i+=per)parts.push(lines.slice(i,i+per));
+   return parts.map(l=>({kind:bullet?'bullet':'note',size,lines:l,h:tall(l.length,size)+(bullet?0.11:0.04)}));});
+ }
+ if(block.cards){
+  const cards=block.cards,per=Math.min(4,cards.length),w=(WIDE-GAP*(per-1))/per,rows=[];
+  for(let i=0;i<cards.length;i+=per){
+   const set=cards.slice(i,i+per).map(c=>({...c,unit:wrap(c.small,fit(w-0.3,13)),lines:wrap(c.text,fit(w-0.3,16))}));
+   const under=Math.max(...set.map(c=>c.unit.length))-1;
+   rows.push({kind:'cards',cards:set,w,under:tall(under,13),h:1.25+tall(under,13)+tall(Math.max(...set.map(c=>c.lines.length)),16)+GAP});
   }
+  return rows;
+ }
+ if(block.callout){
+  const {label,text}=block.callout,size=sizes.call,lines=[].concat(text).flatMap(t=>wrap(t,fit(WIDE-0.45,size)));
+  const per=Math.floor((room-tall(1,14)-0.24-GAP)*72/(size+5)),parts=[];
+  for(let i=0;i<lines.length;i+=per)parts.push(lines.slice(i,i+per));
+  return parts.map(l=>({kind:'callout',size,label,lines:l,h:tall(1,14)+tall(l.length,size)+0.24+GAP}));
+ }
+ const {head,widths,rows}=block.table,size=sizes.cell,top=measureRow(head,widths,size,true);
+ return rows.flatMap(r=>splitRow(measureRow(r,widths,size),room-top.h,size)).map(row=>({kind:'row',size,widths,head:top,row,h:row.h}));
+}
+function paginate(lists,limit){
+ const pages=[];let page=[],used=0;
+ const turn=()=>{if(page.length)pages.push(page);page=[];used=0;};
+ for(const list of lists){
+  list.forEach((p,i)=>{
+   // A table's header prints above its first row on every slide it reaches.
+   const opens=p.kind==='row'&&(!i||!page.length),gap=opens&&!i?GAP:0;
+   let need=p.h+(opens?p.head.h+gap:0);
+   if(used+need>limit){turn();need=p.h+(p.kind==='row'?p.head.h:0);}
+   page.push({...p,opens:p.kind==='row'&&(!i||!page.length)});used+=need;
+  });
  }
  turn();return pages;
 }
+// The fewest slides first, then the lowest page height that still needs no more, so a continuation slide never holds
+// one stray line while the slide before it is full.
+function layout(blocks){
+ const [plain,small]=SIZES.map(sizes=>blocks.map(b=>pieces(b,sizes)));
+ let lists=plain,count=paginate(plain,room).length;
+ if(count>1&&paginate(small,room).length<count){lists=small;count=paginate(small,room).length;}
+ let low=0,high=room;
+ if(count>1)for(let i=0;i<20;i++){const mid=(low+high)/2;if(paginate(lists,mid).length>count)low=mid;else high=mid;}
+ return paginate(lists,high);
+}
 export function leadershipSlides(packet){
- const slides=[];
- for(const group of packet.slides){
-  let blocks=group.lines;
-  if(group.summary){blocks=[group.lines[0]];for(const b of group.lines.slice(1))if(paginate([...blocks,b]).length<=2)blocks.push(b);}
-  // A group that needs a second page only because of the workflow names prints their numbers (the names are on
-  // "Plan at a glance").
-  let pages=paginate(blocks);
-  if(group.short&&pages.length>1&&paginate(group.short).length<pages.length)pages=paginate(group.short);
-  pages.forEach((lines,i)=>slides.push({title:pages.length>1?`${group.title} (${i+1} of ${pages.length})`:group.title,lines}));
+ return packet.slides.flatMap(group=>{
+  const pages=layout(group.blocks);
+  return pages.map((items,i)=>({title:pages.length>1?`${group.title} (${i+1} of ${pages.length})`:group.title,items,foot:i===pages.length-1?group.foot||'':''}));
+ });
+}
+function body(items){
+ let id=4,y=TOP,out='';
+ for(let i=0;i<items.length;i++){
+  const p=items[i];
+  if(p.kind==='bullet'||p.kind==='note'){
+   let paras='',h=0;
+   for(;i<items.length&&items[i].kind===p.kind;i++){paras+=para(items[i].lines,items[i].size,p.kind==='bullet'?INK:MUTED,{bullet:p.kind==='bullet',after:p.kind==='bullet'?8:3});h+=items[i].h;}
+   i--;out+=box(id++,p.kind==='bullet'?'Points':'Note',LEFT,y,WIDE,h,paras);y+=h+0.04;
+  }else if(p.kind==='cards'){
+   p.cards.forEach((c,k)=>{const xx=LEFT+k*(p.w+GAP),h=p.h-GAP;
+    out+=box(id++,'Card',xx,y,p.w,h,'',WHITE)+box(id++,'Card bar',xx,y,p.w,0.07,'',BRAND)
+     +box(id++,'Card figure',xx+0.18,y+0.22,p.w-0.3,0.6,para(c.big,36,BRAND,{bold:true}))
+     +box(id++,'Card unit',xx+0.18,y+0.83,p.w-0.3,0.3+p.under,para(c.unit,13,MUTED))
+     +box(id++,'Card name',xx+0.18,y+1.2+p.under,p.w-0.3,h-1.25-p.under,para(c.lines,16,DARK,{bold:true}));});
+   y+=p.h;
+  }else if(p.kind==='callout'){
+   const h=p.h-GAP;
+   out+=box(id++,'Panel',LEFT,y,WIDE,h,'',SOFT)+box(id++,'Panel bar',LEFT,y,0.08,h,'',GOLD)
+    +box(id++,'Panel text',LEFT+0.25,y+0.1,WIDE-0.35,h-0.1,para(p.label,14,BRAND,{bold:true})+para(p.lines,p.size,DARK));
+   y+=p.h;
+  }else{
+   const rows=[p.row];
+   while(i+1<items.length&&items[i+1].kind==='row'&&!items[i+1].opens)rows.push(items[++i].row);
+   out+=table(id++,y,p.widths,p.head,rows,p.size);y+=p.head.h+rows.reduce((a,r)=>a+r.h,0)+GAP;
+  }
  }
- return slides;
+ return out;
 }
 const themeColors={dk1:'18302F',lt1:'FFFFFF',dk2:'233C3A',lt2:'EEF4F1',accent1:'185B55',accent2:'C39C62',accent3:'4B716E',accent4:'657B7A',accent5:'A0B7B3',accent6:'6C6151',hlink:'185B55',folHlink:'6C6151'};
 const solid='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
@@ -69,4 +150,7 @@ export function leadershipDeck(packet,zip){const slides=leadershipSlides(packet)
  'ppt/slideLayouts/slideLayout1.xml':XML+`<p:sldLayout ${pRoot} type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${emptyTree}</p:spTree></p:cSld>${override}</p:sldLayout>`,
  'ppt/slideLayouts/_rels/slideLayout1.xml.rels':relations([['rId1','slideMaster','../slideMasters/slideMaster1.xml']]),
  'ppt/theme/theme1.xml':theme};
- slides.forEach((s,i)=>{files[`ppt/slides/slide${i+1}.xml`]=XML+`<p:sld ${pRoot}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="F7FAF8"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${emptyTree}${box(2,'Brand',0.65,0.28,12,0.4,[packet.header],14,'185B55',true)}${box(3,'Title',0.65,0.82,12,1.12,wrap(s.title,40),27,'18302F',true)}${box(4,'Content',0.65,2.02,12,4.6,s.lines,20,'233C3A')}${box(5,'Provenance',0.65,6.83,12,0.35,[`Review and redact before sharing  |  ${i+1}/${slides.length}`],12,'4B716E')}</p:spTree></p:cSld>${override}</p:sld>`;files[`ppt/slides/_rels/slide${i+1}.xml.rels`]=relations([['rId1','slideLayout','../slideLayouts/slideLayout1.xml']]);});return zip(files);}
+ slides.forEach((s,i)=>{const title=wrap(s.title,fit(WIDE,26));
+  files[`ppt/slides/slide${i+1}.xml`]=XML+`<p:sld ${pRoot}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="F7FAF8"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${emptyTree}${box(2,'Brand',LEFT,0.26,WIDE,0.3,para(packet.header,13,BRAND,{bold:true}))}${box(3,'Title',LEFT,title.length>1?0.6:0.82,WIDE,1.05,para(title,26,DARK,{bold:true}))}${body(s.items)}${s.foot?box(90,'Foot',LEFT,6.47,WIDE,0.3,para(s.foot,13,BRAND,{bold:true})):''}${box(91,'Provenance',LEFT,6.92,WIDE,0.3,para(`Review and redact before sharing  |  ${i+1}/${slides.length}`,11,MUTED))}</p:spTree></p:cSld>${override}</p:sld>`;
+  files[`ppt/slides/_rels/slide${i+1}.xml.rels`]=relations([['rId1','slideLayout','../slideLayouts/slideLayout1.xml']]);});
+ return zip(files);}
