@@ -117,6 +117,14 @@ const evidenceRow={id:'E1',product:'Google Workspace',source_url:catalog['Google
 const citedReport=attachFinancialModel(renderStructure(citedDoc),answers,{draft:true})+researchAppendix([evidenceRow],citedDoc.sections);const citedHash=await hash(citedReport);
 const citedPublication={...structured,report:citedReport,report_sha256:citedHash,export_json:{...structured.export_json,report_sha256:citedHash,sections:citedDoc.sections,evidence:[{...evidenceRow,hidden:'Not approved'}]}};
 const citedExport=await publicationExport(citedPublication,answers);assert.equal(citedExport.evidence_claims.length,1);assert.equal(citedExport.evidence_claims[0].basis,'recurring');assert.equal(citedExport.evidence[0].excerpt,undefined);assert.equal(citedExport.evidence[0].hidden,undefined);
+// The export takes as many lines a row as research records (limits), and not one more.
+{const {limits}=await import('../server/assessment-research.mjs');
+ for(const field of ['price_lines','capability_lines']){const max=field==='price_lines'?limits.priceLines:limits.capabilityLines;
+  const withLines=async n=>{const row={...evidenceRow,...(field==='capability_lines'?{price_lines:['Plan USD 20 per month']}:{}),[field]:Array.from({length:n},(_,i)=>field==='price_lines'?(i?'Plan '+(i+1)+' USD 20 per month':'Plan USD 20 per month'):'The plan includes invoice export number '+(i+1))};const report=attachFinancialModel(renderStructure(citedDoc),answers,{draft:true})+researchAppendix([row],citedDoc.sections),h=await hash(report);
+   return publicationExport({...citedPublication,report,report_sha256:h,export_json:{...citedPublication.export_json,report_sha256:h,evidence:[row]}},answers);};
+  assert.equal((await withLines(max)).evidence[0][field].length,max);
+  await assert.rejects(withLines(max+1),/Structured publication integrity/);
+ }}
 const historicalDoc=structuredClone(citedDoc);historicalDoc.sections['Cost assumptions'][0].setup_cost='E1: Plan USD 20 per month';historicalDoc.sections['Cost assumptions'][0].recurring_cost='Unknown';const historicalReport=attachFinancialModel(renderStructure(historicalDoc),answers,{draft:true})+researchAppendix([evidenceRow],historicalDoc.sections);const historicalHash=await hash(historicalReport);
 const historical={...citedPublication,report:historicalReport,report_sha256:historicalHash,export_json:{...citedPublication.export_json,report_sha256:historicalHash,sections:historicalDoc.sections}};assert.equal((await publicationExport(historical,answers)).evidence_claims[0].basis_matches_field,false);
 // The Workbook lists the vendor pages the plan cites, and no volume prints an evidence ID (P6, carried from the old PDF).
