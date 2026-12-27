@@ -165,7 +165,8 @@ if(hasReceipt&&(tier==='assessment'||tier==='implementation')){const receipt=el(
    techRow.append(txtBtn);
    tech.append(techRow);
    bar.append(primaryRow,setupNote);
-   if(files.some(f=>f.format==='leadership-slides'))bar.append(el('p','Leadership slides: review before sharing. They hold private recommendations and estimates, not approval to spend, send or deploy.','muted'));
+   const deck=files.find(f=>f.format==='leadership-slides');
+   if(deck)bar.append(el('p',`${deck.label.replace(' (.pptx)','')}: review before sharing. They hold private recommendations and estimates, not approval to spend, send or deploy.`,'muted'));
    bar.append(tech,exportStatus);
    return bar;
   }

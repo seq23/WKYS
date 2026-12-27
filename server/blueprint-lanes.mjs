@@ -66,7 +66,9 @@ export function businessLeaks(files,{data,answers={}}){
  const leaks=[];
  for(const [name,body] of Object.entries(files)){
   const t=body instanceof Uint8Array?new TextDecoder().decode(body):String(body??'');
-  for(const id of ids)if(new RegExp(`(^|[^A-Za-z0-9])${id.replace(/[^A-Za-z0-9]/g,'')}([^A-Za-z0-9]|$)`).test(t))leaks.push(`${name}: personal workflow ${id}`);
+  // In a spreadsheet, W2 is also a cell address: cell addresses and formulas are not a mention of workflow W2.
+  const said=/\.xlsx$/.test(name)?t.replace(/<f>[^<]*<\/f>| (?:r|sqref|ref|topLeftCell)="[^"]*"/g,''):t;
+  for(const id of ids)if(new RegExp(`(^|[^A-Za-z0-9])${id.replace(/[^A-Za-z0-9]/g,'')}([^A-Za-z0-9]|$)`).test(said))leaks.push(`${name}: personal workflow ${id}`);
   for(const b of bills)if(t.toLowerCase().includes(b.toLowerCase()))leaks.push(`${name}: household bill`);
   for(const k of keys)if(t.includes(`"${k}"`))leaks.push(`${name}: personal answer ${k}`);
  }

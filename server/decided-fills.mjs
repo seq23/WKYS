@@ -12,7 +12,7 @@ import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay} fro
 import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
-import {designFor,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
+import {designFor,kitNames,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -44,8 +44,9 @@ export function fillContext(decided){
  const d=decided.decisions;
  need(d&&arr(d.workflows).length,502,'Decided facts missing: decisions');
  const planned=new Map(arr(decided.planned).map(p=>[p.workflow_id,p]));
+ const sheets=kitNames(d.workflows);
  const ws=new Map(d.workflows.map(w=>{for(const k of ['owner','setup_hours','go_live_week','hours_now','hours_freed','client_text_tool'])need(w?.[k]!=null&&w[k]!=='',502,`Decided facts missing: ${w?.workflow_id||'workflow'} ${k}`);
-  const p=planned.get(w.workflow_id)||{};return [w.workflow_id,{...w,name:str(p.name)||w.workflow_id,venture:str(p.venture),personal:p.lane==='personal',checker:str(p.checker),consumer_barred:['never','approved'].includes(decided.data?.customer_text)}];}));
+  const p=planned.get(w.workflow_id)||{};return [w.workflow_id,{...w,sheet_name:sheets.get(w.workflow_id),name:str(p.name)||w.workflow_id,venture:str(p.venture),personal:p.lane==='personal',checker:str(p.checker),consumer_barred:['never','approved'].includes(decided.data?.customer_text)}];}));
  const dates=planDates(decided.today);need(dates,502,'Decided facts missing: plan dates');
  // Each holiday inside the plan with code's one sentence for it (decisions.holidays): printed in its week row and its 30/60/90 row.
  const holidays=decidedHolidays(decided.today,d);
@@ -88,7 +89,7 @@ function totalLine(c){
   const pool=poolWords(c,personal),total=sumOf(c,personal,'hours_freed'),of=pool?` of ${pool}`:`, planning figures the week 1 log replaces`;
   return `${personal?'In your personal time the':'The'} plan aims to free ${hrs(total)} a week${of}`+named(ws)+'.';};
  const lines=[one(false),one(true)].filter(Boolean);
- return lines.length?[...lines,'Each workflow is measured against the before-count in its Prioritized opportunities row.'].join(' '):'';
+ return lines.length?[...lines,'Each workflow is measured against its own starting count.'].join(' '):'';
 }
 const aimLine=(c,w)=>{const a=w.aim,k=num(a?.read_week);if(!str(a?.metric)||!str(a?.where)||!Number.isInteger(k)||k<1)return null;
  const t=s=>str(s).replace(/[.\s]+$/,'');return `Aim: ${t(a.metric)} at ${t(a.where)}, read in week ${k} (${weekLabel(c.dates.start,k).replace(/^Week/,'the week')}). This is a target to measure, not a guarantee.`;};
@@ -198,7 +199,7 @@ export const FILLS=Object.freeze([
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
  // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
- {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet?sheetLine(w.sheet):'',designFor(w.sheet)?.text||''].filter(Boolean).join(' ');return t||null;}},
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet?sheetLine(w.sheet):'',designFor(w.sheet,w.sheet_name)?.text||''].filter(Boolean).join(' ');return t||null;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);

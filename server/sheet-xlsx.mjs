@@ -59,5 +59,6 @@ export function sheetXlsx(design,typed={}){
  return storedZip(files);
 }
 
-// Ready for the kit builder: the files to add, one workbook per workflow whose sheet uses a tested design.
-export const sheetFiles=decisions=>sheetsOf(decisions).map(d=>({name:`workflows/${d.workflow_id}-sheet.xlsx`,bytes:sheetXlsx(d)}));
+// Ready for the kit builder: the files to add, one workbook per workflow whose sheet uses a tested design, under the
+// name the plan prints for it (sheet-designs.mjs kitNames).
+export const sheetFiles=decisions=>sheetsOf(decisions).map(d=>({workflow_id:d.workflow_id,name:`workflows/${d.name}`,bytes:sheetXlsx(d)}));

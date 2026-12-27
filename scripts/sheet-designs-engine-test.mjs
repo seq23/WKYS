@@ -9,7 +9,7 @@ import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,readdirSync,rmSync} fro
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {designFor,designProblem,sheetsOf,colLetter,DESIGN_USES,DESIGN_TEXT_MAX} from '../server/sheet-designs.mjs';
+import {designFor,designProblem,sheetsOf,sheetName,colLetter,DESIGN_USES,DESIGN_TEXT_MAX} from '../server/sheet-designs.mjs';
 import {sheetXlsx,sheetFiles} from '../server/sheet-xlsx.mjs';
 
 // Functions documented by both Excel (support.microsoft.com) and Google Sheets (support.google.com/docs/table/25273).
@@ -262,7 +262,11 @@ for(const sheet of [null,{},{file:'x'},{file:'x',design:{use:'pivot'}},{file:'x'
 assert.match(designProblem({use:'follow-up',labels:{owner:'Due date'}}),/share a name/);
 const decisions={workflows:[{workflow_id:'W1',sheet:claimsSheet},{workflow_id:'W2',sheet:{file:'own sheet'}},{workflow_id:'W3',sheet:closeSheet}]};
 assert.deepEqual(sheetsOf(decisions).map(s=>s.workflow_id),['W1','W3']);
-assert.deepEqual(sheetFiles(decisions).map(f=>f.name),['workflows/W1-sheet.xlsx','workflows/W3-sheet.xlsx']);
+// Named as the plan names them; two workflows that call their sheet the same thing keep two files.
+assert.deepEqual(sheetFiles(decisions).map(f=>f.name),[claimsSheet,closeSheet].map(s=>`workflows/${sheetName(s.file)}`));
+const twice=sheetFiles({workflows:[{workflow_id:'W1',sheet:claimsSheet},{workflow_id:'W2',sheet:claimsSheet}]}).map(f=>f.name);
+assert.deepEqual(twice,[`workflows/${sheetName(claimsSheet.file)}`,`workflows/${sheetName(claimsSheet.file).replace('.xlsx',' (W2).xlsx')}`]);
+assert.equal(sheetName('Q1/Q2: close.csv'),'Q1 Q2 close.xlsx');
 
 if(!process.env.KEEP_SHEETS)rmSync(dir,{recursive:true,force:true});
 else console.log('kept',dir);

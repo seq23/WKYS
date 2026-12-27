@@ -6,6 +6,7 @@
 import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
 import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits,COMPACT_MAX} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
+import {sheetFiles} from './sheet-xlsx.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {newToolsFromSections} from './assessment-financial.mjs';
 import {line} from './line-sets.mjs';
@@ -450,6 +451,12 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
    ...(pick?[pickSection(pick,setup)]:[]),
    '## Steps, settings and prompts',paras(p.plannedById[id])].join('\n\n')+'\n';
  }
+ // Each tested spreadsheet, already built, beside its workflow file. A workflow with no tested design has none.
+ for(const s of sheetFiles(decisions).filter(s=>p.order.includes(s.workflow_id))){
+  files[s.name]=s.bytes;
+  const doc=p.wfFile(s.workflow_id),file=s.name.slice('workflows/'.length);
+  if(!files[doc].includes(file))files[doc]+=`\n## Your sheet\n\nOpen ${file}, already built, in this folder.\n`;
+ }
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
  if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec,kitMethods(answers,false).some(m=>m.id==='night-shift'));
  Object.assign(files,dashboardFiles(rec,answers,lane));
@@ -462,7 +469,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)})});
- files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
+ files['YOUR-SETUP.md']=yourSetupPage(setup,{one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  files['RUN-WHERE.md']=runWherePage(setup);
  files['RUN-LEAN.md']=leanGuide(lean);
  files['your-answers.json']=JSON.stringify(stored,null,2)+'\n';
