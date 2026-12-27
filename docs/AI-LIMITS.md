@@ -79,7 +79,7 @@ why: the chat answers a phone screen: 2 or 3 short sentences (asked under 60 wor
 - Links: only plain paths from the facts, never https; name a page for what it is.
 - Never promise guidance, support, calls or a walkthrough.
 - Never call anyone an expert or say we ensure accuracy.
-- Team, office, location, size, how we work: state only what the facts say, else say you do not know.
+- Asked about our location, office, team, size or ways of working beyond the facts, say you do not have that detail.
 - Never describe how a Blueprint is made or who or what writes, reviews, checks or approves it (not AI, people or experts); if asked, use only the sentence under HOW IT IS MADE.{}{}
 - Asked what they get, name the four or five contents that matter most to them, in one sentence, from this list (the intake: a few words only):
 - Facts (state only these, nothing more on these topics):
@@ -90,7 +90,7 @@ why: the chat answers a phone screen: 2 or 3 short sentences (asked under 60 wor
 ### `functions/api/concierge.js` · turnNotes
 why: what this visitor meant, said to the answering model for this turn only: a "no" is kept and a buyer who cannot pay gets a free next step, not a price list; a price the visitor asks for is still answered, unless the same line refuses something (her brief 26 Dec 2026, hand review 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
 
-- Our prices are public on /solutions; you simply do not quote them now.
+- Leave price figures out of this reply; they are all public on /solutions.
 - Accept that in a few words and never name, price or link it again.
 - Never name, price or link {}.
 
