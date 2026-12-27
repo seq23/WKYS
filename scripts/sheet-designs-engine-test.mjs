@@ -31,16 +31,18 @@ function book(name,design,typed){
 }
 
 // ---- (b) the private equity claims log: 8 working hours, Monday to Friday 09:00-17:00, New Year's Day closed ------
-const claimsSheet={file:'Claims log',design:{use:'clock-log',item:'Claim',day_start:'09:00',day_end:'17:00',holidays:['2027-01-01'],target_hours:8,stops_at:'drafted',who:{logged:'Customer service',drafted:'Claims lead'}}};
+const claimsSheet={file:'Claims log',design:{use:'clock-log',item:'Claim',day_start:'09:00',day_end:'17:00',holidays:['2027-01-01'],target_hours:8,who:{logged:'Customer service',drafted:'Claims lead'}}};
 const claims=designFor(claimsSheet);
 const full=(logged,extra={})=>({item:'TEST claim',logged:at(logged),...extra});
+// A response drafted, agreed and sent in the same minute.
+const sentAt=t=>({drafted:at(t),yes:'Yes',yes_at:at(t),sent:at(t)});
 const reviewed={drafted:at('2027-01-11 10:00'),reviewed:at('2027-01-11 11:00')};
 book('claims',claims,{Settings:{B1:at('2027-01-22 17:00')},Log:[
- /* 2 after hours */full('2027-01-06 18:00',{drafted:at('2027-01-06 19:00')}),
- /* 3 Friday 15:00 */full('2027-01-08 15:00',{drafted:at('2027-01-11 10:00')}),
- /* 4 Saturday */full('2027-01-09 11:00',{drafted:at('2027-01-11 10:00')}),
- /* 5 over a holiday */full('2026-12-31 16:00',{drafted:at('2027-01-04 10:00')}),
- /* 6 late */full('2027-01-11 09:00',{drafted:at('2027-01-12 10:00')}),
+ /* 2 after hours */full('2027-01-06 18:00',{...sentAt('2027-01-06 19:00')}),
+ /* 3 Friday 15:00 */full('2027-01-08 15:00',{...sentAt('2027-01-11 10:00')}),
+ /* 4 Saturday */full('2027-01-09 11:00',{...sentAt('2027-01-11 10:00')}),
+ /* 5 over a holiday */full('2026-12-31 16:00',{...sentAt('2027-01-04 10:00')}),
+ /* 6 late */full('2027-01-11 09:00',{...sentAt('2027-01-12 10:00')}),
  /* 7 refused yes */full('2027-01-11 09:00',{...reviewed,yes:'No'}),
  /* 8 sent without a yes */full('2027-01-11 09:00',{...reviewed,sent:at('2027-01-11 13:00')}),
  /* 9 sent before the yes */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 14:00'),sent:at('2027-01-11 13:00')}),
@@ -52,14 +54,15 @@ book('claims',claims,{Settings:{B1:at('2027-01-22 17:00')},Log:[
  /* 15 open, inside the time */full('2027-01-22 16:00'),
  /* 16 open and overdue */full('2027-01-20 09:00'),
  /* 17 drafted before logged */full('2027-01-12 10:00',{drafted:at('2027-01-11 10:00')}),
- /* 18 logged exactly at closing */full('2027-01-12 17:00',{drafted:at('2027-01-13 09:00')}),
- /* 19 logged before opening */full('2027-01-12 07:00',{drafted:at('2027-01-12 10:00')}),
+ /* 18 logged exactly at closing */full('2027-01-12 17:00',{...sentAt('2027-01-13 09:00')}),
+ /* 19 logged before opening */full('2027-01-12 07:00',{...sentAt('2027-01-12 10:00')}),
  /* 20 sent after the yes */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 12:00'),sent:at('2027-01-11 13:00')}),
- /* 21 reviewed, the yes not yet answered */full('2027-01-11 09:00',{...reviewed})
+ /* 21 reviewed, the yes not yet answered */full('2027-01-11 09:00',{...reviewed}),
+ /* 22 drafted inside the time, never sent */full('2027-01-11 09:00',{drafted:at('2027-01-11 10:00')})
 ]});
 
 // A clock that runs every hour of every day (a response promise in calendar hours).
-book('always',designFor({file:'Pilot clock',design:{use:'clock-log',day_start:'00:00',day_end:'24:00',weekend:'0000000',target_hours:24,stops_at:'sent'}}),
+book('always',designFor({file:'Pilot clock',design:{use:'clock-log',day_start:'00:00',day_end:'24:00',weekend:'0000000',target_hours:24}}),
  {Settings:{B1:at('2027-01-12 00:00')},Log:[full('2027-01-09 22:00',{sent:at('2027-01-10 02:00'),yes:'Yes',yes_at:at('2027-01-10 01:00')}),full('2027-01-10 12:00')]});
 
 // ---- (a) the private equity weekly pack: fourteen weekly exports kept underneath each other -----------------------
@@ -182,16 +185,18 @@ const near_=(sheet,ref,expected)=>near(cell(sheet,ref),expected,`${sheet} ${ref}
 
 // ---- claims ---------------------------------------------------------------------------------------------------------
 // After hours: logged Wednesday 18:00, drafted 19:00, is 0 working hours and on time (the buyer's log said -61).
-columnIs('claims','hours',{2:'0',3:'3',4:'1',5:'2',6:'9',7:'1',12:'',13:'',14:'',15:'1',17:'',18:'0',19:'1'});
-columnIs('claims','ontime',{2:'Yes',3:'Yes',4:'Yes',5:'Yes',6:'No',7:'Yes',12:'',13:'',14:'',15:'Open',16:'No',17:'',18:'Yes',19:'Yes'});
+columnIs('claims','hours',{2:'0',3:'3',4:'1',5:'2',6:'9',8:'4',12:'',13:'',14:'',15:'1',17:'',18:'0',19:'1'});
+columnIs('claims','ontime',{2:'Yes',3:'Yes',4:'Yes',5:'Yes',6:'No',7:'No',8:'Yes',10:'No',12:'',13:'',14:'',15:'Open',16:'No',17:'',18:'Yes',19:'Yes',20:'Yes',
+ // Reviewed or drafted on time and never sent does not pass: the person waiting has had nothing.
+ 21:'No',22:'No'});
 assert.ok(Number(col('claims','hours',16))>8,'an open claim two days old is past its 8 hours');
-columnIs('claims','status',{2:'Waiting for review',7:'Refused: redraft',8:'SENT WITHOUT A YES',9:'SENT BEFORE THE YES',10:'Ready to send',11:'Add the time of the yes',12:'',13:'Add the logged time',14:'Fix a time typed as text',15:'Waiting for a draft',17:'A time is earlier than the logged time',20:'Sent',21:'Waiting for the yes'});
+columnIs('claims','status',{2:'Sent',22:'Waiting for review',7:'Refused: redraft',8:'SENT WITHOUT A YES',9:'SENT BEFORE THE YES',10:'Ready to send',11:'Add the time of the yes',12:'',13:'Add the logged time',14:'Fix a time typed as text',15:'Waiting for a draft',17:'A time is earlier than the logged time',20:'Sent',21:'Waiting for the yes'});
 // Due: the next working day for Friday 15:00, Monday for a Saturday, and past the holiday.
 const due=(r,iso)=>near(col('claims','due',r),at(iso),`claims row ${r} due`);
 due(2,'2027-01-07 17:00');due(3,'2027-01-11 15:00');due(4,'2027-01-11 17:00');due(5,'2027-01-04 16:00');due(18,'2027-01-13 17:00');due(19,'2027-01-12 17:00');
 for(const r of [12,13,14])assert.equal(col('claims','due',r),'',`claims row ${r}: no due time without a logged time`);
-cellsAre('claims/Summary',{B1:'18',B2:'13',B3:'2',B4:'1',B6:'2',B7:'3',B8:'0'});
-near_('claims/Summary','B5',13/17);
+cellsAre('claims/Summary',{B1:'19',B2:'9',B3:'7',B4:'1',B6:'2',B7:'3',B8:'0'});
+near_('claims/Summary','B5',9/18);
 columnIs('always','hours',{2:'4',3:'36'});
 columnIs('always','ontime',{2:'Yes',3:'No'});
 near(col('always','due',2),at('2027-01-10 22:00'),'calendar-hours due');
