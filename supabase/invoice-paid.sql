@@ -13,30 +13,30 @@ begin
   or p_amount is distinct from 150000
   or jsonb_typeof(p_record) is distinct from 'object' or coalesce(p_record->>'buying_for','') not in ('company','portfolio')
   or length(btrim(coalesce(p_record->>'bill_to',''))) not between 2 and 160
- then raise exception 'INVOICE_INPUT'; end if;
+ then return jsonb_build_object('refused','INVOICE_INPUT'); end if;
  -- Two clicks at once, or two invoices for one person, wait for each other.
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('spry-invoice:'||p_invoice,0));
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('spry-invoice-email:'||e,0));
  select * into o from public.spry_orders where stripe_invoice=p_invoice for update;
  if found then
   select * into c from public.spry_contacts where id=o.contact_id;
-  if c.email is distinct from e then raise exception 'INVOICE_OTHER_EMAIL'; end if;
+  if c.email is distinct from e then return jsonb_build_object('refused','INVOICE_OTHER_EMAIL'); end if;
   return jsonb_build_object('order',o.id,'workspace',c.client_id,'status',o.status,'opened',false);
  end if;
- if exists(select 1 from public.spry_orders where stripe_payment_intent=p_intent) then raise exception 'INVOICE_PAYMENT_USED'; end if;
+ if exists(select 1 from public.spry_orders where stripe_payment_intent=p_intent) then return jsonb_build_object('refused','INVOICE_PAYMENT_USED'); end if;
  insert into public.spry_contacts(email,name,company,source)
   values(e,coalesce(nullif(btrim(p_name),''),split_part(e,'@',1)),btrim(p_record->>'bill_to'),'invoice') on conflict(email) do nothing;
  select * into c from public.spry_contacts where email=e for update;
- if c.stage='closed' then raise exception 'INVOICE_CONTACT_CLOSED'; end if;
+ if c.stage='closed' then return jsonb_build_object('refused','INVOICE_CONTACT_CLOSED'); end if;
  if exists(select 1 from public.spry_orders where contact_id=c.id and kind='assessment' and status in ('paid','comped'))
- then raise exception 'INVOICE_ALREADY_HOLDS'; end if;
+ then return jsonb_build_object('refused','INVOICE_ALREADY_HOLDS'); end if;
  select * into o from public.spry_orders where contact_id=c.id and kind='assessment' and status='pending' for update;
  if found then
   -- The server has already closed the card checkout it saw; a different one means the order moved meanwhile.
   if o.stripe_session is distinct from p_replaced_session
    or exists(select 1 from public.spry_checkout_rotations where order_id=o.id and next_session is null)
-  then raise exception 'INVOICE_CHECKOUT_CHANGED'; end if;
-  if o.amount<>p_amount or o.blueprint_test_promotion_id is not null then raise exception 'INVOICE_DISCOUNTED_ORDER'; end if;
+  then return jsonb_build_object('refused','INVOICE_CHECKOUT_CHANGED'); end if;
+  if o.amount<>p_amount or o.blueprint_test_promotion_id is not null then return jsonb_build_object('refused','INVOICE_DISCOUNTED_ORDER'); end if;
   update public.spry_orders set stripe_session=null where id=o.id;
  else
   insert into public.spry_orders(contact_id,kind,amount) values(c.id,'assessment',p_amount) returning * into o;
