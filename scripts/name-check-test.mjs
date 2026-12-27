@@ -2,7 +2,8 @@
 // the pattern stands. Recorded replies and mocks only; nothing leaves the machine, no spend.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {wordCheck,productFindings,ownerFindings,splitProse} from '../server/blueprint-prose.mjs';
+import {wordCheck,productFindings,ownerFindings,internalFindings,emergencyReplyFindings,splitProse} from '../server/blueprint-prose.mjs';
+import {EMERGENCY_LINE} from '../server/blueprint-plan.mjs';
 import {confirmWords} from '../server/tool-name-reader.mjs';
 import {structureFindings} from '../server/blueprint-buyer-read.mjs';
 import {editDraft} from '../server/blueprint-editor.mjs';
@@ -137,4 +138,32 @@ const rewrites=calls=>calls.filter(m=>/failed structure admission: facts sheet/.
   const stands=await job(false);
   assert.ok(stands.seen.writer.some(m=>/names Relay/.test(sys(m))),'a real tool is sent back to the writer');
  }finally{globalThis.fetch=original;[console.warn,console.log,console.error]=quiet;}}
+// The safety patterns are read the same way (26 Dec 2026), in the same batch.
+const reply=words=>({'Finished work':[{workflow_id:'W1',deliverable:EMERGENCY_LINE+' '+words}]});
+const stands=(find,s,names)=>find(s,{cleared:names.cleared}).length;
+// A reply that refuses booking, or says the emergency number with dashes, is cleared by the model and by nothing else.
+for(const words of ['Do not book a visit, get outside now.','Then dial 9-1-1.','Do not click a link or leave a message, just leave.']){
+ for(const [verdict,left] of [[true,0],[false,1],[null,1],[undefined,1]]){
+  const [names,asked]=model(()=>verdict===null?null:[verdict]),s=reply(words);await names.confirm(s,{});
+  assert.equal(asked.length,1,words);assert.equal(asked[0][0].kind,'emergency');assert.equal(stands(emergencyReplyFindings,s,names),left,words+' '+verdict);}}
+// A clock time, a link or a phone number is an offer whatever the sentence says: never asked, never cleared.
+for(const words of ['We have 9am open.','Come 2 to 4 pm.','See https://example.com/x','Pick a time on calendly.','Call us at the shop.','Ring 555-201-3344.','Do not book; we will text at 10:30.']){
+ const [names,asked]=model(true),s=reply(words);await names.confirm(s,{});
+ assert.deepEqual(asked,[],words);assert.equal(stands(emergencyReplyFindings,s,names),1,words);}
+// A marker that is part of what the buyer is told is cleared; a real internal note or no model leaves the finding.
+{const s=row('Type the total into the Facts used column of your sheet.');
+ for(const [verdict,left] of [[true,0],[false,1],[undefined,1]]){
+  const [names,asked]=model(()=>[verdict]);await names.confirm(s,{});
+  assert.deepEqual([asked[0][0].kind,asked[0][0].word],['internal','Facts used']);assert.equal(stands(internalFindings,s,names),left,String(verdict));}}
+// One batch for all of it, and the final check reads the answers.
+{const sections=structuredClone(flagged.sections);sections['Finished work']=[{workflow_id:'W1',deliverable:EMERGENCY_LINE+' Do not book a visit.'}];
+ sections[HEADING][0].fallback='Read the Facts used tab first.';
+ const [names,asked]=model(true);await names.confirm(sections,{facts:[input]});
+ assert.equal(asked.length,1,'one batch');for(const kind of ['emergency','internal','product'])assert.ok(asked[0].some(h=>h.kind===kind),kind);
+ const found=cleared=>splitProse(sections,{facts:[input],checked:[...checked,'Finished work'],...(cleared?{names}:{})}).map(f=>f.issue).filter(i=>/emergency line|internal line/.test(i)).length;
+ assert.equal(found(false),2);assert.equal(found(true),0);}
+// The billed lane carries the two new kinds with their words.
+{let sent='';const real=globalThis.fetch;globalThis.fetch=async(u,o)=>{sent=o.body;return new Response(JSON.stringify({candidates:[{content:{parts:[{text:'{"items":[{"id":1,"false_alarm":true}]}'}]}}]}),{status:200});};
+ assert.deepEqual(await confirmWords(env,[{kind:'emergency',word:'a booking slot',text:'Do not book a visit.'}],{contactNames}),[true]);
+ assert.match(sent,/\\"kind\\":\\"emergency\\"/);assert.match(sent,/A promise to book, visit or call later is an offer: false/);globalThis.fetch=real;}
 console.log('name check: a flagged word is read in its sentence before it costs anything');

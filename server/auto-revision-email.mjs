@@ -34,8 +34,8 @@ export function autorevEmail(job){
  const reqs=(Array.isArray(job?.requests)?job.requests:[]).slice(0,40).map(r=>({at:day(r?.created_at),text:clip(asText(r?.message),4000)}));
  const changes=(Array.isArray(job?.changes)?job.changes:[]).slice(0,25).map(c=>({section:one(c?.section,160),before:clip(asText(c?.before),1500),after:clip(asText(c?.after),1500)}));
  const qa=job?.qa&&typeof job.qa==='object'?job.qa:null;
- const findings=(Array.isArray(qa?.findings)?qa.findings:[]).slice(0,12).map(f=>typeof f==='string'?f:one(f?.issue||f?.message||f?.text||JSON.stringify(f),400));
- const flagged=(Array.isArray(qa?.flagged)?qa.flagged:[]).slice(0,12).map(f=>typeof f==='string'?f:one(f?.issue||f?.message||f?.text||JSON.stringify(f),400));
+ const findings=(Array.isArray(qa?.findings)?qa.findings:[]).map(f=>typeof f==='string'?f:one(f?.issue||f?.message||f?.text||JSON.stringify(f),400));
+ const flagged=(Array.isArray(qa?.flagged)?qa.flagged:[]).map(f=>typeof f==='string'?f:one(f?.issue||f?.message||f?.text||JSON.stringify(f),400));
  const qaLine=kind==='failed'?null
   // A hold after a passing check (an edit not applied, a suggestion with no source) never claims the check failed.
   :kind==='held'?(qa?.verdict==='pass'?'Held for you. ':'Quality check: did not pass. ')+(findings.length?'It found:':'It gave no detail; open the draft.')
