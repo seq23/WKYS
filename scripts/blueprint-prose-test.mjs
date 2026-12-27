@@ -34,6 +34,13 @@ assert.deepEqual(productFindings(row({failure_action:'keep a kit, buffer the day
 // a name mid-sentence, and are not refused at all when the facts sheet names them.
 assert.deepEqual(productFindings(row({failure_action:'Front desk staff greet the client. Ramp up the outreach, then ride the wave of replies.'}),ctx),[],'plain words that start a sentence or are lower case');
 assert.deepEqual(productFindings(row({failure_action:'keep a loom, zoom in on upkeep and stay crisp at the front of the queue; a tally with gusto is workable'}),ctx),[],'lower-case plain words');
+assert.deepEqual(productFindings(row({failure_action:'Pilot the first batch. Close the week, then jump to level two. Anchor each reminder to a date and thread the replies; the pilot ends on Friday.'}),ctx),[],'newly listed names that are ordinary words, with no word list to keep');
+{ // Every listed one-word name, used as an ordinary word, is never read as the tool: the list may grow, this holds.
+ const {VENDOR_PRICES}=await import('../server/vendor-prices.mjs');const plain=[...new Set(VENDOR_PRICES.map(e=>e.product))].filter(p=>/^(?:[A-Z][a-z]+|[A-Z]+)$/.test(p)&&p.length>=4&&p!=='Zapier');
+ assert(plain.length>50);
+ for(const p of plain){assert.deepEqual(productFindings(row({failure_action:`${p[0]+p.slice(1).toLowerCase()} the list first. Then ${p.toLowerCase()} the rest.`}),ctx),[],p+' as a word');
+  assert.equal(productFindings(row({failure_action:`Move the replies into ${p} on the first day.`}),ctx).some(f=>f.issue.includes('names '+p+',')),true,p+' as a name');}
+}
 for(const name of ['Front','Ramp','Wave','Loom','Zoom']){const f=productFindings(row({failure_action:`Move the replies into ${name} on Monday.`}),ctx);assert.equal(f.length,1,name);assert.match(f[0].issue,new RegExp('names '+name+','));}
 assert.deepEqual(productFindings(row({failure_action:'Send the invoice from Wave on Monday.'}),{...ctx,facts:[...ctx.facts,'They already bill clients in Wave.']}),[],'a tool the facts sheet names is the buyer\'s own');
 
