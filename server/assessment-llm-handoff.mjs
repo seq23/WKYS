@@ -266,7 +266,8 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  const unplanned=(s['Workflows we ranked but did not plan in detail']||[]).map(r=>`${line(r.rank)} — ${line(r.name)}: ${line(r.why_lower)}`).join('\n');
 
   const body=[HANDOFF_TITLE,
-  `Blueprint ID (SHA-256, the same as on your PDF): ${approved.report_sha256}`,
+  // The report fingerprint is not the Blueprint ID the PDF prints, so it is not called that.
+  `Report fingerprint (SHA-256): ${approved.report_sha256}`,
   `A private companion to your Blueprint${company?` for ${company}`:''}. It is built from your Blueprint and your own intake answers, and needs no access to your accounts.`,
   'HOW TO USE THIS FILE',
   `ChatGPT: make a Project (or a custom GPT), paste the ChatGPT block from READY-MADE SETUP FILES near the end of this file into its instructions, and add this whole file to its files. Claude: make a Project, paste the CLAUDE.md block into its instructions and add this file to its knowledge. Gemini: make a skill (Customize, Skills, Create; a work account that still has Gems can make a Gem), paste the Gemini block into its instructions and add this file. Then say "Start with ${start}." It opens with a short interview (${AI_WORKS}), then starts. Only if you use a coding agent (Claude Code, Codex, Cursor): save the CLAUDE.md or AGENTS.md block (and, for Cursor, the rules file) in the folder it works in; a chat assistant needs none of that.`,

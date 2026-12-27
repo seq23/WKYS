@@ -34,6 +34,7 @@ const block=name=>{const m=new RegExp(`Where it goes: ([^\\n]+)\\n===== BEGIN ${
 for(const k of ['business_scope','data','security','approval_boundary','customer_notes','tools','team','goals'])assert.ok(txt.includes(answers[k]),'intake answer missing from the handoff: '+k);
 assert.ok(txt.includes('Organization: Brightline Studio'));
 assert.ok(!/Not specified/.test(txt),'handoff prints Not specified');
+assert.ok(txt.includes('Report fingerprint (SHA-256): '+digest));assert.doesNotMatch(txt,/Blueprint ID \(SHA/,'the report fingerprint is never called the Blueprint ID');
 assert.ok(txt.includes('Ready-to-send texts (sent only after the approver\'s yes): Ready-to-send text "Invoice reminder"'),'a workflow\'s texts reach the kit (v8 P4)');
 assert.equal((txt.match(/Ready-to-send texts \(/g)||[]).length,1,'a workflow with no texts prints no empty line');
 assert.ok(txt.includes('Roles in this plan (use these names exactly): '),'roles line');
