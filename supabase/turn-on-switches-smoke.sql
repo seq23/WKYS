@@ -1,5 +1,5 @@
--- Rollback-only regression for supabase/switches: turning an email on mails nobody who submitted before it, and does
--- mail the first person who submits after it. No provider calls.
+-- Rollback-only regression for the nine switches. Emails (supabase/switches): turning one on mails nobody who submitted
+-- before it, and does mail the first person who submits after it. No provider calls.
 begin;
 update public.spry_launch_settings set campaigns_enabled=true,started_at=now()-interval '2 days' where id;
 update public.spry_automation_settings set paused=false,email_enabled=true where id;
@@ -29,5 +29,17 @@ end $$;
 \ir switches/profile-results-off.sql
 do $$ begin
  if exists(select 1 from public.spry_lifecycle_eligible where kind in ('inquiry_ack','profile_results')) then raise exception 'still eligible after undo';end if;
+end $$;
+-- Sale attribution: an order carries the profile event of its own contact, never another contact's.
+do $$ declare c uuid; e uuid:=gen_random_uuid(); s jsonb; begin
+ c:=public.spry_capture(e,'attr-'||gen_random_uuid()||'@example.invalid','TEST Attr','','profile','{"attribution":{"landing":"/turn-on-test","utm_source":"turnontest"}}'::jsonb);
+ insert into public.spry_orders(contact_id,kind,amount,acquisition_event_id) values(c,'assessment',150000,e);
+ s:=public.spry_acquisition_summary();
+ if not exists(select 1 from jsonb_array_elements(s->'rows') r where r->>'landing'='/turn-on-test' and r->>'source'='turnontest') then raise exception 'sale not attributed: %',s;end if;
+ begin
+  insert into public.spry_orders(contact_id,kind,amount,acquisition_event_id) select contact,'assessment',150000,e from switch_people where who='old_profile';
+  raise exception 'another contact''s event accepted';
+ exception when others then if sqlerrm not like '%contact mismatch%' then raise;end if;
+ end;
 end $$;
 rollback;
