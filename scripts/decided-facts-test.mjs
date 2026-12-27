@@ -193,10 +193,10 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
  assert.equal(run(good),0,'no bar word and no kind: the words see no pass bar');
  assert.equal(run({...good,kind:'pass_bar',kind_quote:'good when all 5 of 5'}),1,'the quoted kind sets the pass bar the words missed');
  assert.equal(run({...good,kind:'pass_bar',kind_quote:'passes on 5 of 5'}),0,'a kind with a quote not in the rule is not a reading');
- const invite={topic:'invites',rule:'An invite is accepted when 3 of 5 seats reply.'};
+ const invite={topic:'invites',rule:'An invite is accepted when 3 of 5 test rows reply.'};
  assert.equal(run(invite),1,'no kind: the word accepted makes it a bar');
  assert.equal(run({...invite,kind:'other'}),1,'a kind with no quote is not a reading');
- assert.equal(run({...invite,kind:'other',kind_quote:'3 of 5 seats reply'}),0,'the quoted kind clears the word match');}
+ assert.equal(run({...invite,kind:'other',kind_quote:'3 of 5 test rows reply'}),0,'the quoted kind clears the word match');}
 // Class A: every rule several sections rely on is decided once (free runs of 15 Dec 2026: the owner's Martin Luther King Jr.
 // Day week handled three ways; "all 5 exact" against "at least 4 of 5"). The holidays are named by code, never the model.
 {const mlk=planHolidays('2026-12-16').find(h=>h.name==='Martin Luther King Jr. Day');
