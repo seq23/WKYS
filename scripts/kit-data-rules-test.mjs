@@ -43,6 +43,15 @@ assert.equal(buyers,BUYER_FIXTURES.length);assert.ok(buyers>=13,'every TEST buye
 assert.deepEqual([...kept].sort(),['buyer-ai-leader','buyer-champion','buyer-division'],'buyers whose allowed connection stayed');
 assert.ok(steps>0,'no buy or build step was read, so the data rule beside it was not checked');
 
+// A paste-only plan (the plan names what goes in, so its Paste rule says "paste only that") connects no mailbox for any buyer
+// type, even when the customer text goes into the kit's own AI (solo read item 4: the same plan said "Paste only sender,
+// subject, message text" and "Connect Google email and calendar").
+const pasteOnly={workflows:plan(THE_KIT_AI).workflows.map(w=>({...w,rows:{by:'ai',columns:['sender','subject','message text']}}))};
+for(const buyer of BUYER_FIXTURES){
+ const files=all((await fixtureKits(buyer,{decisions:pasteOnly,change:EVERY_WAY})).kits);
+ assert.deepEqual(files.filter(f=>/Connect (?:Google|Microsoft|Apple) email and calendar/.test(f.text)).map(f=>f.at),[],`${buyer}: a paste-only plan and a page asks to connect the mailbox`);
+ assert.deepEqual(hits(files,FAST_CONNECTS),[],`${buyer}: a paste-only plan and a setting offers a connected mailbox`);
+}
 // No decisions (an older plan): the buyer's own answer that no customer data may go into AI is enough.
 const never=all((await fixtureKits('buyer-solo',{amend:a=>({...a,v2:{...a.v2,f6_customer_data:'no'}})})).kits);
 assert.deepEqual([...hits(never,CONNECT),...hits(never,FAST_CONNECTS)],[],'customer data in AI is not allowed, yet a page connects the mailbox');

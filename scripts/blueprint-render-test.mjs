@@ -13,6 +13,7 @@ import {exportResponse} from '../server/assessment-exports.mjs';
 import {noticeFindings} from '../server/blueprint-notices.mjs';
 import {CARD,numberedSteps} from '../server/card-parts.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
+import {ROW_TEXT} from '../server/money-keep.mjs';
 
 const {data,answers,pub}=await fixturePublication();
 const vols=blueprintVolumes(data,{answers,preparedFor:'Brightline Studio (TEST)'});
@@ -31,6 +32,10 @@ cards.forEach((c,i)=>{const f=frames[i];
  if(f.per_card_line){assert.ok(wb.includes(f.per_card_line),'per-card line on the full card');assert.ok(bp.includes(f.per_card_line),'per-card line in the summary box');}
  for(const t of [f.lens,f.approval.line])assert.ok(bp.includes(t),'summary box lacks a frame: '+t.slice(0,40));});
 assert.ok(frames.some(f=>f.per_card_line),'fixture exercises the R4b per-card line');
+// A published report stores its frames: its approval sentence prints word for word, however new ones are written.
+{const old=frames.map(f=>({...f,approval:{...f.approval,line:'Team leads approves before any step goes ahead that touches: Messages to customers.'}}));
+ const kept=blueprintVolumes({...data,card_frames:old},{answers,preparedFor:'Brightline Studio (TEST)'});
+ for(const v of ['blueprint','workbook'])assert.ok(text(kept[v].html).includes(old[0].approval.line),v+' rewrote a published approval sentence');}
 // The 11 notices and the never-relax lines, word for word, once, in order (R4).
 assert.deepEqual(noticeFindings(bp,vols.notices),[]);
 // The outline is exactly the headings: <h1> per section, <h2> per card or growth move, no other heading level.
@@ -145,6 +150,7 @@ console.log('blueprint-render-test: ok');
  const read=(a,opts={})=>{const v=blueprintVolumes(noGrowth,{answers:a,...opts});return {v,t:shownText(v.blueprint.html),w:shownText(v.workbook.html)};};
  const end=t=>t.slice(t.lastIndexOf('Your next step'),t.indexOf('Important notices',t.lastIndexOf('Your next step')));
  const times=(t,s)=>t.split(s).length-1;
+ const GAS_LINE="check them against your gas utility's guidance and your local code";
  const WEEKS_LINE='See “Your next step” at the end of this Blueprint.';
  // Which wording each of the 11 buyer types reads.
  const FIT={solo:/without spending your evenings building it\. We train you to run it, and you own every file and account\./,
@@ -170,7 +176,28 @@ console.log('blueprint-render-test: ok');
   assert.equal(times(t,'SPRY AI Transformation'),1,b+': the offer is named once');
   assert.doesNotMatch(e,/installation/i,b+': one name for one thing');
   assert.equal(v.blueprint.outline.filter(x=>x.title==='Your next step').length,1,b+': one closing page');
-  assert.doesNotMatch(w,/Rather have|SPRY AI Transformation|\$10,000 30-day/,b+': the Workbook carries no offer');}
+  assert.doesNotMatch(w,/Rather have|SPRY AI Transformation|\$10,000 30-day/,b+': the Workbook carries no offer');
+  // A free or sample run has no Blueprint ID and no payment: no file names the test code or a missing ID.
+  for(const complimentary of [true,null,false]){const x=read({...legacyProjection(v2),v2},{complimentary,paidCents:complimentary===false?150000:null}),doc=x.t+' '+x.w;
+   assert.doesNotMatch(doc,/TEST100|not assigned/i,`${b} complimentary=${complimentary}: no test code, no missing-ID line`);
+   assert.equal(/A complimentary Blueprint carries no refund or \$1,500 credit\./.test(doc),complimentary!==false,`${b} complimentary=${complimentary}: the free-order money line`);}
+  // Notice 7 by trade: new Blueprints only (wording_edition); a published one keeps every word. Individuals have their own line.
+  const seven=d=>{const x=blueprintVolumes(d,{answers:{...legacyProjection(v2),v2}});return shownText(x.blueprint.html)+' '+shownText(x.workbook.html);};
+  const fresh=seven({...noGrowth,wording_edition:2}),old=seven(noGrowth),local=['buyer-solo','buyer-pe','buyer-champion','buyer-division'].includes(b);
+  assert.equal(fresh.includes('check them against your local code'),!home&&local,`${b}: new Blueprint, local-code wording`);
+  assert.equal(fresh.includes(GAS_LINE),!home&&!local,`${b}: new Blueprint, full wording`);
+  assert.equal(old.includes(GAS_LINE),!home,`${b}: a published Blueprint keeps the full line`);
+  // Money rows: the newer rules are for new Blueprints; a published fund buyer still downloads the rows it was sent.
+  if(b==='buyer-pe'){assert.doesNotMatch(fresh,/SCORE/,'new fund Blueprint: no small-business help row');
+   assert.match(old,/SCORE/,'published Blueprint keeps its help row');assert.match(old,/Google Business Profile/,'published Blueprint keeps its accounts row');
+   assert.ok(old.includes(ROW_TEXT.deposit_check),'published Blueprint keeps its deposit row');assert.ok(!fresh.includes(ROW_TEXT.deposit_check),'new fund Blueprint: no deposit row');}
+  // The tighter page layout (no near-empty pages) is for new Blueprints only.
+  for(const [edition,tight] of [[2,true],[undefined,false]]){const x=blueprintVolumes({...noGrowth,wording_edition:edition},{answers:{...legacyProjection(v2),v2}});
+   for(const [name,html] of [['Blueprint',x.blueprint.html],['Workbook',x.workbook.html]])assert.equal(/<body class="e2">/.test(html),tight,`${b}: ${name} edition ${edition} layout`);
+   // The short Finished work list shares its page: the rule is there, and the section it lets flow is the next one.
+   const after=x.blueprint.html.split('id="blueprint-finished-work"')[1];
+   if(after){assert.ok(x.blueprint.html.includes('.e2 #blueprint-finished-work+.section{break-before:auto'),`${b}: Finished work shares its page`);
+    assert.match(after,/<\/section><section class="section" id="blueprint-plan-at-a-glance">/,`${b}: Plan at a glance follows Finished work`);}}}
  // Credit branches. The words around the price are the whole claim.
  const price=a=>{const e=end(read(answers,a).t);assert.match(e,/SPRY AI Transformation/,'the offer shows whatever the order says');return e.slice(e.indexOf('Price:'),e.indexOf('To say yes'));};
  assert.match(price({complimentary:false,paidCents:150000}),/\$1,500 you paid for this Blueprint counts toward it, which leaves \$8,500 to pay\./);

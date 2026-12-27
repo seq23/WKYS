@@ -86,17 +86,19 @@ export function approvalGroups(answers,approvals){
 }
 export function approvalPoint(answers,{family,approver,venture=null,approvals=null}={}){
  const labels=approvalLabels(answers),spend=Number(raw(answers).c5_spend_over);
- const shown=l=>l==='Spending over an amount'&&Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:l;
- const touches=labels.map(shown);
+ // With no amount answered, the line says who sets the limit: "Spending over an amount" read as a blank left in.
+ const shown=(l,by)=>l!=='Spending over an amount'?l:Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:`spending over a limit ${/^you$/i.test(by)?'you set':`set by ${by}`}`;
  // Multi-venture: the C5 answer is the buyer's own OK; each venture's own answer says who else signs off, and for what.
  // Code prints that answer word for word and never the plan-wide approver in its place.
  const own=family==='multi_venture'&&venture?ventureSignoffs(answers,venture):[];
  const who=own.length?'You':approverFor(family,approver);
  const groups=!own.length&&family!=='solo'&&family!=='personal'?approvalGroups(answers,approvals):null;
- const verb=w=>/^you$/i.test(w)?'approve':'approves';
- if(groups&&groups.length>1)return {who:groups.map(g=>g.who).join('; '),line:groups.map(g=>`${g.who} ${verb(g.who)} before any step goes ahead that touches: ${g.touches.map(shown).join('; ')}.`).join(' '),acts:actLines(answers),locked:LOCKED_APPROVAL};
+ // "must" takes no verb ending, so one sentence is right for one person and for "Team leads" (free run 27 Dec 2026).
+ // Published reports keep their stored frames, so only newly made Blueprints read this.
+ const verb=w=>/^you$/i.test(w)?'approve':'must approve';
+ if(groups&&groups.length>1)return {who:groups.map(g=>g.who).join('; '),line:groups.map(g=>`${g.who} ${verb(g.who)} before any step goes ahead that touches: ${g.touches.map(t=>shown(t,g.who)).join('; ')}.`).join(' '),acts:actLines(answers),locked:LOCKED_APPROVAL};
  const one=groups?.[0]?.who||who;
- return {who:one,line:`${one} ${verb(one)} before any step goes ahead that touches: ${touches.join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
+ return {who:one,line:`${one} ${verb(one)} before any step goes ahead that touches: ${labels.map(l=>shown(l,one)).join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
 
 // The stop line the buyer's own picks on this card's intake row give (null when they say nothing, so the check question stands).
@@ -156,7 +158,7 @@ export function slotIssue(label,r){
   if(hit)return `${label} ${k} holds a bracketed fill-in slot ${hit.match(BARE_SLOT)[0]}; write it in plain words with no brackets`;}
  return null;
 }
-export const CARD_RULE=`${CARD}: one record per workflow. expert_kind is exactly one of card_context.kinds (code prints the named expert from it); intake_workflow is the id of the buyer's own workflow row (card_context.workflows) this card plans, or "${NO_INTAKE_WORKFLOW}" for a card none of their rows names. strategy: what good looks like, in words (a figure only from a cited evidence row), and how a top operator runs this work, from that expert's point of view. mistakes: the ${CARD_LISTS.mistakes.join(' to ')} mistakes most businesses make here, as a JSON array of strings, one item each. steps: ${CARD_LISTS.steps.join(' to ')} steps as a JSON array of objects {"who":"<AI or a role named in team_roles>","action":"<what they do and the hand-off>"}, one per step, from what starts it to what it ends up as (code writes each as who, a colon, then the action); never number them (code numbers them). exceptions: what happens on an exception and when the AI is unsure. rhythm: who looks at what and when, day to day. one_number: the one number to watch. recommendations: ${CARD_LISTS.recommendations.join(' to ')} changes to how the work itself is done, beyond the tool, each saying what it wins, as a JSON array of strings, one item each. Never write the expert lens, a stop line, the approval point or a disclaimer: code adds them.`+' '+NO_SLOTS;
+export const CARD_RULE=`${CARD}: one record per workflow. expert_kind is exactly one of card_context.kinds (code prints the named expert from it; "reviews and reputation" means public reviews and ratings only, so a claim, dispute or damage file is never that kind); intake_workflow is the id of the buyer's own workflow row (card_context.workflows) this card plans, or "${NO_INTAKE_WORKFLOW}" for a card none of their rows names. strategy: what good looks like, in words (a figure only from a cited evidence row), and how a top operator runs this work, from that expert's point of view. mistakes: the ${CARD_LISTS.mistakes.join(' to ')} mistakes most businesses make here, as a JSON array of strings, one item each. steps: ${CARD_LISTS.steps.join(' to ')} steps as a JSON array of objects {"who":"<AI or a role named in team_roles>","action":"<what they do and the hand-off>"}, one per step, from what starts it to what it ends up as (code writes each as who, a colon, then the action); never number them (code numbers them). exceptions: what happens on an exception and when the AI is unsure. rhythm: who looks at what and when, day to day. one_number: the one number to watch. recommendations: ${CARD_LISTS.recommendations.join(' to ')} changes to how the work itself is done, beyond the tool, each saying what it wins, as a JSON array of strings, one item each. Never write the expert lens, a stop line, the approval point or a disclaimer: code adds them.`+' '+NO_SLOTS;
 // What the writer's part calls receive and admit against: the closed kind list and the buyer's own workflow rows
 // (id and name only).
 export function cardContext(answers={}){

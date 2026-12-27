@@ -22,7 +22,7 @@ import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from '
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,listItems,rowStop} from './card-parts.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
-import {notices,neverRelaxLines,blueprintIdText,NO_BLUEPRINT_ID} from './blueprint-notices.mjs';
+import {localCodeTrade,notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
 import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,UPGRADE_BALANCE_CENTS,usd as usdCents} from './prices.mjs';
@@ -259,9 +259,9 @@ export function nextStepHtml({family='owner',c1='',plans=[],complimentary=null,p
 }
 const weeksOfferLine=household=>`<p class="notice">You can do every step above yourself. Rather have our team ${household?'set it up':'build it'} with you? See “${CLOSING_TITLE}” at the end of this Blueprint.</p>`;
 // sections: the volume's own verified sections; figure A comes from their priced, cited monthly costs (all in this lane).
-export function moneyFor(answers={},lane,now,sections={}){
+export function moneyFor(answers={},lane,now,sections={},edition=2){
  const a=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
- const m=moneyKeep({answers:a,pack:packOf(answers),new_tools:newToolsFromSections(sections,()=>lane),...(Number.isFinite(now)?{now}:{})});
+ const m=moneyKeep({answers:a,pack:packOf(answers),new_tools:newToolsFromSections(sections,()=>lane),edition,...(Number.isFinite(now)?{now}:{})});
  const rows=m.rows.filter(r=>r.lane===lane&&str(r.what));
  return rows.length?{opener:m.opener,rows,lane:m.lanes[lane]||null}:null;
 }
@@ -359,7 +359,7 @@ function securityPlanHtml(f){
 function noticesSection(list,{complimentary}){
  const inner=list.map(n=>`<p class="notice"><span class="lead">${esc(n.lead)}</span> ${esc(n.body)}</p>`).join('')
   +`<div class="callout never"><p class="callout-label">Never relax, for everyone</p>${neverRelaxLines().map(l=>`<p>${esc(l.text)}</p>`).join('')}</div>`
-  +(complimentary?'<p class="notice">Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.</p>':'');
+  +(complimentary?'<p class="notice">A complimentary Blueprint carries no refund or $1,500 credit.</p>':'');
  return `<section class="section notices" id="blueprint-notices"><h1>Important notices</h1>${inner}</section>`;
 }
 
@@ -396,7 +396,10 @@ table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12
 .strip .num{font:400 20pt/1 "Instrument Serif";color:${PALETTE.lime}}ol.steps li{margin-bottom:4pt}code.formula{display:block;font-family:inherit;font-size:8.5pt;line-height:12pt;background:${PALETTE.oat};padding:3pt 6pt;margin:3pt 0;overflow-wrap:anywhere}
 .notice{font-size:8.8pt;line-height:12.4pt}.notice .lead{font-weight:600;color:${PALETTE.forest}}
 .intro{font-size:12pt;line-height:18pt}.ready{font-size:12pt;line-height:16pt;margin:0 0 3pt}#blueprint-executive-summary h1{margin-bottom:6pt}#blueprint-executive-summary .blueprint-id{margin-bottom:4pt}#blueprint-executive-summary .tiles,#blueprint-executive-summary .page-one-lines{margin-bottom:8pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}.page-one-lines{margin:0 0 12pt;break-inside:avoid}.page-one-lines div{display:grid;grid-template-columns:72pt 1fr;gap:8pt;padding:3pt 0;border-bottom:0.5pt solid ${PALETTE.sage}}.page-one-lines dt{font-weight:600}.page-one-lines dd{margin:0}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8pt;margin:0 0 12pt;break-inside:avoid}.tile{border-top:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 9pt}.tile p{margin:0 0 3pt}.tile .callout-label{font-weight:600}
-.money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}`;
+.money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}
+/* New Blueprints only (edition 2): tables set a little tighter and a week or a table tail never strands on its own page. */
+.e2 #blueprint-finished-work+.section{break-before:auto;margin-top:22pt}
+.e2 #blueprint-executive-summary table.fields{font-size:9pt;line-height:12pt}.e2 #blueprint-executive-summary table.fields th,.e2 #blueprint-executive-summary table.fields td{padding-top:3pt;padding-bottom:3pt}.e2 #blueprint-executive-summary>p.intro:last-child{font-size:9pt;line-height:12pt;margin:0}.e2 .week{break-inside:avoid}.e2 .spec tr:nth-last-child(-n+3){break-before:avoid}`;
 
 function contents(entries){
  return `<nav class="contents" aria-label="Contents"><p class="display">Contents</p><ol>${entries.map(e=>`<li class="${e.kind==='card'?'c':'s'}"><a href="#${e.id}">${esc(e.title)}</a></li>`).join('')}</ol></nav>`;
@@ -415,8 +418,8 @@ export function breakable(html){
   return out;
  }));
 }
-function doc(title,body,lang='en-US'){
- return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>${breakable(body)}</body></html>`;
+function doc(title,body,{edition=1,lang='en-US'}={}){
+ return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body${edition>=2?' class="e2"':''}>${breakable(body)}</body></html>`;
 }
 
 // Both volumes for one publication. data: publicationExport() output (structured). Returns, per volume, the HTML and the
@@ -453,7 +456,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const family=buyerFamily(answers),household=family==='personal',nm=names(data);
  const cards=arr(data.sections[CARD]),frames=framesFor(data,answers);
  const customer=str(preparedFor)||(household?'you':'the customer named at checkout');
- const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,preview:data.preview===true,contact:REPLY_TO,household});
+ const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,preview:data.preview===true,contact:REPLY_TO,household,localCodeOnly:data.wording_edition>=2&&localCodeTrade(allAnswers)});
  const coverLine=line('r4b_cover_line');
  const id=blueprintIdText(data.blueprint_id,{preview:data.preview===true});
 
@@ -464,7 +467,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const recorded=Array.isArray(data.benchmarks),figures=recorded?data.benchmarks.filter(figureShape):[];
  const basis=recorded?`<p class="intro">${esc(ESTIMATE_LINE)}</p>`:'';
  // C4: page 1's three tiles, worked out in code from the order (blueprint-plan.mjs pageOneFor), never model words.
- const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}),tiles=pageOneTiles(p1),p1Lines=pageOneLines(p1);
+ const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at),edition:data.wording_edition||1}),tiles=pageOneTiles(p1),p1Lines=pageOneLines(p1);
  const tilesHtml=(tiles.length?`<div class="tiles">${tiles.map(t=>`<div class="tile"><p class="callout-label">${esc(t.label)}</p><p>${esc(t.text)}</p></div>`).join('')}</div>`:'')
   +(p1Lines.length?`<dl class="page-one-lines">${p1Lines.map(l=>`<div><dt>${esc(l.label)}</dt><dd>${esc(l.text)}</dd></div>`).join('')}</dl>`:'');
  // Her ruling 18 Dec 2026: the Blueprint shows it understands the business before it shows any plan (server/understand-business.mjs).
@@ -473,7 +476,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const rowsHtml=known.rows.map(r=>`<div><dt>${esc(r.label)}</dt><dd>${esc(r.text)}${r.suggested?` <em class="suggested">(${esc(SUGGESTED_MARK)})</em>`:''}</dd></div>`).join('');
   const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
   bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
- addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p>${id===NO_BLUEPRINT_ID?'':`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>`}${tilesHtml}<p class="intro">${para(exec.outcome)}</p><div class="callout r4b"><p>${esc(coverLine)}</p></div>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}`);
+ addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p>${id?`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>`:''}${tilesHtml}<p class="intro">${para(exec.outcome)}</p><div class="callout r4b"><p>${esc(coverLine)}</p></div>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}`);
  // The dashboard we picked for an unsure buyer is named here: page 1 is full, and one more row prints it on two sheets.
  const dash=unsurePick(answers?.v2||answers),dashHtml=dash?`<p class="dashboard-line"><b>Your dashboard:</b> ${esc(UNSURE_DASH_LINES[dash.home])}</p>`:'';
  addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
@@ -488,7 +491,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const growth=growthFor(data,answers,family);
  if(growth){bOut.push({kind:'section',title:GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).blueprint,id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>${GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).blueprint}</h1>${growthSummary(growth)}</section>`);}
  addB(FINANCIAL_HEADING,moneyBlock(data.report));
- const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at),data.sections);
+ const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at),data.sections,data.wording_edition||1);
  if(money){bOut.push({kind:'section',title:MONEY_TITLE,id:'blueprint-money-you-can-keep'});bBody.push(`<section class="section" id="blueprint-money-you-can-keep"><h1>${MONEY_TITLE}</h1>${moneyHtml(money,{full:false})}</section>`);}
  addB('What we would skip',recordTable('What we would skip',arr(data.sections['What we would skip']),nm));
  const sec=data.module_frames?.security||securityFrame(answers);
@@ -509,8 +512,8 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const closing=nextStepHtml({family,c1:allAnswers?.v2?.c1,plans:cards.slice(0,3).map((c,i)=>cardTitle(c,i,nm)),complimentary,paidCents,blueprintId:id===data.blueprint_id?id:''});
  bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1>${closing}</section>`);
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
- const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}${id===NO_BLUEPRINT_ID?'':`<br>Blueprint ID ${esc(id)}`}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
- const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
+ const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
+ const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join(''),{edition:data.wording_edition}),outline:bOut};
 
  // The Workbook (the plan).
  const wOut=[],wBody=[];
@@ -539,8 +542,8 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const words=pinnedWords(answers,[...bBody,...wBody].join(' ')+' '+list.map(n=>n.lead+' '+n.body).join(' '));
  if(words){wOut.push({kind:'section',title:WORDS_TITLE,id:'workbook-words-to-keep'});wBody.push(words);}
  wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary!==false}).replace('id="blueprint-notices"','id="workbook-notices"'));
- const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}${id===NO_BLUEPRINT_ID?'':`<br>Blueprint ID ${esc(id)}`}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
- const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};
+ const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
+ const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join(''),{edition:data.wording_edition}),outline:wOut};
  return {blueprint,workbook,notices:list,version:CURRENT_VERSION};
 }
 

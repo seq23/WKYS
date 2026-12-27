@@ -77,10 +77,20 @@ const measured=w=>{const bw=num(w.baseline_week);return Number.isInteger(bw)&&bw
 // v8 D-N2: the plan's two named rules, defined once by code under the names every section uses (NAMES RULE).
 // C1 and C6 (panel wkys-safe-to-paste): the data rule sentence is code's, from each workflow's decided rows.
 const notAllowed=what=>`Do not paste ${what} into an AI, even with the names out. This workflow uses the sheet instead.`;
+// Free run 27 Dec 2026: the short Paste rule listed the claim and ticket numbers that the same workflow's data line said
+// never enter an AI. One source now, each workflow's decided rows (columns: what is pasted; never: what stays out),
+// rendered into the Paste rule and into the workflow's own data line, so no two files can say different things.
+const pasted=r=>arr(r.columns).map(str).filter(Boolean),staysOut=r=>arr(r.never).map(str).filter(Boolean);
+const NEVER_ANY='card, bank, tax or ID numbers, passwords, health details';
 const pasteRule=d=>{const rows=arr(d?.workflows).filter(w=>w?.rows);if(!rows.length)return d?.redaction_rule;
- const tools=new Map();for(const w of rows)if(w.rows.by==='ai')tools.set(str(w.client_text_tool),[...new Set([...(tools.get(str(w.client_text_tool))||[]),...arr(w.rows.columns).map(str).filter(Boolean)])]);
- return [...[...tools].map(([tool,cols])=>`Client names may go into ${tool}. Paste only ${cols.join(', ')}. Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.`),
-  ...new Set(rows.filter(w=>w.rows.by!=='ai').map(w=>notAllowed(str(w.rows.what))))].join(' ');};
+ const ai=rows.filter(w=>w.rows.by==='ai').map(w=>{const no=staysOut(w.rows);
+  return `From ${str(w.rows.what)}, paste only ${pasted(w.rows).join(', ')} into ${str(w.client_text_tool)}; names may stay.${no.length?` Never paste ${list(no)} from them.`:''}`;});
+ return [...new Set([...ai,...(ai.length?[`Never paste ${NEVER_ANY}, or anything a client contract keeps out.`]:[]),
+  ...rows.filter(w=>w.rows.by!=='ai').map(w=>notAllowed(str(w.rows.what)))])].join(' ');};
+// Only rows that list what stays out replace the writer's line: an older decision keeps the words it was delivered with.
+const dataLine=w=>{const r=w?.rows;if(!r||!Array.isArray(r.never))return null;const no=staysOut(r);
+ if(r.by!=='ai')return `Never pasted into any AI: ${str(r.what)}. This workflow uses the sheet instead.`;
+ return `From ${str(r.what)}, only ${pasted(r).join(', ')} go into ${str(w.client_text_tool)}; names may stay. Never pasted into any AI: ${[...no,NEVER_ANY].join(', ')}.`;};
 const rulesLine=d=>{const t=[['Paste rule',pasteRule(d)],['Folder access rule',d?.folder_access_rule]].filter(([,v])=>str(v)&&!none(v)).map(([k,v])=>`${k}: ${bare(v)}.`).join(' ');return t||null;};
 // v8 D-N1: a sheet's five edge-row rules, decided once, as the first sentence of its build steps.
 const bare=t=>str(t).replace(/[.;\s]+$/,'');
@@ -107,7 +117,10 @@ function totalLine(c){
 const aimLine=(c,w)=>{const a=w.aim,k=num(a?.read_week);if(!str(a?.metric)||!str(a?.where)||!Number.isInteger(k)||k<1)return null;
  const t=s=>str(s).replace(/[.\s]+$/,'');return `Aim: ${t(a.metric)} at ${t(a.where)}, read in week ${k} (${weekLabel(c.dates.start,k).replace(/^Week/,'the week')}). This is a target to measure, not a guarantee.`;};
 const one=t=>bare(t).replace(/[;!?]|\.(?=\s)/g,',');
-const accessLine=(c,a)=>`Access: by the end of week 1 (${weekLabel(c.dates.start,1).replace(/^Week/,'the week')}), ${one(a.given_by)} gives ${one(a.person)} ${one(a.role)} in ${one(a.tool)}; the step is done when ${one(a.person)} can open it.`;
+// "You" takes "give", and reads "you" mid-sentence: a solo buyer's plan printed "You gives" (free run, 27 Dec 2026).
+const isYou=t=>/^you$/i.test(t);
+const accessLine=(c,a)=>{const by=isYou(one(a.given_by))?'you give':`${one(a.given_by)} gives`,to=isYou(one(a.person))?'you':one(a.person);
+ return `Access: by the end of week 1 (${weekLabel(c.dates.start,1).replace(/^Week/,'the week')}), ${by} ${to} ${one(a.role)} in ${one(a.tool)}; the step is done when ${to} can open it.`;};
 const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
 const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;
@@ -185,6 +198,7 @@ export const FILLS=Object.freeze([
  {section:'Architecture',field:'access_boundary',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
  {section:'AI workforce blueprint',field:'permissions',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
  {section:'Security and permissions',field:'human_review',mode:'lead',compose:(_c,w)=>w&&checkerLine(w)},
+ {section:'Security and permissions',field:'data_classification',mode:'whole',when:'the workflow has rows',compose:(_c,w)=>dataLine(w)},
  {section:ROADMAP,field:'exit_gate',mode:'lead',compose:(c,_w,r)=>/^(?:30|60|90)$/.test(String(r.window))?checkedOn(c,Number(r.window)):null},
  {section:'Acceptance and rollback',field:'check_at_30_days',mode:'lead',compose:c=>checkedOn(c,30)},
  // v8 T2 (16 Dec 2026): the decided record holds no one-time purchase (183 of 183 run rows said None in the model's
@@ -234,6 +248,11 @@ const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,''),head=sentence.spl
 // "Checked on <date>" is code's too: a writer's own check date after it is dropped (solo free run, 16 Dec 2026: two dates per gate).
 const labelOf=s=>/^Checked on /.test(s)||s.startsWith(TOGETHER)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
 const without=(text,sentence)=>{let t=str(text);const label=labelOf(str(sentence));while(sentence&&t){const s=t.startsWith(sentence)?sentence:firstSentence(t);if(s!==sentence&&!repeats(s,sentence)&&!(label&&labelOf(s)===label))break;t=t.slice(s.length).trim();}return t;};
+// A sentence code prints, typed again further down the writer's own text, is dropped wherever it sits: without() only takes
+// the writer's opening sentences, so a second "Folder access rule" printed after one of the writer's own (free run, 27 Dec 2026).
+const parts=t=>str(t).split(/(?<=[.!?])\s+/);
+const unrepeated=(text,sentence)=>{const code=new Set(parts(sentence).filter(s=>s.length>=20)),all=parts(text),kept=all.filter(s=>!code.has(s));
+ return kept.length===all.length?text:kept.join(' ');};
 // Code-computable text (root fix 19 Dec 2026, her ruling "i dont want my entire blueprint held up by things like this"):
 // the rank labels and the roadmap order follow from the workflow list alone, so code writes them; the model was asked to
 // type them exactly and a draft was refused when it did not. Only a set that already matches is reordered: a missing or
@@ -255,7 +274,7 @@ export function applyFills(sections,decided){
  applyOrder(sections);
  const c=fillContext(decided);if(!c)return sections;
  moveCheckDates(sections,c.dates,c.blackouts);
- each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,without(r[f.field],value)].filter(Boolean).join(' ');});
+ each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,unrepeated(without(r[f.field],value),value)].filter(Boolean).join(' ');});
  return sections;
 }
 export function stripFills(sections,decided){
@@ -264,4 +283,4 @@ export function stripFills(sections,decided){
  return sections;
 }
 // What the writer is told: which fields code writes, so no reply restates or contradicts them.
-export const FILL_RULE=SHEET_DESIGN_RULE+' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole').map(f=>f.section+' '+f.field).join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the finished text; the send rule for marketing emails; the Aim sentence). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';
+export const FILL_RULE=SHEET_DESIGN_RULE+' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole'&&!f.when).map(f=>f.section+' '+f.field).join('; ')+'. Fields code overwrites only in the case named, and you write them otherwise: '+FILLS.filter(f=>f.when).map(f=>f.section+' '+f.field+' (when '+f.when+')').join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the finished text; the send rule for marketing emails; the Aim sentence). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';

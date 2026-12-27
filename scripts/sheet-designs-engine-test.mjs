@@ -132,7 +132,8 @@ report('pack-text','2027-01-18',{},[...weeks,{file_date:'15 Jan',c0:'North',c1:1
 report('pack-blank','2027-01-11',{},[{file_date:day('2027-01-08'),c0:'South'}]);
 
 // ---- (d) the solo close checklist: closed by working day 3, a written reason never closes ---------------------------
-const closeSheet={file:'Close checklist',design:{use:'checklist',item:'Client',steps:['Bank reconciled','Card reconciled','Questions answered'],due_day:3,money_check:true,holidays:['2027-01-01']}};
+const closeSheet={file:'Close checklist',design:{use:'checklist',item:'Client',steps:['Bank reconciled','Card reconciled','Questions answered'],due_day:3,money_check:true,holidays:['2027-01-01'],from:'2026-12-01'}};
+const nov=day('2026-11-01'),noCard={step0:'Yes',step1:'n/a',step2:'Yes'};
 const close=designFor(closeSheet);
 const dec=day('2026-12-15'),jan=day('2027-01-15'),yes={step0:'Yes',step1:'Yes',step2:'Yes'},square={open:0,difference:0},waiting={step0:'waiting on the statement',step1:'Yes',step2:'Yes'};
 book('close',close,{Settings:{B1:at('2027-01-08 12:00')},Summary:{B1:dec},Checklist:[
@@ -145,8 +146,16 @@ book('close',close,{Settings:{B1:at('2027-01-08 12:00')},Summary:{B1:dec},Checkl
  /* 8 open */{item:'TEST G',month:jan,...square},
  /* 9 blank */{},
  /* 10 month typed as text */{item:'TEST H',month:'December'},
- /* 11 held */{item:'TEST I',month:jan,...waiting}
+ /* 11 held */{item:'TEST I',month:jan,...waiting},
+ /* 12 no card: n/a answers the step */{item:'TEST J',month:dec,...noCard,...square,closed:day('2027-01-05')},
+ /* 13 open items left blank is none */{item:'TEST K',month:dec,...yes,difference:0,closed:day('2027-01-05')},
+ /* 14 the printed setup step: an earlier month, closed, no step cells */{item:'TEST L',month:nov,difference:0,closed:day('2026-12-03')},
+ /* 15 an earlier month whose money does not tie */{item:'TEST M',month:nov,difference:4,closed:day('2026-12-03')},
+ /* 16 an earlier month never closed */{item:'TEST N',month:nov}
 ]});
+// With no first month on file nothing is waved through.
+book('close-nofrom',designFor({file:'Close checklist',design:{...closeSheet.design,from:undefined}}),{Settings:{B1:at('2027-01-08 12:00')},Checklist:[
+ {item:'TEST L',month:nov,difference:0,closed:day('2026-12-03')}]});
 
 // ---- (c) follow-up tracker ------------------------------------------------------------------------------------------
 const trackSheet={file:'Action tracker',design:{use:'follow-up',item:'Action',soon_days:7,stale_days:7}};
@@ -238,7 +247,8 @@ const near_=(sheet,ref,expected)=>near(cell(sheet,ref),expected,`${sheet} ${ref}
 // ---- claims ---------------------------------------------------------------------------------------------------------
 // After hours: logged Wednesday 18:00, drafted 19:00, is 0 working hours and on time (the buyer's log said -61).
 columnIs('claims','hours',{2:'0',3:'3',4:'1',5:'2',6:'9',8:'4',12:'',13:'',14:'',15:'1',17:'',18:'0',19:'1'});
-columnIs('claims','ontime',{2:'Yes',3:'Yes',4:'Yes',5:'Yes',6:'No',7:'No',8:'Yes',10:'No',12:'',13:'',14:'',15:'Open',16:'No',17:'',18:'Yes',19:'Yes',20:'Yes',
+// Sent without a yes (8) or before it (9) is never on time, however fast.
+columnIs('claims','ontime',{2:'Yes',3:'Yes',4:'Yes',5:'Yes',6:'No',7:'No',8:'No',9:'No',10:'No',12:'',13:'',14:'',15:'Open',16:'No',17:'',18:'Yes',19:'Yes',20:'Yes',
  // Reviewed or drafted on time and never sent does not pass: the person waiting has had nothing.
  21:'No',22:'No'});
 assert.ok(Number(col('claims','hours',16))>8,'an open claim two days old is past its 8 hours');
@@ -247,7 +257,7 @@ columnIs('claims','status',{2:'Sent',22:'Waiting for review',7:'Refused: redraft
 const due=(r,iso)=>near(col('claims','due',r),at(iso),`claims row ${r} due`);
 due(2,'2027-01-07 17:00');due(3,'2027-01-11 15:00');due(4,'2027-01-11 17:00');due(5,'2027-01-04 16:00');due(18,'2027-01-13 17:00');due(19,'2027-01-12 17:00');
 for(const r of [12,13,14])assert.equal(col('claims','due',r),'',`claims row ${r}: no due time without a logged time`);
-cellsAre('claims/Summary',{B1:'19',B2:'9',B3:'7',B4:'1',B6:'2',B7:'3',B8:'0'});
+cellsAre('claims/Summary',{B1:'19',B2:'7',B3:'9',B4:'1',B6:'2',B7:'3',B8:'0'});
 // The question a line (panel wkys-safe-to-paste D8).
 cellsAre('followup/Lines',{D2:'Jan 5, Acme Supply, 1,234.50: what was this for?',D3:'CHECK',D4:'CHECK',D5:''});
 // One week's share, worked again here from the Log's own columns. A blank B9 is the as-of week; any date in B9 picks its week.
@@ -260,7 +270,7 @@ for(const [name,monday] of [['claims','2027-01-18'],['claims-week','2027-01-04']
  near_(name+'/Summary','B11',yes/(mine.length-open));
 }
 cellsAre('claims-empty/Summary',{B11:''});
-near_('claims/Summary','B5',9/18);
+near_('claims/Summary','B5',7/18);
 columnIs('always','hours',{2:'4',3:'36'});
 columnIs('always','ontime',{2:'Yes',3:'No'});
 near(col('always','due',2),at('2027-01-10 22:00'),'calendar-hours due');
@@ -283,10 +293,20 @@ cellsAre(R('pack-blank'),{B5:'OK',B8:'',E8:'',F8:'',B9:'',B10:'',B11:'1',B12:''}
 
 // ---- close checklist ------------------------------------------------------------------------------------------------
 near(col('close','due',2),day('2027-01-06'),'due working day 3 after a holiday');
-columnIs('close','status',{2:'Closed',3:'Closed',4:'Marked closed, not complete',5:'Overdue',6:'Marked closed, not complete',7:'Marked closed, not complete',8:'Open',9:'',10:'Fix the month',11:'Held: see the reason'});
-columnIs('close','ontime',{2:'Yes',3:'No',4:'No',5:'No',6:'No',7:'No',8:'Open',9:'',11:'Open'});
-cellsAre('close/Summary',{B3:'6',B4:'1',B5:'5',B7:'0'});
-near_('close/Summary','B6',1/6);
+columnIs('close','status',{2:'Closed',3:'Closed',4:'Marked closed, not complete',5:'Overdue',6:'Marked closed, not complete',7:'Marked closed, not complete',8:'Open',9:'',10:'Fix the month',11:'Held: see the reason',
+ 12:'Closed',13:'Closed',14:'Closed',15:'Marked closed, not complete',16:'Overdue'});
+columnIs('close','ontime',{2:'Yes',3:'No',4:'No',5:'No',6:'No',7:'No',8:'Open',9:'',11:'Open',12:'Yes',13:'Yes',14:'Yes',15:'No',16:'No'});
+columnIs('close-nofrom','status',{2:'Marked closed, not complete'});
+cellsAre('close/Summary',{B3:'8',B4:'3',B5:'5',B7:'0'});
+near_('close/Summary','B6',3/8);
+// Every word a worked column shows is on the list the plan is written from, or the plan names words the file lacks.
+let held=0;
+for(const [name,design] of books)for(const tab of design.tabs.filter(t=>t.columns))tab.columns.forEach((c,i)=>{
+ if(!c.shows)return;
+ const listed=c.shows.map(w=>new RegExp('^'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/<date>/,'\\d{4}-\\d\\d-\\d\\d').replace(/ \d /,' \\d+ ')+'$'));
+ for(const row of sheets.get(`${name}/${tab.name}`).slice(1)){const v=row[i];if(!v)continue;held++;assert.ok(listed.some(re=>re.test(v)),`${name} ${c.name}: "${v}" is not on its list`);}
+});
+assert.ok(held>40,'the status words were read from the recalculated rows: '+held);
 
 // ---- tracker --------------------------------------------------------------------------------------------------------
 columnIs('tracker','flag',{2:'Done',3:'Needs a decision',4:'No owner',5:'No due date',6:'Fix the due date',7:'Overdue',8:'Due soon',9:'Due soon',10:'Not updated',11:'On track',12:'Not updated',13:'On track',14:''});
@@ -315,6 +335,8 @@ assert.deepEqual([...new Set([...books.values()].map(d=>d.use))].sort(),[...DESI
 for(const [name,design] of books){
  if(name.startsWith('past-'))continue;
  assert.ok(design.text.length<=DESIGN_TEXT_MAX,name+': text too long');
+ // Who fills a column reads "filled by X": "X fills it" printed "You fills it" and "Department leads fills it".
+ assert.doesNotMatch(design.text,/\bfills it\)/,name+': who fills a column agrees with any subject');
  // The plan says open the file, so the file is where each run formula must be, and the plan prints none to type.
  const book=Buffer.from(sheetXlsx(design)).toString(),xml=f=>f.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  for(const tab of design.tabs){

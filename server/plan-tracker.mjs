@@ -164,7 +164,7 @@ function coverFacts(data,answers,preparedFor){
  const published=data.published_at||'',day=planDates(published.slice(0,10));
  const month=t=>new Date(t).toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
  const from=day&&month(day.day(1)),to=day&&month(day.day(90));
- const figure=pageOneTiles(pageOneFor(answers,data.sections,{now:Date.parse(published)}))[0];
+ const figure=pageOneTiles(pageOneFor(answers,data.sections,{now:Date.parse(published),edition:data.wording_edition||1}))[0];
  return {name:str(preparedFor).trim()||str(data.prepared_for).trim()||enteredName(answers),
   period:!day?'AI plan':from===to?`AI plan: ${from}`:`AI plan: ${from} to ${to}`,
   published:plainDate(published)?`Published ${plainDate(published)}`:'',

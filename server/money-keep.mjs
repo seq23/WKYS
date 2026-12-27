@@ -83,6 +83,7 @@ export const RECORD_DUTY=Object.freeze({wealth:'books and records',insurance:'bo
 // Surcharging is never recommended; its one restricted line is suppressed for these (PD130).
 export const NO_SURCHARGE_LINE=Object.freeze(['insurance','property_mgmt','law_pi','law_other','health_practice']);
 const DEPOSIT_PACKS=['home_services','construction'];
+const LOCAL_PACKS=['home_services','health_practice'],LARGE_HEADCOUNT=['51_200','201_1000','1000_plus'];
 const BUSINESS_TYPES_NO_SUITE=['individual'];
 import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
 const PAID_AI=new Set(['chatgpt_plus','chatgpt_business','chatgpt_enterprise','claude_pro','claude_team','claude_max','claude_enterprise','gemini_advanced','gemini_business','copilot_pro','m365_copilot','perplexity_pro']);
@@ -93,8 +94,10 @@ function guard(pack){const duty=RECORD_DUTY[pack];return line('money_record_keep
 // input: {answers, pack (industry pack id), new_tools:[{product, usd_month, lane}], doers (people named on full cards),
 //  cards:[{id, name, needed, needed_other, required}], switches:[{tool, alternative}], hire_card:boolean, now}
 // Returns {opener, rows, lanes:{business,personal}, page1:{business,personal}, stop_box, row_count, figure_rows}.
-export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[],switches=[],hire_card=false,now=Date.now()}={}){
+export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[],switches=[],hire_card=false,now=Date.now(),edition=2}={}){
  const v=answers||{},type=str(v.c1),individual=type==='individual',inside=INSIDE.includes(type);
+ // A published report (edition 1) re-renders the rows it was delivered with; the newer row rules are for new ones.
+ const fresh=edition>=2;
  const rows=[],add=(r)=>rows.push({lane:individual?'personal':'business',figure_usd_year:null,math:null,lines:[],...r});
  const renewals=arr(v.renewals);
  const renewalOf=tool=>renewals.find(r=>same(r?.tool,tool)&&r?.month!=='not_sure');
@@ -139,24 +142,29 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
   const pays=owns('payments')?arr(v.pay_methods):[],cards_=pays.includes('card');
   if(cards_){const vol=amount(v.card_volume),rate=amount(v.card_rate);
    add({kind:'card_fees',what:vol!=null&&rate!=null?ROW_TEXT.card_fees(vol*(rate/100)*12):ROW_TEXT.card_fees_check,from:'card_volume, card_rate',where:'check'});
-   if(['2500_10k','10k_plus'].includes(v.invoice_size)||['retainer','subscription'].includes(v.billing))add({kind:'ach',what:ROW_TEXT.ach(str(v.invoice_tool)),from:'invoice_size',where:'check',lines:[line('ach_confirmation_line')]});
+   if(['2500_10k','10k_plus'].includes(v.invoice_size)||(fresh?[].concat(v.billing||[]).some(b=>['retainer','subscription'].includes(b)):['retainer','subscription'].includes(v.billing)))add({kind:'ach',what:ROW_TEXT.ach(str(v.invoice_tool)),from:'invoice_size',where:'check',lines:[line('ach_confirmation_line')]});
    add({kind:'rate_review',what:ROW_TEXT.rate_review,from:'pay_methods',where:'check'});
    if(!NO_SURCHARGE_LINE.includes(pack))add({kind:'surcharging',what:line('surcharging_line'),from:'pay_methods',where:'check'});}
   if(owns('payments')&&['31_60','60_plus'].includes(v.days_to_paid))add({kind:'slow_pay',what:ROW_TEXT.slow_pay({'31_60':'31 to 60 days','60_plus':'over 60 days'}[v.days_to_paid]),from:'days_to_paid',where:'check'});
   if(pays.includes('check'))add({kind:'paper',what:ROW_TEXT.paper_checks,from:'pay_methods',where:'check'});
+  // Who the small-business rows below are for (READ.md, 27 Dec 2026: a fund partner and a monthly bookkeeper were told to
+  // take deposits, claim a Google Business Profile and see SCORE). Each follows the buyer's own answers.
+  const fund=type==='pe',billing=[].concat(v.billing||[]),local=arr(v.channels).includes('maps')||LOCAL_PACKS.includes(pack);
+  const depositWork=DEPOSIT_PACKS.includes(pack)||billing.some(b=>['per_job','hourly'].includes(b))||v.money_mix==='new';
+  const smallFirm=!fund&&!individual&&!LARGE_HEADCOUNT.includes(v.p1_size);
   // Deposits, late fees and the MEP are owner-business moves: a division or team inside a company sets none of them (paid run
   // 3e81cc9, 20 Dec 2026: a corporate packaging division was told to take deposits and apply to its state MEP).
-  if(!inside)add({kind:'deposits',what:ROW_TEXT.deposit_check,from:'industry',where:'check',lines:[...(DEPOSIT_PACKS.includes(pack)?[line('deposits_line')]:[]),line('late_fee_line')]});
+  if(!inside&&(!fresh||!fund&&!individual&&depositWork))add({kind:'deposits',what:ROW_TEXT.deposit_check,from:'industry',where:'check',lines:[...(DEPOSIT_PACKS.includes(pack)?[line('deposits_line')]:[]),line('late_fee_line')]});
   if(['solo','owner','combined'].includes(type))add({kind:'separate',what:ROW_TEXT.separate_accounts,from:'buyer type',where:'check'});
   // PD135: phones and renewals.
   if(owns('phones')&&arr(v.phone_setup).some(p=>['landline','multi_line'].includes(p)))add({kind:'phones',what:ROW_TEXT.phones,from:'phone_setup',where:'check'});
   if(!inside&&str(v.insurance_renewal)&&v.insurance_renewal!=='not_sure')add({kind:'insurance',what:line('insurance_renewal_line'),from:'insurance_renewal',where:'renewal calendar'});
   // PD137: own your accounts, and an exit on every tool.
-  if(!inside)add({kind:'own_accounts',what:ROW_TEXT.own_accounts,from:'buyer type',where:'check'});
+  if(!inside)add({kind:'own_accounts',what:!fresh||local?ROW_TEXT.own_accounts:ROW_TEXT.own_accounts.replace(' Google Business Profile,',''),from:'buyer type',where:'check'});
   if(arr(new_tools).length)add({kind:'exit',what:ROW_TEXT.exit_check,from:'§8 tools',where:'check'});
   // PD133: eligibility checks, never a promised outcome.
   if(!inside&&['nonprofit','school'].includes(v.org_status))add({kind:'eligibility',what:ROW_TEXT.nonprofit,from:'org_status',where:'check',lines:[line('eligibility_line')]});
-  if(!inside)add({kind:'eligibility',what:ROW_TEXT.sbdc,from:'buyer type',where:'check',lines:[line('eligibility_line')]});
+  if(!inside&&(!fresh||smallFirm&&pack!=='accounting'))add({kind:'eligibility',what:ROW_TEXT.sbdc,from:'buyer type',where:'check',lines:[line('eligibility_line')]});
   if(pack==='manufacturing'&&!inside)add({kind:'eligibility',what:ROW_TEXT.mep,from:'industry',where:'check',lines:[line('eligibility_line')]});
   // PD138: alternatives to hiring.
   if(hire_card)add({kind:'hiring',what:ROW_TEXT.hire_alternatives,from:'otherwise',where:'check',lines:[line('worker_classification_line')]});

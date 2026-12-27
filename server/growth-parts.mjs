@@ -32,7 +32,7 @@ export const BUSINESS_TIME_BACK=Object.freeze(['grow','serve','plan','lead','bui
 export function growthPackId(answers={}){return typeOf(raw(answers))==='pe'?'pe_overlay':cardPackId(answers);}
 export function growthLibrary(packId){
  const pack=Object.hasOwn(PACKS,packId)?PACKS[packId]:PACKS.other;
- return arr(pack.growth_library).slice().sort((a,b)=>(b.lead===true)-(a.lead===true)||(a.rank??99)-(b.rank??99)).map((r,i)=>({id:'G'+(i+1),opportunity:str(r.opportunity),worth:str(r.worth),ai_piece:str(r.ai_piece),diy_kit:str(r.diy_kit),lead:r.lead===true}));
+ return arr(pack.growth_library).slice().sort((a,b)=>(b.lead===true)-(a.lead===true)||(a.rank??99)-(b.rank??99)).map((r,i)=>({id:'G'+(i+1),opportunity:str(r.opportunity),worth:str(r.worth),ai_piece:str(r.ai_piece),diy_kit:str(r.diy_kit),lead:r.lead===true,...(r.levers?{levers:r.levers}:{})}));
 }
 // G2.2 "How many in full". Headcount 1 or 2-50 → 3, 51-200 → 4, 201+ → 5; solo, combined, individual, AI leader and
 // technology → 3; PE → one per p7 lever plus one. Never more than the library holds plus the moves from their answers.
@@ -71,7 +71,9 @@ export function switchReason(answers){
 // What the growth call receives and is admitted against.
 export function growthContext(answers={}){
  const reason=switchReason(answers);
- const packId=growthPackId(answers),library=growthLibrary(packId),full=fullMoves(answers);
+ // A row tied to a value-creation lever prints only when the buyer chose that lever (p7). Ids are set before the filter, so
+ // they never shift.
+ const levers=arr(raw(answers).p7),packId=growthPackId(answers),library=growthLibrary(packId).filter(m=>!m.levers||m.levers.some(l=>levers.includes(l))),full=fullMoves(answers);
  const owners=moveOwners(answers);
  return {pack:packId,kinds:cardKinds(packId),full:library.slice(0,full).map((m,i)=>({id:m.id,opportunity:m.opportunity,...(owners?.[i]?{for:owners[i].for}:{})})),
   ...(owners?{owners:owners.map(o=>o.for)}:{}),

@@ -158,7 +158,7 @@ function guides(p){
  const first=`Start with ${p.start}.`,label=`${p.company||'Our'} AI Blueprint${p.lane?` (${p.lane})`:''}`;
  // A combined buyer's two kits go into two accounts (PD87, PD88): each guide says which one.
  const who=p.lane==='personal'?' with your personal account, not the one you use for work':p.lane==='business'?' with your work account, not your personal one':'';
- const check=`Check it works. Ask it: "What is my first workflow, who signs it off, and what will you never do without a yes first?" A good answer names ${p.start} — ${p.startName}, says ${p.ownerStart} signs it off, and lists asking first before live data, sending anything, spending money, deleting anything and changing accounts or settings.`;
+ const check=`Check it works. Ask it: "What is my first workflow, who signs it off, and what will you never do without a yes first?" A good answer names ${p.start} — ${p.startName}, names ${p.ownerStart} for sign-off, and lists asking first before live data, sending anything, spending money, deleting anything and changing accounts or settings.`;
  const fix=mode=>mode==='terminal'?`If it says it cannot see the Blueprint, it did not start inside the ${AI} folder: go into that folder and start it again.`:'If it says it cannot see the Blueprint, the file did not upload: repeat the upload step.';
  const unzip=`Unzip your kit (Mac: double-click it. Windows: right-click it and choose Extract All. Chromebook: open it in the Files app and copy the folder out). Keep the folder somewhere you can find it, such as Documents. The files below are in its ${AI} folder.`;
  const folder=`Unzip your kit into a folder of its own, for example Documents/${p.folder}. Its ${AI} folder already holds CLAUDE.md, AGENTS.md and GEMINI.md, so the tool reads your setup the moment it starts there.`;
@@ -213,12 +213,12 @@ function guides(p){
    `In a new chat, type / (or @) and select the skill spry-ai-blueprint. Then send: "${first}"`,
    `Then follow the three steps in START-HERE.md.`],['gemini_skills','gemini_transition','gemini_gems'],
    `## Work account that still has Gems (until March 2027)\n\n${steps(['On gemini.google.com, open **Settings**, then select **Gems**, then click **New Gem**.',`Name it, then paste all of ${AI}/gemini-gem.txt into the instructions.`,`Under **Knowledge**, click **Add files** and add ${AI}/${ONE_FILE}.`,`Click **Save**, open the Gem and send: "${first}"`])}`),
-  g('terminal-mode/gemini-cli','Google has two terminal tools. **Gemini CLI** is now for Gemini Code Assist Standard or Enterprise licences (Google Cloud). Personal Google accounts on Free, Google AI Pro or Ultra moved to **Antigravity CLI** on 18 June 2026. Pick the one your plan uses.','a terminal (Mac: Terminal; Windows: PowerShell) and the Google plan named above.',[
+  g('terminal-mode/gemini-cli','Google has two terminal tools. **Gemini CLI** is now for Gemini Code Assist Standard or Enterprise licenses (Google Cloud). Personal Google accounts on Free, Google AI Pro or Ultra moved to **Antigravity CLI** on 18 June 2026. Pick the one your plan uses.','a terminal (Mac: Terminal; Windows: PowerShell) and the Google plan named above.',[
    folder,
-   '**Gemini CLI (Code Assist licence):** install it with npm install -g @google/gemini-cli (needs Node.js) or, on a Mac with Homebrew, brew install gemini-cli.',
+   '**Gemini CLI (Code Assist license):** install it with npm install -g @google/gemini-cli (needs Node.js) or, on a Mac with Homebrew, brew install gemini-cli.',
    '**Antigravity CLI (personal Google account):** Mac or Linux: curl -fsSL https://antigravity.google/cli/install.sh | bash — Windows PowerShell: irm https://antigravity.google/cli/install.ps1 | iex — a downloaded .ps1 may be blocked at first: run Unblock-File on it once.',
    cd,
-   'Start the tool in the folder. Gemini CLI: run gemini and choose **Sign in with Google** (for an organisation licence, set your Google Cloud project first). Antigravity CLI: run agy; it opens your browser to sign in with your Google account.',
+   'Start the tool in the folder. Gemini CLI: run gemini and choose **Sign in with Google** (for an organization license, set your Google Cloud project first). Antigravity CLI: run agy; it opens your browser to sign in with your Google account.',
    'Both read GEMINI.md from the top of this folder; Antigravity CLI also reads AGENTS.md. Both files are already there.',
    firstPrompt],['gemini_cli','gemini_cli_context','antigravity_download','antigravity_install']),
   g('terminal-mode/codex-cli','For you, or the person who builds for you, if you use ChatGPT and want its coding agent to make real files in a folder on your computer.','a paid ChatGPT plan is recommended (an OpenAI API key also works), and a terminal (Mac: Terminal; Windows: PowerShell).',[
@@ -493,7 +493,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  }
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,interviewParts(setup),...(agent?[agent.interview]:[]),
   '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
-  rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.',...(team?[team.interview.trim()]:[])].join('\n\n')+'\n';
+  rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labeled with today\'s date, and paste each one over the old one.',...(team?[team.interview.trim()]:[])].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
@@ -590,9 +590,9 @@ export function checkHandoffTree(files,workflowIds,opts){
 const sha256=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof b==='string'?new TextEncoder().encode(b):b)),x=>x.toString(16).padStart(2,'0')).join('');
 // CHECKSUMS.txt (PD88): the SHA-256 of every file, in the sha256sum format, so `sha256sum -c` or any checker reads it,
 // headed by the order's Blueprint ID (PD142) as a # comment line, so the kit names the Blueprint it belongs to; an order
-// from before Blueprint IDs says so (blueprintIdText), never a blank.
+// with no ID gets a plain heading and no word about one.
 export async function withChecksums(files,{blueprintId=null,preview=false}={}){
- const lines=[`# Blueprint ID: ${blueprintIdText(blueprintId,{preview})}`];for(const [n,b] of Object.entries(files))lines.push(`${await sha256(b)}  ${n}`);
+ const id=blueprintIdText(blueprintId,{preview}),lines=[id?`# Blueprint ID: ${id}`:'# SHA-256 of every file in this kit'];for(const [n,b] of Object.entries(files))lines.push(`${await sha256(b)}  ${n}`);
  return {...files,'CHECKSUMS.txt':lines.join('\n')+'\n'};
 }
 // One kit, or for a combined buyer the business kit (lane 'business') or the personal kit (lane 'personal'). The business

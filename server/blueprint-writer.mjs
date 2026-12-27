@@ -155,7 +155,7 @@ export function checkShared(raw,decided=null,{answers=null,evidence=null,today=i
   // drops it, because asking the writer to repair it can end in a held plan.
   if(decisions&&!decided.busy)delete decisions.blackouts;
   const issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today),busy:decided.busy||null,today});if(issue)fail(issue);
-  if(decisions)decisions={...decisions,workflows:stampSheets(shareSetup(decisions.workflows,decided.setup?.hours))};
+  if(decisions)decisions={...decisions,workflows:stampSheets(shareSetup(decisions.workflows,decided.setup?.hours),today)};
   applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null,token_prices});
   delete doc.decisions;}
  return {doc,ids,decisions};

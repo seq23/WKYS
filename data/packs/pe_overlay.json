@@ -106,6 +106,7 @@
    "rank": 5,
    "lead": false,
    "opportunity": "M&A integration: cross-sell into the acquired base",
+   "levers": ["ma_integration"],
    "worth": "add-on customers buying a second line",
    "ai_piece": "customer communication drafts",
    "diy_kit": "Day 1 communication kit (D2.6)"
@@ -122,6 +123,7 @@
    "rank": 7,
    "lead": false,
    "opportunity": "One playbook across companies",
+   "levers": ["ma_integration"],
    "worth": "companies running the move",
    "ai_piece": "switch-sheet copy",
    "diy_kit": "pre-filled intake template (D2.5)"

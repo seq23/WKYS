@@ -20,10 +20,11 @@ const printed=async(p,format='blueprint-pdf')=>{const r=captureRender();await ex
  assert.equal((await publicationExport({...pub,blueprint_id:id},answers)).blueprint_id,id,'the export data carries the ID (json, kit)');}
 // A stored value that is not a PD142 ID is never printed; the order reads as one without an ID.
 for(const bad of ['BP-0000-OOOO-1111','<b>BP</b>','',42]){const d=await publicationExport({...pub,blueprint_id:bad},answers);assert.equal(d.blueprint_id,undefined,'malformed ID dropped: '+bad);}
-// An order with no stored ID never prints "none": the cover and page one leave the line out, notice 11 says none is assigned.
+// An order with no stored ID prints nothing about one: not on the cover, page one or notice 11.
 for(const format of ['blueprint-pdf','workbook-pdf']){const t=await printed(pub,format);
  assert.doesNotMatch(t,/Blueprint ID:? none|predates Blueprint IDs|Blueprint ID:/,format+': no ID never prints as none');
- assert.deepEqual(t.match(/Blueprint ID(?! and contact)[^.]*\./g),['Blueprint ID not assigned to this order.'],format+': outside notice 11 the ID is not mentioned');}
+ assert.doesNotMatch(t,/Blueprint ID|not assigned to this order/,format+': no ID, no word about one');
+ assert.match(t,/11\. Version and contact\./,format+': notice 11 still prints');}
 // A caller cannot mark a published download as a preview through the export.
 assert.equal((await publicationExport({...pub},answers)).preview,undefined);
 
