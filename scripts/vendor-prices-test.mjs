@@ -15,6 +15,11 @@ for(const e of VENDOR_PRICES){
  assert.ok(/^https:\/\//.test(e.source_url)&&Number.isFinite(Date.parse(e.checked_at)),e.product+': page and date');
 }
 assert.equal(PRICE_LIST_MAX_AGE_DAYS,95);
+// A tool-index price is dated by the day it was read, so it may be printed from the first minute of that day. Stamped at
+// noon, 213 tools read on 27 Dec 2026 printed no price for twelve hours and failed the vendor check on main.
+const indexRows=VENDOR_PRICES.filter(e=>e.checked_by==='WKYS tool index');
+assert.ok(indexRows.length>100,'the tool index is in the price list');
+for(const e of indexRows)assert.equal(e.checked_at,e.checked_on+'T00:00:00.000Z',e.product+': printable from the start of the day it was read');
 // V2 no rows: every listed vendor in the pool fills the evidence (no three-row cap), each with a unique origin and a valid index.
 const pool=['ChatGPT Business','Claude Team','Google Workspace','Zapier'];
 const rows=await withPriceList([],pool,now);
