@@ -82,7 +82,8 @@ for (const slug of LIVE) {
 // Counsel's lines on the live landing page (pinned: legal text): what the agency has that the Blueprint does
 // not, the agency figures sourced and dated, and our time promise kept as an aim.
 const vs = text(read(`${GRID}.html`));
-assert.match(vs, /The Blueprint does none of that: it works from your written answers\./, 'landing: says plainly what only a consulting engagement does');
+assert.match(vs, /An agency assessment suits you if you want consultants to interview your staff/, 'landing: says who an agency suits');
+assert.doesNotMatch(vs, /Blueprint does none of that/, 'landing: volunteers nothing unfavourable about the Blueprint');
 assert.match(vs, /\$10,000–\$50,000/, 'landing: the agency price range');
 assert.match(vs, /read 27 December 2026/, 'landing: the agency figures are dated');
 assert.match(vs, /our aim is to deliver it within 72 hours/i, 'landing: the time line stays an aim');

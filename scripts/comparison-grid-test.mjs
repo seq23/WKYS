@@ -37,6 +37,12 @@ function check(team, ids) {
   assert.equal(rows.at(-1).blueprint, `${price}, once`, 'the Blueprint price is the price list price');
   const sent = mailRows(mail.text);
   assert.deepEqual(sent.map(r => r.label), EMAIL_SIX, 'the email has its six rows');
+  // The email is a grid too: a three-column table with the same cells, price last.
+  const ids6 = rows.filter(r => EMAIL_SIX.includes(r.label));
+  assert.deepEqual(pageRows(mail.html), ids6, 'the email HTML is a table of the six rows, in the pages’ order');
+  assert.equal((mail.html.match(/<th scope="col"/g) || []).length, 3, 'email: three column headers');
+  assert.equal((mail.html.match(/<td[^>]*bgcolor="#14251e"/g) || []).length, EMAIL_SIX.length, 'email: the Blueprint column is dark on every row');
+  assert.ok(!mail.html.includes('<ul') && !mail.html.includes('#0f172a'), 'email: no bullet list and the site’s colours');
   for (const m of sent) {
     const r = rows.find(x => x.label === m.label);
     assert.deepEqual(m, { label: r.label, agency: r.agency, blueprint: r.blueprint }, `email row "${m.label}" matches the pages`);
@@ -54,6 +60,13 @@ try {
     assert.equal((t.match(/<th scope="col"/g) || []).length >= 3, true, 'the grid has column headers');
     assert.equal((t.match(/<th scope="row"/g) || []).length >= NINE.length, true, 'each row has its header');
   }
+  // Phone cards carry the short column names; the headers keep the full ones for screen readers.
+  for (const t of [landing, home]) {
+    assert.deepEqual([...new Set([...t.matchAll(/<td role="cell" data-label="([^"]+)"/g)].map(m => m[1]))], ['Agency', 'Blueprint'], 'phone cards: short labels');
+    assert.ok(t.includes('<th scope="col" role="columnheader">Typical agency assessment</th>') && t.includes('<th scope="col" role="columnheader">SPRY AI Blueprint</th>'), 'full column names stay in the headers');
+  }
+  assert.ok(landing.includes('$1,500 once · No call needed') && !landing.includes('hero offer · No call needed'), 'landing: the line under the first button is for the buyer');
+
   // Buy button above and below the grid on the landing page; a button and the full-comparison link on the home page.
   const table = landing.indexOf('<table class="agency-grid"'), end = landing.indexOf('</table>', table);
   const buttonAt = position => landing.search(new RegExp(`data-blueprint-cta="${position}"><a [^>]*href="/blueprint"`));

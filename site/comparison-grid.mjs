@@ -10,6 +10,8 @@ import { flagOn } from './flags.mjs';
 export const GRID_SLUG = 'agency-ai-assessment-vs-ai-blueprint';
 export const GRID_HEADLINE = 'The agency hands you a report. We hand you the plan and the tools to build it.';
 export const GRID_COLUMNS = Object.freeze(['Typical agency assessment', 'SPRY AI Blueprint']);
+// The short names on each phone card; the column headers above keep the full ones.
+export const GRID_SHORT = Object.freeze(['Agency', 'Blueprint']);
 export const AGENCY_RANGE = '$10,000–$50,000';
 export const READ_ON = '27 December 2026';
 export const GRID_SOURCE_NOTE = `Agency column: prices and contents published by firms that sell multi-week AI assessments, read ${READ_ON}. Individual firms vary.`;
@@ -49,7 +51,7 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&
 
 // A real table with column and row headers. On a phone the rows stack (assets/style.css .agency-grid), so the
 // roles are written out: some screen readers drop table meaning once cells are displayed as blocks.
-export const gridTable = () => `<table class="agency-grid" role="table" aria-label="${esc(`${GRID_COLUMNS[0]} compared with the ${GRID_COLUMNS[1]}`)}"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" aria-label="What you compare"></th>${GRID_COLUMNS.map(c => `<th scope="col" role="columnheader">${esc(c)}</th>`).join('')}</tr></thead><tbody role="rowgroup">${gridRows().map(r => `<tr role="row" data-row="${r.id}"><th scope="row" role="rowheader">${esc(r.label)}</th><td role="cell" data-label="${esc(GRID_COLUMNS[0])}">${esc(r.agency)}</td><td role="cell" data-label="${esc(GRID_COLUMNS[1])}">${esc(r.blueprint)}</td></tr>`).join('')}</tbody></table>`;
+export const gridTable = () => `<table class="agency-grid" role="table" aria-label="${esc(`${GRID_COLUMNS[0]} compared with the ${GRID_COLUMNS[1]}`)}"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" aria-label="What you compare"></th>${GRID_COLUMNS.map(c => `<th scope="col" role="columnheader">${esc(c)}</th>`).join('')}</tr></thead><tbody role="rowgroup">${gridRows().map(r => `<tr role="row" data-row="${r.id}"><th scope="row" role="rowheader">${esc(r.label)}</th><td role="cell" data-label="${GRID_SHORT[0]}">${esc(r.agency)}</td><td role="cell" data-label="${GRID_SHORT[1]}">${esc(r.blueprint)}</td></tr>`).join('')}</tbody></table>`;
 
 export const gridButton = position => `<div class="grid-cta" data-blueprint-cta="${position}"><a class="button lime cta-primary" href="/blueprint">Start the ${esc(gridPrice())} Blueprint ↗</a></div>`;
 

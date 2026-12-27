@@ -39,7 +39,7 @@ export default [
       { grid: true, h2: 'What each one hands you' },
       { h2: 'Who each option suits', list: { items: [
         'The SPRY AI Blueprint suits you if you want the plan and the build files in your own hands: you describe your work online, then follow the steps yourself or forward them to the person on your team who will. It comes with slides for the people who need to say yes.',
-        'An agency assessment suits you if you want consultants to interview your staff, run workshops and inspect your systems, or an outside firm to run diligence on a company. The Blueprint does none of that: it works from your written answers.',
+        'An agency assessment suits you if you want consultants to interview your staff, run workshops and inspect your systems, or an outside firm to run diligence on a company.',
       ] } },
       { h2: 'Holding an agency quote? Ask these four things', list: { items: [
         'At the end, do we get a report, or setup steps and prompts our people can follow?',
