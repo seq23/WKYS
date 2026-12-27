@@ -77,10 +77,10 @@ async function draft(env,call,job,deps){
  need(instructions.length>=10&&instructions.length<=3000,502,'The instruction writer returned no usable instructions.');
  assertNoSecrets(instructions,'AI-written instructions');
  // A tool the client does not use is listed only when code can quote its source (outside-suggestion.mjs). One already listed
- // stays until the client asks for it to go.
+ // stays until the client asks for it to go: the limit is on new names in one reply, never on what the client was already shown.
  const same=x=>String(x??'').trim().toLowerCase(),removed=new Set((Array.isArray(parsed.remove_suggestions)?parsed.remove_suggestions:[]).map(same));
  const {kept,dropped}=await verifySuggestions(parsed.suggestions,env,deps,deps.now);
- const list=[...kept,...previous.filter(p=>!removed.has(same(p.product))&&!kept.some(k=>same(k.product)===same(p.product)))].slice(0,MAX_SUGGESTIONS);
+ const list=[...kept,...previous.filter(p=>!removed.has(same(p.product))&&!kept.some(k=>same(k.product)===same(p.product)))];
  const notMet=dropped.map(x=>`Not suggested: ${x.product} (${DROP_WHY[x.reason]||x.reason})`);
  // 2. The revision, exactly as the founder's own assistant makes it.
  // Edit mode: the writer marks up only the passages to change (blueprint-founder.mjs EDIT_RULE), so a change that touches the
