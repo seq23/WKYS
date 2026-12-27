@@ -525,9 +525,9 @@ if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100
   // Each volume cover and the kit name the buyer's company when they gave one; a failed read only drops the name.
   const contact=['blueprint-pdf','workbook-pdf','personal-workbook-pdf','llm-handoff','handoff-zip','kit-personal','plan-tracker','plan-tracker-personal','leadership-slides'].includes(format)?await one(call,'spry_contacts',{client_id:'eq.'+id,select:'id,company'}).catch(()=>null):null;
   const preparedFor=enteredName(a.answers)||storedName(pub?.export_json)||coverName(a.answers,contact?.company);
-  // The notices in every volume name TEST100 only on a TEST100 order; a paid order omits it, and a failed read (null) keeps it.
+  // The notices in every volume name TEST100 only on a TEST100 order; a paid order omits it, and a failed read keeps it.
   const order=['blueprint-pdf','workbook-pdf','personal-workbook-pdf'].includes(format)&&contact?.id?await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.paid',select:'blueprint_test_promotion_id,amount'}).catch(()=>null):null;
-  const complimentary=order?!!order.blueprint_test_promotion_id:null;
+  const complimentary=order?!!order.blueprint_test_promotion_id:true;
   // What the order paid decides whether the closing page may name the credit figures (blueprint-html.mjs creditSentence).
   const paidCents=complimentary===false?order.amount:null;
   const res=await exportResponse(pub,a.answers,format,{preparedFor,complimentary,render:env.BLUEPRINT_RENDER,build:(data,opts)=>blueprintVolumes(data,{...opts,paidCents})});

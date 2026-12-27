@@ -180,7 +180,7 @@ console.log('blueprint-render-test: ok');
   // A free or sample run has no Blueprint ID and no payment: no file names the test code or a missing ID.
   for(const complimentary of [true,null,false]){const x=read({...legacyProjection(v2),v2},{complimentary,paidCents:complimentary===false?150000:null}),doc=x.t+' '+x.w;
    assert.doesNotMatch(doc,/TEST100|not assigned/i,`${b} complimentary=${complimentary}: no test code, no missing-ID line`);
-   assert.equal(/A complimentary Blueprint carries no refund or \$1,500 credit\./.test(doc),complimentary!==false,`${b} complimentary=${complimentary}: the free-order money line`);}
+   assert.equal(/A complimentary Blueprint carries no refund or \$1,500 credit\./.test(doc),complimentary===true,`${b} complimentary=${complimentary}: the free-order money line prints only on an order read as complimentary, never on a sample`);}
   // Notice 7 by trade: new Blueprints only (wording_edition); a published one keeps every word. Individuals have their own line.
   const seven=d=>{const x=blueprintVolumes(d,{answers:{...legacyProjection(v2),v2}});return shownText(x.blueprint.html)+' '+shownText(x.workbook.html);};
   const fresh=seven({...noGrowth,wording_edition:2}),old=seven(noGrowth),local=['buyer-solo','buyer-pe','buyer-champion','buyer-division'].includes(b);

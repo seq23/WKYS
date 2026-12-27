@@ -356,6 +356,9 @@ function securityPlanHtml(f){
  return `<section class="section" id="blueprint-security-plan"><h1>${SECURITY_PLAN_TITLE}</h1>${relax}<table><thead><tr><th>Risk</th><th>Your setting: ${esc(LEVEL_LABEL[f.level]||'Balanced')}</th></tr></thead><tbody>${rows}</tbody></table><p class="k">When something goes wrong</p><ol>${arr(f.incident).map(l=>`<li>${esc(l.text)}</li>`).join('')}</ol></section>`;
 }
 
+// The free-order term prints only on an order read as complimentary. A render with no order (a sample made to be shown)
+// prints no terms line: it read as a freebie on a sample (buyer read, 27 Dec 2026). The download route passes true when it
+// could not read the order, so a buyer's failed read still keeps the stricter term.
 function noticesSection(list,{complimentary}){
  const inner=list.map(n=>`<p class="notice"><span class="lead">${esc(n.lead)}</span> ${esc(n.body)}</p>`).join('')
   +`<div class="callout never"><p class="callout-label">Never relax, for everyone</p>${neverRelaxLines().map(l=>`<p>${esc(l.text)}</p>`).join('')}</div>`
@@ -511,7 +514,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // The one closing offer and the free call (nextStepHtml), before the notices.
  const closing=nextStepHtml({family,c1:allAnswers?.v2?.c1,plans:cards.slice(0,3).map((c,i)=>cardTitle(c,i,nm)),complimentary,paidCents,blueprintId:id===data.blueprint_id?id:''});
  bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1>${closing}</section>`);
- bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
+ bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary===true}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join(''),{edition:data.wording_edition}),outline:bOut};
 
@@ -541,7 +544,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // Blueprint printed them (linesFor had no caller) and the founder digest flagged every set as missing.
  const words=pinnedWords(answers,[...bBody,...wBody].join(' ')+' '+list.map(n=>n.lead+' '+n.body).join(' '));
  if(words){wOut.push({kind:'section',title:WORDS_TITLE,id:'workbook-words-to-keep'});wBody.push(words);}
- wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary!==false}).replace('id="blueprint-notices"','id="workbook-notices"'));
+ wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary===true}).replace('id="blueprint-notices"','id="workbook-notices"'));
  const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join(''),{edition:data.wording_edition}),outline:wOut};
  return {blueprint,workbook,notices:list,version:CURRENT_VERSION};
