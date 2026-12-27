@@ -2,7 +2,7 @@
 -- Proves 40 findings are recorded as a review receipt and kept on a held draft, and 41 are still refused.
 begin;
 do $$
-declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used bigint;rid uuid;state text;em text:=gen_random_uuid()::text||'@example.invalid';h text:=repeat('a',64);
+declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;k uuid;used bigint;rid uuid;finish_result text;em text:=gen_random_uuid()::text||'@example.invalid';h text:=repeat('a',64);
  prop_h text:=encode(sha256(convert_to('','UTF8')),'hex');
  rep text:=repeat('Synthetic Blueprint report line for the forty findings smoke test. ',4);
  many jsonb;too_many jsonb;verdict jsonb;review text;
@@ -40,8 +40,8 @@ begin
   raise exception '41 findings finished';
  exception when others then if sqlerrm<>'invalid assessment findings' then raise;end if;
  end;
- state:=public.spry_finish_assessment_job(k,j.lease_id,'failed','REVIEW_UNRESOLVED',rep,review,many);
- if state<>'failed' then raise exception 'finish with 40 findings returned %',state;end if;
+ finish_result:=public.spry_finish_assessment_job(k,j.lease_id,'failed','REVIEW_UNRESOLVED',rep,review,many);
+ if finish_result<>'failed' then raise exception 'finish with 40 findings returned %',finish_result;end if;
  if (select jsonb_array_length((a.ai_review::jsonb)->'findings') from public.spry_assessments a where a.client_id=w) is distinct from 40 then raise exception 'held draft lost findings';end if;
 end $$;
 rollback;
