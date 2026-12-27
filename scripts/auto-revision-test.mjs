@@ -271,4 +271,10 @@ const prior=[{product:row.product,url:row.source_url,checked:row.checked_at.slic
  assert.equal(w.saved.report,report,'removed, plan text unchanged');assert.deepEqual(w.saved.export.outside_suggestions,[]);
  const c=w.job.changes.find(x=>x.section===OUTSIDE_HEADING);assert.ok(c.before.includes(row.product)&&c.after==='');
 }
+// 9e. Three tools already listed and a fourth sourced one asked for: all four are listed, none leaves without being asked to.
+{const others=VENDOR_PRICES.filter(r=>priceSourced(r)&&r.product!==row.product&&!report.includes(r.product)).slice(0,3);assert.equal(others.length,3);
+ const three=others.map(r=>({product:r.product,url:r.source_url,checked:r.checked_at.slice(0,10),price_lines:r.price_lines.slice(0,1),says:[]}));
+ const w=world({prior:three,priorSha:await hash(report+outsideBlock(three))});await run(w,{suggestions:[sourced],reply:NONE});
+ assert.deepEqual(w.saved.export.outside_suggestions.map(x=>x.product),[row.product,...others.map(r=>r.product)],'a tool the client was shown never drops off by itself');
+}
 console.log('AUTO_REVISION_TEST_PASS switch off/on, red list held either way, hold, failures plain, untrusted text, window label, mail receipts, rollout');
