@@ -7,6 +7,7 @@ import {discoveryPlan,durableAssessmentResearch,withPriceList,priceListRow,limit
 import {VENDOR_PRICES,LEFT_OUT,priceListEntry,fresh} from '../server/vendor-prices.mjs';
 import {hash,catalog} from '../server/commercial.mjs';
 import {releaseProfiles,profileAnswers} from './activation/p0-quality-profiles.mjs';
+import {normalizeIntakeV2,legacyProjection} from '../assets/intake-v2.js';
 
 const TEAM=['ChatGPT Business','Claude Team'];
 const has=(pool,name)=>pool.includes(name);
@@ -42,6 +43,14 @@ const rows=(await withPriceList([],discoveryPlan(coach).pool,now)).map(r=>r.prod
 for(const tool of ['ChatGPT Plus','Stripe','Trainerize'])assert.ok(rows.includes(tool),`coach: no row for ${tool} in ${rows.join(', ')}`);
 assert.ok(!rows.some(r=>/zorbly/i.test(r)),'a tool with no price-list entry got a row');
 for(const t of TEAM)assert.ok(!rows.includes(t),`coach: team plan ${t}`);
+// The same coach through the real intake: the form's own "AI: … . Suite: … . Daily software: …" line.
+const saved=JSON.parse(fs.readFileSync(new URL('./fixtures/intake-v2/buyer-solo-coach-v2.json',import.meta.url))).v2;
+const realRows=async v2=>(await withPriceList([],discoveryPlan(legacyProjection(normalizeIntakeV2(v2))).pool,now)).map(r=>r.product);
+const real=await realRows(saved);
+for(const tool of ['ChatGPT Plus','Google Workspace','Stripe','Trainerize'])assert.ok(real.includes(tool),`coach intake: no row for ${tool} in ${real.join(', ')}`);
+// The first name after every label is read, and a dot inside a name is not a full stop.
+const firsts=await realRows({...saved,c8:['claude_pro'],c10:[{tool:'Read.ai'},{tool:'Calendly'}],c19:'QuickBooks Online'});
+for(const tool of ['Claude Pro','Read.ai','Calendly','QuickBooks Online'])assert.ok(firsts.includes(tool),`coach intake: no row for ${tool} in ${firsts.join(', ')}`);
 
 // 4. "left_out" verdicts: every one is either a rule or a kind of product the price list holds nothing for.
 const verdicts=LEFT_OUT.map(v=>v.product);
