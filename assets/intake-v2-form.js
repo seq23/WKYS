@@ -7,7 +7,7 @@ import {NOTE_HINT,answerContext,BRIEFING_STARTER,CALENDAR_STARTER,NEXT_LINE,CORE
  AI_PLANNING_LINE,CHAMPION_VENDOR_LINE,OTHER_ADULTS_LINE,EMPLOYER_AI_LINE,INDUSTRY_FIELDS,DATA_CHOICES,MEASURE,keepUnitRowIds,removeUnitRow,
  typeOf,visibleFor,shown,requiredFor,homePick,householdNotes,phonePath,preselectHome,PHONE_PATH_LINE,ALL_FIELDS,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType,DATA_HELP,ALWAYS_PREFILLED,INDUSTRY_UPDATED_NOTE,retireIndustries} from './intake-v2.js';
 import {createTradeBlock} from './intake-v2-trade.js';
-import {BUYING_FOR,PE_LINE,COMPANY_AUTHORITY,NO_AUTHORITY_LINE,PURCHASE_REQUEST_URL,MYSELF_EMPLOYEE_LINE,PE_BLOCK_MESSAGE,offersSwitch,peSubmitBlocked} from './buying-for.js';
+import {BUYING_FOR,PE_LINE,COMPANY_AUTHORITY,NO_AUTHORITY_LINE,INVOICE_URL,MYSELF_EMPLOYEE_LINE,PE_BLOCK_MESSAGE,offersSwitch,peSubmitBlocked} from './buying-for.js';
 const el=(t,v,c)=>{const n=document.createElement(t);if(v!==undefined&&v!==null)n.textContent=v;if(c)n.className=c;return n;};
 const TEXT_KINDS=new Set(['line','text']);
 // Every control that can be pressed carries a focus key (data-fk), unique inside its question, card or section, so a
@@ -185,12 +185,12 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   const nl=el('label',pe?'The portfolio company’s legal name':'Your company’s legal name');const ni=fk(el('input'),'sw-name');ni.id='iv2-sw-name';nl.htmlFor=ni.id;ni.maxLength=160;ni.autocomplete='organization';ni.value=swName;ni.setAttribute('aria-required','true');ni.addEventListener('input',()=>{swName=ni.value;});
   const al=el('label',' '+(pe?PE_LINE:COMPANY_AUTHORITY),'intake-consent');const ac=fk(el('input'),'sw-auth');ac.type='checkbox';ac.checked=swAuth;ac.setAttribute('aria-required','true');ac.addEventListener('change',()=>{swAuth=ac.checked;});al.prepend(ac);
   box.append(nl,ni,al);
-  if(!pe){const p=el('p',NO_AUTHORITY_LINE+' ','iv2-why'),a=el('a','Start a company purchase request');a.href=PURCHASE_REQUEST_URL;p.append(a);box.append(p);}
+  if(!pe){const p=el('p',NO_AUTHORITY_LINE+' ','iv2-why'),a=el('a','Email us for an invoice');a.href=INVOICE_URL;p.append(a);box.append(p);}
   const msg=el('p',swMsg,'iv2-why');msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');
   const go=fk(el('button',pe?'Record it for the portfolio company':'Record it for my company'),'sw-go');go.type='button';
   go.addEventListener('click',async()=>{
    if(swName.trim().length<2){msg.textContent='Enter the legal name first.';ni.focus();return;}
-   if(!swAuth){msg.textContent=pe?'Tick the line above to confirm you’re authorised.':'Tick the line above, or send a company purchase request instead.';ac.focus();return;}
+   if(!swAuth){msg.textContent=pe?'Tick the line above to confirm you’re authorised.':'Tick the line above, or email us for an invoice instead.';ac.focus();return;}
    if(inFlight){msg.textContent='Saving your answers; try again in a moment.';return;}
    if(isDirty()&&!(await write(false,{autosave:true}))){msg.textContent='Save your answers first, then try again.';return;}
    inFlight=true;go.disabled=true;msg.textContent='Recording…';

@@ -388,3 +388,14 @@ footer{padding-bottom:5.5rem}
 .grid-cta .button{display:flex;justify-content:center;width:100%}
 }
 .lp-sources p,.lp-sources h2{font-size:14px;line-height:1.5}
+
+/* /for-department-heads: the first phone screen holds the headline, the sentence, the price and the button. */
+.dept-hero h1{font-size:clamp(34px,5.4vw,76px)}
+.dept-price{font-size:clamp(18px,2.2vw,23px);font-weight:700;line-height:1.4;color:#d9fca0;margin:18px 0 0;max-width:850px}
+.dept-actions{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;margin-top:20px}
+.dept-actions a:not(.button){color:#f1f2e5}
+.dept-small{font-size:15px;line-height:1.6;color:var(--muted);max-width:72ch}
+.dept-anchor{scroll-margin-top:96px;margin:0 0 38px}
+.copy-box{white-space:pre-wrap;overflow-wrap:anywhere;background:#fbfaf4;border:1px solid var(--line);border-radius:6px;padding:18px 20px;font-size:16px;line-height:1.6;max-width:72ch;margin:16px 0 12px;color:var(--ink)}
+.copy-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 18px}
+@media(max-width:760px){.dept-hero{padding-top:26px;padding-bottom:34px}.dept-hero h1{font-size:34px;line-height:1.08;margin:10px 0 14px}.dept-hero .lead{font-size:17px}.dept-price{margin-top:14px}.dept-actions{margin-top:16px}.dept-actions .button,.dept-page .copy-row .button,.dept-anchor .button{display:flex;width:100%;min-height:52px;align-items:center;justify-content:center;text-align:center}.copy-box{padding:15px 14px}}
