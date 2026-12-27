@@ -332,8 +332,9 @@ export function designFindings(sections,decisions){
   for(const tab of d.tabs){const refs=new Set((tab.cells||[]).map(c=>c.ref).concat((tab.cells||[]).filter(c=>c.ref.startsWith('A')).map(c=>'B'+c.ref.slice(1))));
    if(!refs.size||tab.name==='Holidays')continue;
    for(const m of text.matchAll(new RegExp(`\\b${tab.name} ([A-Z]\\d{1,4})\\b(?: to ([A-Z]\\d{1,4})\\b)?`,'g')))for(const ref of [m[1],m[2]])if(ref&&!refs.has(ref))missing.push(`${tab.name} ${ref}`);}
-  const names=new Set(d.tabs.map(t=>t.name.toLowerCase()));
-  for(const m of text.matchAll(/\b([A-Z][A-Za-z-]*(?: summary)?) tab\b/g))if(!names.has(m[1].toLowerCase())&&!d.file.toLowerCase().startsWith(m[1].toLowerCase()))missing.push(`${m[1]} tab`);
+  // A row may name another sheet of the same kit, by its file or one of its tabs: the buyer has that too.
+  const kit=[...built.values()],names=new Set(kit.flatMap(x=>x.tabs.map(t=>t.name.toLowerCase()))),files=kit.map(x=>x.file.toLowerCase());
+  for(const m of text.matchAll(/\b([A-Z][A-Za-z-]*(?: summary)?) tab\b/g))if(!names.has(m[1].toLowerCase())&&!files.some(f=>f.startsWith(m[1].toLowerCase())))missing.push(`${m[1]} tab`);
   if(!missing.length)continue;
   const key=section+' '+row.workflow_id,read=d.tabs.filter(t=>t.cells&&!['Settings','Holidays'].includes(t.name)).flatMap(t=>t.cells.filter(c=>!c.f&&c.v).map(c=>`${t.name} ${c.ref} ${c.v}`));
   out.set(key,{section,issue:`${section} for ${row.workflow_id} reads ${[...new Set(missing)].join(', ')}, which the built sheet ${d.name} does not have. Its tabs are ${d.tabs.map(t=>t.name).join(', ')}; it reads: ${read.join('; ')}. Use only what the file has, or say what to count by hand.`});

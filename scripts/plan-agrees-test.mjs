@@ -48,6 +48,10 @@ assert.equal(bad.length,1);
 assert.match(bad[0].issue,/Summary B9, Summary B11, Practice tab/);
 assert.equal(bad[0].section,'Measurement');
 assert.deepEqual(designFindings({'Measurement':[{workflow_id:'W3',gate:'Read Summary B1, B4 and B6 on the Checklist tab.'}]},{workflows:[{workflow_id:'W3',sheet:close}]}),[]);
+// Another sheet of the same kit, named by its file or a tab, is a real thing the buyer holds: no repair try on it.
+const other={...close,file:'Requests tab'},kitTwo={workflows:[{workflow_id:'W3',sheet:close},{workflow_id:'W2',sheet:other}]};
+assert.deepEqual(designFindings({'Measurement':[{workflow_id:'W3',gate:'Count the open rows on the Requests tab.'}]},kitTwo),[]);
+assert.equal(designFindings({'Measurement':[{workflow_id:'W3',gate:'Count the open rows on the Practice tab.'}]},kitTwo).length,1,'a tab no file in the kit has is still caught');
 assert.deepEqual(designFindings({'Measurement':[{workflow_id:'W3',gate:'Read Summary B9.'}]},{workflows:[{workflow_id:'W3'}]}),[],'a sheet the writer designed is not judged by this');
 
 console.log('plan-agrees: ok');
