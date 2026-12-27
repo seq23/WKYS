@@ -434,7 +434,9 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  // buyer's whole entered time, and never 0 because a buyer answered "not sure" for minutes (free run 18 Dec 2026: three of
  // four page 1s said "0 h a week back", the fourth printed the entered 8.3 h while the plan frees 5.3 h). Before the plan
  // exists (the writer's facts sheet) it falls back to the buyer's own card figures.
- const hours=freed!=null?r1(freed):r1(cards.reduce((a,r)=>a+r.hours,0));
+ // Dollars use the hours as the plan adds them (4.75), never the one-decimal figure the tile shows (4.8): page one said
+ // $10,608 a year against $875 a month in Costs and capacity (solo read 17).
+ const exact=freed!=null?freed:cards.reduce((a,r)=>a+r.hours,0),hours=r1(exact),about=x=>Math.round(x/10)*10;
  const rate=individual?null:hourlyRate(answers);
  // Solo with "Not sure" on the rate gives no dollar value (PD90); the role median otherwise carries its own label.
  const usdRate=rate&&!(t==='solo'&&rate.source!=='given')?rate.usd:null;
@@ -442,11 +444,11 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const cuts=money?.page1?.total_usd_year||0;
  // Dollars from hours count the share Costs and capacity counts in its base case, never all of them (paid TEST run 19 Dec
  // 2026: page 1 said $110,292 a year of time while Costs and capacity counted half the hours, $4,596 a month).
- const leverUsd=usdRate==null?null:Math.round(hard.reduce((a,r)=>a+r.hours*usdRate*52,0)*COUNTED_SHARE);
+ const leverUsd=usdRate==null?null:about(hard.reduce((a,r)=>a+r.hours*usdRate*52,0)*COUNTED_SHARE);
  let tile2;
  if(hard.length&&leverUsd!=null)tile2={kind:'hard_lever',usd_year:leverUsd+Math.round(cuts),cards:hard.map(r=>r.id),rate_label:rate.label};
  else if(cuts>0)tile2={kind:'cuts_only',usd_year:Math.round(cuts)};
- else if(usdRate!=null&&hours>0)tile2={kind:'time_value',usd_year:Math.round(hours*usdRate*52*COUNTED_SHARE),label:'time value, not cash',rate_label:rate.label};
+ else if(usdRate!=null&&hours>0)tile2={kind:'time_value',usd_year:about(exact*usdRate*52*COUNTED_SHARE),label:'time value, not cash',rate_label:rate.label};
  else tile2={kind:'none',usd_year:null};
  const first=cards[0]&&byId.get(cards[0].id);
  const tile3=first&&str(first.metric)?{metric:str(first.metric),line:`${str(first.metric)}: your week-1 count → ${str(first.good)||'your target'}`}:{metric:null,line:null};
