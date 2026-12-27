@@ -2,6 +2,8 @@
 // server/agent-type.mjs decides from the picks; this file only writes. Drafts only: nothing here tells an agent to send
 // without a person. Product facts carry the date they were checked and the maker's own page.
 
+import {agentPick} from './agent-type.mjs';
+
 export const AGENT_FILE='your-ai-system/skills/full-agent/SKILL.md';
 export const HELPER_FILE='your-ai-system/skills/tool-helper/SKILL.md';
 export const SPLIT_FILE='your-ai-system/skills/full-agent/SPLIT.md';
@@ -103,9 +105,6 @@ function productBlock(pick){
    'Scheduled runs on the plan you already pay for. Your computer must be awake: this is a daily helper, not an agent that works while you are away.',
    ...(pick.developer?['A developer builds it: see BUILD-BRIEF.md in this folder.']:[])])].join('\n\n');
 }
-
-// Do we set up a ready-made product, or work with the agent they already have?
-const setsUpNew=pick=>!(pick.choice==='keep'||(pick.choice==='not_sure'&&pick.agents.length));
 
 // Do we set up a ready-made product, or work with the agent they already have?
 const setsUpNew=pick=>!(pick.choice==='keep'||(pick.choice==='not_sure'&&pick.agents.length));
@@ -260,4 +259,16 @@ export function agentPack(pick,{company='',startName='your first workflow'}={}){
   rule:main?`## Your agent\n\nRead ${main} before setting up the agent or changing what it does. It drafts; a person sends.`:'',
   nightLine:pick.file==='agent'?nightLine:'',
   index:Object.keys(files).map(f=>`- ${f} — ${f===AGENT_FILE?'your agent’s job card, limits, set-up, stop and test':f===HELPER_FILE?'the helper inside your tool: limits, set-up and test':f===SPLIT_FILE?'which agent owns which job':'the brief for your developer'}.`)};
+}
+
+/** The founder's review block: picks, type, reason, limits and files. Null for an older order. */
+export function agentReview(answers){
+ const p=agentPick(answers);
+ if(!p)return null;
+ const files=Object.keys(agentPack(p).files);
+ return [`Picks: ${p.pref} · when: ${p.when||'not asked'} · ready-made: ${p.choice||'not asked'}`,
+  `Type ${p.type}: ${p.reason}`,
+  `Limits: ${[p.home?'home, no business content':'',p.records?'client records need a business plan':'',p.businessPlan?'business AI plan named':'no business AI plan named',p.emergency?'emergency line printed':'',p.askPersonOnly?'person-only list: the buyer is asked':`person-only lines: ${p.personOnly.length}`,p.venture?`one venture: ${p.venture}`:''].filter(Boolean).join('; ')}`,
+  `Kit files: ${files.join(', ')||'none'}`,
+  ...(p.wants?[`Buyer said (information only): ${p.wants}`]:[])];
 }

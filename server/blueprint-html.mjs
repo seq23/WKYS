@@ -11,6 +11,7 @@
 //    the end of both volumes (design v7 R4: "one section at the end of both PDFs").
 //  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
 //    render time (fontFaces), so Chromium never reaches for a system font.
+import {agentPick} from './agent-type.mjs';
 import {laneData,laneAnswers} from './blueprint-lanes.mjs';
 import {oneCheckRows} from './plan-facts.mjs';
 import {unsurePick,UNSURE_DASH_LINES,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
@@ -493,6 +494,12 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const sec=data.module_frames?.security||securityFrame(answers);
  if(sec){bOut.push({kind:'section',title:SECURITY_PLAN_TITLE,id:'blueprint-security-plan'});bBody.push(securityPlanHtml(sec));}
  if(hasRows(data,'Security and permissions'))bBody.push(`<p class="notice">Each workflow's data, access and retention rules are in the Workbook, under Security summary.</p>`);
+ // Her go, 27 Dec 2026: the Blueprint says whether an agent would help, in the same words the kit uses (never model
+ // words). Only for an order that answered the three agent questions; the personal lane has no agent pack.
+ const agent=lane==='personal'?null:agentPick(allAnswers);
+ if(agent){const startId=[...arr(data.sections['30/60/90 roadmap']),...arr(data.sections['Workflow inventory'])].map(r=>r.workflow_id).find(w=>nm.get(w));
+  if(startId){bOut.push({kind:'section',title:'Your agent',id:'blueprint-your-agent'});
+   bBody.push(`<section class="section" id="blueprint-your-agent"><h1>Your agent</h1><p>${esc(agent.reason)}</p><p>Start with <strong>${esc(nm.get(startId))}</strong>. Run it yourself until five real runs in a row come out right. If the work still arrives when nobody is there, an agent is a good next step. If not, you do not need one.</p></section>`);}}
  const sponsorHtml=sponsorSection(data,answers,str(preparedFor));
  if(sponsorHtml){bOut.push({kind:'section',title:'For your sponsor',id:'blueprint-sponsor-memo'});bBody.push(`<section class="section" id="blueprint-sponsor-memo"><h1>For your sponsor</h1>${sponsorHtml}</section>`);}
  // The founder's own note from her review (owner_notes), printed as she wrote it, before the notices.
