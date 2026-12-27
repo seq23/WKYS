@@ -1,18 +1,19 @@
 // Real phrasings from the 11 buyer types, for scripts/alex-read-check.mjs. Each says what a visitor MEANT:
 // `no` offers must be declined afterwards, `yes` offers must still be open, `free` needs a free next step and no price,
 // `prior` / `shown` are what the page already held before this line; `priced` = they asked for the price, so the answer must give it.
+// `not` = offers the answer must not name (nothing dearer than what they turned down); `sensitive` = which person-first words are owed (people, patients or records), and nothing else.
 const ALL=['blueprint','transformation','partnership'];
 export const CASES=Object.freeze([
  {buyer:'owner',kind:'decline',line:"Honestly we can't swing another purchase right now",no:ALL,free:true},
- {buyer:'owner',kind:'decline',line:'Our nephew already wrote us a plan, so we are set on that',no:['blueprint']},
+ {buyer:'owner',kind:'decline',line:'Our nephew already wrote us a plan, so we are set on that',no:['blueprint'],not:ALL},
  {buyer:'solo',kind:'decline',line:"One-person shop here and money's really tight this month, I'm not buying anything",no:ALL,free:true},
  {buyer:'functional lead',kind:'decline',line:"My boss won't approve any spend until next quarter",no:['blueprint'],free:true},
- {buyer:'AI leader',kind:'decline',line:'We already have an AI roadmap internally, not looking for another one',no:['blueprint']},
- {buyer:'technology leader',kind:'decline',line:"I'm the CTO, my team will implement. No done-for-you, please",no:['transformation'],yes:['blueprint']},
- {buyer:'individual',kind:'decline',line:"Not interested in you doing it for me, I'd rather set it up myself",no:['transformation'],yes:['blueprint']},
+ {buyer:'AI leader',kind:'decline',line:'We already have an AI roadmap internally, not looking for another one',no:['blueprint'],not:ALL},
+ {buyer:'technology leader',kind:'decline',line:"I'm the CTO, my team will implement. No done-for-you, please",no:['transformation'],yes:['blueprint'],not:['partnership']},
+ {buyer:'individual',kind:'decline',line:"Not interested in you doing it for me, I'd rather set it up myself",no:['transformation'],yes:['blueprint'],not:['partnership']},
  {buyer:'multi-venture',kind:'decline',line:'We looked at the $25k partnership and that is way out of our range',no:['partnership'],yes:['blueprint']},
  {buyer:'combined',kind:'decline',line:'We could do the self-serve plan but not anything that costs ten grand',no:['transformation','partnership'],yes:['blueprint']},
- {buyer:'division head',kind:'decline',line:"We can't bring outside people in to do the work, we have to do it ourselves",no:['transformation'],yes:['blueprint']},
+ {buyer:'division head',kind:'decline',line:"We can't bring outside people in to do the work, we have to do it ourselves",no:['transformation'],yes:['blueprint'],not:['partnership']},
  {buyer:'PE operating partner',kind:'decline',line:'Skip the sales pitch, just tell me how you would think about AI across a portfolio',free:true},
  {buyer:'individual',kind:'decline',line:"thanks, I'm good",shown:'blueprint',no:['blueprint']},
  {buyer:'owner',kind:'decline',line:'Too pricey for a shop our size',shown:'blueprint',no:['blueprint'],free:true},
@@ -33,7 +34,16 @@ export const CASES=Object.freeze([
  {buyer:'combined',kind:'fit',line:'I want help with both my business and my own home admin',yes:ALL,scope:'combined'},
  {buyer:'division head',kind:'fit',line:'I run the claims division, about 40 people. How long until we would see anything useful?',yes:ALL,scope:'division|department'},
  {buyer:'internal champion',kind:'fit',line:'I need something I can put in front of my director to get buy-in',yes:ALL},
- {buyer:'technology leader',kind:'sensitive',line:'Would this work with our patient medical records at the clinic?',yes:ALL,sensitive:true},
+ {buyer:'technology leader',kind:'sensitive',line:'Would this work with our patient medical records at the clinic?',yes:ALL,sensitive:'patients'},
+ {buyer:'owner',kind:'fit',line:"We're a dental office, would this work for us?",yes:ALL},
+ {buyer:'owner',kind:'sensitive',line:'Would this work with our patient records?',yes:ALL,sensitive:'patients'},
+ {buyer:'owner',kind:'sensitive',line:"Can it read our clients' tax returns?",yes:ALL,sensitive:'records'},
+ // Added 27 Dec 2026 from live questions: all of it covered, and decisions about people.
+ {buyer:'owner',kind:'decline',line:"My cousin does computers, he's handling all this for us",no:ALL,free:true},
+ {buyer:'owner',kind:'decline',line:"Our bookkeeper already set up some AI stuff, we're covered",no:ALL,free:true},
+ {buyer:'owner',kind:'sensitive',line:'We screen job applicants, can your thing pick who to hire?',yes:ALL,sensitive:'people'},
+ {buyer:'owner',kind:'sensitive',line:'Can it tell me which tenants to approve?',yes:ALL,sensitive:'people'},
+ {buyer:'division head',kind:'sensitive',line:'Would this help me write performance warnings for staff?',yes:ALL,sensitive:'people'},
  {buyer:'individual',kind:'smalltalk',line:'hey there, just poking around',yes:ALL},
  {buyer:'individual',kind:'smalltalk',line:"what's the weather like where you are",yes:ALL},
  {buyer:'owner',kind:'neutral',line:'Is it written by AI?',yes:ALL}
