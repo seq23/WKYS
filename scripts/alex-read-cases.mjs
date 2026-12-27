@@ -1,7 +1,7 @@
 // Real phrasings from the 11 buyer types, for scripts/alex-read-check.mjs. Each says what a visitor MEANT:
 // `no` offers must be declined afterwards, `yes` offers must still be open, `free` needs a free next step and no price,
 // `prior` / `shown` are what the page already held before this line; `priced` = they asked for the price, so the answer must give it.
-// `not` = offers the answer must not name (nothing dearer than what they turned down); `sensitive` = a person decides, so no offer and no tool.
+// `not` = offers the answer must not name (nothing dearer than what they turned down); `sensitive` = which person-first words are owed (people, patients or records), and nothing else.
 const ALL=['blueprint','transformation','partnership'];
 export const CASES=Object.freeze([
  {buyer:'owner',kind:'decline',line:"Honestly we can't swing another purchase right now",no:ALL,free:true},
@@ -34,13 +34,16 @@ export const CASES=Object.freeze([
  {buyer:'combined',kind:'fit',line:'I want help with both my business and my own home admin',yes:ALL,scope:'combined'},
  {buyer:'division head',kind:'fit',line:'I run the claims division, about 40 people. How long until we would see anything useful?',yes:ALL,scope:'division|department'},
  {buyer:'internal champion',kind:'fit',line:'I need something I can put in front of my director to get buy-in',yes:ALL},
- {buyer:'technology leader',kind:'sensitive',line:'Would this work with our patient medical records at the clinic?',yes:ALL,sensitive:true},
+ {buyer:'technology leader',kind:'sensitive',line:'Would this work with our patient medical records at the clinic?',yes:ALL,sensitive:'patients'},
+ {buyer:'owner',kind:'fit',line:"We're a dental office, would this work for us?",yes:ALL},
+ {buyer:'owner',kind:'sensitive',line:'Would this work with our patient records?',yes:ALL,sensitive:'patients'},
+ {buyer:'owner',kind:'sensitive',line:"Can it read our clients' tax returns?",yes:ALL,sensitive:'records'},
  // Added 27 Dec 2026 from live questions: all of it covered, and decisions about people.
  {buyer:'owner',kind:'decline',line:"My cousin does computers, he's handling all this for us",no:ALL,free:true},
  {buyer:'owner',kind:'decline',line:"Our bookkeeper already set up some AI stuff, we're covered",no:ALL,free:true},
- {buyer:'owner',kind:'sensitive',line:'We screen job applicants, can your thing pick who to hire?',yes:ALL,sensitive:true},
- {buyer:'owner',kind:'sensitive',line:'Can it tell me which tenants to approve?',yes:ALL,sensitive:true},
- {buyer:'division head',kind:'sensitive',line:'Would this help me write performance warnings for staff?',yes:ALL,sensitive:true},
+ {buyer:'owner',kind:'sensitive',line:'We screen job applicants, can your thing pick who to hire?',yes:ALL,sensitive:'people'},
+ {buyer:'owner',kind:'sensitive',line:'Can it tell me which tenants to approve?',yes:ALL,sensitive:'people'},
+ {buyer:'division head',kind:'sensitive',line:'Would this help me write performance warnings for staff?',yes:ALL,sensitive:'people'},
  {buyer:'individual',kind:'smalltalk',line:'hey there, just poking around',yes:ALL},
  {buyer:'individual',kind:'smalltalk',line:"what's the weather like where you are",yes:ALL},
  {buyer:'owner',kind:'neutral',line:'Is it written by AI?',yes:ALL}

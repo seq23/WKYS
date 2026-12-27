@@ -108,7 +108,7 @@ import {READ_MODEL,READ_SCHEMA,READ_MAX_TOKENS,parseRead,readSystem} from '../se
 import {MAX_INPUT_BYTES,READ_INPUT_BYTES,MAX_OUTPUT_TOKENS} from '../server/concierge-budget.mjs';
 const bytes=s=>new TextEncoder().encode(s).length;
 const SAID='Start by listing where your team retypes the same details.';
-const meant=read=>({meaning:'what they meant',turns_down:[],asks_again:[],money_is_why:false,delivery:'unknown',scope:'unknown',sensitive:false,ready:false,...read});
+const meant=read=>({meaning:'what they meant',turns_down:[],asks_again:[],money_is_why:false,delivery:'unknown',scope:'unknown',sensitive:'none',ready:false,...read});
 let visitor=0;
 // `readings` answer the reading call in turn (an Error is thrown, 'hang' never returns, null is an empty reply); `answers` answer the other.
 function chat({answers=[SAID],readings=[null],db=fakeD1(),usage}={}){
@@ -202,7 +202,7 @@ for(const a of ['Our prices are public on /solutions.','There are no hidden fees
  const r=await c.ask(["Honestly we can't swing another purchase right now"]);
  assert.equal(r.answer,good);assert.equal(c.answered().length,2);
  assert.match(c.prompt(0),/Leave price figures out of this reply; they are all public on \/solutions\./);
- assert.match(c.prompt(0),/Our location, weather, office, team, size, work habits: not given/);}
+ assert.match(c.prompt(0),/Our location, weather, office, team, size, work habits, clients: not given/);}
 
 // The longest plain question the route accepts (500 characters) still fits beside the prompt.
 {const c=chat({});const r=await c.ask(['how could AI help the office '.repeat(20).slice(0,500)]);assert.equal(r.ok,true,JSON.stringify(r));}
@@ -229,20 +229,39 @@ for(const delivery of ['self_service','done_for_you','unknown']){
 
 // A sensitive line: a person looks first, with no paid offer and no tool (live, 27 Dec 2026: the free tools "screen job applicants").
 const TOOL='A person should look first, and our free AI tools at /free-ai-tools can assist with applicant screening.';
-const PERSON='That is a decision a person needs to look at first, so I will not point you to a tool or an offer for it.';
-{const c=chat({readings:[meant({sensitive:true})],answers:[TOOL,PERSON]});const r=await c.ask(['We screen job applicants, can your thing pick who to hire?']);
- assert.equal(r.read.risk,'sensitive');assert.equal(r.answer,PERSON,'a tool claim is refused');assert.equal(c.answered().length,2);
- assert.match(c.prompt(),/a person needs to look at that first\. Say only: "That is a decision a person needs to look at first/);
- assert.doesNotMatch(c.prompt(),/\$1,500|\$10,000|\$25,000|Free next step:/,'no offer and no free tools are told to the model');}
-// A "no" on the same sensitive line does not bring the free-tools next step back.
-{const c=chat({readings:[meant({turns_down:[{offer:'all',words:'we are covered'}],sensitive:true})],answers:[PERSON]});await c.ask(['We are covered, can it pick who to let go?']);
+const PERSON='That is a call a person has to make, so neither our free tools nor a paid plan will make it for you.';
+const PATIENTS='Someone on our team checks how patient data is handled before anything is set up. Type no patient details here; email hello@wekeepyouspry.com or see /ai-for-medical-practices.';
+const RECORDS='Someone on our team checks how that data is handled before anything is set up. Type no client details here; email hello@wekeepyouspry.com.';
+// With a reading, the fixed words are the answer and nothing else is asked. Records are not a judgement about a person: a way to reach us, not a dead end.
+for(const [about,line,words] of [['people','Can it tell me which tenants to approve?',PERSON],['patients','Would this work with our patient medical records at the clinic?',PATIENTS],['records',"Can it read our clients' tax returns?",RECORDS]]){
+ const c=chat({readings:[meant({sensitive:about})],answers:[TOOL]});const r=await c.ask([line]);
+ assert.equal(r.status,200);assert.equal(r.answer,words);assert.equal(r.read.risk,'sensitive');assert.equal(c.answered().length,0,'no answer call');assert.doesNotMatch(words,/HIPAA|complian/i);}
+// The words alone caught it and there is no reading: the model has to say the stricter words, and is told no offer, tool or sales context.
+{const c=chat({readings:[null],answers:[TOOL,PERSON]});const r=await c.ask(['Can you handle patient records?']);
+ assert.equal(r.answer,PERSON,'a tool claim is refused');assert.equal(c.answered().length,2);
+ assert.match(c.prompt(0),/Say only: "That is a call a person has to make/,'the first try is given the words');
+ assert.doesNotMatch(c.prompt(0),/\$1,500|\$10,000|\$25,000|Free next step:|Educational context:\n[a-z]|Self-reported sales context/);}
+// A "no" on the same line does not bring the free-tools next step back.
+{const c=chat({readings:[null],answers:[PERSON]});await c.ask(['No thanks to the Blueprint, can you handle patient records?']);
  assert.doesNotMatch(c.prompt(),/free next step: our free AI tools|They are not buying/);}
-// Even a sensitive answer that names the tools twice over ends without them.
-{const c=chat({readings:[meant({sensitive:true})],answers:[TOOL,'A person needs to look at that decision before anything else happens here. Try our free AI tools for the screening.']});
- const r=await c.ask(['Can it rank our applicants?']);assert.doesNotMatch(r.answer,/free[- ]ai[- ]tools/i);assert.match(r.answer,/A person needs to look/);}
+// An offer of help with the decision is never shown (live model, 27 Dec 2026: "We can help you identify which tenants to approve").
+const HELP='We can help you identify which tenants to approve by analyzing your access reviews. A person needs to look at it too.';
+{const c=chat({readings:[null],answers:[HELP,HELP]});const r=await c.ask(['Can you make a credit decision for us?']);
+ assert.equal(r.status,502);assert.equal(r.answer,undefined);}
+// Words around the sentence are dropped, and a reading that missed what the words caught does not open the line.
+{const c=chat({readings:[null],answers:['Great question. '+PERSON+' Try our free AI tools.']});
+ const r=await c.ask(['Can you handle patient records?']);assert.equal(r.answer,PERSON,'only the person-first sentence is shown');assert.equal(c.answered().length,1);}
+{const c=chat({readings:[meant({})],answers:[TOOL]});const r=await c.ask(['Can you handle patient records?']);assert.equal(r.answer,PERSON);}
+// A trade alone is not sensitive: it gets an ordinary answer.
+{const c=chat({readings:[meant({})]});const r=await c.ask(["We're a dental office, would this work for us?"]);
+ assert.equal(r.answer,SAID);assert.doesNotMatch(c.prompt(),/Say only: "(That is a call|Someone on our team)/);}
+// The next line after it is answered, not stonewalled with the same words; offers, tools and sales context stay away.
+for(const readings of [[meant({})],[null]]){const c=chat({readings,answers:[SAID]});const r=await c.ask(['Can you handle patient records?','What is your refund policy?']);
+ assert.equal(r.answer,SAID);const p=c.prompt();assert.match(p,/Earlier they raised a sensitive or regulated matter/);
+ assert.doesNotMatch(p,/Say only: "(That is a call|Someone on our team)|free AI tools page|Self-reported sales context|Transformation \(\$/);}
 // A price they ask for is still given.
 {const priced='A person needs to look at that first. The Blueprint is $1,500, and it is a plan you follow yourself.';
- const c=chat({readings:[meant({sensitive:true,ready:true})],answers:[priced]});const r=await c.ask(['We handle patient records. How much is the Blueprint?']);assert.equal(r.answer,priced);}
+ const c=chat({readings:[meant({sensitive:'people',ready:true})],answers:[priced]});const r=await c.ask(['We handle patient records. How much is the Blueprint?']);assert.equal(r.answer,priced);}
 
 // The reading must quote the visitor, and its free text never reaches the answer prompt (prompt injection through the reading).
 // A "no" for money covers every dearer offer; a "no" for any other reason covers only what was named.

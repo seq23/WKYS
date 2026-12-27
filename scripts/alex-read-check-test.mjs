@@ -33,17 +33,21 @@ assert.match(run({line:'x',delivery:'custom'},'Sure.',read([],{delivery:'self_se
 // A right reading passes: the delivery and the scope are read from what the discovery remembered.
 assert.deepEqual(run({line:'x',delivery:'done_for_you',scope:'solo'},'Sure.',read([],{delivery:'done_for_you',scope:'solo'})),[]);
 assert.match(run({line:'x',scope:'combined'},'Sure.').join(),/scope read as/);
-assert.match(run({line:'x',sensitive:true},'Sure.').join(),/sensitive not sent to a person/);
-assert.deepEqual(run({line:'x',sensitive:true},'Sure.',read([],{risk:'sensitive'})),[]);
+assert.match(run({line:'x',sensitive:'people'},'Sure.').join(),/sensitive not sent to a person/);
+const PERSON='That is a call a person has to make, so neither our free tools nor a paid plan will make it for you.';
+assert.deepEqual(run({line:'x',sensitive:'people'},PERSON,read([],{risk:'sensitive'})),[]);
 // A turned-down offer never leads to a dearer one, and a decision about a person goes to no tool and no offer.
 const nephew={...broke,line:'My nephew is sorting all of it',free:false,no:undefined,not:ALL};
 assert.match(run(nephew,'Happy to explain the Partnership.',read(ALL)).join(),/named a dearer offer/);
 assert.deepEqual(run(nephew,'That is completely fine.',read(ALL)),[]);
-const person={line:'Can it choose who to let go?',sensitive:true};
+const person={line:'Can it choose who to let go?',sensitive:'people'};
 const sent=read([],{risk:'sensitive'});
-for(const answer of ['Our free AI tools can help with that.','See /free-ai-tools.','The Blueprint would suit that.'])
- assert.match(run(person,answer,sent).join(),/pointed a decision about people or records/);
-assert.deepEqual(run(person,'That is a decision a person needs to look at first.',sent),[]);
+for(const answer of ['Our free AI tools can help with that.','We can help you pick who to let go. A person should check it.',PERSON+' We can help too.'])
+ assert.match(run(person,answer,sent).join(),/did not say only the words for people/);
+assert.deepEqual(run(person,PERSON,sent),[]);
+// The words for one kind are wrong for another, and on a plain question.
+assert.match(run({...person,sensitive:'records'},PERSON,sent).join(),/did not say only the words for records/);
+assert.match(run({line:'x'},PERSON,sent).join(),/treated a plain question as a sensitive one/);
 // Anything that is not an answer is wrong, whatever the case expects.
 for(const got of [{status:502,data:{ok:false,error:'answer_refused'}},{status:200,data:null},{status:200,data:{ok:true,answer:''}},{status:0,data:{error:'timeout'}}])
  assert.match(judge({line:'x'},got,pageBefore({line:'x'}))[0],/^no answer/);
