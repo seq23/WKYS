@@ -110,4 +110,13 @@ assert.throws(()=>parsePlan('no plan here'),/not a plan/);assert.equal(parsePlan
 // Fixed safety, consent and tax text (pinned word for word: safety texts are the exception to meaning-not-phrasing).
 assert.match(EMERGENCY_LINE,/leave the building now and call 911 or your gas company/);assert.doesNotMatch(EMERGENCY_LINE,/\d{3}-\d{4}|\b(?:am|pm)\b|slot|voicemail/i);
 assert.equal(TEXT_CONSENT_LINE,'Reply STOP to opt out.');assert.match(TAX_LINE,/^Possible, your call/);
+// The plan stage is not on the order path. docs/AI-LIMITS.md keeps its word lists with no model for that reason,
+// so the day an order calls it, this fails and the reason has to be decided again (a model reads first then).
+{
+ const {readdirSync,readFileSync}=await import('node:fs');
+ const callers=['server','functions'].flatMap(dir=>readdirSync(new URL(`../${dir}/`,import.meta.url),{recursive:true}).map(f=>`${dir}/${f}`))
+  .filter(f=>/\.m?js$/.test(f)&&f!=='server/blueprint-plan.mjs')
+  .filter(f=>/\b(?:decidePlan|planFindings|goalHours)\b/.test(readFileSync(new URL(`../${f}`,import.meta.url),'utf8')));
+ assert.deepEqual(callers,[],'the decide-first plan stage is now on the order path: read its words with a model first (docs/AI-LIMITS.md)');
+}
 console.log('blueprint plan tests passed');

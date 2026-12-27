@@ -212,6 +212,27 @@ try{
   }
  }
 
+ // 5b2. A word group is set aside only by an explicit entry whose sentence the buyer really wrote.
+ {
+  const answers={workflows:'We count inventory of donated coats by hand. We never email anyone.'};
+  const rows=[
+   {not_needed:'online store and inventory',quote:'We count inventory of  donated coats by hand.'},
+   {not_needed:'email and newsletters',quote:'We send nothing by post'},
+   {not_needed:'email and newsletters'},
+   {not_needed:'everything',quote:'We never email anyone.'},
+   {job:'note',not_needed:'CRM and sales',quote:'we never email anyone.'}
+  ];
+  mock({planner:planOf([...jobsNamed(2),...rows])});
+  const out=await liveToolResearch(PAID,answers,NOW);
+  assert.equal(out.targets.jobs.length,2,'a set-aside entry is not a job');
+  assert.deepEqual(out.set_aside.map(a=>a.group),['online store and inventory','CRM and sales'],'no sentence, an invented one or an unknown group is not a reading');
+  assert.ok(sent[0].raw.includes('online store and inventory'),'the planner is told the groups');
+  mock({planner:planOf(rows.slice(0,1))});
+  const alone=await liveToolResearch(PAID,answers,NOW);
+  assert.equal(alone.targets.planned,'fallback');
+  assert.deepEqual(alone.set_aside,[],'a reply with no jobs is not read at all');
+ }
+
  // 5c. A name the planner writes back is removed before the lookup.
  {
   mock({planner:planOf([{job:'Booking',category:'scheduling',need:'Dana Rivera takes 40 bookings a day, call 415-555-0134',candidates:[]}])});

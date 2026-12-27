@@ -101,8 +101,9 @@ export function tokenCost(text,at,shown){
  return used>0&&Math.abs(usd-want)<1e-9;
 }
 // A percent the text itself sets as a target, a pass bar or a worked-example value is a decision or a sample, not a claim about
-// the world, so it needs no source. Best method: a model read of the draft marks these (rec.figure_roles, {where, figure, role}),
-// and that mark wins; this word read is only the fallback when no model mark exists. It never passes a dollar figure.
+// the world, so it needs no source. The words only shape the founder's own list of unsourced numbers: nothing is rewritten,
+// dropped or held by them, and the fact checker reads every claim with a model. A mark handed in as `roles` wins over the
+// words; nothing writes one today. It never passes a dollar figure.
 export const FIGURE_ROLES=Object.freeze(['target','threshold','example']);
 export function figureRole(text,at,raw){
  const t=String(text),pre=t.slice(Math.max(0,at-90),at),post=t.slice(at+String(raw).length,at+String(raw).length+50);

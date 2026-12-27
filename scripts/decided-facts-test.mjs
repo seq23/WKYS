@@ -178,6 +178,25 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
  assert.match(mvDec(d=>{d.workflows[1].approver='Editor';}),/W2 approver names Editor/,'Fieldnote: only the buyer, as they answered');
  assert.equal(mvDec(d=>{d.c5_approver='You';d.workflows[1].approver='You';}),null,'You is always the buyer');
  assert.equal(decisionsIssue({...structuredClone(ok),c5_approver:'Owner or Office manager',hours_pool:{business:null,personal:null,fact_quote:''}},['W1','W2'],{roles,data:approved,answers:answersFixture}),null,'a plan that is not multi-venture keeps its own approvers');}
+// The writer's quoted reading of who the buyer is admits a title no list predicted; anything less is not a reading.
+{const mv=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-multi-venture-v2.json',import.meta.url),'utf8'));
+ const own={...mv,own_words:'I am the Managing Editor here and I sign off last.'},r4=['Managing Editor','COO'];
+ const run=buyer_role=>{const d=structuredClone(ok);d.c5_approver='Managing Editor';d.workflows=d.workflows.map(w=>({...w,owner:'Managing Editor',approver:'Managing Editor'}));d.hours_pool={business:null,personal:null,fact_quote:''};if(buyer_role!==undefined)d.buyer_role=buyer_role;return decisionsIssue(d,['W1','W2'],{roles:r4,data:approved,planned:[],answers:own});};
+ assert.equal(run({role:'Managing Editor',quote:'I am the Managing Editor here'}),null,'the buyer\'s own words name the role: admitted');
+ for(const [why,v] of [['absent',undefined],['empty',{}],['no quote',{role:'Managing Editor'}],['an invented quote',{role:'Managing Editor',quote:'I, the Managing Editor, own this firm'}],['a quote that does not name the role',{role:'Managing Editor',quote:'I sign off last'}]])
+  assert.match(run(v),/c5_approver must be You/,why+' is not a reading: the role words decide');
+ assert.match(run({role:'Publisher',quote:'I am the Managing Editor here'}),/c5_approver must be You/,'a role that is not in team_roles is not a reading');}
+// The pass bar: the writer's quoted kind wins over the rule's words; without it the words decide.
+{const T='2026-12-16',rows={'Roadmap':[{phase:'Weeks 4 to 5',actions:'W2 is done when 4 of 5 test rows match and then passes.'}]};
+ const run=r=>planRuleFindings(rows,{plan_rules:[r]},[],T).length;
+ const good={topic:'ready line',rule:'A run is good when all 5 of 5 test rows match.'};
+ assert.equal(run(good),0,'no bar word and no kind: the words see no pass bar');
+ assert.equal(run({...good,kind:'pass_bar',kind_quote:'good when all 5 of 5'}),1,'the quoted kind sets the pass bar the words missed');
+ assert.equal(run({...good,kind:'pass_bar',kind_quote:'passes on 5 of 5'}),0,'a kind with a quote not in the rule is not a reading');
+ const invite={topic:'invites',rule:'An invite is accepted when 3 of 5 test rows reply.'};
+ assert.equal(run(invite),1,'no kind: the word accepted makes it a bar');
+ assert.equal(run({...invite,kind:'other'}),1,'a kind with no quote is not a reading');
+ assert.equal(run({...invite,kind:'other',kind_quote:'3 of 5 test rows reply'}),0,'the quoted kind clears the word match');}
 // Class A: every rule several sections rely on is decided once (free runs of 15 Dec 2026: the owner's Martin Luther King Jr.
 // Day week handled three ways; "all 5 exact" against "at least 4 of 5"). The holidays are named by code, never the model.
 {const mlk=planHolidays('2026-12-16').find(h=>h.name==='Martin Luther King Jr. Day');

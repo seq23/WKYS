@@ -96,6 +96,8 @@ export async function readToolNames(env,answers,{products,contactNames}){
   const found=reply.tools.filter(t=>products.includes(t?.product)&&flat(t.written)&&flat(intake).includes(flat(t.written)))
    .map(t=>({written:String(t.written),product:t.product,plan_named:t.plan_named===true}));
   if(reply.tools.length&&!found.length)throw new Error('no tool in the reply is in the answers');
+  // An empty list is not a reading: it may never silently beat the word match.
+  if(!found.length){console.warn('tool name reader: no tool read, the word lists answer');return null;}
   return found;
  }catch(e){console.error('tool name reader fell back',String(e?.message||e).slice(0,120));return null;}
 }
