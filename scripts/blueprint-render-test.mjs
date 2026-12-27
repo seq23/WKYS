@@ -188,7 +188,11 @@ console.log('blueprint-render-test: ok');
   assert.equal(old.includes(GAS_LINE),!home,`${b}: a published Blueprint keeps the full line`);
   // The tighter page layout (no near-empty pages) is for new Blueprints only.
   for(const [edition,tight] of [[2,true],[undefined,false]]){const x=blueprintVolumes({...noGrowth,wording_edition:edition},{answers:{...legacyProjection(v2),v2}});
-   for(const [name,html] of [['Blueprint',x.blueprint.html],['Workbook',x.workbook.html]])assert.equal(/<body class="e2">/.test(html),tight,`${b}: ${name} edition ${edition} layout`);}}
+   for(const [name,html] of [['Blueprint',x.blueprint.html],['Workbook',x.workbook.html]])assert.equal(/<body class="e2">/.test(html),tight,`${b}: ${name} edition ${edition} layout`);
+   // The short Finished work list shares its page: the rule is there, and the section it lets flow is the next one.
+   const after=x.blueprint.html.split('id="blueprint-finished-work"')[1];
+   if(after){assert.ok(x.blueprint.html.includes('.e2 #blueprint-finished-work+.section{break-before:auto'),`${b}: Finished work shares its page`);
+    assert.match(after,/<\/section><section class="section" id="blueprint-plan-at-a-glance">/,`${b}: Plan at a glance follows Finished work`);}}}
  // Credit branches. The words around the price are the whole claim.
  const price=a=>{const e=end(read(answers,a).t);assert.match(e,/SPRY AI Transformation/,'the offer shows whatever the order says');return e.slice(e.indexOf('Price:'),e.indexOf('To say yes'));};
  assert.match(price({complimentary:false,paidCents:150000}),/\$1,500 you paid for this Blueprint counts toward it, which leaves \$8,500 to pay\./);
