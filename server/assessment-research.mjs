@@ -12,7 +12,7 @@ import {alertResearchRunaway} from './concierge-alert.mjs';
 import {parseCostField,pricedItems} from './assessment-financial.mjs';
 // vendors: every tool the plan needs gets a priced row (several priced tools are fine, her ruling); the ceiling is one per
 // workflow (WORKFLOW_MAX). live: the paid page reads per order stay at three; the rest come from the dated price list.
-export const limits=Object.freeze({vendors:15,live:3,rows:60,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
+export const limits=Object.freeze({vendors:15,live:3,rows:60,ageMs:7*86400000,excerptChars:1200,priceLines:6,capabilityLines:6,liveSearchCalls:1,liveScrapeCalls:3});
 const aliases={'ChatGPT Plus':/\bchatgpt\s+plus\b/i,'ChatGPT Business':/\bchatgpt(?:\s+(?:business|team|enterprise))?\b(?!\s+plus\b)/i,'Claude Pro':/\bclaude\s+pro\b/i,'Claude Team':/\bclaude(?:\s+(?:team|enterprise))?\b(?!\s+pro\b)/i,'AWS Bedrock':/\b(?:aws|amazon)\s+bedrock\b/i,'GitHub Copilot':/\bgithub\s*copilot\b/i,'GitHub Enterprise':/\bgithub\s+enterprise\b/i,'Microsoft 365 Copilot':/\b(?:microsoft\s*365\s*copilot|m365\s*copilot|(?<!(?:github|zendesk|freddy\s+ai)\s+)copilot)\b/i,'Microsoft 365':/\b(microsoft\s*365|office\s*365|m365|o365|outlook|sharepoint|teams)\b/i,'Perplexity Pro':/\bperplexity\b/i,'Cursor':/\bcursor\b/i,'Fathom':/\bfathom\b/i,'Fireflies.ai':/\bfireflies\b/i,'OpenAI':/\bopenai\b/i,'Anthropic':/\banthropic\b/i,'Supabase':/\bsupabase\b/i,'Cloudflare':/\bcloudflare\b/i,'Resend':/\bresend\b/i,'Zapier':/\bzapier\b/i,'Make':/\bmake\.com\b/i,'n8n':/\bn8n\b/i,'Notion':/\bnotion\b/i,'Slack':/\bslack\b/i,'Google Workspace':/\b(google workspace|google sheets|gmail|google docs)\b/i,'Airtable':/\bairtable\b/i,'Monday.com':/\bmonday\.com\b/i,'Linear':/\blinear\b/i,'Jira Service Management':/\bjira\s+service\s+management\b/i,'Jira':/\bjira\b(?!\s+service\s+management\b)/i,'Confluence':/\bconfluence\b/i,'Adobe Acrobat':/\badobe\s+acrobat\b/i,'Okta':/\bokta\b/i,'PagerDuty':/\bpagerduty\b/i,'HoneyBook':/\bhoneybook\b/i,'Microsoft Power Automate':/\b(power automate|power platform)\b/i,'Power BI Pro':/\bpower\s*bi\b/i,'Coupler.io':/\bcoupler\.io\b|\blooker\s*studio\b/i,'Supermetrics':/\bsupermetrics\b/i,'HubSpot':/\bhubspot\b/i,'Pipedrive':/\bpipedrive\b/i,'Apollo.io':/\bapollo\.io\b/i,'Klaviyo':/\bklaviyo\b/i,'Beehiiv':/\bbeehiiv\b/i,'Circle':/\bcircle\.so\b/i,'Asana':/\basana\b/i,'QuickBooks':/\bquickbooks\b/i,'Xero':/\bxero\b/i,'Dext':/\bdext\b/i,'Bill.com':/\bbill\.com\b/i,'Jobber':/\bjobber\b/i,'Housecall Pro':/\bhousecall\s*pro\b/i,'RingCentral':/\bringcentral\b/i,'Shopify':/\bshopify\b/i,'Zendesk':/\bzendesk\b/i,'Intercom':/\bintercom\b/i,'Freshdesk':/\bfreshdesk\b/i,'Gorgias':/\bgorgias\b/i};
 // AI seat/add-on vendors are prioritized ahead of baseline tools (QuickBooks, RingCentral, Slack, Google Workspace)
 // so a plan's new AI purchase is never pushed out of the 3-vendor evidence slot.
@@ -115,13 +115,32 @@ export function discoveryHints(results){
 const recurringBasis=/\b(?:per\s+(?:month|year|seat|user|request|transaction|listing|(?:1M|million)\s+tokens)|monthly|annually|annual billing|monthly billing)\b/i;
 const setupBasis=/\b(?:one[- ]time|setup fee|onboarding fee|implementation fee)\b/i;
 export function priceBasis(line){const recurring=recurringBasis.test(line),setup=setupBasis.test(line);return recurring===setup?null:setup?'setup':'recurring';}
-// Admit only a single unambiguous USD amount and billing basis. Ranges,
- // discounts, conversions and conditional quotes require human verification.
-export function explicitPriceLines(text){return [...new Set(lines(text).filter(s=>{
+// 26 Dec 2026 (her ask, no choke points): real pricing pages write "$29/mo", "$1,200 a year", "starting at $29" or
+// "$29–49". The line is rewritten to one plain form ("USD 29 per month") before it is judged; a range or a floor keeps
+// its low end, labelled "from"; a monthly price billed annually says "on the annual plan". A "$" with a country prefix
+// (CA$, A$) is left alone and so refused. It is idempotent, which validateEvidenceIndex relies on.
+const UNITS={mo:'month',mos:'month',mth:'month',month:'month',yr:'year',year:'year',annum:'year',user:'user',seat:'seat',agent:'agent',tech:'technician',technician:'technician',location:'location',employee:'employee',member:'member',license:'license',vehicle:'vehicle',truck:'truck',request:'request',transaction:'transaction',listing:'listing'};
+export function normalizePriceLine(line){
+ let s=String(line).replace(/\*\*|__|`/g,'').replace(/\bUS\$/g,'$')
+  .replace(/(?<![\p{L}$])\$\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(?![\d,]*\d|[\d.]*[kmb]\b)/giu,(_,n,d)=>'USD '+n.replaceAll(',','')+(d||''))
+  .replace(/\bUSD\s*(\d{1,3}(?:,\d{3})+)(?![\d,]*\d)/g,(_,n)=>'USD '+n.replaceAll(',',''));
+ for(let prev;prev!==s;){prev=s;
+  s=s.replace(/\b(USD \d+(?:\.\d+)?(?:\s*(?:-|–|—|to)\s*(?:USD )?\d+(?:\.\d+)?)?(?: per [a-z]+)*)\s*(?:\/|\bper\b|\ba\b|\beach\b|\bevery\b)\s*([a-z]+)\b(\.?)/gi,(m,head,u,dot)=>{const unit=UNITS[u.toLowerCase()];return unit?head+' per '+unit+(/^(?:mo|mos|mth|yr)$/i.test(u)?'':dot):m;});
+ }
+ return s.replace(/\bUSD (\d+(?:\.\d+)?)((?: per [a-z]+)*)\s*(?:-|–|—|\bto\b)\s*(USD )?(\d+(?:\.\d+)?)\b((?: per [a-z]+)*)/i,(m,lo,u1,cur,hi,u2)=>(cur||u2)&&Number(hi)>Number(lo)?'from USD '+lo+(u2||u1):m)
+  .replace(/\b(?:(?:starting|starts) (?:at|from)|as low as|from)(?: just| only)?\s*(?=USD \d)/gi,'from ')
+  .replace(/\bfrom (?=from USD )/gi,'')
+  .replace(/(\bper month\b[^.;]{0,40}?)[,\s]*\(?\b(?:(?:if|when) )?(?:billed|paid) annually\b\)?/i,'$1 on the annual plan');
+}
+// Admit only one USD amount and billing basis. Discounts, trials, conversions and conditional quotes are refused.
+export function explicitPriceLines(text){
+ // Scraped pages often put the amount and its "/mo" on separate lines.
+ const joined=String(text??'').replace(/(\$\s?\d[\d,]*(?:\.\d{1,2})?\**)[ \t]*\n\s*(?=\**(?:\/\s?(?:mo|month|yr|year|user|seat)\b|per (?:month|year|user|seat)\b))/gi,'$1 ');
+ return [...new Set(lines(joined).map(normalizePriceLine).filter(s=>{
  const amounts=[...s.matchAll(/\b(?:USD\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*USD)\b/gi)];
  const periods=[...s.matchAll(/\b(?:per\s+(?:month|year|seat|user|request|transaction|listing)|monthly|annually|annual billing|monthly billing)\b/gi)].map(m=>m[0].toLowerCase());
  const month=periods.some(p=>/month/.test(p)),year=periods.some(p=>/year|annual/.test(p));
- return amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|starting at|up to|discount|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless)\b|(?:\d\s*[-–—]\s*\d)|\d,\d/iu.test(s);
+ return !/^(?:The page's own words:|Also on )/.test(s)&&s.length<=240&&amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|discount|save|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless|if)\b|\d\s*%\s*off\b|\bup to (?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\bUSD \d+(?:\.\d+)?(?:\s+off\b|,\d|\s*[-–—]\s*\d)|\d\s*[-–—]\s*(?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\d,\d{1,2}(?!\d)\s*USD\b/iu.test(s.replace(/\bfrom (?=USD \d)/gi,''));
 } ))].slice(0,limits.priceLines);}
 // 5 Dec 2026: a heading ("Starter includes:"), page markdown ("**Free** includes:") or a fragment under three words is not a
 // capability; it reached a TEST Blueprint's appendix and read as scraped junk.
@@ -129,7 +148,7 @@ export function explicitPriceLines(text){return [...new Set(lines(text).filter(s
 // appendix hid it as junk while the cite check accepted it. One rule now decides both: a line a reader would see as page
 // furniture is never extracted, so the writer is never offered it and can never cite it.
 const pageFurniture=l=>/^\s*\|/.test(l)||/_check_|^#+\s|^compare all\b/i.test(l.trim());
-export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&!pageFurniture(s)&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/[\p{Sc}\d]|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)&&!/:\s*$|\*\*|^#|^[-•*]\s*$|\b(?:price|priced|pricing|tax|taxes|billed|billing)\b/i.test(s)&&s.replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/).length>=3))].slice(0,limits.capabilityLines);}
+export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&!pageFurniture(s)&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/\p{Sc}|\bUSD\b|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)&&!/:\s*$|\*\*|^#|^[-•*]\s*$|\b(?:price|priced|pricing|tax|taxes|billed|billing)\b/i.test(s)&&s.replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/).length>=3))].slice(0,limits.capabilityLines);}
 // Owner-approved, offline source registry. No network request is authorized by
 // registry membership. Source text must be supplied from two distinct official
 // pages; the approval reference records human verification, not provider proof.
