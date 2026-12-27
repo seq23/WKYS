@@ -12,7 +12,8 @@ export function agreementPanel(token,versions,request=funnelRequest,save=savePdf
  const note=el('p'),get=el('button','Download the agreement (PDF)'),line=el('p',invoiceAgreementLine(current.version)),paste=el('button','Copy this line');
  note.setAttribute('role','status');get.type='button';paste.type='button';
  get.addEventListener('click',async()=>{get.disabled=true;note.textContent='Getting the agreement…';
-  try{const v=await request(token,'admin/commercial/agreement-preview',{id:current.id});save(agreementPdf(v),'SPRY-AI-Blueprint-Agreement-v'+v.version+'.pdf');note.textContent='Version '+v.version+' downloaded. Email it with the invoice.';}
+  // The text every buyer already reads before paying (public at checkout), so it needs no second sign-in step.
+  try{const v=(await request(token,'terms?kind=assessment')).terms;if(v?.id!==current.id)throw Error('The current agreement could not be read. Reload this page and try again.');save(agreementPdf(v),'SPRY-AI-Blueprint-Agreement-v'+v.version+'.pdf');note.textContent='Version '+v.version+' downloaded. Email it with the invoice.';}
   catch(e){note.textContent=e.message;}finally{get.disabled=false;}});
  paste.addEventListener('click',async()=>{try{await copy(line.textContent);note.textContent='Copied. Paste it in the memo of the Stripe invoice.';}catch{note.textContent='Could not copy. Select the line above and copy it.';}});
  box.append(el('p','Current version: '+current.version+', published '+String(current.published_at).slice(0,10)+'.'),get,el('p','Put this line in the memo of the Stripe invoice:'),line,paste,note);
