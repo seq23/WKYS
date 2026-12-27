@@ -18,6 +18,7 @@ export const wordsIn=t=>String(t).split(/\s+/).filter(Boolean).length;
 // The page's state before the line, built through the same calls the page makes.
 export function pageBefore(c){
  const policy=createSalesPolicy();
+ policy.reset();   // Node 26 has a session store of its own: without this one case's "no" would follow into the next.
  if(c.shown)policy.recommend('price',{declined:[],reopened:[],ready:true,delivery:c.shown==='transformation'?'done_for_you':c.shown==='partnership'?'custom':'self_service'});
  if(c.prior)policy.recommend('earlier',{declined:c.prior,reopened:[]});
  return policy;
@@ -102,6 +103,8 @@ async function main(){
   if(pace&&i<picked.length-1)await wait(Math.max(0,pace-(Date.now()-started)));
  }
  if(out)fs.writeFileSync(out,JSON.stringify({results,calls},null,1));
+ // Nothing reached the chat at all: not looked, which is neither a pass nor a fail.
+ if(!stopped&&!results.some(r=>r.status))stopped='the chat was never reached';
  const s=score(results);
  console.log(`ALEX_READ_SCORE ${s.passed}/${s.total} (${Math.round(s.share*100)}%), declines ${Math.round(s.noShare*100)}% of ${s.noTotal}, readings ${s.readings}/${s.total}, ${s.seconds.toFixed(1)}s a reply (slowest ${s.slowest.toFixed(1)}s); needs ${PASS_SHARE*100}% and ${PASS_NO_SHARE*100}% of declines`);
  if(calls){const by={};for(const c of calls){const m=by[c.model]??={calls:0,in:0,out:0};m.calls++;m.in+=c.usage?.prompt_tokens||0;m.out+=c.usage?.completion_tokens||0;}console.log('MODEL_CALLS '+calls.length+' '+JSON.stringify(by));}
