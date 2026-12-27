@@ -415,3 +415,51 @@ console.log('T3 what-if checks passed.');
  assert.match(DF.DECIDED_RULE,/FORMULA COLUMNS RULE: a column a sheet works out itself .* is never typed or pasted over; a step that copies rows .* names the columns it copies/);
 }
 console.log('6b one-copy and sheet rules passed.');
+
+// 7. Sheet designs: the hook. The writer names a tested design; code stamps its headings on the decisions, prints its
+// tabs and formulas in that workflow's steps, and nothing about it can hold a Blueprint.
+{const {designFor,DESIGN_ASK,SHEET_DESIGN_RULE}=await import('../server/sheet-designs.mjs');
+ const {stripFills,FILL_RULE}=await import('../server/decided-fills.mjs');
+ const {writerFindings}=await import('../server/blueprint-writer.mjs');
+ const {fieldMax,STEPS_CEILING}=await import('../server/assessment-structure.mjs');
+ const specs={
+  'clock-log':{use:'clock-log',item:'Claim',day_start:'09:00',day_end:'17:00',holidays:['2027-01-01'],target_hours:8,stops_at:'drafted',who:{logged:'Customer service'}},
+  'periodic-report':{use:'periodic-report',period:'week',columns:['Site','Revenue','Loads','Revenue target'],measures:[{name:'Revenue',sum:'Revenue',target_column:'Revenue target'},{name:'Revenue per load',sum:'Revenue',per:'Loads',target:50},{name:'Rows in the file',count:true}]},
+  checklist:{use:'checklist',item:'Client',steps:['Bank reconciled','Questions answered'],due_day:3,money_check:true,holidays:['2027-01-01']},
+  'follow-up':{use:'follow-up',item:'Action',soon_days:7,stale_days:7},
+  'reminder-log':{use:'reminder-log',item:'Invoice',offsets:[1,7,14],holidays:['2027-01-18']},
+  'time-log':{use:'time-log',workflows:['Close','Chase'],before:['2027-01-04','2027-01-17'],after:['2027-02-01','2027-02-07']}};
+ assert.ok(DECISIONS_SHAPE.includes(DESIGN_ASK),'the shared call is asked which tested design fits');
+ assert.ok(FILL_RULE.includes(SHEET_DESIGN_RULE),'the writing calls are told who writes which formulas');
+
+ const doc=structureFixtureV3(answersFixture,{n:2}),shared=Object.fromEntries(sharedSections(2).map(h=>[h,doc.sections[h]]));
+ const ranking={workflow_ranking:{planned:[{workflow_id:'W1',intake_workflow:'w2'},{workflow_id:'W2',intake_workflow:'w1'}],not_planned:[]},data_rules:approved};
+ const own=Object.fromEntries(shared['Prioritized opportunities'].map(r=>[r.workflow_id,r.owner])),first=Object.values(own)[0];
+ const base={...structuredClone(ok),c5_approver:first,workflows:ok.workflows.map(w=>({...w,owner:own[w.workflow_id],approver:first})),holidays:planHolidays().map(h=>({id:h.id,moves:'nothing goes live that week',live:'the daily work still runs'}))};
+ const shareWith=sheet=>{const d=structuredClone(base);Object.assign(d.workflows[0].sheet,sheet);return checkShared(JSON.stringify({version:5,sections:structuredClone(shared),decisions:d}),ranking).decisions;};
+
+ const designed=shareWith({design:specs['clock-log'],columns:{Log:['typed by the model']}});
+ assert.deepEqual(designed.workflows[0].sheet.columns,{Log:designFor(designed.workflows[0].sheet).tabs[0].columns.map(c=>c.name),...Object.fromEntries(designFor(designed.workflows[0].sheet).tabs.slice(1).filter(t=>t.columns).map(t=>[t.name,t.columns.map(c=>c.name)]))},'the headings are code\'s, over anything a model typed');
+ const broken=shareWith({design:{use:'clock-log'},columns:{Log:['typed by the model']}});
+ assert.ok(!('columns' in broken.workflows[0].sheet),'a design that cannot be built is not refused: that sheet stays the writer\'s own, with no code stamp');
+
+ const planned=ranking.workflow_ranking.planned.map(x=>({...x,name:x.workflow_id+' work'}));
+ const fill=(decisions,sections)=>applyFills(sections,{decisions,planned,data:approved,today:'2026-12-14'});
+ const steps=s=>s['Build specifications'].find(r=>r.workflow_id==='W1').steps;
+ const found=(sections,decisions)=>writerFindings(sections,{decided:{decisions,ventures:null,data:approved},evidence:[],today:'2026-12-14'}).map(f=>`${f.section}: ${f.issue}`);
+ const fresh=()=>structuredClone(structureFixtureV3(multiAnswersFixture,{n:2}).sections);
+ const plain=shareWith({}),without=found(fill(plain,fresh()),plain);
+ for(const [use,spec] of Object.entries(specs)){
+  const decisions=shareWith({design:spec}),text=designFor(decisions.workflows[0].sheet)?.text;
+  assert.ok(text,`${use}: the sample builds`);
+  const full=fill(decisions,fresh());
+  assert.equal(steps(full).split(text).length-1,1,`${use}: the tabs and formulas are printed in that workflow's steps, word for word`);
+  assert.equal(steps(fill(decisions,full)).split(text).length-1,1,`${use}: a second pass does not print them twice`);
+  assert.ok(!steps(stripFills(structuredClone(full),{decisions,planned,data:approved,today:'2026-12-14'})).includes(text),`${use}: review and repair calls never retype them`);
+  const cleaned=structuredClone(full);cleanSections(cleaned);
+  assert.ok(steps(cleaned).includes(text),`${use}: the mechanical clean-up leaves every formula as run`);
+  assert.deepEqual(found(full,decisions).filter(f=>!without.includes(f)),[],`${use}: code's text raises no finding a repair could not fix`);
+  assert.ok(fieldMax('Build specifications','steps')>=STEPS_CEILING+text.length+3,`${use}: code's text never uses the writer's room`);
+ }
+}
+console.log('7 sheet design hook passed.');

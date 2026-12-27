@@ -26,6 +26,7 @@ import {proseFindings,calendarNote} from './blueprint-prose.mjs';
 import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
 import {planHours,personalHours} from './assessment-structure.mjs';
 import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,rowAccept,withoutTrailingJunk,unfence,elevationIssue,finishedIssue,buyerFamily,teamRoles,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
+import {stampSheets} from './sheet-designs.mjs';
 
 // v7 (PD21, plan ambiguity 1): two workflows per part call, at most PART_PARALLEL at once, so 15 workflows are 8 parts
 // in two rounds (server/blueprint-limits.mjs). Any call that nears the output cap splits again, never shortens.
@@ -150,7 +151,7 @@ export function checkShared(raw,decided=null,{answers=null,evidence=null,today=i
  let decisions=null;
  if(decided){const planned=arr(decided.workflow_ranking?.planned);decisions=snapHours(doc.decisions,planned);
   const issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today),busy:decided.busy||null,today});if(issue)fail(issue);
-  if(decisions)decisions={...decisions,workflows:shareSetup(decisions.workflows,decided.setup?.hours)};
+  if(decisions)decisions={...decisions,workflows:stampSheets(shareSetup(decisions.workflows,decided.setup?.hours))};
   applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null,token_prices});
   delete doc.decisions;}
  return {doc,ids,decisions};

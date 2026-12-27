@@ -12,6 +12,7 @@ import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay} fro
 import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
+import {designFor,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -197,7 +198,7 @@ export const FILLS=Object.freeze([
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
  // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
- {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet?sheetLine(w.sheet):''].filter(Boolean).join(' ');return t||null;}},
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet?sheetLine(w.sheet):'',designFor(w.sheet)?.text||''].filter(Boolean).join(' ');return t||null;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
@@ -245,4 +246,4 @@ export function stripFills(sections,decided){
  return sections;
 }
 // What the writer is told: which fields code writes, so no reply restates or contradicts them.
-export const FILL_RULE=' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole').map(f=>f.section+' '+f.field).join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the finished text; the send rule for marketing emails; the Aim sentence). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';
+export const FILL_RULE=SHEET_DESIGN_RULE+' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole').map(f=>f.section+' '+f.field).join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the finished text; the send rule for marketing emails; the Aim sentence). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';
