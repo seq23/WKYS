@@ -123,18 +123,21 @@ const rewrites=calls=>calls.filter(m=>/failed structure admission: facts sheet/.
 
 // The real job path (advancedDraft): the word check runs on the billed lane, and its answer decides.
 {const jenv=await jobEnv({GEMINI_API_KEY:'AIza'+'g'.repeat(35),AI:{run:async()=>({response:'[]'})}}),original=globalThis.fetch;
- const job=async falseAlarm=>{const seen={word:0,writer:[]};
+ const job=async falseAlarm=>{const seen={word:0,writer:[],reads:[]};
   const h=await blueprintJob(jenv,(m,vendor)=>{
    if(/A program flagged words/.test(sys(m))){seen.word++;const items=JSON.parse(m.at(-1).content).items;return JSON.stringify({items:items.map(i=>({id:i.id,false_alarm:falseAlarm}))});}
    if(vendor==='gemini')return '{"version":1,"verdict":"pass","findings":[]}';
    seen.writer.push(m);return writerReply(relayed,m);});
-  const r=await advancedDraft(jenv,{answers,client_id:'33333333-3333-4333-8333-333333333333'},[],h.call,h.job);
-  return {seen,review:JSON.parse(r.review),report:r.report};};
+  const r=await advancedDraft(jenv,{answers,client_id:'33333333-3333-4333-8333-333333333333'},[],async(path,method,body)=>path.endsWith('/spry_reserve_read_usage')?(seen.reads.push(body),'eeeeeeee-eeee-4eee-8eee-000000000001'):h.call(path,method,body),h.job);
+  return {seen,review:JSON.parse(r.review),report:r.report,writerCalls:h.reservations.map(x=>x.purpose),jobId:h.job.id};};
  const quiet=[console.warn,console.log,console.error];console.warn=console.log=console.error=()=>{};
  try{
   const clear=await job(true);
   assert.equal(clear.seen.word,1,'one batched call');assert.equal(namesRelay(clear.review.flagged||[]).length,0);
   assert.equal(clear.seen.writer.filter(m=>/names Relay/.test(sys(m))).length,0);assert.match(clear.report,/Relay the first batch/);
+  // Both reads are in the usage record for this draft, and neither is one of the draft's own calls.
+  assert.deepEqual(clear.seen.reads.map(x=>[x.p_purpose,x.p_job]),[['name_check',clear.jobId],['word_check',clear.jobId]]);
+  assert.deepEqual(clear.writerCalls.filter(p=>['name_check','word_check'].includes(p)),[]);
   const stands=await job(false);
   assert.ok(stands.seen.writer.some(m=>/names Relay/.test(sys(m))),'a real tool is sent back to the writer');
  }finally{globalThis.fetch=original;[console.warn,console.log,console.error]=quiet;}}

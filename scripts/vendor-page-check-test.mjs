@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {durableAssessmentResearch,validateEvidenceIndex,publicProvenance,limits} from '../server/assessment-research.mjs';
 import {vendorPageQueue,checkVendorPages,liveCheckIdentity} from '../server/live-tool-evidence.mjs';
+import {withReadLedger} from '../server/read-ledger.mjs';
 import {keyFingerprint} from '../server/client-text-lanes.mjs';
 import {catalog} from '../server/commercial.mjs';
 
@@ -23,7 +24,7 @@ const reply=(text,sites)=>Response.json({candidates:[{finishReason:'STOP',conten
 const realFetch=globalThis.fetch,realError=console.error,realLog=console.log;
 // One order through the real research flow. pages: what the scraper returns per address. judge: the model's verdict per page.
 async function run({env=ON,picks=[pick()],sites=['mowsuite.io'],results=[],pages={[SITE]:served(SITE)},judge=()=>YES,reserve=true}={}){
- const scrapes=[],judged=[];let saved=null;
+ const scrapes=[],judged=[],reads=[];let saved=null;
  globalThis.fetch=async(url,init)=>{
   const to=String(url);
   if(to.includes('brave'))return Response.json({web:{results}});
@@ -49,15 +50,16 @@ async function run({env=ON,picks=[pick()],sites=['mowsuite.io'],results=[],pages
   if(path.endsWith('/rpc/spry_reserve_assessment_provider'))return reserve?'66666666-6666-4666-8666-666666666666':null;
   if(path.endsWith('/rpc/spry_record_assessment_usage'))return true;
   if(path.includes('spry_contacts'))return [{name:'Dana Rivera'}];
+  if(path.endsWith('/rpc/spry_reserve_read_usage')){reads.push(body.p_purpose);return '77777777-7777-4777-8777-777777777777';}
   return [];
  };
  const assessment={client_id:'11111111-1111-4111-8111-111111111111',answers:{workflows:'Dana Rivera schedules lawn crews and drafts estimates'}};
  const job={id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555',reserved_microusd:0};
  console.log=console.error=()=>{};
  try{
-  const out=await durableAssessmentResearch(env,call,assessment,job,NOW);
+  const out=await durableAssessmentResearch(withReadLedger(env,call,job),call,assessment,job,NOW);
   validateEvidenceIndex(out.evidence);
-  return {out,saved,scrapes,judged,row:saved.find(r=>r.product===PRODUCT),shown:out.evidence.find(e=>e.product===PRODUCT),notes:out.live_tool_notes.join('\n'),
+  return {out,saved,scrapes,judged,reads,row:saved.find(r=>r.product===PRODUCT),shown:out.evidence.find(e=>e.product===PRODUCT),notes:out.live_tool_notes.join('\n'),
    read:scrapes.filter(u=>!Object.values(catalog).includes(u))};
  }finally{globalThis.fetch=realFetch;console.log=realLog;console.error=realError;}
 }
@@ -68,6 +70,7 @@ const refused=(r,why)=>{assert.equal(r.row,undefined,why+': nothing saved');asse
 {
  const r=await run();
  assert.deepEqual(r.read,[SITE],'the tracking parameters are dropped');
+ assert.ok(r.reads.includes('vendor_page_check'),'the page check is in the usage record: '+r.reads.join(', '));
  assert.ok(r.row,'the vendor\'s real page is accepted');
  assert.deepEqual(r.shown.price_lines,[LINE],'the quoted price, not the model\'s remembered $10');
  assert.ok(!r.notes.includes('$10')&&r.notes.includes(LINE)&&!UNCONFIRMED.test(r.notes),'the note carries the verified price');
