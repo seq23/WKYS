@@ -54,6 +54,9 @@ const ids=d=>d.blocking.map(b=>b.kind);
  assert.deepEqual(by('› e').map(f=>f.status),['unsourced','unsourced','unsourced'],'arithmetic on unsourced operands is not a source');
  // A percentage with no source, and a writer-named field that does not hold the figure (mismatch), are flagged.
  assert.equal(traceFigures({S:[{x:'grows 40%'}]},{})[0].status,'unsourced');
+ // A workflow's own pass bar, said again as "under 90%" in its stop rule, is not a new claim; another percent still is.
+ const bar=traceFigures({A:[{workflow_id:'W2',acceptance:'Passes when at least 90% of claims pass.'}],B:[{workflow_id:'W2',stop_rule:'If B9 reads under 90% twice, stop.',note:'Teams like yours lose under 85% of them.'}],C:[{workflow_id:'W3',stop_rule:'If B9 reads under 90% twice, stop.'}]},{});
+ assert.deepEqual(bar.map(f=>f.status),['sourced','sourced','unsourced','unsourced']);
  const mm=traceFigures({S:[{x:'$2,000'}]},{budget_usd:'2000',other_usd:'5'},[],'',[{where:'S › row 1 › x',figure:'$2,000',field:'other_usd'}]);
  assert.equal(mm[0].status,'mismatched');
  // T2: "USD n" is traced, and a total equal to seat count x a sourced unit price in the same text is sourced; any other total is not.

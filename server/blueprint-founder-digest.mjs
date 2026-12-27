@@ -133,14 +133,18 @@ function sourceIndex(answers,evidence,financialBlock){
  for(const f of figuresIn(financialBlock))add(f.key,{kind:'computed',ref:'Costs and capacity (code, from the intake)'});
  return idx;
 }
-// The percentages each workflow's own formulas test against (ABS(G2)>=0.05 is the plan's 5% rule).
-function formulaRules(sections){
+// The percentages each workflow already tests against: its formulas (ABS(G2)>=0.05 is the plan's 5% rule) and the pass
+// bar it sets in words, so "reads under 90%" in its stop rule is that same bar (buyer read pe-3, 27 Dec 2026).
+function workflowRules(sections){
  const out=new Map();
  for(const rows of Object.values(sections&&typeof sections==='object'?sections:{}))for(const row of list(rows)){
   const id=str(row?.workflow_id);if(!id)continue;
+  const add=n=>{if(!out.has(id))out.set(id,new Set());out.get(id).add(+n.toFixed(6));};
   for(const v of Object.values(row)){
-   if(typeof v!=='string'||!/=\s?[A-Z]{2,}\(/.test(v))continue;
-   for(const m of v.matchAll(/(?:>=|<=|<>|>|<)\s*-?(0?\.\d+)(?![\d%])/g)){if(!out.has(id))out.set(id,new Set());out.get(id).add(+(Number(m[1])*100).toFixed(6));}
+   if(typeof v!=='string')continue;
+   for(const f of figuresIn(v))if(f.key.startsWith('pct:')&&figureRole(v,f.start,f.raw)==='threshold')add(Math.abs(Number(f.key.slice(4))));
+   if(!/=\s?[A-Z]{2,}\(/.test(v))continue;
+   for(const m of v.matchAll(/(?:>=|<=|<>|>|<)\s*-?(0?\.\d+)(?![\d%])/g))add(Number(m[1])*100);
   }
  }
  return out;
@@ -155,7 +159,7 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
  // The model's own marks first: a figure it read as a target, threshold or sample ({where, figure, role}).
  const marked=new Map(list(roles).filter(r=>r&&typeof r==='object'&&FIGURE_ROLES.includes(str(r.role))).map(r=>[`${str(r.where)}|${str(r.figure).trim()}`,str(r.role)]));
  const claims=new Map(list(claimed).filter(c=>c&&typeof c==='object').map(c=>[`${str(c.where)}|${str(c.figure).trim()}`,str(c.field)]));
- const rules=formulaRules(sections);
+ const rules=workflowRules(sections);
  for(const [heading,rows] of Object.entries(sections&&typeof sections==='object'?sections:{}))list(rows).forEach((row,i)=>{
   const fields=row&&typeof row==='object'?Object.entries(row):[['text',row]];
   for(const [field,value] of fields){
