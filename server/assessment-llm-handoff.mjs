@@ -149,7 +149,9 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  if(!approved||!['structured','structured_legacy'].includes(approved.format)||!approved.sections||!/^[a-f0-9]{64}$/i.test(approved.report_sha256||''))throw Error('Verified structured publication required for LLM handoff.');
  citeReport=typeof approved.report==='string'?approved.report:null;
  const s=approved.sections,a=answers&&typeof answers==='object'?answers:{};
- const ans=k=>typeof a[k]==='string'?flat(a[k]):'';
+ // The buyer reads these lines, so a projected "not_sure" is said in words (panel 27 Dec 2026: "done by not_sure").
+ const words=t=>t.replaceAll(', done by not_sure',', who does it: not sure').replaceAll(' (not_sure people)','').replaceAll('not_sure','not sure');
+ const ans=k=>typeof a[k]==='string'?words(flat(a[k])):'';
  // A v2 intake's projected answers (legacyProjection) are summaries our code wrote; only the lines the buyer typed may be
  // quoted as their words. typed() reads those; a v1 save had only typed answers, so it keeps its old sources.
  const v2=a.v2&&typeof a.v2==='object'?a.v2:null,typed=k=>v2&&typeof v2[k]==='string'?flat(v2[k]):'';
