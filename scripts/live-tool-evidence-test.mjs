@@ -6,7 +6,9 @@ import {liveToolResearch} from '../server/live-tool-research.mjs';
 import {liveToolRows,withLiveTools} from '../server/live-tool-evidence.mjs';
 import {projectEvidence,validateEvidenceIndex,costCitation,publicationResearch,researchAppendix} from '../server/assessment-research.mjs';
 import {planCostFromRows} from '../server/assessment-financial.mjs';
-import {liveToolRules,analysisNote} from '../server/automation.mjs';
+import {liveToolRules,analysisNote,advancedDraft} from '../server/automation.mjs';
+import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
+import {structureFixtureV3,writerReply,isEditorRepair,NO_EDITS} from './assessment-structure-fixture.mjs';
 import {parseReview,reviewRules,TOOL_CHECK,REVIEW_VERSION,REVIEW_FINDINGS_MAX} from '../server/assessment-review.mjs';
 import {keyFingerprint} from '../server/client-text-lanes.mjs';
 
@@ -128,5 +130,29 @@ assert.equal((await withLiveTools([{...listed(1)[0],product:'QuickBooks Online'}
 const heavy=size=>listed(3).map(r=>({...r,evidence:'x'.repeat(size)}));
 assert.equal((await withLiveTools(heavy(1000),items,NOW)).length,4);
 assert.equal((await withLiveTools(heavy(33000),items,NOW)).length,3,'a snapshot over the database limit would stop a paid Blueprint');
+
+// 8. Every finding the review keeps reaches the repair, not only the first dozen.
+{
+ const answers={goals:'Example',workflows:'Example weekly invoice workflow from rows',friction:'Example friction in approvals'},draft=structureFixtureV3(answers);
+ const env=await jobEnv({SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fake'});
+ let handed='';
+ const h=await blueprintJob(env,messages=>{
+  const system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
+  if(isEditorRepair(system)){handed=messages.filter(m=>m.role==='user').map(m=>JSON.stringify(m.content)).join('\n');return NO_EDITS;}
+  return writerReply(draft,messages)??review(findings(20));
+ });
+ try{await advancedDraft(env,{answers},[],h.call,h.job).catch(()=>{});}finally{globalThis.fetch=realFetch;}
+ assert.match(handed,/Problem number 1 in the report/,'the repair ran');
+ assert.match(handed,/Problem number 20 in the report/,'the twentieth finding reaches the repair');
+}
+
+// 9. The search plan is told to look at the tools the buyer names, in their own words.
+{
+ let asked='';
+ globalThis.fetch=async(url,init)=>{const request=JSON.parse(init.body);if(!request.tools)asked=request.systemInstruction.parts[0].text;
+  return new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:'[]'}]}}]}),{status:200,headers:{'Content-Type':'application/json'}});};
+ try{await liveToolResearch(PAID,ANSWERS,NOW);}finally{globalThis.fetch=realFetch;}
+ assert.match(asked,/buyer says they use[^.]{0,80}tried/i,'the planner reads the tools the buyer already names');
+}
 
 console.log('Live tool evidence tests passed.');

@@ -7,7 +7,7 @@ import {executeAssessmentJob,AssessmentJobError} from '../server/assessment-jobs
 import {pool} from '../server/blueprint-writer.mjs';
 import {urgentEmail,plainReason} from '../server/blueprint-urgent.mjs';
 import {durableAssessmentResearch} from '../server/assessment-research.mjs';
-import {modelTimeout} from '../server/ai-providers.mjs';
+import {modelTimeout,encryptProviderKey} from '../server/ai-providers.mjs';
 import {SCHEDULER_ABORT_MS,RUN_WINDOW_MS,WRITER_START_MS} from '../server/writer-steps.mjs';
 import {BUSINESS_LANE_TIMEOUT_MS,execute} from '../scheduler/worker.mjs';
 import {structureFixtureV3,writerReply,answersFixture,asEdits,isDeskRead,isEditorCall} from './assessment-structure-fixture.mjs';
@@ -20,10 +20,12 @@ const purposes=[],realNow=Date.now,realFetch=globalThis.fetch,realWarn=console.w
 let clock=T0;Date.now=()=>clock;console.warn=()=>{};
 
 // One draft job in an in-memory database: lease, attempts, saved steps, the daily-cap record and the pause bounds.
-function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
+function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db',analysisKey=null}={}){
  const db={attempts:0,lease:null,steps:{},savedAttempt:null,capBlocked:null,writerPauses:0,writerMs:0,held:false,capWaits:0,pauses:[],finishes:[],usage:[],reservations:0,capLeft:capRefusals};
  const call=async(path,method,b)=>{
-  if(path.startsWith('/rest/v1/spry_ai_model_roles?'))return [];
+  // analysisKey: the owner switched the optional research analysis on (a dashboard route with its own sealed key).
+  if(path.startsWith('/rest/v1/spry_ai_model_roles?'))return analysisKey&&path.includes('research_analysis')?[{role:'research_analysis',provider:'openai',model:'fixture-analysis',enabled:true,input_rate:1,output_rate:1,version:1}]:[];
+  if(analysisKey&&path.startsWith('/rest/v1/spry_ai_provider_keys?'))return [analysisKey];
   if(path.endsWith('/spry_scan_jobs'))return null;
   if(path.endsWith('/spry_claim_job')){db.attempts++;db.lease=crypto.randomUUID();return [{id:'11111111-1111-4111-8111-111111111111',reserved_microusd:0,lease_id:db.lease,kind:'assessment_draft',dedupe_key:'draft-v2:workspace',attempts:db.attempts}];}
   const leased=b&&b.p_lease===db.lease&&db.lease!==null;
@@ -47,12 +49,14 @@ function harness({capRefusals=0,checkpoint='ok',save='ok',pause='db'}={}){
  return {db,call};
 }
 // The provider: counts each writer step by its prompt and moves the clock by how long that step takes.
-function provider({took={},review=()=>pass,cut=null,desk=null,editorNotes=null,editorCut=null}={}){
+function provider({took={},review=()=>pass,cut=null,desk=null,editorNotes=null,editorCut=null,sent=null}={}){
  const calls={shared:0,part:0,growth:0,finish:0,desk:0,review:0,repair:0};
  globalThis.fetch=async(u,o)=>{
   const messages=JSON.parse(o.body).messages,system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
   // Which call this is comes from the purpose the database reserved it for (a finishing call is a 'generation_part').
   const purpose=purposes.shift(),kind={generation:'shared',repair:'repair',draft_review:'review',repair_review:'review'}[purpose]??(isDeskRead(system)?'desk':/FINISHING PART/.test(system)?'finish':/GROWTH PART/.test(system)?'growth':'part');
+  if(sent)sent.push({purpose,text:messages.map(m=>m.content).join('\n')});
+  if(purpose==='research_analysis')return Response.json({usage:{prompt_tokens:100,completion_tokens:50},choices:[{finish_reason:'stop',message:{content:'Also weigh Fitbooker at USD 29 (E3).'}}]});
   calls[kind]++;
   if(editorNotes&&isEditorCall(system)&&!/filed checker_findings/.test(system))editorNotes.push(JSON.parse(messages.find(m=>m.role==='user').content).desk_notes.length);
   if(cut===kind){const e=new Error('The operation was aborted.');e.name='AbortError';throw e;}
@@ -184,6 +188,15 @@ try{
  {const rows=[{product:'Fixture',source_url:'https://example.com/pricing',checked_at:'2026-12-11',evidence_hash:'a'.repeat(64),evidence:'Fixture pricing page text.'}],seen=[];globalThis.fetch=async()=>{throw Error('no provider call expected');};
   const r=await durableAssessmentResearch({SPRY_COMMERCIAL_ENABLED:'true',SPRY_BRAVE_KEY:'k',SPRY_FIRECRAWL_KEY:'k'},async(path,m,b)=>{seen.push(path);if(path.endsWith('/spry_save_assessment_research')){assert.deepEqual(b.p_records,rows);return '55555555-5555-4555-8555-555555555555';}throw Error(path);},{answers:answersFixture},{id:'j',lease_id:'l'},T0,{rows,candidates:[{name:'c'}],live_tool_notes:['n']});
   assert.deepEqual(seen,['/rest/v1/rpc/spry_save_assessment_research']);assert.deepEqual(r.candidates,[{name:'c'}]);assert.deepEqual(r.live_tool_notes,['n']);assert.deepEqual(r.rows,rows);}
+ // 10. The analysis pass's own ideas reach the writer labelled, with no evidence ID and no amount it could use.
+ {env.SPRY_PROVIDER_KEY_ENCRYPTION_SECRET='a'.repeat(64);const sealed=await encryptProviderKey(env,'fixture-analysis-key-000000'),sent=[];
+  const {db,call}=harness({analysisKey:{...sealed,account_id:null}});provider({sent});
+  assert.equal((await run(call)).state,'done');delete env.SPRY_PROVIDER_KEY_ENCRYPTION_SECRET;
+  assert.equal(sent[0].purpose,'research_analysis');
+  const writer=sent.slice(1).map(x=>x.text).join('\n');
+  assert.match(writer,/Also weigh Fitbooker at a price to verify/,'the idea reaches the writer');
+  assert.doesNotMatch(writer,/Fitbooker at USD 29|\(E3\)/,'no price or evidence ID from the analysis pass');
+  assert.match(db.steps.analysis.doc,/^Unverified, not a source:/);}
  // 8. A failed part stops new parts but waits for the ones in flight, so a paid part finishes (and is saved).
  {let landed=false;
   await assert.rejects(pool([0,1,2],3,async i=>{if(i===0)throw writerStop();if(i===1){await new Promise(r=>setTimeout(r,20));landed=true;}return i;}),/fit/);
