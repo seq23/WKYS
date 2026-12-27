@@ -403,6 +403,10 @@
       "why": "Founder-only: a draft held for a call or writer limit shows \"on hold, not failed\" with a Resume button and a status message beside it, instead of a retry that never released it (founder walk 20 Dec 2026, item 27). No buyer-visible page changes."
     },
     {
+      "path": "/assets/alex-intelligence.js",
+      "why": "A model reads what a visitor meant and the word list answers only without a reading (her words 26 Dec 2026: \"i thought we got rid of word regex or atleast there was a fallback to all of it that matched intent\"); a sensitive-decision word still stops at a person. No page copy changes."
+    },
+    {
       "path": "/assets/alex-widget.css",
       "why": "On phones the closed Ask Alex bubble is the small round picture, so it never covers the no-call line under the main button (owner's yes, 22 Dec 2026)."
     },
