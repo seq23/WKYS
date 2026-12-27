@@ -1450,6 +1450,7 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `functions/api/concierge.js` | trimAnswer | 1100 | cuts long text | bounds prompt size and cost | keep |
 | `server/benchmarks.mjs` | checkFigures | PAGE_MAX | cuts long text | 60,000 characters of one page bounds the read; a figure past it prints as an estimate | keep |
 | `server/benchmarks.mjs` | checkFigures | 120 | cuts long text | keeps a provider error out of the log line | keep |
+| `server/read-ledger.mjs` | write | 120 | cuts long text | keeps a long database error out of the log line; no AI output is cut | keep |
 | `server/assessment-financial.mjs` | enteredName | 120 | cuts long text | keeps one line or field inside its page slot | keep |
 | `server/assessment-financial.mjs` | pageOneBusiness | 120 | cuts long text | keeps one line or field inside its page slot | keep |
 | `server/assessment-financial.mjs` | pageOneFigures | 3 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
