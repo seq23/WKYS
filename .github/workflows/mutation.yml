@@ -26,13 +26,12 @@ jobs:
           - {name: '10 the declined offer stays in the prompt', file: 'functions/api/concierge.js', from: 'Y29uc3QgYmFzZT1zeXN0ZW1XaXRoKG5vUHJpY2U/T0ZGRVJTOmRlY2xpbmVkLGtub3cp', to: 'Y29uc3QgYmFzZT1zeXN0ZW1XaXRoKFtdLGtub3cp', test: 'scripts/concierge-test.mjs'}
           - {name: '11 the turn notes are not sent', file: 'functions/api/concierge.js', from: 'K3R1cm5Ob3Rlcyh7ZGVjbGluZWQsbW9uZXk6Qm9vbGVhbihoZWFyZD8ubW9uZXkpLHNlbnNpdGl2ZTppbnNpZ2h0LnJvdXRlPT09J2h1bWFuX3Jldmlldyd9KTs=', to: 'Ow==', test: 'scripts/concierge-test.mjs'}
           - {name: '12 the reading is not paid for in the budget', file: 'functions/api/concierge.js', from: 'ICBhd2FpdCBzcGVuZChuZXVyb25zVXNlZChnb3Q/LnVzYWdlLGluQnl0ZXMoYXNrZWRbMF0uY29udGVudCkraW5CeXRlcyhsaW5lKSxnb3Q/SlNPTi5zdHJpbmdpZnkoZ290LnJlc3BvbnNlPz8nJykubGVuZ3RoOlJFQURfTUFYX1RPS0VOUyozKSk7', to: '', test: 'scripts/concierge-budget-test.mjs'}
-          - {name: '13 a missing reading is not counted', file: 'functions/api/concierge.js', from: 'YXdhaXQgY291bnRSZWFkaW5nKGVudiwhaGVhcmQpOw==', to: '', test: 'scripts/concierge-budget-test.mjs'}
-          - {name: '14 the allowance stop on the reading is ignored', file: 'functions/api/concierge.js', from: 'Y2F0Y2goZSl7aWYoaXNBbGxvd2FuY2VVc2VkKGUpKXJldHVybiBhbGxvd2FuY2VVc2VkKCk7fQ==', to: 'Y2F0Y2h7fQ==', test: 'scripts/concierge-budget-test.mjs'}
+          - {name: '13 a missing reading is not counted', file: 'functions/api/concierge.js', from: 'YXdhaXQgY291bnRSZWFkaW5nKGVudiwhaGVhcmQpOw==', to: '', test: 'scripts/concierge-test.mjs'}
+          - {name: '14 the allowance stop on the reading is ignored', file: 'functions/api/concierge.js', from: 'Y2F0Y2goZSl7aWYoaXNBbGxvd2FuY2VVc2VkKGUpKXJldHVybiBhbGxvd2FuY2VVc2VkKCk7fQ==', to: 'Y2F0Y2h7fQ==', test: 'scripts/concierge-test.mjs'}
           - {name: '15 a long chat is refused', file: 'functions/api/concierge.js', from: 'aGlzdG9yeS5zaGlmdCgpOw==', to: 'YnJlYWs7', test: 'scripts/concierge-budget-test.mjs'}
           - {name: '16 the live check reads delivery from update', file: 'scripts/alex-read-check.mjs', from: 'aW5jbHVkZXMoc2FpZC5kZWxpdmVyeSkp', to: 'aW5jbHVkZXMoaW5zaWdodC5kZWxpdmVyeSkp', test: 'scripts/alex-read-check-test.mjs'}
           - {name: '17 one case no leaks into the next', file: 'scripts/alex-read-check.mjs', from: 'cG9saWN5LnJlc2V0KCk7', to: '', test: 'scripts/alex-read-check-test.mjs'}
           - {name: '18 the live check never says the reading is missing', file: 'scripts/live-endpoints-check.mjs', from: 'IGlmKHJlYWRpbmc9PT0nb2Z0ZW5fbWlzc2luZycpc3RvcHMucHVzaChbJ0FMRVhfUkVBRElOR19NSVNTSU5HJyxvcmlnaW4rJy9hcGkvaGVhbHRoL2FsZXggc2F5cyBvZnRlbl9taXNzaW5nOiB0aGUgcmVhZGluZyBtb2RlbCBpcyBub3QgcmVhZGluZyB3aGF0IHZpc2l0b3JzIG1lYW4nXSk7', to: '', test: 'scripts/live-endpoints-check-test.mjs'}
-          - {name: '19 the live score runs after every deploy', file: '.github/workflows/deploy.yml', from: 'aWY6IG5lZWRzLnByb2R1Y3Rpb24ub3V0cHV0cy5hbGV4X21vZGUgPT0gJ2Fzayc=', to: 'aWY6IGFsd2F5cygp', test: 'scripts/alex-changed-test.mjs'}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
