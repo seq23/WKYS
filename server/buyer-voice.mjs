@@ -1,7 +1,7 @@
 // Buyer-facing wording shared by the Blueprint PDF, the optional proposal and the AI handoff (fresh buyer read of a paid
 // TEST run, 6 Dec 2026: "Hours your team gets back" to a one-person bookkeeper; "seat listed in E3" beside an appendix
 // that numbers its sources 1, 2, ...). Display only: the stored, hashed report keeps its text and evidence IDs.
-import {parseBlueprint,citeIds,maskLicenseSkus} from '../assets/blueprint-view.js';
+import {parseBlueprint,citeIds,maskLicenseSkus,formulaSpans} from '../assets/blueprint-view.js';
 export {maskLicenseSkus};
 
 // One person, from the intake only: the role answer is Solopreneur or a personal-automation buyer, or the "who helps"
@@ -41,14 +41,10 @@ export function citeDeep(value,report){
 }
 // A spreadsheet cell is not an evidence ID (v8 owner, 13 Dec 2026: the quick win formula =E2-TODAY() was refused as
 // evidence code E2 and the order ended 502). What a spreadsheet itself marks as a reference is blanked before evidence IDs
-// are read: a formula (from its = to the first space outside brackets), a range (E2:E40), a $ reference, "cell E2".
+// are read: a formula (blueprint-view.js formulaSpans), a range (E2:E40), a $ reference, "cell E2".
 export function maskCellRefs(text){
- const s=String(text??'');let out='';
- for(let i=0;i<s.length;i++){
-  if(s[i]==='='&&/[A-Za-z($+\-"]/.test(s[i+1]||'')&&(i===0||/[\s("'`:|]/.test(s[i-1]))){let depth=0,j=i+1;for(;j<s.length;j++){const c=s[j];if(c==='(')depth++;else if(c===')')depth--;if(depth<0||depth===0&&/\s/.test(c))break;}
-   if(depth<=0){out+=' '.repeat(j-i);i=j-1;continue;}}
-  out+=s[i];
- }
+ const s=String(text??'');let out=s;
+ for(const [from,to] of formulaSpans(s))out=out.slice(0,from)+' '.repeat(to-from)+out.slice(to);
  const blank=m=>' '.repeat(m.length);
  const masked=out.replace(/\$?\b[A-Z]{1,3}\$?\d+:\$?[A-Z]{1,3}\$?\d*\b|\$[A-Z]{1,3}\$?\d+\b|\b[A-Z]{1,3}\$\d+\b|\b(?:cells?|cell range)\s+[A-Z]{1,3}\d+\b(?:(?:\s*(?:,|and|or|to)\s*|:)[A-Z]{1,3}\d+\b)*|\b[A-Z]{1,3}\d+(?=\s*=)/g,blank);
  // Text that holds a formula or a cell range is spreadsheet text: every cell-shaped token in it is a cell
