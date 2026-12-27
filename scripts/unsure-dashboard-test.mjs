@@ -47,10 +47,11 @@ assert.match(yes['YOUR-SETUP.md'],/A private page only you can open, on a new we
 assert.doesNotMatch(no['YOUR-SETUP.md'],/A private page only you can open/);
 assert.match(yes['dashboard/SETUP.md']||'',/Cloudflare/,'set-up steps are in the kit');
 
-// The Blueprint line, on page 1.
+// The Blueprint line: named in "First five weeks". Page 1 is full (CI, 27 Dec 2026: with it there page 1 printed on two sheets).
 const {approved,answers}=await fixtureKits('buyer-owner',{n:4});
 const html=patch=>blueprintVolumes(approved,{answers:amendTo(patch)(answers)}).blueprint.html;
-assert.ok(html(picked).includes('<dt>Your dashboard</dt>'),'the line prints on page 1');
-assert.ok(!html({...picked,dash_home:'email_only'}).includes('<dt>Your dashboard</dt>'),'not for a clear no');
+const weeks=h=>(h.split('id="blueprint-first-five-weeks"')[1]||'').split('</section>')[0];
+assert.ok(weeks(html(picked)).includes('<b>Your dashboard:</b>'),'the line prints in First five weeks');
+assert.ok(!html({...picked,dash_home:'email_only'}).includes('<b>Your dashboard:</b>'),'not for a clear no');
 assert.ok(!Object.values(UNSURE_DASH_LINES).some(t=>/morning/i.test(t)),'no morning-email promise in the line');
 console.log('unsure-dashboard-test: ok');

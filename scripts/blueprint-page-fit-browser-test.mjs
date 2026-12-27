@@ -54,11 +54,11 @@ try{
 
  // "Your plan on one page" prints on one sheet for every buyer type (the ready line, 27 Dec 2026, pushed the closing
  // notice to a second sheet until the section was tightened). Only that section is kept, then printed as production does.
- // The unsure owner's page 1 carries one more line ("Your dashboard", 27 Dec 2026).
+ // The unsure owner's Blueprint carries one more line ("Your dashboard", 27 Dec 2026); page 1 must still be one sheet with it in the plan.
  const unsure=a=>a.v2?{...a,v2:{...a.v2,c27:['github','terminal','cloudflare','api_key'],site_has:'yes',domain_login:'me'}}:a;
  for(const [name,amend] of [...BUYER_FIXTURES.map(n=>[n]),['buyer-owner',unsure]]){
   const {answers,approved}=await fixtureKits(name,{n:4,amend});
-  if(amend)assert.ok(blueprintVolumes(approved,{answers}).blueprint.html.includes('<dt>Your dashboard</dt>'),'the unsure owner case prints the dashboard line');
+  if(amend)assert.ok(blueprintVolumes(approved,{answers}).blueprint.html.includes('<b>Your dashboard:</b>'),'the unsure owner case prints the dashboard line');
   await page.setContent(withFonts(blueprintVolumes(approved,{answers,preparedFor:'Fixture (TEST)'}).blueprint.html,fonts),{waitUntil:'load'});
   const kept=await page.evaluate(async()=>{
    const one=document.getElementById('blueprint-executive-summary');if(!one)return false;

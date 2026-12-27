@@ -448,7 +448,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const recorded=Array.isArray(data.benchmarks),figures=recorded?data.benchmarks.filter(figureShape):[];
  const basis=recorded?`<p class="intro">${esc(ESTIMATE_LINE)}</p>`:'';
  // C4: page 1's three tiles, worked out in code from the order (blueprint-plan.mjs pageOneFor), never model words.
- const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}),tiles=pageOneTiles(p1),dash=unsurePick(answers?.v2||answers),p1Lines=[...pageOneLines(p1),...(dash?[{label:'Your dashboard',text:UNSURE_DASH_LINES[dash.home]}]:[])];
+ const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}),tiles=pageOneTiles(p1),p1Lines=pageOneLines(p1);
  const tilesHtml=(tiles.length?`<div class="tiles">${tiles.map(t=>`<div class="tile"><p class="callout-label">${esc(t.label)}</p><p>${esc(t.text)}</p></div>`).join('')}</div>`:'')
   +(p1Lines.length?`<dl class="page-one-lines">${p1Lines.map(l=>`<div><dt>${esc(l.label)}</dt><dd>${esc(l.text)}</dd></div>`).join('')}</dl>`:'');
  // Her ruling 18 Dec 2026: the Blueprint shows it understands the business before it shows any plan (server/understand-business.mjs).
@@ -458,7 +458,9 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
   bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
  addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p><p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
- addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm)+weeksOfferLine(household));
+ // The dashboard we picked for an unsure buyer is named here: page 1 is full, and one more row prints it on two sheets.
+ const dash=unsurePick(answers?.v2||answers),dashHtml=dash?`<p class="dashboard-line"><b>Your dashboard:</b> ${esc(UNSURE_DASH_LINES[dash.home])}</p>`:'';
+ addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
  if(figures.length){bOut.push({kind:'section',title:FIGURES_TITLE,id:'blueprint-figures'});bBody.push(figuresHtml(figures,'blueprint-figures'));}
  const finished=arr(data.sections['Finished work']);
  if(finished.length){bOut.push({kind:'section',title:'Finished work',id:'blueprint-finished-work'});
