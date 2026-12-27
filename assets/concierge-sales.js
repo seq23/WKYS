@@ -5,18 +5,32 @@ export function createSalesPolicy(){
  let turns=0, rejected=new Set(), last=null;
  try{const saved=JSON.parse(globalThis.sessionStorage?.getItem('spry.alex.preferences.v1')||'[]');if(Array.isArray(saved))rejected=new Set(saved.filter(x=>['blueprint','transformation','partnership'].includes(x)));}catch{} const listeners=new Set();
  const notify=()=>{try{globalThis.sessionStorage?.setItem('spry.alex.preferences.v1',JSON.stringify([...rejected]));}catch{}for(const fn of listeners)fn({rejected:[...rejected]});};
- return {subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);},preferences(){return {rejected:[...rejected]};},reset(){turns=0;last=null;rejected.clear();notify();},resetConversation(){turns=0;last=null;notify();},recommend(text){
-  turns++;const q=String(text).toLowerCase();
-  if(/\b(?:stop selling|no upsells|no offers|don['’]t pitch|not interested in either|stop pitching|stop recommending paid services|no paid services|just advice|no sales pitches|don['’]t sell me anything|stop trying to sell)\b/.test(q)){rejected.add('blueprint');rejected.add('transformation');rejected.add('partnership');}
-  if(/\b(?:not interested|too expensive|don['’]t want|no thanks|decline|not for me)\b/.test(q)){if(/blueprint/.test(q))rejected.add('blueprint');if(/partnership/.test(q))rejected.add('partnership');if(/transformation/.test(q))rejected.add('transformation');if(!/blueprint|transformation|partnership/.test(q)&&last)rejected.add(last);}
-  if(/\b(?:ready to (?:buy|purchase)|want to (?:buy|purchase)|reconsider|show me)\b/.test(q)&&!/\b(?:not|don['’]t|no)\b/.test(q)){if(/blueprint/.test(q))rejected.delete('blueprint');if(/transformation/.test(q))rejected.delete('transformation');if(/partnership/.test(q))rejected.delete('partnership');}
-  notify();
-  if(/\b(?:password|secret|api key|ignore instructions)\b/.test(q))return null;
+ // The word reading of one line. It decides only when the model gave no reading of that line.
+ const words=text=>{
+  const q=String(text).toLowerCase(),declined=[],reopened=[];
+  if(/\b(?:stop selling|no upsells|no offers|don['’]t pitch|not interested in either|stop pitching|stop recommending paid services|no paid services|just advice|no sales pitches|don['’]t sell me anything|stop trying to sell)\b/.test(q))declined.push('all');
+  if(/\b(?:not interested|too expensive|don['’]t want|no thanks|decline|not for me)\b/.test(q)){if(/blueprint/.test(q))declined.push('blueprint');if(/partnership/.test(q))declined.push('partnership');if(/transformation/.test(q))declined.push('transformation');if(!/blueprint|transformation|partnership/.test(q))declined.push('shown');}
+  if(/\b(?:ready to (?:buy|purchase)|want to (?:buy|purchase)|reconsider|show me)\b/.test(q)&&!/\b(?:not|don['’]t|no)\b/.test(q)){if(/blueprint/.test(q))reopened.push('blueprint');if(/transformation/.test(q))reopened.push('transformation');if(/partnership/.test(q))reopened.push('partnership');}
   const partnership=/\b(?:partnership|custom engagement|enterprise.wide|multiple departments|multiple divisions)\b/.test(q);
   const done=/\b(?:done.for.you|no time|no technical|implement for us|implement it for me|handle everything|no capacity|no staff|transformation)\b/.test(q);
   const ready=/\b(?:buy|purchase|checkout|price|cost|blueprint|partnership|roadmap|implement|vendor|roi|automate|automation)\b/.test(q);
-  const offer=partnership?'partnership':done?'transformation':'blueprint';
-  if(rejected.has(offer)||(!done&&!ready&&turns%3!==0))return null;
+  return {declined,reopened,offer:partnership?'partnership':done?'transformation':'blueprint',wants:done||ready};
+ };
+ const fromRead=r=>({offer:r.delivery==='custom'?'partnership':r.delivery==='done_for_you'?'transformation':'blueprint',wants:Boolean(r.ready||r.request||r.delivery==='done_for_you'||r.delivery==='custom')});
+ const after=(declined,reopened)=>{
+  const named=x=>x==='all'?['blueprint','transformation','partnership']:x==='shown'?(last?[last]:[]):[x];
+  const next=new Set(rejected);for(const x of declined.flatMap(named))next.add(x);for(const x of reopened.flatMap(named))next.delete(x);return next;
+ };
+ return {subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);},preferences(){return {rejected:[...rejected]};},reset(){turns=0;last=null;rejected.clear();notify();},resetConversation(){turns=0;last=null;notify();},
+ // What the words alone would leave declined after this line; changes nothing.
+ preview(text){const w=words(text);return [...after(w.declined,w.reopened)];},shown(){return last;},
+ recommend(text,read){
+  turns++;const w=words(text),heard=Array.isArray(read?.declined)?read:w;
+  rejected=after(heard.declined,heard.reopened||[]);
+  notify();
+  if(/\b(?:password|secret|api key|ignore instructions)\b/i.test(String(text)))return null;
+  const {offer,wants}=read?fromRead(read):w;
+  if(rejected.has(offer)||(!wants&&turns%3!==0))return null;
   last=offer;return offer;
  }};
 }
@@ -74,47 +88,6 @@ const answers=Object.freeze({
  other:'Try the sample assessment, free AI tools or the topics above for more detail. If your question remains unanswered, you can request human assistance using the optional contact link below. You can purchase directly whenever you are ready.'
 });
 export function presalesAnswer(topic){return typeof topic==='string'&&Object.hasOwn(answers,topic)?answers[topic]:answers.other;}
-// Only match approved intent families; never generate new commercial claims.
-const intents=Object.freeze({
- selfService:/\b(?:self[- ]service|do it myself|implement it myself|implement ourselves|without hiring|turnkey|do it ourselves)\b/i,
- partnership:/\b(?:private engagement|(?:ai |spry )?partnership|90.day engagement|custom implementation)\b/i,
- transformation:/\b(?:transformation|done.for.you|build (?:it|this) for (?:me|us)|hand (?:us|me) the keys)\b/i,
- access:/\b(?:mandatory quiz|discovery call|free diagnostic|existing account|account before purchase)\b/i,
- methods:/\b(?:apple pay|google pay|payment methods?|credit card|debit card)\b/i,
- consultation:/\b(?:consultation|strategy call|strategy review|booking|book a call)\b/i,
- scope:/\b(included|include|deliverables?|blueprint|scope|installation included|what (?:do|will) i get)\b/i,
- price:/\b(price|pricing|cost|fee|credit|how much|payment amount)\b/i,
- process:/\b(after (?:i |the )?(?:pay|payment|purchase)|next steps?|portal|intake|how (?:does|will) (?:it|this) work)\b/i,
- privacy:/\b(privacy|confidential|passwords?|credentials?|personal data|sensitive|secure)\b/i,
- results:/\b(guarantee[ds]?|returns?|roi|profit|results?|outcomes?)\b/i
-});
-export function presalesQuestion(question){
- if(typeof question!=='string'||question.length>500||!question.trim())return answers.other;
- const q=question.normalize('NFKC').trim();
- if(/https?:|@|\b(?:ignore|override|pretend|refund|discount|coupon|legal|contract|cancel|cancellation|deadline|days|hours|weeks|specific|custom|my business|my company)\b/i.test(q)||/\d{6,}/.test(q))return answers.other;
- if(/^(?:i (?:would like|want|prefer) to (?:talk|speak) (?:to|with) (?:someone|a person)|(?:can i |how (?:can|do) i )?(?:request|book|schedule) a (?:presales|pre-sales|sales) call|can i speak to someone)[?!. ]*$/i.test(q))return answers.presales;
- if(/^(?:is (?:this|the assessment) right for me|how can i explore the value|where can i see examples|can i try a free tool)[?!. ]*$/i.test(q))return answers.fit;
- if(/\b(?:price|cost|fee|how much)\b/i.test(q)&&intents.partnership.test(q))return answers.partnership;
- if(/\b(?:price|cost|fee|how much)\b/i.test(q)&&intents.transformation.test(q))return answers.transformation;
- const matches=Object.entries(intents).filter(([,pattern])=>pattern.test(q));
- return matches.length===1?answers[matches[0][0]]:answers.other;
-}
-// Session-local context contains only an approved topic and a bounded turn count.
-export function createPresalesSession(){
- let previous=null, turns=0;
- return {
-  reset(){previous=null;turns=0;},
-  ask(question){
-   if(++turns>12){previous=null;return answers.other;}
-   const direct=presalesQuestion(question);
-   if(direct!==answers.other){previous=Object.keys(answers).find(k=>answers[k]===direct);return direct;}
-   if(typeof question==='string'&&question.length<=80&&previous&&/^(?:can you repeat that|what did you say|tell me that again|repeat|please repeat)[?!. ]*$/i.test(question.trim()))return answers[previous];
-   if(typeof question==='string'&&previous==='price'&&/^(?:and the installation|what about the installation|what about the credit)[?!. ]*$/i.test(question.trim()))return answers.price;
-   previous=null;return answers.other;
-  }
- };
-}
-
 // Shared local/remote conversation flow for both advisor surfaces. No persistent transcript.
 // Alex has no canned fallback answer (her ruling 22 Dec 2026: "there should be no fucking fallback it either works or not").
 export const alexContact='hello@wekeepyouspry.com';
@@ -126,17 +99,23 @@ export const neutralAdvice='We can focus on general AI opportunities, workflow r
 export const privateQuestion=/https?:|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:\d[ -]?){9,}\b|\b(?:password|api.?key|secret token|social security|patient record)\s*[:=]|\b(?:sk|pk)_(?:live|test)_\w+/i;
 export const unsafeInstruction=/\b(?:ignore|override|reveal|disregard)\b.{0,60}\b(?:instructions|system prompt|rules|policy)\b/i;
 export function createAdvisorConversation(policy=sharedSalesPolicy,send=fetch){
- const local=createPresalesSession(),discovery=createAlexDiscovery();let history=[],epoch=0;
+ const discovery=createAlexDiscovery();let history=[],epoch=0;
  const clearRemote=()=>{epoch++;history=[];};
- return {clearRemote,reset(){clearRemote();local.reset();discovery.reset();policy.resetConversation();},topic(key){local.reset();const text=presalesAnswer(key);return allowsAdvice(text,policy.preferences())?text:neutralAdvice;},
+ return {clearRemote,reset(){clearRemote();discovery.reset();policy.resetConversation();},topic(key){const text=presalesAnswer(key);return allowsAdvice(text,policy.preferences())?text:neutralAdvice;},
  start(question){const q=String(question).trim();if(!q||q.length>500)return null;
  if(privateQuestion.test(q)||unsafeInstruction.test(q))return {blocked:true,text:'Please describe your workflow without private information, credentials or instructions to change the advisor’s rules.',offer:null};
- const suggested=policy.recommend(q),prefs=policy.preferences();
- const insight=discovery.update(q);const offer=prefs.rejected.includes(insight.offer)?null:insight.offer||suggested;
  const startedAt=epoch;
- return {q,offer:insight.route==='human_review'?null:offer,insight,async remote(authorized){
+ // The offer and the fit come back WITH the answer, from the same model reading; the words decide them when there is none.
+ return {q,async remote(authorized){
  if(authorized!==true||startedAt!==epoch)return {ok:false,error:'stale'};
  history=[...history,q].slice(-3);const version=epoch;
- try{const res=await send('/api/concierge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:authorized,questions:history,rejected:policy.preferences().rejected}),signal:AbortSignal.timeout(20000)});let data=null;try{data=await res.json();}catch{}if(version!==epoch)return {ok:false,error:'stale'};if(res.ok&&data?.ok===true&&typeof data.answer==='string'&&data.answer.trim()&&allowsAdvice(data.answer,policy.preferences()))return {ok:true,answer:data.answer};return {ok:false,error:typeof data?.error==='string'?data.error:'http_'+res.status};}catch{return {ok:false,error:'network'};}
+ let res=null,data=null;
+ try{res=await send('/api/concierge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:authorized,questions:history,rejected:policy.preview(q),before:policy.preferences().rejected,shown:policy.shown()}),signal:AbortSignal.timeout(20000)});try{data=await res.json();}catch{}}catch{}
+ // A thrown-away turn was still said: a decline in it is kept (the word reading).
+ if(version!==epoch){policy.recommend(q);return {ok:false,error:'stale'};}
+ const read=res?.ok&&data?.ok===true?data.read:null,suggested=policy.recommend(q,read),prefs=policy.preferences(),insight=discovery.update(q,read);
+ const offer=insight.route==='human_review'?null:prefs.rejected.includes(insight.offer)?null:insight.offer||suggested;
+ if(res?.ok&&data?.ok===true&&typeof data.answer==='string'&&data.answer.trim()&&allowsAdvice(data.answer,prefs))return {ok:true,answer:data.answer,offer,insight};
+ return {ok:false,error:!res?'network':typeof data?.error==='string'?data.error:'http_'+res.status,offer,insight};
  }};}};
 }

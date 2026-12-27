@@ -96,8 +96,67 @@ assert.equal(common.start('email me at person@example.com').blocked,true);
 assert.equal(remoteCalls,0);
 const turn=common.start('I run an accounting firm');assert.equal('text' in turn,false);assert.equal(remoteCalls,0);
 assert.equal((await turn.remote()).ok,false);assert.equal((await turn.remote(false)).ok,false);assert.equal(remoteCalls,0);
-assert.deepEqual(await turn.remote(true),{ok:true,answer:'Start with a workflow inventory.'});assert.equal(remoteCalls,1);
+const first=await turn.remote(true);assert.equal(first.ok,true);assert.equal(first.answer,'Start with a workflow inventory.');assert.equal(remoteCalls,1);
 common.clearRemote();assert.equal((await turn.remote(true)).ok,false);assert.equal(remoteCalls,1);
-common.start('no sales pitches');assert.equal(common.start('automation roadmap').offer,null);
-assert.equal(common.start('accounting firm').offer,null);
+await common.start('no sales pitches').remote(true);assert.equal((await common.start('automation roadmap').remote(true)).offer,null);
+assert.equal((await common.start('accounting firm').remote(true)).offer,null);
 commonPolicy.reset();
+
+// What the visitor MEANT (her words 26 Dec 2026: "intent, not word lists"): the call that answers also reads the last line.
+// Each case is one phrasing per buyer the word list gets wrong, sent through the page code and the real route.
+import {readVisitor,READ_ASK} from '../functions/api/concierge.js';
+import {MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
+let visitor=0;
+function chat(replies){
+ const seen=[];let n=0;
+ const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(_m,{messages})=>{seen.push(messages[0].content);return {response:replies[Math.min(n++,replies.length-1)]};}}};
+ const ip='198.51.100.'+(++visitor);
+ const send=(url,o)=>onRequestPost({request:new Request('https://example.com'+url,{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':ip},body:o.body}),env});
+ const policy=createSalesPolicy();policy.reset();const conv=createAdvisorConversation(policy,send);
+ return {policy,seen,send,say:line=>conv.start(line).remote(true),conv};
+}
+const SAID='Start by listing where your team retypes the same details.';
+const meant=read=>SAID+'\nREAD: '+JSON.stringify({declined:[],reopened:[],...read});
+const BUYERS=[
+ ['accounting firm',null,"We're not interested in a new CRM, but the blueprint sounds good",{ready:[true,'the blueprint sounds good']},{offer:'blueprint',rejected:[]},{offer:null,rejected:['blueprint']}],
+ ['insurance agency','I want an implementation roadmap',"Honestly we can't swing another purchase right now",{declined:[['shown',"can't swing another purchase"]]},{offer:null,rejected:['blueprint']},{offer:'blueprint',rejected:[]}],
+ ['law firm',null,'Could someone just set all of this up for our office?',{delivery:['done_for_you','set all of this up']},{offer:'transformation',rejected:[]},{offer:null,rejected:[]}],
+ ['consultancy',null,'What would this run for a shop our size?',{ready:[true,'what would this run']},{offer:'blueprint',rejected:[]},{offer:null,rejected:[]}],
+];
+for(const [buyer,before,line,read,byModel,byWords] of BUYERS){
+ for(const [reading,want] of [[meant(read),byModel],[SAID,byWords]]){
+  const c=chat(before?[meant({ready:[true,'roadmap']}),reading]:[reading]);
+  if(before)assert.equal((await c.say(before)).offer,'blueprint',buyer);
+  const r=await c.say(line),how=buyer+(reading===SAID?' (no reading)':' (read)');
+  assert.equal(r.ok,true,how);assert.equal(r.answer,SAID,how+': the reading is never shown');
+  assert.equal(r.offer,want.offer,how);assert.deepEqual(c.policy.preferences().rejected,want.rejected,how);
+  assert.ok(c.seen.at(-1).includes('READ: {"declined"'),how+': the reading is asked for in the same call');
+  assert.equal(c.seen.length,before?2:1,how+': no added call');
+ }
+}
+// The reading must quote the visitor: a quote they never wrote is refused and the words decide that part.
+{const forged=readVisitor(meant({declined:[['blueprint','stop selling to me']],delivery:['custom','a custom build']}),'Sounds useful for our clinic');
+ assert.equal(forged.said,SAID);assert.equal(forged.read.declined,undefined);assert.equal(forged.read.delivery,undefined);
+ for(const broken of [SAID+'\nREAD: {not json',SAID+' READ: {"declined":','' +SAID+'\n**READ**: ']){const r=readVisitor(broken,'hello');assert.equal(r.read,null,broken);assert.equal(r.said,SAID,broken);}
+ assert.equal(readVisitor(SAID,'hello').read,null);
+ const c=chat([SAID+'\nREAD: {broken']);const r=await c.say('stop selling');assert.equal(r.answer,SAID);assert.equal(c.policy.preferences().rejected.length,3,'an unreadable reading falls to the words');}
+// An answer that pitches what the visitor just turned down, in words no list knows, is asked again.
+{const line='Our nephew already wrote us a plan, so we are set on that';
+ const read={declined:[['blueprint','already wrote us a plan']]};
+ const c=chat(['Our Blueprint would help you next.\nREAD: '+JSON.stringify({declined:[],reopened:[],...read}),meant(read)]);
+ const r=await c.say(line);assert.equal(r.ok,true);assert.equal(r.answer,SAID);assert.equal(c.seen.length,2);assert.match(c.seen[1],/declined offer: blueprint/);
+ assert.ok(!c.seen[1].includes(READ_ASK),'the retry asks for no second reading; the first one is kept');assert.deepEqual(c.policy.preferences().rejected,['blueprint']);
+ for(const sys of c.seen)assert.ok(new TextEncoder().encode(sys+line).length+1<=MAX_INPUT_BYTES,'every call fits, the retry included');}
+// With no room for the reading request, the question is still answered and the words decide.
+{let dropped=false;
+ for(let size=200;size<=1400&&!dropped;size+=100){
+  const c=chat([SAID]);const questions=[];for(let left=size;left>0;left-=490)questions.push('intake '.repeat(Math.ceil(Math.min(left,490)/7)).slice(0,Math.min(left,490)).trim());
+  const res=await c.send('/api/concierge',{body:JSON.stringify({consent:true,questions})});
+  if(res.status!==200)break;
+  dropped=!c.seen[0].includes('READ: {"declined"');
+ }
+ assert.ok(dropped,'a long question drops the reading request before it is ever refused');}
+// A decline said in a turn whose answer is thrown away is still kept.
+{const policy=createSalesPolicy();policy.reset();let conv;conv=createAdvisorConversation(policy,async()=>{conv.clearRemote();throw Error('left');});
+ assert.equal((await conv.start('no sales pitches').remote(true)).error,'stale');assert.equal(policy.preferences().rejected.length,3);}
+console.log('Alex reads what a visitor meant; words decide only without a reading.');

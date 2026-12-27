@@ -1,7 +1,7 @@
 import {showAlexInsight} from './alex-insight-ui.js';
 import {linkAlexPaths} from './alex-links.js';
 import {sharedSalesPolicy,advisorOfferLink,salesLinks,allowsAdvice,createAdvisorConversation,neutralAdvice,syncOfferVisibility,alexDownText,alexFailText} from './concierge-sales.js';
-export {presalesAnswer,presalesQuestion,createPresalesSession} from './concierge-sales.js';
+export {presalesAnswer} from './concierge-sales.js';
 if(typeof document!=='undefined'){
  const session=createAdvisorConversation();
  const topic=document.getElementById('presales-topic'),answer=document.getElementById('presales-answer');
@@ -14,16 +14,17 @@ if(typeof document!=='undefined'){
   for(const a of section?.querySelectorAll('a[data-alex-offer]')||[]){const link=advisorOfferLink(a.dataset.alexOffer,'inline');if(link)a.href=link+(a.dataset.alexOffer==='blueprint'?'#buy':'');}
   sharedSalesPolicy.subscribe(sync);sync(sharedSalesPolicy.preferences());
   const buttons=[...form.querySelectorAll("button[type=submit]")];
+  const showOffer=offer=>{offerLink.hidden=!offer;delete offerLink.dataset.alexOffer;if(offer){offerLink.dataset.alexOffer=offer;offerLink.href=advisorOfferLink(offer,'inline');offerLink.textContent=salesLinks[offer].label;}};
+  const fit=r=>{if(!r.insight)return;latestInsight=r.insight;insightPanel.hidden=false;showAlexInsight(insightPanel,r.insight,sharedSalesPolicy.preferences(),'inline');showOffer(r.offer);};
   form.addEventListener('submit',async event=>{
    event.preventDefault();const q=question.value.trim();if(!q||busy)return;
    question.value='';if(topic)topic.value='';
    const turn=session.start(q);if(!turn)return;
    if(turn.blocked){answer.textContent=turn.text;latestInsight=null;insightPanel.hidden=true;insightPanel.replaceChildren();offerLink.hidden=true;delete offerLink.dataset.alexOffer;return;}
-   latestInsight=turn.insight;insightPanel.hidden=false;showAlexInsight(insightPanel,turn.insight,sharedSalesPolicy.preferences(),'inline');const offer=turn.offer;
-   offerLink.hidden=!offer;delete offerLink.dataset.alexOffer;if(offer){offerLink.dataset.alexOffer=offer;offerLink.href=advisorOfferLink(offer,'inline');offerLink.textContent=salesLinks[offer].label;}
+   showOffer(null);
    answer.textContent='Alex is thinking…';
    busy=true;buttons.forEach(b=>b.disabled=true);
-   try{const r=await turn.remote(true);answer.textContent=r.ok?r.answer:alexFailText(r);}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);linkAlexPaths(answer);}
+   try{const r=await turn.remote(true);if(r.error==='stale')return;fit(r);answer.textContent=r.ok?r.answer:alexFailText(r);}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);linkAlexPaths(answer);}
 
   });
  }

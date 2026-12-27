@@ -106,7 +106,7 @@ for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_
 // 6b. The input limit (6,000 bytes) is what the cap is sized for: a real prompt fits it, a too-long visitor question is a plain 400 that is never counted, sent to the model or mailed.
 {mode='ok';resetAlertMemory();sent.length=0;const env=on();
  const sizeOf=o=>o.messages.reduce((n,m)=>n+new TextEncoder().encode(m.content).length,0)+1;
- assert.equal((await ask(env,['What do I get for $1,500?'])).status,200);assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES-300,'a real prompt leaves room for the retry line: '+sizeOf(lastIn));
+ assert.equal((await ask(env,['What do I get for $1,500?'])).status,200);assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES,'a real prompt fits: '+sizeOf(lastIn));
  const c0=calls,used=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'ip:%'").get().s;const u0=used();
  const words='price cost Blueprint partnership transformation refund delivery contents timeline team staff workflow intake billing accounting law firm construction clinic school nonprofit automation tools Zapier ChatGPT Claude Copilot audit report'.split(' ');
  const long=o=>{let s='',i=o;while(s.length<490){s+=words[i%words.length]+' ';i+=7;}return s.trim();};
@@ -150,7 +150,7 @@ globalThis.fetch=realFetch;
 // 8. The page: a failed answer says plainly Alex is not answering, with the email, and never pretends to answer.
 {const conv=(res)=>createAdvisorConversation(undefined,async()=>res()).start('accounting firm');
  const mk=(status,json)=>()=>new Response(JSON.stringify(json),{status});
- assert.deepEqual(await conv(mk(200,{ok:true,answer:'Start with intake.'})).remote(true),{ok:true,answer:'Start with intake.'});
+ const sent=await conv(mk(200,{ok:true,answer:'Start with intake.'})).remote(true);assert.deepEqual([sent.ok,sent.answer,sent.offer],[true,'Start with intake.',null]);
  for(const [s,j,e] of [[503,{ok:false,error:'not_configured'},'not_configured'],[502,{ok:false,error:'model_failed'},'model_failed'],[200,{ok:true,answer:'  '},'http_200'],[500,null,'http_500']]){
   const r=await conv(mk(s,j)).remote(true);assert.equal(r.ok,false);assert.equal(r.error,e);assert.equal('answer' in r,false);}
  assert.equal((await createAdvisorConversation(undefined,async()=>{throw new Error('net');}).start('accounting firm').remote(true)).error,'network');

@@ -76,8 +76,11 @@ export function createAlexDiscovery(){
  let count=0;
  return {
   reset(){state={role:null,scope:null,objective:null,delivery:null,timeline:null,authority:null,risk:null,complexity:null};count=0;},
-  update(question){
-   const signal=identifyAlexSignals(question);count=Math.min(12,count+1);
+  // `read` is the model's reading of this line (functions/api/concierge.js); without one the words decide.
+  // A sensitive-decision word still stops at a person either way.
+  update(question,read){
+   const words=identifyAlexSignals(question);count=Math.min(12,count+1);
+   const signal=read?{...read,risk:read.risk||words.risk}:words;
    for(const key of Object.keys(state))if(signal[key])state[key]=signal[key];
    const needs=state.risk?'human_review':state.delivery==='self_service'?'blueprint':state.delivery==='custom'||state.delivery==='done_for_you'&&(state.complexity==='material'||state.scope==='multi_venture'||state.scope==='combined')?'partnership_review':state.delivery==='done_for_you'?'transformation_review':'undetermined';
    // Recommendations are advisory: payment, permission, cost, security, feasibility and contract checks happen elsewhere.

@@ -75,9 +75,14 @@ why: chat answers: 3 short sentences or 70 words (retry 80) so the answer fits t
 - Never describe how a Blueprint is made or who or what writes, reviews, checks or approves it (not AI, people or experts); if asked, use only the sentence under HOW IT IS MADE.
 - Asked what they get, answer with what the Blueprint contains, from this list (the intake: a few words only):
 - Facts (state only these, nothing more on these topics):
-- Do not recommend declined offers ({}).
+- Do not recommend declined offers ({}), unless the last line asks for one again.
 - The route is not approval and must not override safety constraints.
 - Answer again, in at most 80 words, without that.
+
+### `functions/api/concierge.js` · READ_ASK
+why: the chat model reads what the visitor meant in the same call that answers; every value needs their exact words or it is dropped, and the word list answers only when no read comes back | decided: 2026-12-26 | verdict: keep
+
+- Add only what they said, as [value,their exact words]: delivery(self_service|done_for_you|custom) scope(personal|business|multi_venture|combined|department|division|initiative|portfolio_company) complexity(material) risk(sensitive) ready(true: asks price, which to buy, or to start)
 
 ### `server/alex-facts.mjs` · alexFactsText
 why: the only facts the chat may state about the offer | decided: 2026-12-23 | verdict: keep
@@ -1463,7 +1468,7 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | file | holder | count | reads | model reads first | class | verdict | since |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `assets/acquisition-attribution.js` | safePath | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
-| `assets/alex-intelligence.js` | identifyAlexSignals | 35 | what a chat visitor is interested in | no | meaning | pending | 2026-12-05 |
+| `assets/alex-intelligence.js` | identifyAlexSignals | 35 | what a chat visitor is interested in (fallback when the chat answer carries no reading) | yes: `functions/api/concierge.js` readVisitor | meaning | keep | 2026-12-26 |
 | `assets/alex-widget.js` | top-level | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `assets/blueprint-view.js` | OPTION | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `assets/blueprint-view.js` | PICK | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
@@ -1471,12 +1476,9 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | `assets/blueprint-view.js` | SKU | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-11 |
 | `assets/clarity.js` | top-level | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-11-28 |
 | `assets/client.js` | acceptEmailLink | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-07 |
-| `assets/concierge-sales.js` | createSalesPolicy | 8 | what a chat visitor is asking | no | meaning | pending | 2026-12-05 |
-| `assets/concierge-sales.js` | opening | 1 | what a chat visitor is asking | no | meaning | pending | 2026-12-05 |
-| `assets/concierge-sales.js` | allowsAdvice | 3 | what a chat visitor is asking | no | meaning | pending | 2026-12-05 |
-| `assets/concierge-sales.js` | intents | 11 | what a chat visitor is asking | no | meaning | pending | 2026-12-05 |
-| `assets/concierge-sales.js` | presalesQuestion | 5 | what a chat visitor is asking | no | meaning | pending | 2026-12-05 |
-| `assets/concierge-sales.js` | createPresalesSession | 2 | what a chat visitor is asking | no | meaning | pending | 2026-12-05 |
+| `assets/concierge-sales.js` | createSalesPolicy | 8 | what a chat visitor declined or reopened (fallback when the chat answer carries no reading) | yes: `functions/api/concierge.js` readVisitor | meaning | keep | 2026-12-26 |
+| `assets/concierge-sales.js` | opening | 1 | our own page path, to pick the first greeting | no | structure | keep | 2026-12-26 |
+| `assets/concierge-sales.js` | allowsAdvice | 3 | output stop on the model's answer: a declined offer is never pushed; our own offer names and prices | no | safety | keep | 2026-12-26 |
 | `assets/concierge-sales.js` | privateQuestion | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `assets/concierge-sales.js` | unsafeInstruction | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `assets/conversion-expense-import.js` | parseExpenseCsv | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
