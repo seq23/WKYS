@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {HttpError} from '../server/funnel.mjs';
 import {FULL,OLD,fitFindings,fitReview,fitVerdict,jsonbText} from '../server/review-storage.mjs';
-import {REVIEW_FINDINGS_MAX,parseReview} from '../server/assessment-review.mjs';
+import {REVIEW_FINDINGS_MAX,parseReview,reviewReport} from '../server/assessment-review.mjs';
+import {answersFixture} from './assessment-structure-fixture.mjs';
 import {AssessmentJobError,executeAssessmentJob} from '../server/assessment-jobs.mjs';
 import {withStructure} from '../server/blueprint-buyer-read.mjs';
 import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
@@ -12,6 +13,8 @@ import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acce
 const bytes=v=>new TextEncoder().encode(jsonbText(v)).length;
 const many=Array.from({length:40},(_,i)=>({section:'Section '+(i+1),issue:'Finding '+(i+1)+': '+'the section states a pass bar the plan rules do not hold. '.repeat(12)}));
 assert.equal(REVIEW_FINDINGS_MAX,FULL.max,'storage holds as many as the review allows');
+// The proposal check is asked for as many findings as storage holds, not the old 12.
+{let asked='';await reviewReport(async messages=>{asked=messages[0].content;return JSON.stringify({version:1,verdict:'pass',findings:[]});},answersFixture,'Exact report',[],{body:'Proposal text',approved:true},'proposal');assert.ok(asked.includes('Fail with 1–40 findings'),'the proposal review may report up to 40');}
 assert.equal(fitFindings(many).length,40);assert.deepEqual(fitFindings(many),many,'nothing is cut under the new limits');
 assert.equal(withStructure({version:1,verdict:'fail',findings:many.slice(0,30)},{findings:many.slice(30)}).findings.length,40,'code findings are not dropped when merged');
 // Every flag and cleanup note the checker sends reaches the stored review: more than the old 12 of each.

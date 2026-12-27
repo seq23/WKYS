@@ -185,7 +185,7 @@ export function calendarNote(answers={},today=undefined){
  return ` CALENDAR NOTE (computed by the server; today is ${c.today}): ${b.length?'blocked weeks: '+b.map(w=>`week ${w.week} (${w.monday}): ${w.blocked}`).join('; '):'no blocked week'}; nothing goes live before week ${c.earliest_live_week} (approval lead time ${c.approval_lead_weeks} week${c.approval_lead_weeks===1?'':'s'}).`;
 }
 
-// Every prose check, one finding per section (the checker's verdict holds at most 12), its first issues in full and a
+// Every prose check, one finding per section (one finding per section keeps the review list readable), its first issues in full and a
 // count of the rest. ctx: {facts:[the writer's input JSON, plan facts ...], shared:{the shared sections}}.
 // The Executive summary is read first, often by a beginner: its arithmetic is said in words, never symbols (free run
 // 18 Dec 2026, solo: "50 working hours a week / 22 clients = about 2.3"). A symbol between figures is structure, not meaning.
