@@ -37,6 +37,7 @@ const tradeEnv={ANTHROPIC_API_KEY:ANTH,GEMINI_API_KEY:PAID,[PAID_GEMINI_FINGERPR
 const T={mode:'on',rows:[],saved:{},modelCalls:0};
 const tradeCall=async(path,method='GET',body)=>{
  if(T.mode==='absent'&&path.includes('spry_trade_sets'))throw new HttpError(502,'Provider request failed (404).');
+ if(path.includes('/rpc/'))throw new HttpError(502,'Provider request failed (404).'); // usage receipts are database functions, not this table
  const u=new URL('http://x'+path),qq=Object.fromEntries(u.searchParams);
  const match=r=>Object.entries(qq).filter(([k])=>k!=='select').every(([k,x])=>String(r[k])===x.replace(/^eq\./,''));
  if(method==='GET')return T.rows.filter(match);

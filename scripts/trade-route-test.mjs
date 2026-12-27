@@ -20,6 +20,8 @@ function store({absent=false}={}){
  const call=async(path,method='GET',body)=>{
   calls.push({path,method});
   if(absent&&path.includes('spry_trade_sets'))throw new HttpError(502,'Provider request failed (404).');
+  // The usage receipts are database functions, not this table: here as on a database without them, they answer 404.
+  if(path.includes('/rpc/'))throw new HttpError(502,'Provider request failed (404).');
   const u=new URL('http://x'+path),q=Object.fromEntries(u.searchParams);
   const match=r=>Object.entries(q).filter(([k])=>k!=='select').every(([k,val])=>String(r[k])===val.replace(/^eq\./,''));
   if(method==='GET')return rows.filter(match);
