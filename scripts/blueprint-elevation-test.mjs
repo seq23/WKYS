@@ -136,13 +136,9 @@ assert.equal(voiceFinding('we leverage',{heading:'Architecture',key:'fact_quote'
 // P1 page 1: the business name's source is said, never guessed.
 assert.deepEqual(pageOneBusiness({business_name:' Brightline Studio '},'Acme LLC'),{business:'Brightline Studio',business_source:'business_name answer'});
 assert.deepEqual(pageOneBusiness({business_scope:'Brightline Studio: a design studio'},' Acme LLC '),{business:'Acme LLC',business_source:'checkout company'});
-assert.deepEqual(pageOneBusiness({business_scope:'Brightline Studio: a design studio'}),{business:'Brightline Studio',business_source:'business_scope answer'});
-assert.deepEqual(pageOneBusiness({business_scope:'A design studio with no name given'}),{business:null,business_source:null});
-assert.deepEqual(pageOneBusiness({business_scope:'x'.repeat(81)+': too long to be a name'}),{business:null,business_source:null});
-assert.deepEqual(pageOneBusiness({department_scope:'Customer support at Brightwell Home Goods, an online kitchenware retailer with 140 staff'}),{business:'Brightwell Home Goods',business_source:'department_scope answer'});
-assert.deepEqual(pageOneBusiness({initiative_scope:'AI enablement at Meridian Regional Health Partners (non-clinical only): a 2,800-person outpatient network'}),{business:'Meridian Regional Health Partners',business_source:'initiative_scope answer'});
-assert.deepEqual(pageOneBusiness({venture_1:'Loop Labs: weekly metrics roll-up and investor update'}),{business:'Loop Labs',business_source:'venture_1 answer'});
-assert.deepEqual(pageOneBusiness({profile:'Director of Operations at Northwind Logistics; overseeing 40 staff'}),{business:'Northwind Logistics',business_source:'profile answer'});
+// No name is guessed out of free text: with neither the name answer nor a checkout company there is none.
+for(const answers of [{business_scope:'Brightline Studio: a design studio'},{department_scope:'Customer support at Brightwell Home Goods, a retailer'},{venture_1:'Loop Labs: weekly metrics',venture_2:'Acme: design',automation_scope:'multi_venture'},{profile:'Director of Operations at Northwind Logistics; 40 staff'}])
+ assert.deepEqual(pageOneBusiness(answers),{business:null,business_source:null});
 // Align intake evidence across all sections (including 30/60/90 roadmap) on wrong key, capitalization, or trailing period.
 {const ans={...multiAnswersFixture,constraints:'no tool may write to Stripe',team:'the COO approves anything sent to investors'};
  const secs={'30/60/90 roadmap':[{fact_key:'goals',fact_quote:'No tool may write to Stripe.'},{fact_key:'constraints',fact_quote:'The COO approves anything sent to investors'}]};

@@ -58,6 +58,16 @@ assert.ok(!JSON.stringify(r2.questions).includes('<img'),'the <img> option never
 assert.deepEqual(r2.refused.map(x=>x.reason).length,6);
 assert.ok(r2.refused.some(x=>x.reason==='already asked'),'a near-duplicate of a fixed question (licence) is dropped');
 assert.ok(r2.refused.some(x=>x.reason==='unexpected keys'),'a model-sent id is refused, never used');
+// The writing model says what a question repeats; the word list answers only when it did not.
+{const system='How many renewals need a manual system check each week?',office='What do you run the whole office on?',SOFT='The software that runs your day';
+ const said=validateQuestions([...good.slice(0,3),q(system,'number',{repeats:''}),q(office,'line',{repeats:SOFT})],{mode:'full'});
+ assert.ok(said.questions.some(x=>x.label===system),'a question that only shares a word (system) is kept when the model says it repeats nothing');
+ assert.ok(said.refused.some(x=>x.label===office&&x.reason==='already asked'),'a repeat in other words is dropped when the model names what it repeats');
+ assert.equal(said.word_list,3,'the three with no reading are counted');
+ assert.ok(!JSON.stringify(said.questions).includes('repeats'),'the reading never reaches the screen');
+ for(const extra of [{},{repeats:'A label nobody was asked'},{repeats:7}]){const back=validateQuestions([...good.slice(0,3),q(system,'number',extra)],{mode:'full'});
+  assert.ok(back.refused.some(x=>x.label===system&&x.reason==='already asked'),'no usable reading: the word list answers '+JSON.stringify(extra));}
+ assert.ok(validateQuestions([...good.slice(0,3),q('Your industry','number',{repeats:''})],{mode:'full'}).refused.some(x=>x.reason==='already asked'),'an exact repeat is dropped whatever the model says');}
 const two=validateQuestions(good.slice(0,2));
 assert.deepEqual([two.questions.length,two.fallback],[0,true],'fewer than 3 survivors: only the seven fixed questions show');
 assert.equal(validateQuestions([...good,q('Average bond size'),q('Bonds by type','multi',{options:['a','b']})],{mode:'gap'}).questions.length,5,'gap mode caps at 5');

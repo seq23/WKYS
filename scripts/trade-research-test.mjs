@@ -106,6 +106,13 @@ assert.deepEqual(lib,[{noun:'bail bonds',jurisdiction:'Texas',kind:'rule',final_
 // PD83: local and Cornell rows.
 assert.ok(ruleLine({kind:'rule',verified:true,claim:'Bail agents must register',domain:'library.municode.com',as_of:'2026-05-01',jurisdiction:'Harris County',local:true}).text.endsWith(TRADE_COPY.local_rule_line),'a local rule adds the federal line');
 assert.ok(ruleLine({kind:'rule',verified:true,claim:'X applies',domain:'www.law.cornell.edu',as_of:'2026-05-01',jurisdiction:'18 U.S.C. 2721',local:false}).text.includes('per '+TRADE_COPY.cornell_copy.replace('{rule}','18 U.S.C. 2721')),'Cornell prints as its copy, never as the government source');
+// The researching model says whether a rule is local; the place words answer only when it gave no level.
+{const src=[{uri:'https://www.bailsoftware.example.com/',domain:'bailsoftware.example.com'}],row=(jurisdiction,extra={})=>({kind:'rule',claim:'Agents register in '+jurisdiction,source_url:'https://www.bailsoftware.example.com/r',as_of:'2026-10-01',jurisdiction,...extra});
+ const read=await admitRows([row('Miami-Dade, Florida',{level:'local'}),row('Texas, for county bond boards',{level:'state'})],{sources:src,today:'2026-12-12'});
+ assert.deepEqual([read.rows.map(x=>x.local),read.word_list],[[true,false],0],'the model reading wins over the place words');
+ assert.ok(!('level' in read.rows[0]),'the level is not carried into the row');
+ const back=await admitRows([row('Miami-Dade, Florida'),row('Harris County',{level:'parish-ish'})],{sources:src,today:'2026-12-12'});
+ assert.deepEqual([back.rows.map(x=>x.local),back.word_list],[[false,true],2],'no usable level: the place words answer, and it is counted');}
 // The row cap.
 const many=Array.from({length:30},(_,i)=>({kind:'practice',claim:'Practice '+i,source_url:'https://www.bailsoftware.example.com/'+i,as_of:'2026-10-01',jurisdiction:'national'}));
 assert.equal((await admitRows(many,{sources:[{uri:'https://www.bailsoftware.example.com/',domain:'bailsoftware.example.com'}],today:'2026-12-12'})).rows.length,MAX_ROWS);

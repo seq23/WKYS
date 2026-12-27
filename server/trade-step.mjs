@@ -108,7 +108,8 @@ export const FIXED_QUESTIONS=Object.freeze([
 ].map(q=>Object.freeze(q)));
 /** The volume label in the trade's own unit (a validNoun, else the fixed fallback wording). */
 export function volumeLabel(unitNoun){const u=validNoun(unitNoun);return u?'About how many do you handle in a month? Count each '+u+' as one.':FIXED_QUESTIONS.find(q=>q.id==='volume').label;}
-// PD36 synonym map: near-duplicate labels count as already asked.
+// PD36 synonym map: near-duplicate labels count as already asked. For a model-written question this is only the
+// fallback: the model that wrote it says which asked label it repeats ("repeats", trade-route QUESTION_SYSTEM).
 const CONCEPT=[['software',/\b(?:software|system|systems|platform|app)\b/i],['season',/\b(?:busiest|busy|peak|peaks|season|seasonal|seasons)\b/i],['licence',/\b(?:licen[cs]es?|permits?|registrations?)\b/i]];
 const conceptsOf=label=>CONCEPT.filter(([,rx])=>rx.test(label)).map(([c])=>c);
 const normLabel=s=>String(s||'').toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N} ]+/gu,' ').replace(/\s+/g,' ').trim();
@@ -131,7 +132,7 @@ export function fixedQuestionsFor(v={},block){
 export const askedLabels=()=>[...[...ALL_FIELDS.values()].map(f=>f.label).filter(l=>typeof l==='string'),...FIXED_QUESTIONS.map(q=>q.label)];
 
 // ---- model questions (PD37, PD38, PD81) --------------------------------------------------------------------------------
-const QUESTION_KEYS=['label','format','options','unit','why'];
+const QUESTION_KEYS=['label','format','options','unit','why','repeats'];
 const FORMATS=['pick','multi','number','line'];
 const clean=s=>typeof s==='string'?s.normalize('NFKC').replace(/[\u0000-\u001f\u007f​-‏‪-‮⁠-⁯]/gu,' ').replace(/\s+/g,' ').trim():'';
 /**
@@ -141,6 +142,7 @@ const clean=s=>typeof s==='string'?s.normalize('NFKC').replace(/[\u0000-\u001f\u
  */
 export function validateQuestions(raw,{mode='full',asked=askedLabels()}={}){
  const cap=questionCap(mode),refused=[],kept=[];
+ let word_list=0;
  const askedNorm=new Set(asked.map(normLabel));
  const askedConcepts=new Set(asked.flatMap(conceptsOf));
  const list=Array.isArray(raw)?raw:[];
@@ -166,16 +168,20 @@ export function validateQuestions(raw,{mode='full',asked=askedLabels()}={}){
   const why_refused=[label,why,unit,...options].filter(Boolean).map(refusalReason).find(Boolean);
   if(why_refused){drop(why_refused);continue;}
   const n=normLabel(label);
-  if(askedNorm.has(n)||conceptsOf(label).some(c=>askedConcepts.has(c))){drop('already asked');continue;}
+  // The writing model's reading wins: "" repeats nothing; an asked label (copied exactly) is a repeat. No usable
+  // answer (absent, not text, or a label nobody was asked) falls to the word list above, counted in word_list.
+  const said=typeof q.repeats==='string'?normLabel(q.repeats):null,read=said===''||(said!==null&&askedNorm.has(said));
+  if(!read)word_list++;
+  if(askedNorm.has(n)||(read?said!=='':conceptsOf(label).some(c=>askedConcepts.has(c)))){drop('already asked');continue;}
   if(q.format==='line'){if(lines>=3){drop('more than 3 line questions');continue;}lines++;}
   if(kept.length>=cap){drop('over the question cap');continue;}
   askedNorm.add(n);
   kept.push({label,format:q.format,...(options.length?{options:options.map((label,j)=>({id:'o'+(j+1),label}))}:{}),...(unit?{unit}:{}),...(why?{why}:{})});
  }
- if(kept.length<3)return {questions:[],refused,fallback:true};
+ if(kept.length<3)return {questions:[],refused,word_list,fallback:true};
  const questions=kept.map((q,i)=>({id:'tq'+(i+1),...q,
   ...(q.options?{options:[...q.options,{id:OTHER,label:TRADE_COPY.other_option},{id:NOT_SURE,label:TRADE_COPY.fixed_tag}]}:{not_sure:true})}));
- return {questions,refused,fallback:false};
+ return {questions,refused,word_list,fallback:false};
 }
 /** Starter workflow names (8 to 12, ≤60) and KPI names (≤8, ≤60), each through the lexicon (PD79). */
 export function validateNames(raw,{min=0,max=12,cap=60}={}){

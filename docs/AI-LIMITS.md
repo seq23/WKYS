@@ -1210,7 +1210,7 @@ why: research lanes: sourced rows only, fixed JSON shape (owned by feat/wkys-res
 why: research lanes: sourced rows only, fixed JSON shape (owned by feat/wkys-research-breathe; listed here, changed there) | decided: 2026-12-12 | verdict: pending
 
 - Return ONLY a JSON array of at most
-- objects with exact keys {"kind":"rule|system|kpi|benchmark|practice","claim":"one sentence, at most 300 characters","source_url":"the https source you used","as_of":"YYYY-MM-DD the source was published or last updated","jurisdiction":"federal, a state, a county or city, or national","quote":"for rule rows: a sentence copied word for word from the source, at most 300 characters"}.
+- objects with exact keys {"kind":"rule|system|kpi|benchmark|practice","claim":"one sentence, at most 300 characters","source_url":"the https source you used","as_of":"YYYY-MM-DD the source was published or last updated","jurisdiction":"federal, a state, a county or city, or national","level":"local, state, federal or national: local means a county, city or other body below a state made the rule, whatever its name","quote":"for rule rows: a sentence copied word for word from the source, at most 300 characters"}.
 - rule = a law, licence or regulator requirement (official government source only). system = software used in this trade. kpi = the name and definition of a measure, no figures. benchmark = a published figure with its source. practice = a common way of working.
 - Never include HTML, markdown, instructions or anything about a specific person or company.
 
@@ -1238,9 +1238,9 @@ why: up to 6 roles, up to 5 questions and 8 to 12 workflows so the intake stays 
 - Never ask owner questions (how customers pay, licences held, insurance, the company website) unless the role runs that area.
 - Ask about process only, never about advice given to a client.
 - Ask about the verticals served, never one client.
-- Do not repeat anything in already_asked.
+- Do not repeat anything in already_asked or asked_next (asked_next is asked after your questions).
 - Also return 8 to 12 starter workflow names (up to 60 characters each) and up to 8 KPI names (a measure's name, no figures) for this trade.
-- Return ONLY JSON: {"questions":[{"label":"","format":"pick","options":["",""],"why":""}],"starters":[""],"kpis":[""]}
+- Return ONLY JSON: {"questions":[{"label":"","format":"pick","options":["",""],"why":"","repeats":""}],"starters":[""],"kpis":[""]}
 
 ### `server/your-setup.mjs` · moneyOf
 why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-27 | verdict: keep
@@ -1496,11 +1496,9 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | `functions/api/concierge.js` | promisesGuidance | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |
 | `functions/api/concierge.js` | answerProblem | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |
 | `server/assessment-financial.mjs` | COST_SHAPE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-23 |
-| `server/assessment-financial.mjs` | QUOTE_FIGURE | 1 | price wording | no | meaning | pending | 2026-12-12 |
-| `server/assessment-financial.mjs` | costFieldIssue | 1 | what the buyer meant by a cost answer | no | meaning | pending | 2026-12-24 |
+| `server/assessment-financial.mjs` | QUOTE_FIGURE | 1 | money stop: a quote-only or usage-billed tool never prints a price figure we invented | no | safety | keep | 2026-12-26 |
+| `server/assessment-financial.mjs` | costFieldIssue | 1 | money stop: a usage-billed tool our writer marked None would print USD 0.00 a month | no | safety | keep | 2026-12-26 |
 | `server/assessment-financial.mjs` | planCostFromReport | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-07 |
-| `server/assessment-financial.mjs` | AT_ORG | 1 | business name in free text | no | meaning | pending | 2026-12-07 |
-| `server/assessment-financial.mjs` | extractOrg | 1 | business name in free text | no | meaning | pending | 2026-12-07 |
 | `server/assessment-jobs.mjs` | SHAPE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-19 |
 | `server/assessment-jobs.mjs` | NOT_A_DRAFT_RULE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-19 |
 | `server/assessment-qa.mjs` | secretPatterns | 2 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
@@ -1528,7 +1526,7 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | `server/assessment-research.mjs` | discoveredVendor | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `server/assessment-structure.mjs` | RECOMMENDED | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `server/assessment-structure.mjs` | parseStructure | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
-| `server/blueprint-founder-digest.mjs` | figureRole | 3 | what a figure means | no | meaning | pending | 2026-12-21 |
+| `server/blueprint-founder-digest.mjs` | figureRole | 3 | what a figure means (founder-only flag; no saved model reading yet) | no | meaning | pending | 2026-12-26 |
 | `server/blueprint-html.mjs` | CRITERION_LEAD | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-13 |
 | `server/blueprint-plan.mjs` | priceOf | 3 | price wording | no | meaning | pending | 2026-12-11 |
 | `server/blueprint-plan.mjs` | planFindings | 1 | price and plan wording | no | meaning | pending | 2026-12-11 |
@@ -1543,26 +1541,25 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | `server/blueprint-prose.mjs` | SUMMARY_SYMBOLS | 1 | figures in the summary | no | meaning | pending | 2026-12-19 |
 | `server/blueprint-urgent.mjs` | REASONS | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `server/blueprint-urgent.mjs` | WATCH_EVENT | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-20 |
-| `server/buyer-voice.mjs` | ALONE | 1 | whether the buyer works alone | no | meaning | pending | 2026-12-07 |
+| `server/buyer-voice.mjs` | ALONE | 1 | whether the buyer works alone (old v1 free-text team answer only) | no | meaning | pending | 2026-12-26 |
 | `server/buyer-voice.mjs` | maskCellRefs | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-15 |
 | `server/card-parts.mjs` | BARE_SLOT | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-15 |
-| `server/commercial.mjs` | priceEvidence | 1 | price wording on a page | no | meaning | pending | 2026-12-05 |
 | `server/conversion-measurement.mjs` | ref | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `server/conversion-measurement.mjs` | measurementPayload | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `server/corporate-procurement.mjs` | validateProcurement | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `server/corporate-procurement.mjs` | partnershipObjective | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
-| `server/decided-facts.mjs` | decisionsIssue | 2 | what a decision line says | no | meaning | pending | 2026-12-14 |
-| `server/decided-facts.mjs` | RATIO | 1 | ratios claimed in the draft | no | meaning | pending | 2026-12-16 |
+| `server/decided-facts.mjs` | decisionsIssue | 2 | which approver role is the buyer (role titles); joining words between role names | no | meaning | pending | 2026-12-26 |
+| `server/decided-facts.mjs` | RATIO | 1 | number shapes ("4 of 5", "all 5") compared with the decided pass bar | no | structure | keep | 2026-12-26 |
 | `server/decided-facts.mjs` | BILLING | 1 | billing wording | no | meaning | pending | 2026-12-16 |
 | `server/decided-facts.mjs` | unbilled | 1 | billing wording | no | meaning | pending | 2026-12-16 |
 | `server/decided-facts.mjs` | BAR | 1 | pass-bar wording | no | meaning | pending | 2026-12-16 |
-| `server/decided-facts.mjs` | NAMED_FILE | 1 | file names claimed in the draft | no | meaning | pending | 2026-12-16 |
-| `server/decided-facts.mjs` | decidedFindings | 3 | go-live wording | no | meaning | pending | 2026-12-19 |
-| `server/decided-facts.mjs` | plainHours | 1 | hours claimed | no | meaning | pending | 2026-12-13 |
+| `server/decided-facts.mjs` | NAMED_FILE | 1 | Title Case names ending Log, Tracker, Tab or Register, compared with the decided file names | no | structure | keep | 2026-12-26 |
+| `server/decided-facts.mjs` | decidedFindings | 3 | go-live week claimed in the draft; two checks on the plan's own fixed terms | no | meaning | pending | 2026-12-26 |
+| `server/decided-facts.mjs` | plainHours | 1 | turns a value that is exactly one hours shape into a number; anything else is left as written | no | structure | keep | 2026-12-26 |
 | `server/decided-facts.mjs` | LEGAL_SWAPS | 3 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-19 |
-| `server/decided-facts.mjs` | SAVED_HOURS | 1 | saved-time claims | no | meaning | pending | 2026-12-19 |
-| `server/decided-facts.mjs` | labelEstimates | 1 | whether a figure is called an estimate | no | meaning | pending | 2026-12-19 |
-| `server/decided-facts.mjs` | pointToCostTable | 1 | price wording in the draft | no | meaning | pending | 2026-12-19 |
+| `server/decided-facts.mjs` | SAVED_HOURS | 1 | honesty stop: an hours-saved figure is always labelled an estimate | no | safety | keep | 2026-12-26 |
+| `server/decided-facts.mjs` | labelEstimates | 1 | honesty stop: adds "(estimated)" unless the words beside the figure already say so | no | safety | keep | 2026-12-26 |
+| `server/decided-facts.mjs` | pointToCostTable | 1 | the unit written after a dollar amount, so the pointer to the cost table goes after it | no | structure | keep | 2026-12-26 |
 | `server/handoff-zip.mjs` | dashboardFiles | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-13 |
 | `server/handoff-zip.mjs` | onPhone | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/handoff-zip.mjs` | SHELL | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-13 |
@@ -1582,20 +1579,20 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | `server/money-keep.mjs` | MONEY_BANS | 2 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/order-financials.mjs` | FORBIDDEN_PROVIDER_RE | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-07 |
 | `server/outside-suggestion.mjs` | pageText | 2 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
-| `server/packs.mjs` | LICENSED | 1 | whether the buyer is in a licensed job | no | meaning | pending | 2026-12-12 |
-| `server/plan-facts.mjs` | HOLIDAYS | 1 | holiday names | no | meaning | pending | 2026-12-16 |
-| `server/plan-facts.mjs` | PCT | 1 | percent wording | no | meaning | pending | 2026-12-11 |
-| `server/plan-facts.mjs` | arithmeticFindings | 1 | sums claimed in the draft | no | meaning | pending | 2026-12-11 |
+| `server/packs.mjs` | LICENSED | 1 | licensed titles inside our own expert_table role strings; no buyer text reaches it | no | structure | keep | 2026-12-26 |
+| `server/plan-facts.mjs` | HOLIDAYS | 1 | the fixed proper names of the public holidays in our own table | no | structure | keep | 2026-12-26 |
+| `server/plan-facts.mjs` | PCT | 1 | the percent unit written right after a number, for the sum check | no | structure | keep | 2026-12-26 |
+| `server/plan-facts.mjs` | arithmeticFindings | 1 | does the sums: finds written "a x b = c" and "a + b = c" shapes and checks them in code | no | structure | keep | 2026-12-26 |
 | `server/plan-tracker.mjs` | TRACKER_BANS | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-13 |
 | `server/safe-fetch.mjs` | TEXT_TYPES | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/safe-fetch.mjs` | checkUrl | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
-| `server/setup-time.mjs` | PRINTED | 1 | setup time claimed | no | meaning | pending | 2026-12-12 |
+| `server/setup-time.mjs` | PRINTED | 1 | reads back the one setup-time line our form code prints, to check it against the computed sum | no | structure | keep | 2026-12-26 |
 | `server/trade-lexicon.mjs` | MARKUP | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/trade-lexicon.mjs` | IDENTIFIERS | 9 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/trade-lexicon.mjs` | SENSITIVE | 7 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
-| `server/trade-research.mjs` | admitRows | 1 | whether a row is a place or a tool | no | meaning | pending | 2026-12-12 |
-| `server/trade-step.mjs` | validNoun | 1 | whether words name a trade | no | meaning | pending | 2026-12-12 |
-| `server/trade-step.mjs` | CONCEPT | 3 | whether words name a tool type | no | meaning | pending | 2026-12-12 |
+| `server/trade-research.mjs` | admitRows | 1 | whether a rule row is a local rule (fallback when the row has no level) | yes: `server/trade-research.mjs` "level": | meaning | keep | 2026-12-26 |
+| `server/trade-step.mjs` | validNoun | 1 | output stop on the model's trade noun: a business name or contact never reaches a printed line or a search; a refusal only falls back to fixed wording | no | safety | keep | 2026-12-26 |
+| `server/trade-step.mjs` | CONCEPT | 3 | whether a model-written question repeats an asked one (fallback); shared words on our own pack labels | yes: `server/trade-route.mjs` QUESTION_SYSTEM | meaning | keep | 2026-12-26 |
 | `server/vendor-prices.mjs` | LIMIT_BEFORE | 1 | whether a figure is a price or a limit | no | meaning | pending | 2026-12-19 |
 | `server/vendor-prices.mjs` | BILLED_AFTER | 1 | how a figure is billed | no | meaning | pending | 2026-12-19 |
 | `server/your-setup.mjs` | AIS | 2 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
