@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { softMax, softMin } from './lib/soft-limit.mjs';
-import {onRequestPost} from '../functions/api/concierge.js';
+import {onRequestPost,answerProblem,hidesPrices} from '../functions/api/concierge.js';
 import {fakeD1} from './lib/fake-d1.mjs';
 import {industries,departments,relevantKnowledge,localOpportunity} from '../assets/concierge-knowledge.js';
 // Knowledge-base sizes are our own lists, so they only warn (no-petty-tests); an empty list still fails.
@@ -190,6 +190,22 @@ for(const [line,words,open] of [['Actually, tell me about that plan after all','
  const one=chat({readings:[meant({turns_down:[{offer:'transformation',words:'anything done for us'}],money_is_why:true})],answers:[good+' The Blueprint is $1,500.',good]});
  const some=await one.ask(["We can't afford anything done for us"]);
  assert.deepEqual(some.read.declined,['transformation','partnership']);assert.equal(some.answer,good);assert.equal(one.answered().length,2);}
+
+// Prices are public on /solutions: an answer that says or implies they are hidden is refused. The first line is the real model's (27 Dec 2026).
+for(const a of ['Our prices are not publicly disclosed at this time.','We don’t publish our prices.','Pricing is available on request.','Our pricing is private.','Please contact us for pricing.','We cannot share pricing here.','We keep our prices private.',"Our prices aren't listed online."])
+ assert.match(answerProblem(a),/our prices are not public/,a);
+for(const a of ['Our prices are public on /solutions.','There are no hidden fees.','Our prices are not hidden: see /solutions.','The Partnership starts at $25,000 and is quoted by a person.','The $1,500 Blueprint is a private plan you set up yourself.','We cannot give price discounts.','Custom scope and price are never quoted automatically.','I am not quoting a price now, since money is tight.','You can ask me about pricing any time.'])
+ assert.equal(hidesPrices(a),false,a);
+// Refused twice: the false sentence is cut and the rest is answered. The no-price note itself says the prices are public.
+{const good='That is completely fine, money is tight. Try our free AI tools at /free-ai-tools first.';
+ const c=chat({readings:[meant({money_is_why:true,turns_down:[{offer:'blueprint',words:'another purchase'},{offer:'transformation',words:'another purchase'},{offer:'partnership',words:'another purchase'}]})],answers:[good+' Our prices are not publicly disclosed at this time.']});
+ const r=await c.ask(["Honestly we can't swing another purchase right now"]);
+ assert.equal(r.answer,good);assert.equal(c.answered().length,2);
+ assert.match(c.prompt(0),/Our prices are public on \/solutions; you simply do not quote them now\./);
+ assert.match(c.prompt(0),/Team, office, location, size, how we work: state only what the facts say/);}
+
+// The longest plain question the route accepts (500 characters) still fits beside the prompt.
+{const c=chat({});const r=await c.ask(['how could AI help the office '.repeat(20).slice(0,500)]);assert.equal(r.ok,true,JSON.stringify(r));}
 
 // A sensitive line: a person looks first.
 {const c=chat({readings:[meant({sensitive:true})]});const r=await c.ask(['Can it sort our patient intake notes?']);

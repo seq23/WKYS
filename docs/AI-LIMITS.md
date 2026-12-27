@@ -79,6 +79,7 @@ why: the chat answers a phone screen: 2 or 3 short sentences (asked under 60 wor
 - Links: only plain paths from the facts, never https; name a page for what it is.
 - Never promise guidance, support, calls or a walkthrough.
 - Never call anyone an expert or say we ensure accuracy.
+- Team, office, location, size, how we work: state only what the facts say, else say you do not know.
 - Never describe how a Blueprint is made or who or what writes, reviews, checks or approves it (not AI, people or experts); if asked, use only the sentence under HOW IT IS MADE.{}{}
 - Asked what they get, name the four or five contents that matter most to them, in one sentence, from this list (the intake: a few words only):
 - Facts (state only these, nothing more on these topics):
@@ -89,7 +90,7 @@ why: the chat answers a phone screen: 2 or 3 short sentences (asked under 60 wor
 ### `functions/api/concierge.js` · turnNotes
 why: what this visitor meant, said to the answering model for this turn only: a "no" is kept and a buyer who cannot pay gets a free next step, not a price list; a price the visitor asks for is still answered, unless the same line refuses something (her brief 26 Dec 2026, hand review 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
 
-- No price, no paid offer.
+- Our prices are public on /solutions; you simply do not quote them now.
 - Accept that in a few words and never name, price or link it again.
 - Never name, price or link {}.
 
@@ -1597,6 +1598,7 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `assets/conversion-expense-import.js` | parseExpenseCsv | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `assets/conversion-expense-import.js` | parseOrderCostCsv | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `assets/order-financials-founder.js` | FORBIDDEN_PROVIDER_RE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-07 |
+| `functions/api/concierge.js` | hiddenPrice | 6 | an answer of Alex's that says our prices are hidden, private or only given on request (false: they are public on /solutions) | no | safety | keep | 2026-12-27 |
 | `functions/api/concierge.js` | makingVerb | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |
 | `functions/api/concierge.js` | aboutUs | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |
 | `functions/api/concierge.js` | makingMix | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |
