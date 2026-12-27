@@ -71,7 +71,7 @@ for (const page of LANDING) {
   if ((page.slug === 'pricing' || page.slug === 'ai-assessment') && !body.includes('id="trust-company"')) throw Error(`${page.slug}: trust blocks not placed`);
   const { faq } = rendered;
   const path = '/' + page.slug;
-  const ld = jsonld({ path, title: page.title, description: page.description, faq, offers: page.kind === 'offer', article: page.kind !== 'offer', published: page.published, updated: page.updated, crumb: page.h1, speakable: true });
+  const ld = jsonld({ path, title: page.title, description: page.description, faq, offers: page.kind === 'offer', article: page.kind !== 'offer', published: page.published, updated: page.updated, crumb: page.h1, crumbName: page.crumb, speakable: true });
   const html = `<!doctype html><html lang="en"><head>${head({ title: page.title, description: page.description, path, clarity: true, jsonld: ld, type: page.kind === 'offer' ? 'website' : 'article' })}</head><body>${header({ hasForm: true })}${flagOn('directoryPublic') ? body.replace(/<\/article>(?![\s\S]*<\/article>)/, industryBlock(page.slug) + '</article>') : body}${foot}</body></html>`;
   await writeFile(`public/${page.slug}.html`, html);
   sitemap.push({ loc: abs(path), lastmod: page.updated });

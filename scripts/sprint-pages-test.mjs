@@ -84,7 +84,7 @@ for (const slug of LIVE) {
 const vs = text(read(`${GRID}.html`));
 assert.match(vs, /An agency assessment suits you if you want consultants to interview your staff/, 'landing: says who an agency suits');
 assert.doesNotMatch(vs, /Blueprint does none of that/, 'landing: volunteers nothing unfavourable about the Blueprint');
-assert.match(vs, /\$10,000–\$50,000/, 'landing: the agency price range');
+assert.match(vs, /Consultant-led AI assessments are published at \$10,000–\$35,000/, 'landing: the agency price range');
 assert.match(vs, /read 27 December 2026/, 'landing: the agency figures are dated');
 assert.match(vs, /our aim is to deliver it within 72 hours/i, 'landing: the time line stays an aim');
 assert.doesNotMatch(vs, /same as|equivalent to|same eight deliverables/i, 'landing: no equivalence claim');

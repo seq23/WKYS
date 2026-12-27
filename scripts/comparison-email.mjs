@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { OFFERS } from '../site/data.mjs';
-import { GRID_SLUG, GRID_HEADLINE, GRID_COLUMNS, READ_ON, emailRows, gridPrice } from '../site/comparison-grid.mjs';
+import { GRID_SLUG, GRID_HEADLINE, GRID_COLUMNS, GRID_SOURCE_NOTE, emailRows, gridPrice } from '../site/comparison-grid.mjs';
 import { renderBrandedEmailHtml, resolveMailingAddress, escapeHtml } from '../server/referral-codes.mjs';
 
 const ORIGIN = 'https://wekeepyouspry.com';
@@ -46,7 +46,7 @@ export function comparisonEmail({ offers = OFFERS, unsubUrl = `${ORIGIN}/marketi
   const rows = emailRows(offers);
   // The plain-text version has no table, so each row is its own short list.
   const blocks = [...intro, ...rows.map(r => `${r.label}:\n- ${GRID_COLUMNS[0]}: ${r.agency}\n- ${GRID_COLUMNS[1]}: ${r.blueprint}`), outro];
-  const source = `Agency column: prices and contents published by firms that sell multi-week AI assessments, read ${READ_ON}. Individual firms vary. The sources are on the comparison page.`;
+  const source = `${GRID_SOURCE_NOTE} The sources are on the comparison page.`;
   const address = resolveMailingAddress(mailingAddress);
   const rendered = renderBrandedEmailHtml({
     subject, bodyText: [...intro, SLOT, outro, source].join('\n\n'), ctaUrl: link, ctaLabel: 'See the full comparison',
