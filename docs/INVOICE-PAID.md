@@ -15,7 +15,7 @@ exactly like a card order: same workspace, same sign-in email, recorded as paid 
    - customer name: the company's legal name;
    - customer billing address: in the United States (set the country before finalizing);
    - one line, the SPRY AI Blueprint, **exactly $1,500 USD**: no tax, no discount, no extra lines that change the total;
-   - attach the purchase agreement, or link it in the memo;
+   - in the memo, paste the line from **Purchase agreement to send with an invoice** on the founder screen (Commercial operations). Its button downloads the current agreement as a PDF: email that to the buyer with the invoice, because Stripe cannot attach files;
    - put their PO number on it if they gave one.
 2. Send it and wait until Stripe shows it as **Paid**. A bank transfer can take days. "Open" is not paid.
    Do not use "Mark as paid" for money received outside Stripe: the action refuses it, because Stripe holds no payment it could check or refund.

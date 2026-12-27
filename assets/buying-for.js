@@ -10,8 +10,8 @@ export const BUYING_FOR_DEFAULT='myself';
 // Pinned wording (V5: "Under the third, PE reads exactly").
 export const PE_LINE='Bill to: the portfolio company. I’m authorised to approve this purchase for it.';
 export const COMPANY_AUTHORITY='I’m authorised to approve this purchase for my company.';
-export const NO_AUTHORITY_LINE='Can’t approve it yourself? Send your company a purchase request instead, and the person who can approve it accepts the terms.';
-export const PURCHASE_REQUEST_URL='/client.html';
+export const NO_AUTHORITY_LINE='Need an invoice instead? Email us your billing details. The person who approves it accepts the terms, and asking for an invoice is not a purchase.';
+export const INVOICE_URL='mailto:hello@wekeepyouspry.com?subject=Invoice%20request%3A%20SPRY%20AI%20Blueprint&body=Company%20name%20and%20billing%20address%3A%0D%0AWho%20the%20invoice%20goes%20to%20(name%20and%20email)%3A%0D%0APO%20number%2C%20if%20you%20have%20one%3A%0D%0AWho%20will%20answer%20the%20questions%20about%20the%20department%3A%0D%0AWhen%20you%20need%20it%3A%0D%0A';
 export const MYSELF_EMPLOYEE_LINE='You’re buying this yourself: enter only what your employer lets you share.';
 export const PE_BLOCK_MESSAGE='A PE purchase is made for the portfolio company, not for you personally. Record it for the portfolio company at the top of this form, then submit.';
 // Buyer types that get the first-screen switch when checkout said "myself" (PD97: inside-company types and pe).
@@ -33,7 +33,7 @@ export function cleanBuyingFor(b={}){
  if(id==='myself')return {buying_for:'myself'};
  const name=cleanName(b.legal_name);
  if(name.length<2||name.length>160||CTRL.test(name))throw new BuyingForError(id==='portfolio'?'Enter the portfolio company’s legal name.':'Enter your company’s legal name.');
- if(b.authority!==true)throw new BuyingForError(id==='portfolio'?'Confirm you’re authorised to approve this purchase for the portfolio company.':'Confirm you’re authorised to approve this purchase, or send a purchase request instead.');
+ if(b.authority!==true)throw new BuyingForError(id==='portfolio'?'Confirm you’re authorised to approve this purchase for the portfolio company.':'Confirm you’re authorised to approve this purchase, or email us for an invoice instead.');
  const out={buying_for:id,bill_to:name};
  const po=cleanName(b.po);
  if(po){if(po.length>40||!/^[\w\-/ .#]+$/.test(po))throw new BuyingForError('PO number: up to 40 letters, numbers, spaces or - / . #');out.po=po;}
