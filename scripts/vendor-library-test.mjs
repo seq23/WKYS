@@ -109,7 +109,7 @@ for(const e of VENDOR_LIBRARY){
 // 12. Quote-only (p1b copy): no figure, who to ask and the seven items; never research evidence, never in a total.
 {const qo=VENDOR_LIBRARY.filter(e=>e.quote_only===true);assert.ok(qo.length>=10,'the researched quote-only systems are in the library');
  for(const e of qo){assert.deepEqual(e.price_lines,[],e.product);assert.equal(priceListEntry(e.product),null,e.product+' is never priced evidence');
-  const f=vendorFact(e.product,{now:NOW,seats:12,plan:'the distribution modules'});
+  const f=vendorFact(e.product,{now:Math.max(NOW,Date.parse(e.checked_at)+DAY||NOW),seats:12,plan:'the distribution modules'});
   assert.equal(f.quote_only,true);assert.equal(f.priced,false);assert.doesNotMatch(f.text.replace(/\(as of [A-Z][a-z]+ \d{4}\)/,'').replace('12 users','').replaceAll(e.product,''),/\$|USD|\d/,e.product+': a figure on a quote-only tool');
   assert.ok(f.text.includes(`Ask ${e.product}'s sales team`)&&f.text.includes('12 users on the distribution modules'),f.text);
   for(const item of ['yearly total','price per user','one-time setup','AI and API features','minimum term','at renewal'])assert.ok(f.text.includes(item),e.product+': '+item);
