@@ -7,6 +7,8 @@ import path from 'node:path';
 import {addRows,readIndex,writeIndex} from './tool-index.mjs';
 import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
 import {projectEvidence} from '../server/assessment-research.mjs';
+import {writeBlueprint} from '../server/blueprint-writer.mjs';
+import {structureFixtureV3,writerReply,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 
 const VERDICT=['hard_to_rebuild','lock_in','free_tier','buy_when','instead_when'];
 const index=readIndex();
@@ -71,6 +73,17 @@ assert.equal(fact.buy_or_build.instead_when,first.instead_when,'the writer is no
 const claims=JSON.stringify([fact.price_lines,fact.capability_lines,fact.excerpt]);
 assert.ok(!claims.includes(first.buy_when)&&!claims.includes(first.instead_when),'our verdict reads as the vendor\'s own claim');
 assert.ok(!('buy_or_build' in projectEvidence([evidence({...first,product:'No Such Tool'})])[0]));
+// The whole writer: each call that writes a workflow (and so its Technology alternatives) is told how to use the
+// verdict, in the same request that carries the rows' buy_when and instead_when.
+const written=[],doc=structureFixtureV3(multiAnswersFixture,{n:3});
+await writeBlueprint(async messages=>{written.push(messages);return writerReply(doc,messages);},' RULES',JSON.stringify({answers:multiAnswersFixture,public_vendor_evidence:[{id:'E1',...fact}]}));
+const parts=written.filter(m=>/WORKFLOW PART/.test(m[0].content));
+assert.ok(parts.length,'the writer made no workflow call');
+for(const m of parts){
+ assert.match(m[0].content,/buy_or_build[^]*Technology alternatives[^]*buy_when[^]*instead_when[^]*never make one up/,'a workflow call is not told to use the buying advice, or not told never to invent it');
+ const [row]=JSON.parse(m.find(x=>x.role==='user').content).public_vendor_evidence;
+ assert.deepEqual([row.buy_or_build.buy_when,row.buy_or_build.instead_when],[first.buy_when,first.instead_when],'the workflow call does not get the row\'s buying advice');
+}
 // A fee charged per listing is a price too: it must reach the writer as a price line, from the index's own evidence.
 const etsy=VENDOR_PRICES.find(e=>e.product==='Etsy');
 const listed=priceListEvidence(etsy);
