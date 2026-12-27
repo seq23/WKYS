@@ -1,7 +1,7 @@
 import {offerFacts,eligibleInstallBalance} from './offer-facts.js';
 import {localOpportunity} from './concierge-knowledge.js';
 import {createAlexDiscovery} from './alex-intelligence.js';
-// The word reading of one line. A "no" it catches is always kept; the model's reading adds to it (declinedAfter).
+// The word reading of one line. Its "no" counts only when there is no usable reading by the model (declinedAfter).
 export function wordReading(text){
  const q=String(text).toLowerCase(),declined=[],reopened=[];
  if(/\b(?:stop selling|no upsells|no offers|don['’]t pitch|not interested in either|stop pitching|stop recommending paid services|no paid services|just advice|no sales pitches|don['’]t sell me anything|stop trying to sell)\b/.test(q))declined.push('all');
@@ -19,12 +19,12 @@ const ALL_OFFERS=['blueprint','transformation','partnership'];
 export const asksForPrice=(line,read)=>{const w=wordReading(line);return !w.declined.length&&!read?.declined?.length&&Boolean(w.price||read?.ready&&!read.money);};
 // The offers such a line names; naming none, it gets the Blueprint.
 const pricedOffers=line=>{const q=String(line).toLowerCase(),named=[[/\bblueprint\b/,'blueprint'],[/\btransformation\b|\bdone[- ]for[- ]you\b/,'transformation'],[/\bpartnership\b/,'partnership']].filter(([re])=>re.test(q)).map(([,o])=>o);return named.length?named:['blueprint'];};
-// Her rule (26 Dec 2026): the model reads meaning, and a "no" the words caught is never cancelled by an empty reading. The reading's "no" adds to
-// it; a reopen is one the words saw or one the reading quotes from the visitor, and it never undoes a "no" in the same line. The page and the
+// Her rule (26 Dec 2026): the model reads meaning. With a reading of the line, its "no" is the line's "no"; the words decide one only with no usable
+// reading. A reopen is one the words saw or one the reading quotes from the visitor, and it never undoes a "no" in the same line. The page and the
 // server both use this, so what is hidden on screen and what Alex may say are the same list.
 export function declinedAfter(before,line,read,shown){
  const named=list=>list.flatMap(x=>x==='all'?ALL_OFFERS:x==='shown'?(shown?[shown]:[]):[x]);
- const w=wordReading(line),no=new Set(named([...w.declined,...(read?.declined||[])]));
+ const w=wordReading(line),no=new Set(named(read?read.declined||[]:w.declined));
  const asked=asksForPrice(line,read)?pricedOffers(line).filter(x=>before.includes(x)):[];
  const back=named([...w.reopened,...(read?.reopened||[]),...asked]).filter(x=>!no.has(x));
  return {declined:ALL_OFFERS.filter(x=>no.has(x)||before.includes(x)&&!back.includes(x)),reopened:ALL_OFFERS.filter(x=>back.includes(x))};

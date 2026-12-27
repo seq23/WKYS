@@ -178,9 +178,10 @@ export async function onRequestPost({request,env,waitUntil}){
   await spend(neuronsUsed(got?.usage,inBytes(asked[0].content)+inBytes(line),got?JSON.stringify(got.response??'').length:READ_MAX_TOKENS*3));
   await countReading(env,!heard);
   if(!heard)console.warn('ALEX_READ_UNAVAILABLE');
-  // 2. What is declined: everything the words or the reading caught; only the visitor's own words reopen it.
+  // 2. What is declined: what was already, plus this line's "no" (the reading's; the words' only without a reading). Only the visitor's own words reopen it.
+  // The page's `rejected` list holds the words' guess about this line, so it counts only when there is no reading.
   const settled=declinedAfter(before,line,heard,shown);
-  const declined=OFFERS.filter(o=>settled.declined.includes(o)||rejected.includes(o)&&!settled.reopened.includes(o));
+  const declined=OFFERS.filter(o=>settled.declined.includes(o)||!heard&&rejected.includes(o)&&!settled.reopened.includes(o));
   // The reading sent to the page: what the words alone picked up, overlaid with what the model read.
   const read=heard&&{...Object.fromEntries(Object.entries(identifyAlexSignals(line)).filter(([,v])=>v)),...heard,declined,reopened:settled.reopened};
   const discovery=createAlexDiscovery();for(const earlier of b.questions.slice(0,-1))discovery.update(earlier);
