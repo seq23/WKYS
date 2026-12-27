@@ -27,7 +27,7 @@ turns_down: each offer this line refuses, puts off or says they do not need, wit
 - they already have a plan, someone wrote them one, or they need hands-on help rather than another plan: "blueprint".
 - someone else is handling all of it: "all".
   Example: "Our consultant has this covered" -> turns_down [{"offer":"all","words":"Our consultant has this covered"}].
-- a greeting, small talk, a plain question, asking price or contents, a yes, or wanting something or help refuses NOTHING: use [].
+- good news, a yes, wanting an offer or help, a greeting, small talk, a plain question or asking price or contents refuses NOTHING: use [].
 asks_again: only an offer in "Already declined" that this line now wants or asks about again, with their exact words. Else [].
 money_is_why: true only if they hesitate over cost or budget.
 delivery: done_for_you = they ask US to do it ("just do it for me", "we need hands, not a plan") or ask about the Transformation; custom = work across teams or companies, or asking about the Partnership; self_service = they will do it themselves; else unknown. A relative or consultant doing it is unknown.
@@ -45,7 +45,11 @@ export function parseRead(response,line){
  if(!data||!Array.isArray(data.turns_down)||!Array.isArray(data.asks_again))return null;
  const source=plain(line),theirs=w=>typeof w==='string'&&plain(w).length>1&&source.includes(plain(w));
  const offers=list=>[...new Set(list.filter(e=>e&&[...OFFERS,'all','shown'].includes(e.offer)&&theirs(e.words)).map(e=>e.offer))];
- const read={declined:offers(data.turns_down),reopened:offers(data.asks_again)};
+ // The same quoted words cannot both turn an offer down and ask for it again: the small model did that with "we do want the Blueprint after all"
+ // (live model, 27 Dec 2026), reading "after all" as a no to all. The yes, quoted word for word, wins over that no.
+ const yes=data.asks_again.filter(e=>e&&OFFERS.includes(e.offer)&&theirs(e.words));
+ const contradicted=e=>yes.some(a=>(e?.offer==='all'||e?.offer===a.offer)&&theirs(e.words)&&plain(e.words)===plain(a.words));
+ const read={declined:offers(data.turns_down.filter(e=>!contradicted(e))),reopened:offers(data.asks_again)};
  if(READ_SCHEMA.properties.delivery.enum.includes(data.delivery)&&data.delivery!=='unknown')read.delivery=data.delivery;
  if(Object.hasOwn(ALEX_SCOPES,data.scope))read.scope=data.scope;
  // Who it is about: a person being judged, patient records, or other records. All three stop at a person.
