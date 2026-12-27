@@ -12,7 +12,7 @@ export const REASONS=Object.freeze({
  by_itself:'This work arrives when nobody is there, so an always-on agent can help once the workflow is proven.',
  not_sure:'Start without one. Prove the workflow by hand first. Add an agent later if work keeps arriving while nobody is there.'});
 
-const PREFS=['agents','workflows','mix','you_decide'],WHENS=['on_request','in_tool','by_itself'],CHOICES=['none','keep','custom','both'];
+const PREFS=['agents','workflows','mix','you_decide','not_sure'],WHENS=['on_request','in_tool','by_itself'],CHOICES=['none','keep','custom','both'];
 // Trades whose work is client records: a personal AI plan is never recommended for those records, and a named person at
 // the firm approves the product before any mailbox is connected.
 export const RECORD_TRADES=Object.freeze(['accounting','wealth','law_pi','insurance','staffing']);

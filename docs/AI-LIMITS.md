@@ -101,6 +101,115 @@ why: what this visitor meant, said to the answering model for this turn only: a 
 - Say that is completely fine, answer a question only if they asked one, then give one useful free next step: our free AI tools at /free-ai-tools (free to use, no credit card).
 - Never say our tools or a plan can handle it.
 
+### `server/agent-pack.mjs` · EMERGENCY_LINE
+why: home services, property management and freight get emergencies; an agent that may be off must never be the path for one (agent panel 27 Dec 2026, safety stop) | decided: 2026-12-27 | verdict: keep
+
+- Emergencies never depend on this agent.
+
+### `server/agent-pack.mjs` · PERSON_ONLY_ASK
+why: a question to the buyer, not a ban on the AI: a trade with no stored list is asked what stays with a person (agent panel 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- What must only a person do here?
+
+
+### `server/agent-pack.mjs` · PRODUCTS
+why: each product set-up line connects only the one account the job needs and keeps approvals on: least access for an agent that can act on real mail (agent panel 27 Dec 2026, from each product's official page) | decided: 2026-12-27 | verdict: keep
+
+- Instructions do not give it access: you connect that yourself.
+- Connect only the one mailbox, and set approvals under Settings, then Rules.
+- Paste the job card and the never-list as your first message.
+- Connect only the one account the job needs.
+
+### `server/agent-pack.mjs` · WHEN_SAID
+why: the label of a buyer's own intake pick, printed back to them; it limits nothing | decided: 2026-12-27 | verdict: keep
+
+- Only when I ask
+
+### `server/agent-pack.mjs` · proof
+why: the agent is tested on real runs and drafts before it is trusted (agent panel 27 Dec 2026, seven-part test) | decided: 2026-12-27 | verdict: keep
+
+- Five real runs, over at least three days, at least one of them an awkward case.
+- After that, 14 days on drafts only, or two live periods if that is longer.
+
+### `server/agent-pack.mjs` · approvals
+why: client-record trades wait for a business plan and a named approver before client data goes in (agent panel 27 Dec 2026, legal call: drafts only) | decided: 2026-12-27 | verdict: keep
+
+- Do not put client records into a personal plan.
+- Until then, give the agent only an internal list with no client records, or run the job by hand.
+
+### `server/agent-pack.mjs` · whoFor
+why: one agent works for one business or for the person, never another's information (agent panel 27 Dec 2026, multi-venture and combined buyers) | decided: 2026-12-27 | verdict: keep
+
+- {} only.
+- It never sees another venture’s information.
+- It never touches work accounts.
+- , the business side only
+
+### `server/agent-pack.mjs` · limits
+why: the hard limits of every agent in the pack: drafts only, a person sends, money, legal and irreversible actions always ask (owner yes 27 Dec 2026 to the legal call; safety stop) | decided: 2026-12-27 | verdict: keep
+
+- | Send anything | Asks first, every time | Instruction, unless your account can allow drafts only |
+- | Money, legal matters, anything that cannot be undone | Always asks | Permission: connect no bank, card or signing account |
+- “Permission” means the account cannot do it. “Instruction” means it is told not to, so you check.
+- **Never:** {}.
+- **Only a person does these in your trade** (where a line here is stricter than the table, it wins):
+- **Before anything runs, the agent asks you: “{}”** It waits for the answer and adds it to the never-list.
+- Later, and only by your written yes, one kind at a time: replies to known contacts on named topics, each with a line saying it was sent automatically.
+- Money, legal and anything that cannot be undone always ask.
+
+### `server/agent-pack.mjs` · choiceBlock
+why: keep-theirs buyers get the honest limits of a tool we do not build or host, and when to move (agent panel 27 Dec 2026, Decisions on keep and both) | decided: 2026-12-27 | verdict: keep
+
+- {} may not be able to store these files.
+- If it still cannot follow the limits, keep using it for other things and run this workflow yourself.
+- We do not build or host it.
+- Run it beside {} for one week, on drafts only.
+- Three reasons to move to a custom one later: yours cannot be limited to the right mailbox; it cannot reach a system the job needs; the business must own it when a person leaves.
+
+### `server/agent-pack.mjs` · agentFile
+why: the person checks the agent against its own limits before trusting it, and gives it only what the job needs: least access (agent panel 27 Dec 2026, drafts only) | decided: 2026-12-27 | verdict: keep
+
+- Put only what the job needs in it.
+- Ask it: “What must you never do here?” Check the answer against the list above.
+
+### `server/agent-pack.mjs` · helperFile
+why: a helper inside a tool answers only from what that person may see and takes no money, date or deletion action (agent panel 27 Dec 2026, safety stop) | decided: 2026-12-27 | verdict: keep
+
+- How your helper inside a tool works: what it may see, what it never does, and how to test it.
+- Works for {}, for the person signed in, and sees only what that person may see.
+- The AI gets the typed question and only what it needs to answer it.
+- It never guesses.
+- It never changes a paid amount, refunds, deletes or spends, and it cannot agree prices, dates or terms.
+- ## Only a person does these
+- **Before anything runs, ask: “{}”** Add the answer to the list it never does.
+- **Never:** {}.
+- Staff only until your named approver says otherwise.
+
+### `server/agent-pack.mjs` · splitFile
+why: two agents never read the same mail (agent panel 27 Dec 2026, split page) | decided: 2026-12-27 | verdict: keep
+
+- | The new one | {} | Reads only its own mailbox folder or label |
+
+### `server/agent-pack.mjs` · buildBrief
+why: the developer brief keeps one owner per item, read-and-draft access and no double send: the failures an unattended agent causes (agent panel 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- The job: {}, drafts only.
+- **Worker:** reads one mailbox with read and draft permission only.
+- **One owner per item:** claim it before working on it, so two runs cannot both take it.
+- Any later send carries a key so a retry cannot send twice.
+
+### `server/agent-pack.mjs` · interview
+why: the setup interview must not re-ask what the buyer already answered at intake (agent panel 27 Dec 2026, "answers go directly to the kit") | decided: 2026-12-27 | verdict: keep
+
+- **Agent answers already given.** Confirm them in one line; do not ask them again.
+
+### `server/agent-pack.mjs` · agentReview
+why: the founder review card states what the buyer said and which person-only list applies; it is read by a person and bans nothing (agent panel 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- person-only list: the buyer is asked
+- person-only lines: {}
+- Buyer said (information only): {}
+
 ### `server/concierge-read.mjs` · readSystem
 why: the separate reading call (JSON schema mode) says what the visitor meant before the answer is written; it only reports, every value is checked against the schema and the visitor's own words, and the word list's "no" counts only when there is no usable reading; a "no" in the reading counts only when its one stance is turning_down (with a yes or a question, only an offer named beside the wanted one; small talk, none) | decided: 2026-12-27 | verdict: keep
 

@@ -40,7 +40,8 @@ export const PRODUCTS=Object.freeze({
 const NOT_AFFILIATED='Not affiliated with or endorsed by its maker.';
 const facts=p=>`${p.who}\n\nChecked ${CHECKED}: ${p.links.join(' · ')}\n${NOT_AFFILIATED}`;
 const WHEN_SAID={on_request:'Only when I ask',in_tool:'Inside a tool, when my team or clients ask it something',by_itself:'By itself, when nobody is there',not_sure:'Not sure'};
-const PREF_SAID={agents:'A team of agents',mix:'A mix',workflows:'Simple workflows',you_decide:'You decide'};
+const PREF_SAID={agents:'A team of agents',mix:'A mix',workflows:'Simple workflows',you_decide:'You decide',not_sure:'Not sure'};
+const leftToUs=pick=>pick.pref==='you_decide'||pick.pref==='not_sure';
 const CHOICE_SAID={none:'I don’t use one',keep:'Yes, and I want to keep it',custom:'Yes, but I want a custom one instead',both:'Yes, and I want a custom one as well',not_sure:'Not sure'};
 const num=list=>list.map((t,i)=>`${i+1}. ${t}`).join('\n');
 const bul=list=>list.map(t=>`- ${t}`).join('\n');
@@ -139,7 +140,7 @@ function agentFile(pick,ctx){
  const head=[pick.emergency?`**${EMERGENCY_LINE}**`:'',
   `# ${pick.later?'Later, if you still want it: your agent':'Your agent'}`,
   pick.later?`We recommend starting without one. ${pick.reason}`:pick.onRequest?`${pick.reason} You start your agent yourself; nothing is scheduled.`:pick.reason,
-  pick.pref==='you_decide'?'You left this to us. Our recommendation is the agent below, once the workflow is proven.':''].filter(Boolean).join('\n\n');
+  leftToUs(pick)?'You left this to us. Our recommendation is the agent below, once the workflow is proven.':''].filter(Boolean).join('\n\n');
  const setup=['## Set it up (day one)',
   num([...approvals(pick),
    'Make one mailbox folder or label for this job. Put only what the job needs in it.',
@@ -223,7 +224,7 @@ function setupPart(pick){
   :'No agent file. Your workflows do this job.';
  const product=pick.file==='agent'&&setsUpNew(pick)?`Product we recommend: ${PRODUCTS[pick.product.id].name}, because ${pick.product.why}.`:'';
  return ['## Your agent choice',bul(said),pick.reason,
-  pick.pref==='you_decide'&&!pick.file?'Our recommendation: no agent for now.':'',
+  leftToUs(pick)&&!pick.file?'Our recommendation: no agent for now.':'',
   pick.when==='not_sure'?'The sign that would change it: work keeps arriving while nobody is there, after the workflow is proven.':'',
   told(pick),pick.agents.length?pick.agents.map(agentLine).join('\n'):'',what,product].filter(Boolean).join('\n\n');
 }
