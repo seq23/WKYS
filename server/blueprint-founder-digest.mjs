@@ -4,6 +4,7 @@
 // derives the flag list from those ids, refuses an approval while any id is uncleared, and deletes the content at delivery.
 // The writer's records arrive as export_json.render_records (the P4 writer interface); while they are absent the digest
 // still traces every figure and runs the code checks, and "records missing" is itself a flag, so one-click is refused.
+import {agentReview} from './agent-pack.mjs';
 import {consistencyIssues,allowedFigures,dollarAmounts,MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {FINISHED} from './assessment-structure.mjs';
 import {renderFinancialModel} from './assessment-financial.mjs';
@@ -282,7 +283,9 @@ export function buildDigest(candidate,{now=new Date()}={}){
  const unsure=[...list(rec?.low_confidence).map(x=>({where:str(x?.where)||'Blueprint',text:str(x?.text)})),...vendor.filter(v=>v.to_confirm).map(v=>({where:v.row,text:'"to confirm" vendor row: the plan prints the "check your plan" path.'}))];
  const legalCalls=[...list(rec?.legal_calls).map(c=>({where:str(c?.where)||'Blueprint',text:str(c?.text)})),...(trade?.legal_calls||[]).map(text=>({where:'Trade',text}))];
  const dedup=[...new Map(blocking.map(b=>[b.id,b])).values()].sort((x,y)=>(y.kind==='red_flag')-(x.kind==='red_flag'));
+ const agent=agentReview(answers);
  return {
+  ...(agent?{agent}:{}),
   version:DIGEST_VERSION,client_id:candidate?.client_id,revision:candidate?.revision,report_sha256:ex.report_sha256||null,
   one_click:dedup.length===0,blocking:dedup,
   asks_heard:list(rec?.asks_heard).map(a=>({ask:str(a?.ask),landed:str(a?.landed)})),page_one:str(rec?.page_one)||null,

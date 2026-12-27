@@ -52,7 +52,10 @@ export function laneAnswers(answers={},lane){
  if(lane==='personal'){
   // A v2 intake is re-read as the individual buyer the personal side is, so no business answer (profile, tools, budget
   // band, notes, studio workflows) reaches the personal kit. An old v1 save keeps the household override.
-  if(a.v2&&typeof a.v2==='object'){const p=personalProjection(a.v2);return {...legacyProjection(p),intake_version:a.intake_version??2,v2:p,buyer_family:'individual',automation_scope:'personal'};}
+  if(a.v2&&typeof a.v2==='object'){const p=personalProjection(a.v2);
+   // The agents a combined buyer listed are part of the business side's agent pack, never the personal kit.
+   if(a.agent_quiz===1&&p!==a.v2)delete p.agents_keep;
+   return {...legacyProjection(p),intake_version:a.intake_version??2,v2:p,buyer_family:'individual',automation_scope:'personal'};}
   return {...a,buyer_family:'individual',automation_scope:'personal'};
  }
  if(!a.v2||typeof a.v2!=='object')return notPersonal(a);

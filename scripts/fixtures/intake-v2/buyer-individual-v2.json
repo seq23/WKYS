@@ -63,6 +63,7 @@
   "i3": "Just me; no one else accesses my accounts",
   "pack_notes": "One person, no employer or business. Covers personal finances, medical appointments, home maintenance and family travel prep. AI may draft checklists, meal plans, email replies and packing lists. The laptop type is not stated. Out of scope: employer work and investment advice.",
   "agents_pref": "not_sure",
+  "agent_when": "not_sure",
   "security_level": "not_sure",
   "daily_view": "not_sure",
   "i5": [

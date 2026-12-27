@@ -142,6 +142,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   if(coach&&f.suggest&&!opts.ref){const sg=el('button','Not sure? Let Alex suggest one','ask-alex-btn');sg.type='button';sg.addEventListener('click',()=>coach.focusQuestion(f.id,fieldLabel(f,t),{suggest:true}));head.append(sg);}
   box.append(head);
   let ctl=null;
+  if(f.pitch&&t!=='individual'){const p=el('div',null,'iv2-pitch');p.append(el('strong',f.pitch[0]),el('p',f.pitch[1]));box.append(p);}
   if(f.kind==='pick'){box.append(chips(f,t,get,set,{hints:f.id==='c1'?Object.fromEntries(BUYER_TYPES.map(b=>[b.id,b.hint])):f.hints||null,labelId:lab.id,required:opts.required}));ctl=box.querySelector('[role=radiogroup]');}
   else if(f.kind==='multi'){box.append(chips(f,t,get,set,{multi:true,max:f.max||0,labelId:lab.id}));ctl=box.querySelector('[role=group]');}
   else if(f.kind==='rows'){ctl=rowsWidget(f,get,set,lab.id);box.append(ctl);if(opts.required)notSureToggle(get,set,box);if(f.id==='extra_asks'&&Array.isArray(get())&&get().some(r=>r.item)){const mk=fk(el('button','Turn these into workflow cards','quiet'),'mk');mk.type='button';mk.addEventListener('click',()=>{for(const r of get())if(r.item)addCard(r.item);delete v.extra_asks;changed(true);});box.append(mk);}}

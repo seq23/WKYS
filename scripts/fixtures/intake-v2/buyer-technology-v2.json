@@ -87,6 +87,7 @@
   "t4": "not_sure",
   "pack_notes": "Vanguardia Cloud Systems, 1,400 staff; the initiative covers 85 IT and engineering staff. I am VP of Infrastructure and Security (enterprise IT, Okta identity, cloud security, incident response). Other record systems: PagerDuty and Confluence. Automation in use: Jira automation rules (not a choice offered). Hard rules: mandatory Okta SSO and RBAC; US data residency only; full immutable audit logs; no autonomous IAM privilege grants or ticket auto-approvals. Okta, Jira and PagerDuty stay systems of record. Security Architect reviews RBAC, SSO and residency gates; CISO signs off security controls. Out of scope: production customer workloads and autonomous IAM provisioning.",
   "agents_pref": "not_sure",
+  "agent_when": "not_sure",
   "ads_run": "not_sure",
   "site_has": "not_sure",
   "security_level": "not_sure",

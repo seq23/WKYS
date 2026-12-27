@@ -69,6 +69,7 @@
   "o4": "Office manager",
   "pack_notes": "38 people: 24 technicians, 6 office staff, 8 install crew. Team: office manager (scheduling, billing), 2 customer service reps, dispatcher, service manager (technicians), install manager, me as owner (I run sales and finance). Calls and web forms come to customer service, the dispatcher assigns technicians, the office manager invoices. The office manager owns the documentation; I own all accounts. Out of scope: payroll and HR files.",
   "agents_pref": "not_sure",
+  "agent_when": "not_sure",
   "ads_run": "not_sure",
   "site_has": "yes",
   "security_level": "not_sure",

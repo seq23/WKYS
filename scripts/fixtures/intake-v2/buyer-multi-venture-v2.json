@@ -107,6 +107,7 @@
   "mv5": "Monday: Loop Labs. Tuesday: Fieldnote.",
   "pack_notes": "Each venture has its own Google Workspace, Stripe and HubSpot; no customer or investor data crosses ventures; costs billed to each venture separately. Two small teams with separate Slack workspaces; each venture's team sees only its own tools. The Loop Labs COO owns Loop Labs accounts and documents, the Fieldnote editor owns Fieldnote's; I hold admin on both. Loop Labs revenue in Stripe, pipeline in HubSpot; Fieldnote subscribers in Beehiiv, members in Circle. Priority order follows the order the ventures were listed in. Out of scope: Tidewater and personal finances.",
   "agents_pref": "not_sure",
+  "agent_when": "not_sure",
   "ads_run": "not_sure",
   "security_level": "not_sure",
   "daily_view": "not_sure",
