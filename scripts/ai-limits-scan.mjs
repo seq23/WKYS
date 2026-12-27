@@ -8,7 +8,7 @@ import { parse } from 'acorn';
 export const DIRS = ['server', 'functions', 'scheduler', 'assets'];
 
 const BAN = /\b(do not|don't|never|only|at most|no more than|no fewer than|fewer than|at least|maximum|must not|may not|cannot|can't|not allowed|forbidden|limit(?:ed)? to|up to \d+|exactly \d+|under \d+|\d+ words|omit|refuse|avoid|no (?:new|other|outside|tool|product|vendor|price|link|URL|guess))\b/i;
-const PROMPT_NAME = /(?:_SYSTEM|_PROMPT|_RULES|_INSTRUCTIONS)$/;
+const PROMPT_NAME = /(?:_SYSTEM|_PROMPT|_RULES?|_INSTRUCTIONS|Prompt)$/;
 const ERROR_CALL = /(?:Error|^fail|^reject|^bad|^refuse|^warn|^error|^log)$/i;
 
 export function appFiles(root) {

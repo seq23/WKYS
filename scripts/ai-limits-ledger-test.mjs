@@ -14,14 +14,17 @@ const cells = line => line.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map
 const bare = cell => cell.replace(/^`|`$/g, '');
 
 export function parseLedger(text) {
-  const out = { bans: [], skip: [], regexes: [], cuts: [], watched: new Set() };
+  const out = { bans: [], skip: [], regexes: [], cuts: [], watched: new Set(), noWhy: new Set() };
+  let why = false;
   let section = '';
   let holder = null;
   for (const line of text.split('\n')) {
     if (line.startsWith('## ')) { section = line.slice(3).trim(); holder = null; continue; }
     if (section === 'Prompt caps and bans') {
       const head = /^### `([^`]+)` · (.+)$/.exec(line);
-      if (head) { holder = { file: head[1], holder: head[2].trim() }; out.watched.add(holder.file); continue; }
+      if (head) { holder = { file: head[1], holder: head[2].trim() }; why = false; out.watched.add(holder.file); continue; }
+      if (/^why: \S/.test(line)) why = true;
+      if (holder && line.startsWith('- ') && !why) out.noWhy.add(`${holder.file} · ${holder.holder}`);
       if (holder && line.startsWith('- ')) out.bans.push({ ...holder, text: line.slice(2).replace(/ \[not sent to a model\]$/, '').trim() });
       continue;
     }
@@ -50,6 +53,8 @@ export function checkLedger({ scans, ledger, baseline, readFile }) {
   const skipped = (file, holder) => listed.skip.some(s => s.file === file && (s.holder === '*' || s.holder === holder));
   const inScope = scan => scan.prompt || listed.watched.has(scan.file);
   if (!scans.length || !scans.some(s => s.prompt && s.bans.length)) fails.push('The scan found no prompt with a cap or ban, so it checked nothing.');
+
+  for (const where of listed.noWhy) fails.push(`NO REASON for ${where} in docs/AI-LIMITS.md -- add a "why: ... | decided: ... | verdict: ..." line.`);
 
   // Caps and bans in prompts.
   const rows = listed.bans.map(row => ({ ...row, used: false }));
@@ -129,6 +134,7 @@ function selfTest() {
   assert.deepEqual(run(BASE).fails, []);
   failsOn(run(`${BASE}export const B_RULES = 'Never name a price for the buyer.';`), 'UNLISTED cap or ban');
   failsOn(run(BASE.replace('at most 3', 'at most 2')), 'UNLISTED cap or ban');
+  failsOn(run(BASE, PAGE.replace(/^why.*\n/m, '')), 'NO REASON');
   const reworded = run(BASE.replace('for the buyer', 'for this buyer'));
   assert.deepEqual(reworded.fails, []);
   assert.ok(reworded.warns.some(w => w.startsWith('reworded')));
