@@ -83,9 +83,11 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  // sections against the facts sheet (the input and every other section, the shared ones), as the writer did per call.
  if(facts?.prose)findings.push(...proseFindings(...splitCtx(sections,facts.prose)));
  // A figure beside a tool priced on request (design v7 quote-only line) goes back to its section for the rewrite.
- findings.push(...quoteOnlyFindings(sections),...priceClaimFindings(sections),...stepShapeFindings(sections),...dayCountFindings(sections));
+ findings.push(...quoteOnlyFindings(sections),...priceClaimFindings(sections),...dayCountFindings(sections));
  if(report)findings.push(...renderedFindings(report));
- return {findings,warnings};
+ // Missing step numbers never hold an order, so they are kept out of findings: the passing draft's editor round asks for
+ // them, and unfixed they ride as notes (the plan prints whole without them).
+ return {findings,warnings,shape:stepShapeFindings(sections)};
 }
 // Merge the code findings into one checker verdict: any finding fails it; at most the review contract's count, checker first.
 export function withStructure(verdict,structure){

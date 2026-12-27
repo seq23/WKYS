@@ -106,7 +106,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // floor) is a finding for the editor's rounds and a founder flag, so an unsettled one holds the draft for her, never fails it.
  pub.export.render_records.flags=[...(pub.export.render_records.flags||[]),...slips.map(f=>({section:f.section,kind:'held after three tries',text:f.issue})),...waivedFlags];
  const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
- return {verdict:withStructure(result.verdict,structure),modelPass:result.verdict?.verdict==='pass',red:new Set([...frames,...structure.findings.filter(f=>/carries the emergency line/.test(f.issue))].map(f=>f.section+'\u0000'+f.issue)),cleanup:result.cleanup||[],flagged:result.flagged||[],publication:pub,receipt:result.receipt};};
+ return {verdict:withStructure(result.verdict,structure),modelPass:result.verdict?.verdict==='pass',red:new Set([...frames,...structure.findings.filter(f=>/carries the emergency line/.test(f.issue))].map(f=>f.section+'\u0000'+f.issue)),cleanup:[...(result.cleanup||[]),...structure.shape],flagged:result.flagged||[],publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
  // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).

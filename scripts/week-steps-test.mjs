@@ -78,12 +78,15 @@ assert.equal(set[0].split('<li>').length-1,4);
 assert.match(set[0].replaceAll('<wbr>',''),/J2:<br>=IF\(B2=&quot;&quot;,&quot;&quot;,&quot;Due\. Chase&quot;\)<\/li>/,'the formula prints on its own line under its step');
 assert.equal(whole[0],'Open the sheet.<br>Save it.','unnumbered steps print whole');
 
-// Missing numbers go back through the normal repair round, from the writer's checks and the code layer.
+// Missing numbers go to the passing draft's editor round (structure.shape), never into the findings that hold an order.
 const WHOLE={'First five weeks':[{week:'2',actions:'Open the sheet. Save it.'},{week:'3',actions:SHAPE}],'Build specifications':[{workflow_id:'W1',steps:'Open the sheet. Save it.'},{workflow_id:'W2',steps:SHAPE},{workflow_id:'W3',steps:''}],'Workflow cards':[{workflow_id:'W1',steps:'Open it.'}]};
 const asked=stepShapeFindings(WHOLE);
 assert.deepEqual(asked.map(f=>[f.section,f.issue.split(' has no numbered steps')[0]]),[['First five weeks','week 2 actions'],['Build specifications','W1 steps']],'only the two fields people work from, only where the numbers are missing');
-for(const [label,check] of [['the writer checks',s=>writerFindings(s,{})],['the code layer',s=>structureFindings({},s).findings]])
- assert.equal(check(WHOLE).filter(f=>/has no numbered steps/.test(f.issue)).length,2,label+' files it for repair');
+const numberless=list=>list.filter(f=>/has no numbered steps/.test(f.issue)).length;
+const layer=structureFindings({},WHOLE);
+assert.equal(numberless(layer.shape),2,'the code layer files it for the editor round');
+assert.equal(numberless(layer.findings),0,'a missing number is never a finding that can hold an order');
+assert.equal(numberless(writerFindings(WHOLE,{})),0,'a missing number never spends the writer rewrite allowance');
 for(const field of [['Build specifications','steps'],['First five weeks','actions']])
  assert.equal(cleanText(SHAPE,{section:field[0],field:field[1]}),SHAPE,'the clean-up keeps the step numbers and line marks in '+field[0]);
 console.log('week steps: numbered steps tick, done is set apart, no word lost');
