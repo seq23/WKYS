@@ -613,7 +613,6 @@ why: plan shape and fidelity to what the buyer said at intake | decided: 2026-12
 ### `server/assessment-structure.mjs` · TRUE_NORTH
 why: plan shape and fidelity to what the buyer said at intake | decided: 2026-12-15 | verdict: keep
 
-- (1) Spreadsheet logic works on the awkward rows too: a blank date gives a status of Check, never a wrong count; recurring items, closed or delivered rows, blank counts and empty filled-down rows are handled; month-end and the 31st are handled; annual and monthly reminders differ.
 - (2) Nothing tells a client or customer a target as a fact ("we close by day 3", "the only list you need") before its pilot gate passes; no unconditional outcome promise anywhere.
 - (3) A prompt instruction is never called a control (never "the AI never opens attachments"): name what really limits it (a setting, a permission, a person), or keep that step manual.
 - (5) Children's details (names, schools, ages), medical details and anything an employer limits to approved tools never go into a consumer AI chat, examples included; say to remove them before pasting.
@@ -621,6 +620,7 @@ why: plan shape and fidelity to what the buyer said at intake | decided: 2026-12
 - (8) Tools the buyer already runs every day (their bookkeeping, practice or document tools, period locks, card statement cycles) are used, never worked around; a folder a client must upload to is shared with that client.
 - (9) A stop rule never fires on one first-run slip: it needs two in a row or a stated rate.
 - (11) Steps that read email or a calendar cover events dated in the future and a named week, not only what arrived this week.
+- (1) Spreadsheet logic works on the awkward rows too: on a sheet you write yourself a blank date gives a status of Check, never a wrong count, while a sheet built by code (its record carries columns) already handles these rows and shows only the words listed under its shows; recurring items, closed or delivered rows, blank counts and empty filled-down rows are handled; month-end and the 31st are handled; annual and monthly reminders differ.
 
 ### `server/assessment-structure.mjs` · PLAN_RULES
 why: plan shape and fidelity to the intake | decided: 2026-12-15 | verdict: keep
@@ -979,8 +979,8 @@ why: card shape and no empty slots in buyer pages | decided: 2026-12-15 | verdic
 ### `server/card-parts.mjs` · CARD_RULE
 why: card shape and no empty slots in buyer pages | decided: 2026-12-16 | verdict: keep
 
-- {}: one record per workflow. expert_kind is exactly one of card_context.kinds (code prints the named expert from it); intake_workflow is the id of the buyer's own workflow row (card_context.workflows) this card plans, or "{}" for a card none of their rows names. strategy: what good looks like, in words (a figure only from a cited evidence row), and how a top operator runs this work, from that expert's point of view. mistakes: the {} mistakes most businesses make here, as a JSON array of strings, one item each. steps: {} steps as a JSON array of objects {"who":"<AI or a role named in team_roles>","action":"<what they do and the hand-off>"}, one per step, from what starts it to what it ends up as (code writes each as who, a colon, then the action); never number them (code numbers them). exceptions: what happens on an exception and when the AI is unsure. rhythm: who looks at what and when, day to day. one_number: the one number to watch. recommendations: {} changes to how the work itself is done, beyond the tool, each saying what it wins, as a JSON array of strings, one item each.
 - Never write the expert lens, a stop line, the approval point or a disclaimer: code adds them.
+- "reviews and reputation" means public reviews and ratings only, so a claim, dispute or damage file is never that kind); intake_workflow is the id of the buyer's own workflow row (card_context.workflows) this card plans, or "{}" for a card none of their rows names. strategy: what good looks like, in words (a figure only from a cited evidence row), and how a top operator runs this work, from that expert's point of view. mistakes: the {} mistakes most businesses make here, as a JSON array of strings, one item each. steps: {} steps as a JSON array of objects {"who":"<AI or a role named in team_roles>","action":"<what they do and the hand-off>"}, one per step, from what starts it to what it ends up as (code writes each as who, a colon, then the action); never number them (code numbers them). exceptions: what happens on an exception and when the AI is unsure. rhythm: who looks at what and when, day to day. one_number: the one number to watch. recommendations: {} changes to how the work itself is done, beyond the tool, each saying what it wins, as a JSON array of strings, one item each.
 
 ### `server/dashboard-template.mjs` · DASHBOARD_TEMPLATE
 why: buyer dashboard build instructions: local data only, ask before anything risky | decided: 2026-12-27 | verdict: keep
@@ -1027,8 +1027,10 @@ why: one decision record across the whole document, and buyer data safety | deci
 - Two copies of one text drift apart (a safety line kept in one and dropped in the other), so never print a second copy, a shorter version or a variant of a text that Finished work prints.
 - ACCESS RULE: list every access row in decisions; code writes each one's dated access sentence at the start of that workflow's Build specifications steps, so never write your own.
 - ONE SETUP RULE: every piece of configuration the plan itself writes (prompts, saved views, filters, columns, macros, rules, templates, access, workbook formulas) is done in the one setup in week 1 (decided_facts.setup: about one to two working days, with pause points); outside clocks (an IT approval, a vendor review) are named as waiting on others; later weeks and the 60 and 90 day windows hold use, review and tuning only, never new configuration.
-- DATA ROWS RULE: each decisions.workflows record carries "rows": null when it handles no customer or client record, else {"what":"<the records in the buyer's words, such as client ledgers>","kind":"<the kind copied exactly from decided_facts.data_rules, or not listed>","columns":["<only the columns the step needs>"],"by":"ai or sheet"}. by is ai only when the kind is in data_rules approved_tools_only or fine, data_rules.customer_text is approved or fine, and client_text_tool is a business plan; otherwise it is sheet, and every step, prompt, hour and deadline of that workflow works without putting those records into any AI.
 - Names being removed changes nothing: never tell the buyer to mask, redact or anonymize, and never call data anonymous, de-identified or compliant.
+- Nothing in columns is also in never.
+- Every section, prompt and step says the same: a field in never is never pasted, typed into a prompt or asked for. by is ai only when the kind is in data_rules approved_tools_only or fine, data_rules.customer_text is approved or fine, and client_text_tool is a business plan; otherwise it is sheet, and every step, prompt, hour and deadline of that workflow works without putting those records into any AI.
+- DATA ROWS RULE: each decisions.workflows record carries "rows": null when it handles no customer or client record, else {"what":"<the records in the buyer's words, such as client ledgers>","kind":"<the kind copied exactly from decided_facts.data_rules, or not listed>","columns":["<exactly what is pasted into the AI for this step, free-text notes included; not every column of the log or tracker>"],"never":["<the fields of these records that never go into any AI, named as they would be as columns, such as claim number;
 
 ### `server/decided-facts.mjs` · DECISIONS_SHAPE
 why: one decision record across the whole document, and buyer data safety | decided: 2026-12-21 | verdict: keep
@@ -1046,6 +1048,8 @@ why: one decision record across the whole document, and buyer data safety | deci
 why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
 
 - decisions {} puts {} into {}, which the buyer's data rules do not allow: set rows.by to "sheet", do that step with a spreadsheet formula or by hand (never ask for masked, redacted or made-anonymous rows), and count hours_freed and run_minutes that way only
+- decisions {} rows needs what, kind, columns, never and by ("ai" or "sheet"), or null
+- decisions {} rows pastes "{}" and also never pastes it: columns are exactly what goes into the AI, never is what stays out
 
 ### `server/decided-facts.mjs` · tokensShape
 why: one decision record across the whole document, and buyer data safety | decided: 2026-12-14 | verdict: keep
@@ -1106,8 +1110,9 @@ why: one data rule per workflow, decided by code from the buyer's answer and the
 ### `server/decided-fills.mjs` · pasteRule
 why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
 
-- Paste only {}.
-- Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.
+- From {}, paste only {} into {}; names may stay.{}
+- Never paste {} from them.
+- Never paste {}, or anything a client contract keeps out.
 
 ### `server/decided-fills.mjs` · personalLine
 why: fill-in lines must match the decided record | decided: 2026-12-16 | verdict: keep
@@ -1132,6 +1137,7 @@ why: fill-in lines must match the decided record | decided: 2026-12-16 | verdict
 - CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows.
 - In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban.
 - In a workflow's record never state the plan's total setup hours.
+- Fields code overwrites only in the case named, and you write them otherwise:
 
 ### `server/growth-parts.mjs` · COPY_RULE
 why: growth and sponsor copy: no invented results, legal floor | decided: 2026-12-25 | verdict: keep
@@ -1462,6 +1468,7 @@ why: email and files hold customer text, so the kit never says to connect them t
 - customer text goes into {} and no other AI tool
 - AI gets only text you have cleaned first
 - Your data rules allow customer records only in approved business tools, and this is not a business plan.
+- Your Paste rule says what may go in: paste in only that.
 
 ### `server/your-setup.mjs` · FAST_APART
 why: email and files hold customer text, so the kit never says to connect them to a tool the plan's own data rules keep it out of (the buyer's delivery read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
@@ -1622,7 +1629,7 @@ why: the checker walks the same requirements; "report only a gap you can point t
 ### `server/sheet-designs.mjs` · checklist
 why: a row left for a written reason is not closed work (buyer read, 26 Dec 2026) | decided: 2026-12-27 | verdict: keep
 
-- Summary B6: the share of all rows Closed by working day {}; a written reason holds a row, it never closes it
+- Summary B6: the share of all rows Closed by working day {}; type Yes in each step cell, or n/a where a step does not apply; a written reason holds a row, it never closes it
 
 ### `server/sheet-designs.mjs` · periodicReport
 why: the file keeps its history; figures read one period by formula, so nothing is deleted | decided: 2026-12-27 | verdict: keep
@@ -1639,12 +1646,13 @@ why: a tested design is used only where it fits the buyer's own work; forcing on
 why: the file is built and checked by code; a second build written beside it is a rival the buyer can follow by mistake (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
 
 - A sheet without columns has no tested design: write its columns and every formula in full, each one right on a blank row, a weekend, a second period and a period saved or pasted twice (count the newest save only, and tie each total to a figure typed from the source before anything is sent).
-- Never write a formula, column list, tab, cell address, test row or build step for it, never tell the buyer to make it, and use those headings and status words wherever one is named.
+- Never write a formula, column list, tab, cell address, test row or build step for it, never tell the buyer to make it, and use those headings wherever one is named, with a status word only from the list its record gives under shows (never another word such as Check).
 
 ### `server/sheet-designs.mjs` · words
 why: the plan tells the buyer to open the built file, so nothing is typed twice | decided: 2026-12-27 | verdict: keep
 
 - It is its own file: the tabs, headings, dropdowns and formulas are already set, so the only typing is your data.
+- {} shows only: {}.
 
 ### `server/sheet-designs.mjs` · designFindings
 why: a cell or tab the supplied file does not hold cannot be followed, so the writer is told to use what the file has; steps that rebuild a supplied file are rewritten whole by the writer, since a half-cut step cannot be followed | decided: 2026-12-27 | verdict: keep
@@ -1652,6 +1660,20 @@ why: a cell or tab the supplied file does not hold cannot be followed, so the wr
 - A step whose only job is to build what the file already has goes completely.
 - Check every step and "Done when" line, not only these.
 - Use only what the file has, or say what to count by hand.
+- {} for {} says something shows {}, and the built sheet {} never shows that word.
+- Its worked columns show only these: {}.
+
+### `server/decided-fills.mjs` · dataLine
+why: the one data line printed from the buyer's own record, so no step asks for a field that stays out | decided: 2026-12-27 | verdict: keep
+
+- Never pasted into any AI: {}.
+- From {}, only {} go into {}; names may stay.
+- Never pasted into any AI: {}.
+
+### `server/sheet-designs.mjs` · stampSheets
+why: same list of shown words, stamped on the record the writer reads | decided: 2026-12-27 | verdict: keep
+
+- {} shows only {}
 
 ## Not a prompt
 
@@ -1785,6 +1807,7 @@ why: a cell or tab the supplied file does not hold cannot be followed, so the wr
 | `server/live-tool-evidence.mjs` | liveToolRows | ROWS_MAX | cuts a list to a named cap | bounds how many live rows reach the writer | keep |
 | `server/sheet-designs.mjs` | sheetName | 80 | cuts a list, or a date or id string | keeps a sheet's file name short enough for every computer | keep |
 | `server/sheet-designs.mjs` | words | 10 | cuts a list, or a date or id string | prints each holiday as a plain date | keep |
+| `server/sheet-designs.mjs` | stampSheets | 8 | cuts a list, or a date or id string | a checklist sheet starts on the first day of its month | keep |
 | `server/sheet-designs.mjs` | designFindings | 5 | cuts a finding's quoted lines to the first five | keeps one repair finding short; the writer rereads the whole part | keep |
 | `server/sheet-designs.mjs` | designFindings | 100 | cuts each quoted line in a finding to 100 characters | keeps one repair finding short; the writer rereads the whole part | keep |
 
@@ -1879,6 +1902,7 @@ why: a cell or tab the supplied file does not hold cannot be followed, so the wr
 | `server/conversion-measurement.mjs` | measurementPayload | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `server/corporate-procurement.mjs` | validateProcurement | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `server/corporate-procurement.mjs` | partnershipObjective | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
+| `server/decided-facts.mjs` | fieldKey | 1 | the number or id ending of a field name, so the pasted list and the never list compare as the same field | no | structure | keep | 2026-12-27 |
 | `server/decided-facts.mjs` | decisionsIssue | 2 | which approver role is the buyer: the writer's quoted `buyer_role` is read first, role titles only admit beside it or when there is none; joining words between role names (format) | yes: `server/decided-facts.mjs` buyerRole | meaning | keep | 2026-12-27 |
 | `server/decided-facts.mjs` | RATIO | 1 | number shapes ("4 of 5", "all 5") compared with the decided pass bar | no | structure | keep | 2026-12-26 |
 | `server/decided-facts.mjs` | BILLING | 1 | billing wording on the price list's own row labels, never the buyer's words. Kept with no model: it guards which paid tier the buyer is told to buy (money), and a model may not clear that | no | meaning | keep | 2026-12-27 |
@@ -1919,6 +1943,8 @@ why: a cell or tab the supplied file does not hold cannot be followed, so the wr
 | `server/safe-fetch.mjs` | TEXT_TYPES | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/safe-fetch.mjs` | checkUrl | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/setup-time.mjs` | PRINTED | 1 | reads back the one setup-time line our form code prints, to check it against the computed sum | no | structure | keep | 2026-12-26 |
+| `server/sheet-designs.mjs` | DAY_OR_MONTH | 1 | day and month names, a fixed set that is never a status word | no | structure | keep | 2026-12-27 |
+| `server/sheet-designs.mjs` | SHOWN_WORD | 1 | the capitalised word after shows or reads, compared with the exact status words our own sheet builder writes | no | structure | keep | 2026-12-27 |
 | `server/sheet-designs.mjs` | sheetName | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/trade-lexicon.mjs` | MARKUP | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/trade-lexicon.mjs` | IDENTIFIERS | 9 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
