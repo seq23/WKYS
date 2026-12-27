@@ -110,7 +110,7 @@ export function setupFacts(answers={},{lane='',family='solo',inside=false,newToo
  const newCost=inside?0:newTools.reduce((n,t)=>n+t.usd_month,0)+(ai.priced||ai.have||zero?0:20);
  return {a,lane,family,inside,phone,money,zero,regulated,personal,locked,computer,runner,sells,site,sides,ai,newCost,
   otherTools:newTools.filter(t=>!PRICED_AI.test(String(t.product))).length,
-  runnerSwap:runner==='computer'&&!locked&&!inside&&!zero,
+  runnerSwap:runner==='computer'&&!locked&&!inside&&!zero&&family!=='pe',
   ...dataLimits(a,{a,ai,inside,personal,decisions,order})};
 }
 
@@ -119,7 +119,9 @@ export const SAFETY_WORDS={
  balanced:'balanced: my own accounts, the AI reads and drafts, every send, payment and delete approved',
  fast:'fast and practical: connect my real email and calendar, no separate account for the AI, it drafts and reads but never sends, pays or deletes without my yes, keys in my password manager'};
 /** Whether this buyer's work files live in GitHub. Personal records, phone-only setups and company systems never do. */
-export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal;
+// A private equity operating partner works on a portfolio company's files, so those stay in the company's own system.
+export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal&&f.family!=='pe';
+const COMPANY_FILES={microsoft:'SharePoint or OneDrive',google:'a shared Drive'};
 const SIDE_NAMES={company:'For my company',business:'For my business',personal:'For me personally'};
 // The fast setting offers a connected mailbox only where the plan's data rules allow one.
 const FAST_APART='fast and practical: no separate account for the AI, my email, calendar and files are not connected to it, it drafts from what I give it and never sends, pays or deletes without my yes, keys in my password manager';
@@ -247,6 +249,7 @@ function rows(f,{dashboard}){
  else if(f.ai.name!=='Claude')changed('Your AI',`${f.ai.name}, about $20 a month`,'your Blueprint builds your work on it');
  else kept('Your AI',`Claude${f.ai.have?', the plan you have':', about $20 a month'}`,'one plan does the work');
  if(f.inside)changed('Where the work lives','Your company\'s system','nothing moves to a personal account');
+ else if(f.family==='pe')changed('Where the work lives',`The company's ${COMPANY_FILES[f.a.c9]?COMPANY_FILES[f.a.c9]:'file system'}, on a company account`,'company numbers stay with the company');
  else if(f.phone)changed('Where the work lives','A folder in your Drive or Files app','it opens on your phone');
  else if(f.personal)changed('Where the work lives','Folders on your own computer','personal records stay with you');
  else if(f.family==='combined'||f.regulated){
