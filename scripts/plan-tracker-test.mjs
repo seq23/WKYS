@@ -1,6 +1,6 @@
 // The plan tracker and the leadership slides (frozen v7 design PD87, PD153), through the real export route on the
 // hand-made TEST publication: one row per workflow with its approval point, no money model, a Waiting on others sheet;
-// 8 to 10 slides with unique titles for business buyers only; combined buyers split by lane.
+// slides in fixed sections with unique titles for business buyers only; combined buyers split by lane.
 import assert from 'node:assert/strict';
 import {exportResponse} from '../server/assessment-exports.mjs';
 import {TRACKER_BANS,trackerRows,slideGroups} from '../server/plan-tracker.mjs';
@@ -30,11 +30,14 @@ assert.doesNotMatch(Object.values(x).join(''),/<f>/,'no formula cells');
 // Individuals read "check before it acts" and "who" (PD87).
 {const r=trackerRows(data,{...answers,buyer_family:'individual'}).plan[0];assert.ok(r.includes('Check before it acts')&&r.includes('Who'));}
 
-// T2 the slides: 8 to 10, unique titles, from the plan; none for an individual (409).
+// T2 the slides: the PD87 sections, unique titles, from the plan; none for an individual (409). A section that does
+// not fit one slide continues on the next rather than shrinking into a wall of text.
 const sres=await exportResponse(pub,answers,'leadership-slides',{});
 assert.equal(sres.status,200);assert.match(sres.headers.get('Content-Disposition'),/SPRY-Leadership-Slides-Blueprint\.pptx/);
 const p=text(await sres.arrayBuffer()),slides=Object.keys(p).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n));
-assert.ok(slides.length>=8&&slides.length<=10,'8 to 10 slides, got '+slides.length);
+const sections=[...new Set(slideGroups(data,answers).map(g=>g.title.replace(/^First 30 days.*/,'First 30 days')))];
+for(const want of ['Your plan on one page','Plan at a glance','Who says yes','First 30 days','Rather have it built with you?'])assert.ok(sections.includes(want),'section '+want+' in '+sections);
+assert.ok(slides.length>=sections.length,'every section has a slide');
 const titles=slides.map(n=>[...p[n].matchAll(/name="Title"[\s\S]*?<\/p:sp>/g)][0][0].match(/<a:t>([^<]*)<\/a:t>/g).join(' '));
 assert.equal(new Set(titles).size,titles.length,'unique slide titles');
 for(const n of slides)assert.doesNotMatch(p[n],TRACKER_BANS,'money model word on a slide');
