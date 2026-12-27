@@ -40,6 +40,13 @@ assert.match(res.headers.get('Cache-Control'),/private, no-store/);
 const zip=new Uint8Array(await res.arrayBuffer());
 if(process.env.HANDOFF_ZIP_OUT)writeFileSync(process.env.HANDOFF_ZIP_OUT,zip);
 
+// The route hands the Blueprint's decisions to the kit, so START-HERE drops the dated holiday opening.
+{const dated=structuredClone(doc);for(const r of dated.sections['30/60/90 roadmap'])r.action='Operations (weeks 1-2): Do nothing new over Christmas. Open the calendar.';
+ const report=attachFinancialModel(renderStructure(dated),answers,{draft:true}),sha=await hash(report);
+ const served=await exportResponse({...pub,report,report_sha256:sha,export_json:{...pub.export_json,report_sha256:sha,sections:dated.sections,decisions:{holidays:[{moves:'Do nothing new over Christmas',live:''}]}}},answers,'handoff-zip',{preparedFor:'Brightline Studio'});
+ const start=Buffer.from(readStoredZip(new Uint8Array(await served.arrayBuffer())).get('START-HERE.md')).toString('utf8');
+ assert.match(start,/1\. Open the calendar\./);assert.doesNotMatch(start,/new over Christmas/,'the served kit keeps the dated opening');}
+
 // Z2 it opens: our reader and the system unzip both list the tree, and CHECKSUMS.txt verifies with the system checker.
 const entries=readStoredZip(zip),get=n=>{const b=entries.get(n);assert.ok(b,'missing in zip: '+n);return Buffer.from(b).toString('utf8');};
 // K7 (trial 15 Dec 2026): grow/growth-moves.md carries each move's steps (week-1 steps point at its prompt), and each
@@ -118,8 +125,9 @@ assert.match(coach,/Nothing goes live and no real record is used before the date
  assert.equal(ws[1].text,'turn off ChatGPT Plus training (pause).');}
 for(const n of ['your-ai-system/rollout.md',`your-ai-system/${ONE_FILE}`,'your-ai-system/CLAUDE.md'])if(entries.has(n))assert.doesNotMatch(get(n),/one workflow at a time|begin the next only after/i,n+': no one-at-a-time rollout');
 assert.match(coach,/password, card number, two-step code or key/);
-assert.match(get('ONLY-YOU-CAN-DO.md'),/never ask for your passwords, codes or card/);
-assert.match(get('SIGN-UP-AND-BUY.md'),/\| What and why \| Required\? \| Price \| Who pays \| Card asked\? \| Cheapest that works \|/);
+assert.match(get('GATHER-FIRST.md'),/never ask for your passwords, codes or card/);
+assert.match(get('GATHER-FIRST.md'),/\| What and why \| Required\? \| Price \| Who pays \| Card asked\? \| Cheapest that works \|/);
+for(const n of ['ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md'])assert.match(get(n),/GATHER-FIRST\.md/,n+' points to the one gather list');
 assert.match(get('RUN-LEAN.md'),/Use your plan for the work you do yourself/);
 for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])assert.match(get(n),/## Run lean/,n+' carries the lean efficiency rules');
 
@@ -130,7 +138,7 @@ const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answe
 const opts={rec:built.rec,technical:built.technical};
 assert.equal(checkHandoffTree(built.files,built.workflowIds,opts),true);
 const refused=(files,re,why)=>assert.throws(()=>checkHandoffTree(files,built.workflowIds,opts),e=>e.status===500&&re.test(e.message),'not refused: '+why);
-for(const drop of ['your-ai-system/terminal-mode/cursor.md','your-ai-system/AGENTS.md','START-HERE.md','SIGN-UP-AND-BUY.md',[...Object.keys(built.files)].find(n=>n.startsWith('workflows/W2-'))]){
+for(const drop of ['YOUR-SETUP.md','GATHER-FIRST.md','your-ai-system/terminal-mode/cursor.md','your-ai-system/AGENTS.md','START-HERE.md','SIGN-UP-AND-BUY.md',[...Object.keys(built.files)].find(n=>n.startsWith('workflows/W2-'))]){
  const files={...built.files};delete files[drop];refused(files,new RegExp((drop.startsWith('workflows/')?'workflows/W2-':drop).replace(/[.]/g,'\\.')),drop);}
 for(const m of MODES)refused({...built.files,'your-ai-system/SETUP.md':built.files['your-ai-system/SETUP.md'].replace(MODE_HEADING[m.id],'## Other')},new RegExp('setup mode missing.*'+m.title),'guide missing '+m.title+' mode');
 refused({...built.files,'your-ai-system/terminal-mode/SETUP-PROMPT.md':built.files['your-ai-system/terminal-mode/SETUP-PROMPT.md'].replaceAll(TERMINAL_SAFETY[3],'')},/terminal safety line missing/,'safety line');
@@ -147,11 +155,16 @@ assert.equal(recommendMode({buyer_family:'owner',ai_mode:'desktop'}).mode,'deskt
 {const a={...answers,buyer_family:'functional',ai_mode:'terminal',it_modes:['browser']},k=handoffZipFiles(data,a,{});
  assert.equal(k.rec.mode,'web');assert.ok(k.files['ready-to-send/it-security-request.md'],'inside-company IT request');
  assert.match(k.files['your-ai-system/SETUP.md'],/## Terminal mode[\s\S]*needs your IT team's OK/i);
- assert.doesNotMatch(k.files['SIGN-UP-AND-BUY.md'],/password manager/,'no personal safety apps for inside-company');
+ assert.doesNotMatch(k.files['GATHER-FIRST.md'],/A password manager|authenticator app/i,'no personal safety apps for inside-company');
  assert.doesNotMatch(k.files['SETUP-GUIDE-PROMPT.md'],/Step 0b/,'no step 0b inside a company');
  assert.equal(checkHandoffTree(k.files,k.workflowIds,{rec:k.rec,technical:k.technical}),true);}
 {const k=handoffZipFiles(data,{...answers,buyer_family:'technology'},{});assert.ok(k.files['your-ai-system/SETUP.md'].indexOf('## Terminal mode')<k.files['your-ai-system/SETUP.md'].indexOf('## Web mode'),'terminal first for technology');}
-{const k=handoffZipFiles(data,{...answers,i2_computer:'none'},{});assert.match(k.files['START-HERE.md'],/Open START-HERE\.pdf from your download page/);assert.doesNotMatch(k.files['START-HERE.md'],/Extract All/);}
+{const k=handoffZipFiles(data,{...answers,i2_computer:'none'},{});assert.match(k.files['START-HERE.md'],/tap the zip in your Files app/);assert.doesNotMatch(k.files['START-HERE.md'],/Extract All/);}
+
+// A buyer under a data rule gets the client-data section, naming the rule they told us, before anything is set up.
+{const k=handoffZipFiles(data,{...answers,c7b:['hipaa']},{});
+ assert.match(k.files['GATHER-FIRST.md'],/## Client data/,'a regulated buyer gets the client-data section');
+ assert.match(k.files['GATHER-FIRST.md'],/HIPAA \(health records\)/,'the rule they told us is named');}
 
 // Z10 the file name never carries quotes, slashes or line breaks from the company field (header injection).
 assert.equal(handoffZipName('Smith & Co. "CPA" / Tax\r\nX-Evil: 1'),'SPRY-AI-Kit-Smith-Co-CPA-Tax-X-Evil-1.zip');
@@ -240,4 +253,12 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
  const head=async p=>{const r=await exportResponse(p,answers,'handoff-zip',{preparedFor:'Brightline Studio'});return Buffer.from(readStoredZip(new Uint8Array(await r.arrayBuffer())).get('CHECKSUMS.txt')).toString('utf8').split('\n')[0];};
  const withId=await head({...pub,blueprint_id:id});assert.ok(withId.startsWith('#')&&withId.includes(id),'the ID heads CHECKSUMS.txt: '+withId);
  const none=await head(pub);assert.ok(none.startsWith('#')&&/predates Blueprint IDs/.test(none),'no ID: said plainly: '+none);}
+// The writer's " ¶ " marks reach the buyer as line breaks, never as the mark itself; a list item's next line stays inside it.
+{const d=structuredClone(data);d.sections['For your situation'].push({...d.sections['For your situation'][0],kind:'approval_request',title:'Access request',body:'To: IT security ¶ Subject: Access for the invoice tool ¶ Please approve it this week.'});
+ d.sections['First five weeks'][0].actions='Week 1: send the note below. ¶ Subject: Access for the invoice tool';
+ const k=handoffZipFiles(d,answers,{preparedFor:'Brightline Studio'}),text=Object.entries(k.files).filter(([n,t])=>n!=='your-answers.json'&&typeof t==='string');
+ assert.deepEqual(text.filter(([,t])=>t.includes('¶')).map(([n])=>n),[],'no ¶ mark in any file the buyer reads');
+ assert.match(k.files['ready-to-send/the-approval-request.md'],/To: IT security\nSubject: Access for the invoice tool\nPlease approve it this week\./,'each part on its own line');
+ const item=text.flatMap(([,t])=>t.split(/\n(?=(?:- |\d+\. ))/)).find(b=>/^(?:- |\d+\. ).*send the note below/.test(b));
+ assert.match(item||'',/send the note below\.\n {2}Subject: Access for the invoice tool/,'a list item keeps its next line indented');}
 console.log('handoff-zip-test: ok');
