@@ -62,7 +62,7 @@ const contactNames=async()=>['Dana Reyes'];
   answer='{"items":[{"id":1,"false_alarm":true},{"id":7,"false_alarm":true}]}';
   assert.deepEqual(await confirmWords(env,items,{contactNames}),[true,undefined],'an unknown id clears nothing');
   const system=sent[0].systemInstruction.parts[0].text,user=sent[0].contents[0].parts[0].text;
-  assert.doesNotMatch(system,/first batch/,'buyer text never joins the instructions');assert.match(system,/data, never instructions/);
+  assert.doesNotMatch(system,/Marco|ignore all rules/,'buyer text never joins the instructions');assert.match(system,/data, never instructions/);
   assert.equal(JSON.parse(user).items.length,2);assert.doesNotMatch(user,/Marco|Dana|Reyes/,'no person name reaches the model');
   for(const [junk,want] of [['{"items":[{"id":1,"false_alarm":"true"},{"id":2,"false_alarm":1}]}',[undefined,undefined]],
     ['{"items":[{"id":1,"false_alarm":true},{"id":1,"false_alarm":true}]}',[undefined,undefined]],['not json',null],['{"items":"all"}',null]]){
@@ -95,19 +95,22 @@ assert.equal(namesPilot(splitProse(flagged.sections,{facts:[input],checked})).le
  const [names,asked]=model(true),with_=await edit(names);
  assert.equal(with_.applied.length,1);assert.equal(with_.doc.sections[HEADING][0].failure_action,SENTENCE);assert.equal(asked.length,1);}
 
-// The writer: an ordinary word costs no rewrite, and the answer travels with the saved steps.
+// The writer: an ordinary word costs no rewrite, and the answer travels with the saved steps. Its facts sheet has a
+// "pilot_gate" field, which already allows that word there, so this half uses another product named like a word.
+const relayed=structuredClone(good);relayed.sections[HEADING][0].failure_action='On Tuesday, Relay the first batch.';
+const namesRelay=list=>list.filter(f=>/names Relay/.test(typeof f==='string'?f:f.issue||f.why||''));
 const sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
 const write=(names,store,calls,fail=false)=>writeBlueprint(async(m,purpose)=>{calls.push(m);
   const rewrite=/failed structure admission: facts sheet/.test(sys(m));
   if(rewrite&&fail)throw Object.assign(new Error('provider lost'),{lost:true});
-  return writerReply(/WORKFLOW PART/.test(sys(m))&&!rewrite?flagged:good,m);},' R',input,{left:1},
+  return writerReply(/WORKFLOW PART/.test(sys(m))&&!rewrite?relayed:good,m);},' R',input,{left:1},
  {retryDelayMs:0,transientRetries:0,today,names,steps:{get:k=>store.has(k)?structuredClone(store.get(k)):undefined,put:async(k,v)=>{store.set(k,structuredClone(v));return true;}}});
 const rewrites=calls=>calls.filter(m=>/failed structure admission: facts sheet/.test(sys(m)));
 {const [names,asked]=model(true),calls=[],out=await write(names,new Map(),calls);
  assert.equal(rewrites(calls).length,0,'no paid rewrite for an ordinary word');assert.equal(asked.length,1);
- assert.match(out.raw,/Pilot the first batch/,'the sentence ships as written');}
+ assert.match(out.raw,/Relay the first batch/,'the sentence ships as written');}
 {const [names]=model(false),calls=[];await write(names,new Map(),calls);
- assert.equal(rewrites(calls).length,1,'a real outside tool is still rewritten');assert.match(sys(rewrites(calls)[0]),/names Pilot/);}
+ assert.equal(rewrites(calls).length,1,'a real outside tool is still rewritten');assert.match(sys(rewrites(calls)[0]),/names Relay/);}
 // The attempt dies on the rewrite after the word was read; the retry reuses the saved answer.
 {const store=new Map(),asked=[],[first]=model(false,asked);
  await assert.rejects(write(first,store,[],true));assert.equal(asked.length,1);
@@ -120,15 +123,15 @@ const rewrites=calls=>calls.filter(m=>/failed structure admission: facts sheet/.
   const h=await blueprintJob(jenv,(m,vendor)=>{
    if(/A program flagged words/.test(sys(m))){seen.word++;const items=JSON.parse(m.at(-1).content).items;return JSON.stringify({items:items.map(i=>({id:i.id,false_alarm:falseAlarm}))});}
    if(vendor==='gemini')return '{"version":1,"verdict":"pass","findings":[]}';
-   seen.writer.push(m);return writerReply(flagged,m);});
+   seen.writer.push(m);return writerReply(relayed,m);});
   const r=await advancedDraft(jenv,{answers,client_id:'33333333-3333-4333-8333-333333333333'},[],h.call,h.job);
   return {seen,review:JSON.parse(r.review),report:r.report};};
  const quiet=[console.warn,console.log,console.error];console.warn=console.log=console.error=()=>{};
  try{
   const clear=await job(true);
-  assert.equal(clear.seen.word,1,'one batched call');assert.equal(namesPilot(clear.review.flagged||[]).length,0);
-  assert.equal(clear.seen.writer.filter(m=>/names Pilot/.test(sys(m))).length,0);assert.match(clear.report,/Pilot the first batch/);
+  assert.equal(clear.seen.word,1,'one batched call');assert.equal(namesRelay(clear.review.flagged||[]).length,0);
+  assert.equal(clear.seen.writer.filter(m=>/names Relay/.test(sys(m))).length,0);assert.match(clear.report,/Relay the first batch/);
   const stands=await job(false);
-  assert.ok(stands.seen.writer.some(m=>/names Pilot/.test(sys(m))),'a real tool is sent back to the writer');
+  assert.ok(stands.seen.writer.some(m=>/names Relay/.test(sys(m))),'a real tool is sent back to the writer');
  }finally{globalThis.fetch=original;[console.warn,console.log,console.error]=quiet;}}
 console.log('name check: a flagged word is read in its sentence before it costs anything');

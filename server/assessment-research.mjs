@@ -165,7 +165,9 @@ export function explicitPriceLines(text,{saved=false}={}){
 // appendix hid it as junk while the cite check accepted it. One rule now decides both: a line a reader would see as page
 // furniture is never extracted, so the writer is never offered it and can never cite it.
 const pageFurniture=l=>/^\s*\|/.test(l)||/_check_|^#+\s|^compare all\b/i.test(l.trim());
-export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&!pageFurniture(s)&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/\p{Sc}|\bUSD\b|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)&&!/:\s*$|\*\*|^#|^[-•*]\s*$|\b(?:price|priced|pricing|tax|taxes|billed|billing)\b/i.test(s)&&s.replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/).length>=3))].slice(0,limits.capabilityLines);}
+// A block list, not a reading of meaning: a line carrying a price, a link or instruction words never becomes capability evidence.
+const CAPABILITY_BLOCKED=/\p{Sc}|\bUSD\b|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu;
+export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&!pageFurniture(s)&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!CAPABILITY_BLOCKED.test(s)&&!/:\s*$|\*\*|^#|^[-•*]\s*$|\b(?:price|priced|pricing|tax|taxes|billed|billing)\b/i.test(s)&&s.replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/).length>=3))].slice(0,limits.capabilityLines);}
 // Owner-approved, offline source registry. No network request is authorized by
 // registry membership. Source text must be supplied from two distinct official
 // pages; the approval reference records human verification, not provider proof.

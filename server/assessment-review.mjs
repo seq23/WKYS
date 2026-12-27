@@ -72,8 +72,6 @@ function withMoneyUses(v,uses,answers){
 // A sanity bound, not a budget: a Blueprint with more workflows has more to find, and the repair is given every finding.
 // It was 12, which refused a whole 13-finding review (26 Dec 2026). Only the stored founder copy is cut to 12.
 export const REVIEW_FINDINGS_MAX=FULL.max;
-// Flags and cleanup notes hold nothing back; each keeps its old 12.
-const LIGHT_MAX=12;
 export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
  need(typeof raw==='string'&&raw.length<=64000,502,'Invalid assessment review size.');
  // A reply with words around one JSON object is read as that object (the contract below still checks every field); a
@@ -120,7 +118,8 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
  const seen=new Set();
  for(const f of v.findings){const key=f.section+'\u0000'+f.issue.normalize('NFKC').toLowerCase();need(!seen.has(key),502,'Duplicate assessment review finding.');seen.add(key);}
  const light=c=>v.findings.filter(f=>!holding(f)&&f.class===c).map(({section,issue})=>({section,issue}));
- const cleanup=light('cleanup').slice(0,LIGHT_MAX),flagged=light('flag').slice(0,LIGHT_MAX);
+ // Every flag and cleanup note is kept (the reply itself is bounded at REVIEW_FINDINGS_MAX above).
+ const cleanup=light('cleanup'),flagged=light('flag');
  v={...v,findings:v.findings.filter(holding).map(({section,issue})=>({section,issue}))};
  const {money_flagged:moneyFlags=[],...out}=answered?withMoneyUses(v,uses,answered):v;
  const allFlagged=[...flagged,...moneyFlags];
