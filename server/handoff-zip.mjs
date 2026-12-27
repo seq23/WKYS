@@ -54,6 +54,7 @@ export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_
 import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
 import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub} from './your-setup.mjs';
 import {pickRows,pickSection,pickList} from './kit-picks.mjs';
+import {bossNote,BOSS_NOTE_FILE} from './boss-note.mjs';
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
 // PD156: code recommends the mode. "Not yet", "you decide" and no answer mean web; a technology buyer is offered terminal
 // first (PD120); an inside-company buyer gets a mode their IT allows (it_modes; "not sure" or no answer means web).
@@ -465,6 +466,8 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const team=teamMessage({p,answers,family,lane});
  if(team)files[TEAM_FILE]=team.file;
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
+ const note=bossNote(answers,approved.sections,{order:p.order,names:p.names,acceptance:p.acceptance,start:p.start,company:p.company});
+ if(note)files[BOSS_NOTE_FILE]=note;
  if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec,kitMethods(answers,false).some(m=>m.id==='night-shift'));
  Object.assign(files,dashboardFiles(rec,answers,lane));
  const dashboard=!!files['dashboard/SETUP.md'];
