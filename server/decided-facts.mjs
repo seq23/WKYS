@@ -12,10 +12,9 @@
 import {rankCards,setupFor} from './blueprint-plan.mjs';
 import {FIRST_WEEKS,planHours} from './assessment-structure.mjs';
 import {maskLicenseSkus,maskCellRefs,inQuotes} from './buyer-voice.mjs';
-import {listItems,joinList,LIST_SEP,LIST_FIELDS,ventureSignoffs,cardPackId,approvalLabels} from './card-parts.mjs';
+import {listItems,joinList,LIST_SEP,LIST_FIELDS,ventureSignoffs,approvalLabels} from './card-parts.mjs';
 import {dataRule,typeOf,NOT_SURE} from '../assets/intake-v2.js';
 import {HOLIDAYS,planHolidays,decidedHolidays,planBlackouts} from './plan-facts.mjs';
-import {PACKS} from './packs.mjs';
 import {DESIGN_ASK} from './sheet-designs.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
@@ -58,10 +57,11 @@ export function decidedInput(answers={}){
  // The one setup (frozen design v7 PD116): about one to two working days in week 1, its time the computed step sum that
  // page 1 prints (setup-time.mjs); every workflow's configuration falls inside it.
  const v=v2Of(answers),setup=v&&ranking?setupFor(v,ranking.planned.length):null;
- // Busy seasons (v8 P2b): the buyer's off-limits line (c16_off) and the industry pack's busy seasons, as written; the shared
- // call turns each into decisions.blackouts. "none" packs add nothing.
- const off=v&&typeof v.c16_off==='string'?v.c16_off.replace(/\s+/g,' ').trim():'',pk=v?str(PACKS[cardPackId(answers)]?.blackouts).trim():'';
- const busy=off||(pk&&!/^none$/i.test(pk))?{...(off?{intake:off}:{}),...(pk&&!/^none$/i.test(pk)?{pack:pk}:{})}:null;
+ // Busy seasons (v8 P2b): only what the buyer said (the off-limits line c16_off); the shared call turns each period into
+ // decisions.blackouts. An industry's usual season is never assumed for this buyer: a bookkeeper who files no tax returns
+ // was given a tax-season freeze, and a fund a year-end peak, neither of which they had mentioned.
+ const off=v&&typeof v.c16_off==='string'?v.c16_off.replace(/\s+/g,' ').trim():'';
+ const busy=off?{intake:off}:null;
  // The buyer's approvals answer (c5) as its labels, so the shared call decides who approves each kind (c5_approvals).
  let approvals=[];try{approvals=v&&!['solo','individual','multi_venture'].includes(typeOf(v))?approvalLabels(answers):[];}catch{approvals=[];}
  return {...(ranking?{workflow_ranking:ranking}:{}),...(busy?{busy}:{}),...(approvals.length?{approvals}:{}),...(setup?{setup:{week:1,line:setup.line,hours:setup.hours,days:setup.days}}:{}),...(ventures?{ventures}:{}),...(data?{data_rules:data}:{})};
@@ -185,15 +185,15 @@ export function decisionsIssue(d,ids,{roles=null,data=null,planned=[],answers=nu
    if(got.has(id))return `decisions holidays has two entries for ${id}: decide it once`;got.add(id);
    if(!said(x.moves)||!said(x.live))return `decisions holidays ${id} must say what moves and what still runs, each in plain words`;}
   for(const [id,h] of want)if(!got.has(id))return `decisions holidays needs ${id} (${h.name}, ${h.date}, week ${h.week}): what moves and what still runs`;}
- // Busy seasons (v8 P2b, frozen v7 §C3 and PD78): each busy period from the buyer's c16_off answer or the pack's list is one
+ // Busy seasons (v8 P2b, frozen v7 §C3 and PD78): each busy period from the buyer's c16_off answer is one
  // record quoted from its source, with real dates; code turns the dates into plan weeks and keeps every held go-live out.
- {const src=[str(busy?.intake),str(busy?.pack)].filter(Boolean),flatq=t=>str(t).replace(/\s+/g,' ').trim().toLowerCase();
+ {const src=[str(busy?.intake)].filter(Boolean),flatq=t=>str(t).replace(/\s+/g,' ').trim().toLowerCase();
   if(d.blackouts!=null&&!Array.isArray(d.blackouts))return 'decisions blackouts must be a list';
   if(src.length&&!Array.isArray(d.blackouts))return 'decisions blackouts must be a list: one record for each busy period in decided_facts.busy that touches the plan\'s 13 weeks, or [] when none does';
   const iso=v=>/^\d{4}-\d{2}-\d{2}$/.test(str(v))&&Number.isFinite(Date.parse(v+'T00:00:00Z'));
   for(const b of arr(d.blackouts)){const n=str(b?.name)||'a busy period';
    if(!said(b?.name)||!said(b?.why??b?.moves))return `decisions blackouts ${n} needs a name and why: what the period does to the team, each in plain words`;
-   if(!said(b?.quote)||!src.some(x=>flatq(x).includes(flatq(b.quote))))return `decisions blackouts ${n} quote must be words copied from decided_facts.busy (the buyer's off-limits answer or the industry's busy seasons)`;
+   if(!said(b?.quote)||!src.some(x=>flatq(x).includes(flatq(b.quote))))return `decisions blackouts ${n} quote must be words copied from decided_facts.busy (the buyer's off-limits answer)`;
    if(!iso(b.from)||!iso(b.to)||b.to<b.from)return `decisions blackouts ${n} needs from and to as real dates YYYY-MM-DD, from on or before to`;
    if(!Array.isArray(b.holds))return `decisions blackouts ${n} holds must be a list of workflow ids ([] when none goes live outside it)`;
    for(const id of b.holds)if(!ids.includes(id))return `decisions blackouts ${n} holds ${str(id)||'no id'}: only the plan's workflow ids (${ids.join(', ')})`;

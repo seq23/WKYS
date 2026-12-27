@@ -313,18 +313,19 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  assert.equal(snapHours({hours_pool:{business:4.25,personal:null},workflows:[{workflow_id:'W1',hours_now:1.25,hours_freed:1},{workflow_id:'W2',hours_now:3,hours_freed:2}]},[{workflow_id:'W1',hours_week_now:1.27,lane:'business'},{workflow_id:'W2',hours_week_now:3,lane:'business'}]).workflows[0].hours_now,1.25,'a snap that would pass the pool is not made');
  assert.equal(snapHours({workflows:[{workflow_id:'W1',hours_now:1.3,hours_freed:1.3}]},[{workflow_id:'W1',hours_week_now:1.27}]).workflows[0].hours_freed,1.27,'freed is held at the snapped figure');}
 
-// Busy seasons (v8 P2b, frozen v7 §C3 and PD78): the buyer's off-limits line and the industry pack's busy seasons reach the
-// shared call as decided_facts.busy; each becomes one record quoted from its source; code keeps every held go-live out of it.
+// Busy seasons (v8 P2b, frozen v7 §C3 and PD78): only the buyer's off-limits line reaches the
+// shared call as decided_facts.busy; each period becomes one record quoted from it; code keeps every held go-live out of it.
 {const inp=decidedInput({v2:{c1:'business',c1b:'accounting',c16_off:'  two weeks at Easter '}});
  assert.equal(inp.busy.intake,'two weeks at Easter','the buyer\'s off-limits line reaches the writer as typed');
- assert.match(inp.busy.pack,/^15 Jan–15 Apr/,'the accounting pack\'s busy seasons reach the writer');
- assert.equal(decidedInput({v2:{c1:'business',c1b:'law_other'}}).busy,undefined,'a pack whose busy seasons are "none" and no buyer line adds nothing');
- const T='2026-12-16',busy={intake:'two weeks at Easter',pack:inp.busy.pack},opt={roles,data:approved,busy,today:T};
+ assert.deepEqual(inp.busy,{intake:'two weeks at Easter'},'the industry\'s usual busy season is never assumed for this buyer');
+ assert.equal(decidedInput({v2:{c1:'business',c1b:'law_other'}}).busy,undefined,'no busy period said, none assumed');
+ const T='2026-12-16',busy={intake:'two weeks at Easter, and tax season 15 Jan–15 Apr'},opt={roles,data:approved,busy,today:T};
  const tax={name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-15',to:'2027-04-15',holds:['W2'],moves:'new work is practice only'};
  const withB=bs=>({...structuredClone(ok),blackouts:bs});
  assert.match(decisionsIssue(structuredClone(ok),['W1','W2'],opt),/decisions blackouts must be a list/,'busy sources with no blackouts decision are refused');
  assert.equal(decisionsIssue(withB([]),['W1','W2'],opt),null,'no busy period inside the plan is an empty list');
  assert.equal(decisionsIssue(withB([tax]),['W1','W2'],opt),null,'a quoted, dated period that holds a workflow going live before it is admitted');
+ assert.match(decisionsIssue(withB([tax]),['W1','W2'],{...opt,busy:{intake:'two weeks at Easter',pack:'15 Jan–15 Apr'}}),/quote must be words copied/,'a season only the industry list names is not this buyer\'s');
  assert.match(decisionsIssue(withB([{...tax,quote:'January to April'}]),['W1','W2'],opt),/quote must be words copied/,'a period the sources never name is refused');
  assert.match(decisionsIssue(withB([{...tax,from:'15 Jan'}]),['W1','W2'],opt),/real dates/,'dates are ISO days');
  assert.match(decisionsIssue(withB([{...tax,from:'2027-05-01'}]),['W1','W2'],opt),/real dates/,'from after to is refused');
