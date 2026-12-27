@@ -48,7 +48,9 @@
   "Recruiterflow": {"checked_on":"2026-12-27","read":["https://recruiterflow.com/security"],"residency":null,"training":null,"export":null,"sso":null},
   "TempWorks": {"checked_on":"2026-12-27","read":["https://www.tempworks.com/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
   "TextUs": {"checked_on":"2026-12-27","read":["https://textus.com/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
-  "Zoho Recruit": {"checked_on":"2026-12-27","read":["https://www.zoho.com/security.html"],"residency":null,"training":null,"export":null,"sso":{"says":"Single sign-on is offered.","page_words":"Zoho offers single sign-on (SSO)","source_url":"https://www.zoho.com/security.html"}}
+  "Zoho Recruit": {"checked_on":"2026-12-27","read":["https://www.zoho.com/security.html"],"residency":null,"training":null,"export":null,"sso":{"says":"Single sign-on is offered.","page_words":"Zoho offers single sign-on (SSO)","source_url":"https://www.zoho.com/security.html"}},
+  "CATS": {"checked_on":"2026-12-27","read":["https://www.topechelon.com/privacy-policy/"],"residency":null,"training":null,"export":null,"sso":null},
+  "Tracker": {"checked_on":"2026-12-27","read":["https://www.tracker-rms.com/privacy-statement"],"residency":{"says":"for European and UK users: processed only in Europe, the UK or places judged to protect data adequately, unless a transfer safeguard is used","page_words":"Tracker shall not process your Personal Information outside of Europe, the United Kingdom, or such jurisdiction deemed to have an adequate level of data protection","source_url":"https://www.tracker-rms.com/privacy-statement"},"training":null,"export":null,"sso":null}
  },
  "left_out": [
 

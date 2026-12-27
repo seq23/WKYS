@@ -39,7 +39,8 @@
   "White Cup": {"checked_on":"2026-12-27","read":["https://www.whitecupsolutions.com/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
   "Zilliant": {"checked_on":"2026-12-27","read":["https://zilliant.com/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
   "SOS Inventory": {"checked_on":"2026-12-27","read":["https://sosinventory.com/privacy-policy"],"residency":{"says":"Data may be stored in the United States or other countries","page_words":"we may store the information we collect in the United States or in other countries","source_url":"https://sosinventory.com/privacy-policy"},"training":null,"export":null,"sso":null},
-  "Fishbowl": {"checked_on":"2026-12-27","read":["https://www.fishbowl.ai/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null}
+  "Fishbowl": {"checked_on":"2026-12-27","read":["https://www.fishbowl.ai/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
+  "Orderful": {"checked_on":"2026-12-27","read":["https://trust.orderful.com/faq"],"residency":{"says":"hosted in Amazon data centers in the US","page_words":"The Orderful platform is fully hosted in AWS data centers in the U.S.","source_url":"https://trust.orderful.com/faq"},"training":null,"export":{"says":"data can be exported over HTTPS or SFTP","page_words":"For data exportation, we provide secure transmission options including HTTPS and SFTP","source_url":"https://trust.orderful.com/faq"},"sso":null}
  },
  "left_out": [
 
