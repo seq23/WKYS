@@ -101,6 +101,11 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.ok(!split.line.includes('Team lead'),'the per-workflow approver never replaces the buyer\'s split');
  const partial=approvalPoint(v2(),{family:'owner',approver:'Office manager',approvals:[{who:'COO',touches:labels.slice(0,1)}]});
  assert.ok(partial.line.startsWith('Office manager must approve')&&partial.line.includes('spending over $750'),'a split that leaves a label out falls back to one approver: '+partial.line);
+ // No amount answered (free run 27 Dec 2026, "Spending over an amount"): the line says who sets the limit.
+ const open=v2({c5_spend_over:''});
+ assert.match(approvalPoint(open,{family:'solo'}).line,/^You approve before any step goes ahead that touches: .*spending over a limit you set/);
+ assert.match(approvalPoint(open,{family:'owner',approver:'Team lead',approvals:[{who:'COO',touches:labels.slice(0,2)},{who:'Office manager',touches:[labels[2]]}]}).line,/spending over a limit set by COO\./);
+ assert.doesNotMatch(approvalPoint(open,{family:'pe',approver:'CFO'}).line,/an amount/);
  assert.equal(approvalPoint(v2(),{family:'pe'}).who,'The designated approver','no decision: no role is guessed');
  assert.equal(approvalPoint(v2(),{family:'multi_venture'}).who,'The founder');
  assert.equal(approvalPoint(v2(),{family:'pe',approver:'COO or CFO'}).line.split(' must approve')[0],'COO or CFO','the decided approver prints as decided');}

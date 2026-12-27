@@ -86,8 +86,8 @@ export function approvalGroups(answers,approvals){
 }
 export function approvalPoint(answers,{family,approver,venture=null,approvals=null}={}){
  const labels=approvalLabels(answers),spend=Number(raw(answers).c5_spend_over);
- const shown=l=>l==='Spending over an amount'&&Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:l;
- const touches=labels.map(shown);
+ // With no amount answered, the line says who sets the limit: "Spending over an amount" read as a blank left in.
+ const shown=(l,by)=>l!=='Spending over an amount'?l:Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:`spending over a limit ${/^you$/i.test(by)?'you set':`set by ${by}`}`;
  // Multi-venture: the C5 answer is the buyer's own OK; each venture's own answer says who else signs off, and for what.
  // Code prints that answer word for word and never the plan-wide approver in its place.
  const own=family==='multi_venture'&&venture?ventureSignoffs(answers,venture):[];
@@ -96,9 +96,9 @@ export function approvalPoint(answers,{family,approver,venture=null,approvals=nu
  // "must" takes no verb ending, so one sentence is right for one person and for "Team leads" (free run 27 Dec 2026).
  // Published reports keep their stored frames, so only newly made Blueprints read this.
  const verb=w=>/^you$/i.test(w)?'approve':'must approve';
- if(groups&&groups.length>1)return {who:groups.map(g=>g.who).join('; '),line:groups.map(g=>`${g.who} ${verb(g.who)} before any step goes ahead that touches: ${g.touches.map(shown).join('; ')}.`).join(' '),acts:actLines(answers),locked:LOCKED_APPROVAL};
+ if(groups&&groups.length>1)return {who:groups.map(g=>g.who).join('; '),line:groups.map(g=>`${g.who} ${verb(g.who)} before any step goes ahead that touches: ${g.touches.map(t=>shown(t,g.who)).join('; ')}.`).join(' '),acts:actLines(answers),locked:LOCKED_APPROVAL};
  const one=groups?.[0]?.who||who;
- return {who:one,line:`${one} ${verb(one)} before any step goes ahead that touches: ${touches.join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
+ return {who:one,line:`${one} ${verb(one)} before any step goes ahead that touches: ${labels.map(l=>shown(l,one)).join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
 
 // The stop line the buyer's own picks on this card's intake row give (null when they say nothing, so the check question stands).
