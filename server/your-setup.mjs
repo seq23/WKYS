@@ -109,8 +109,11 @@ export function setupFacts(answers={},{lane='',family='solo',inside=false,newToo
  const sells=a.site_action==='buy'||has(a.site_features,'store','members','bookings')||a.site_platform==='shopify';
  const site=hasSite(a)||a.site_has==='want';
  const level=securityLevel(a).level;
- const work=inside?'maximum':level==='strict'||regulated?'maximum':level==='convenience'?'fast':'balanced';
- const sides=inside?[['company',work]]:family==='combined'?[['business',work],['personal','fast']]:personal?[['personal',level==='strict'?'maximum':level==='balanced'?'balanced':'fast']]:[['business',work]];
+ // One source for the safety setting: the intake answer, the same one the Blueprint's security table names (27 Dec 2026: a
+ // Balanced pick read "maximum protection" in the kit because a company or regulated buyer was quietly moved up).
+ // What a company or regulated records still require is stated as a fact beside it, never as a different setting.
+ const work=level==='strict'?'maximum':level==='convenience'?'fast':'balanced';
+ const sides=inside?[['company',work]]:family==='combined'?[['business',work],['personal',work]]:personal?[['personal',work]]:[['business',work]];
  const ai=aiOf(a,inside,{newTools,workflowTools});
  // The one monthly figure: every new tool the Blueprint prices, plus the AI plan when the Blueprint priced none and it is new to them.
  const newCost=inside?0:newTools.reduce((n,t)=>n+t.usd_month,0)+(ai.priced||ai.have||zero?0:20);
@@ -121,18 +124,19 @@ export function setupFacts(answers={},{lane='',family='solo',inside=false,newToo
 }
 
 export const SAFETY_WORDS={
- maximum:'maximum protection: work accounts only, approved tools only, a separate account for the AI, nothing leaves approved tools, every send approved',
+ maximum:'strict: work accounts only, approved tools only, a separate account for the AI, nothing leaves approved tools, every send approved',
  balanced:'balanced: my own accounts, the AI reads and drafts, every send, payment and delete approved',
- fast:'fast and practical: connect my real email and calendar, no separate account for the AI, it drafts and reads but never sends, pays or deletes without my yes, keys in my password manager'};
+ fast:'convenience-first: connect my real email and calendar, no separate account for the AI, it drafts and reads but never sends, pays or deletes without my yes, keys in my password manager'};
 /** Whether this buyer's work files live in GitHub. Personal records, phone-only setups and company systems never do. */
 // A private equity operating partner works on a portfolio company's files, so those stay in the company's own system.
 export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal&&f.family!=='pe';
 const COMPANY_FILES={microsoft:'SharePoint or OneDrive',google:'a shared Drive'};
 const SIDE_NAMES={company:'For my company',business:'For my business',personal:'For me personally'};
 // The fast setting offers a connected mailbox only where the plan's data rules allow one.
-const FAST_APART='fast and practical: no separate account for the AI, my email, calendar and files are not connected to it, it drafts from what I give it and never sends, pays or deletes without my yes, keys in my password manager';
+const FAST_APART='convenience-first: no separate account for the AI, my email, calendar and files are not connected to it, it drafts from what I give it and never sends, pays or deletes without my yes, keys in my password manager';
 export const safetyWords=(f,level)=>level==='fast'&&f.inbox&&!f.inbox.ok?FAST_APART:SAFETY_WORDS[level];
-export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${safetyWords(f,level)}.`);
+const companyWords=(f,words)=>f.inside?words.replace('my own accounts','my accounts')+', only in tools my company approved':words;
+export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${companyWords(f,safetyWords(f,level))}.`);
 
 const recordsLine=f=>f.inside?'Regulated and personal records stay only in my company\'s approved tools.':f.phone?'Regulated and personal records stay only in tools approved for them.':'Regulated and personal records stay on my computer or in approved tools.';
 export const alwaysOn=f=>['Nothing is sent, posted, paid, deleted or filed without my yes.',
@@ -164,7 +168,7 @@ export function interviewParts(f){
   '- $0, shoestring: only what I already pay for\n- A little: up to $__ a month\n- My company pays\n- Not sure: suggest one for me',
   `**Safety.** We have: ${safetyLines(f).join(' ')}`,
   f.sides.length>1?'Pick one for each side; they can differ:':'Pick one:',
-  `- Maximum protection, the strongest setting: ${SAFETY_WORDS.maximum.replace('maximum protection: ','')}\n- Balanced: ${SAFETY_WORDS.balanced.replace('balanced: ','')}\n- Fast and practical: ${safetyWords(f,'fast').replace('fast and practical: ','')}\n- Suggest one for me`,
+  `- Strict, the strongest setting: ${SAFETY_WORDS.maximum.replace('strict: ','')}\n- Balanced: ${SAFETY_WORDS.balanced.replace('balanced: ','')}\n- Convenience-first: ${safetyWords(f,'fast').replace('convenience-first: ','')}\n- Suggest one for me`,
   `Always on, whatever you pick: ${alwaysOn(f).join(' ')}`,
   '## Part 2: how do you want to work?',
   '- (a) Fast: gather everything once, then your AI works through the plan without stopping and marks anything that needs you\n- (b) Step by step: one thing at a time, your AI checks with you after each step\n- (c) Not sure: suggest one for me',

@@ -33,7 +33,7 @@ const PAGE={
  gemini:'https://support.google.com/gemini/answer/13594961',
  copilot:'https://support.microsoft.com/en-us/microsoft-copilot/microsoft-copilot-privacy-controls'};
 const at=(key,label='official steps')=>`([${label}](${PAGE[key]}))`;
-const LEVEL={maximum:'maximum protection',balanced:'balanced',fast:'fast and practical'};
+const LEVEL={maximum:'strict',balanced:'balanced',fast:'convenience-first'};
 const boxes=rows=>rows.filter(Boolean).map(r=>`- [ ] ${r}`).join('\n');
 const list=rows=>rows.filter(Boolean).map(r=>`- ${r}`).join('\n');
 
@@ -100,17 +100,17 @@ const RULES={google:`Gmail: check forwarding, filters, delegates and POP/IMAP, a
  apple:`iCloud Mail: check forwarding and rules ${at('aForward')}`};
 
 const AI_PICK={
- maximum:'You picked maximum protection: set this up before you connect any mail.',
+ maximum:'You picked strict: set this up before you connect any mail.',
  balanced:'You picked balanced, so the AI uses your own accounts. Add this if it starts working on its own, or if the mail holds other people’s private details.',
- fast:'You picked fast and practical, with no separate account for the AI. That stays your choice. This is here if you change your mind.'};
+ fast:'You picked convenience-first, with no separate account for the AI. That stays your choice. This is here if you change your mind.'};
 
 function relaxTable(f){
  const home=f.personal,off=shut(f);
  return ['| Your level | What you may relax | What that costs you |','| --- | --- | --- |',
-  `| Maximum protection | Nothing on this page | Setup time, and more waiting for your yes${home?'':'. A separate work address can cost a paid seat'} |`,
+  `| Strict | Nothing on this page | Setup time, and more waiting for your yes${home?'':'. A separate work address can cost a paid seat'} |`,
   `| Balanced | Use your own account instead of a separate one | ${off?'Whatever a connection to that account can open, the AI can open':'The connection can open your whole mailbox, not only the mail for the task'} |`,
-  off?'| Fast and practical | No separate account. Your data rules still keep your mail unconnected | The AI works only from what you give it, so you paste more in by hand |'
-  :'| Fast and practical | Connect your real email and calendar from the start | The AI reads what is in them, private mail included, and a misleading message in your inbox can steer what it drafts |'].join('\n');
+  off?'| Convenience-first | No separate account. Your data rules still keep your mail unconnected | The AI works only from what you give it, so you paste more in by hand |'
+  :'| Convenience-first | Connect your real email and calendar from the start | The AI reads what is in them, private mail included, and a misleading message in your inbox can steer what it drafts |'].join('\n');
 }
 
 const neverRelax=f=>list(['Two-step sign-in on your main email.',

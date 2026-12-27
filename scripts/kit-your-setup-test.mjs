@@ -2,6 +2,7 @@
 // The build/buy switch in the setup kit: the recommended way is ticked, every listed way has its own steps.
 import assert from 'node:assert/strict';
 import {pickRows,pickSection,pickList,splitByLabel,priceNote} from '../server/kit-picks.mjs';
+import {keepItSafe} from '../server/keep-it-safe.mjs';
 import {setupFacts,yourSetupPage,alwaysOn,usesGitHub,gatherItems,runWherePage} from '../server/your-setup.mjs';
 import {firstSteps} from '../server/handoff-zip.mjs';
 import {laneAnswers} from '../server/blueprint-lanes.mjs';
@@ -215,3 +216,20 @@ assert.doesNotMatch(peGather('never'),/Connect Microsoft email/,'no mailbox is c
 assert.match(peGather('never'),/Do not connect it to your email.*fund and LP mail/);
 assert.match(peGather('fine'),/Connect Microsoft email/,'without that rule the mailbox is still offered');
 console.log('kit fund-mail check passes');
+
+// One safety setting (27 Dec 2026): a Balanced intake read "maximum protection" in KEEP-IT-SAFE, YOUR-SETUP and the AI files,
+// because a company or regulated buyer was quietly moved up while the Blueprint's security table printed the intake's pick.
+const SETTING={strict:'strict',balanced:'balanced',convenience:'convenience-first'};
+for(const [pick,name] of Object.entries(SETTING)){
+ const kit=handoffZipFiles(approved,buildV2Answers({answers:{intake_version:2,v2:{...peBuyer.v2,security_level:pick}},submit:false}),{preparedFor:'Sample'}).files;
+ const read=end=>kit[Object.keys(kit).find(f=>f.endsWith(end))];
+ // Both a company (PE) buyer and the checklist built straight from the same answers.
+ const safe=keepItSafe(setupFacts({...peBuyer.v2,security_level:pick},{inside:true,family:'pe'})).file;
+ assert.match(safe,new RegExp(`Your safety choice: ${name}\\.`),pick+': KEEP-IT-SAFE names the intake pick, a company buyer too');
+ for(const end of ['YOUR-SETUP.md','AGENTS.md','CLAUDE.md','GEMINI.md']){
+  const said=[...read(end).matchAll(/For (?:my company|my business|your company|your business): ([a-z-]+(?: protection| and practical)?):/g)].map(m=>m[1]);
+  assert.ok(said.length,`${pick}: ${end} states the setting`);
+  assert.deepEqual([...new Set(said)],[name],`${pick}: ${end} names one setting, the intake's`);
+ }
+}
+console.log('kit one-safety-setting check passes');
