@@ -72,4 +72,9 @@ console.log('BLUEPRINT_BUYER_VOICE_PASS volumes: handoff not reprinted, no propo
  assert.equal(citeIds('seat price (E2) and listed in E2',m),'seat price (source 2) and listed in source 2');
  // K5 (hostile read 15 Dec 2026): every formula keeps its cell references, whatever follows them; prose citations still read as sources.
  for(const f of ['=IF(ISBLANK(I2),MAX(0,TODAY()-E2),0)','=SUM(E2,E3)','=AND($C2<>"",E2-TODAY()<=7)','=MIN(E2)','check cell E2'])assert.equal(citeIds(f,m),f,'formula rewritten: '+f);
+ // Where the words say to work in a column, it is a cell (solo read 9: "in E2 paste =IF(" printed as "in source 1 paste").
+ for(const f of ['in E2 paste =IF(OR(A2="",B2=""),"",B2)','copy E2 down the column','then in E2, type =B2-A2','put =SUM(B2:B9) in E2','Click E2 and use =MIN(B2)'])assert.equal(citeIds(f,m),f,'cell rewritten: '+f);
+ assert.equal(citeIds('E2 lists the seat at USD 7',m),'Source 2 lists the seat at USD 7','a bare code at a sentence start is still a source');
+ assert.equal(citeIds('priced in E2.',m),'priced in source 2.');
+ assert.equal(citeIds('put =SUM(B2:B9) in E2',new Map([['E2',2]])),'put =SUM(B2:B9) in E2');
  assert.equal(citeIds('the pricing page (E1, E2), checked. E2 prices Notion',new Map([['E1',1],['E2',2]])),'the pricing page (sources 1 and 2), checked. Source 2 prices Notion');}

@@ -138,6 +138,11 @@ for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-s
 // affiliate link (notice 2).
 const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answers,{preparedFor:'Brightline Studio'});
 const opts={rec:built.rec,technical:built.technical};
+// The plan's evidence codes never reach the buyer bare: the sign-up table shows the Blueprint's source numbers (solo read 9).
+{const d=structuredClone(data);d.sections['Cost assumptions'][0].verification='E2 lists this seat at USD 7';
+ assert.match(d.report,/Unknowns \/ assumptions: /);d.report=d.report.replace('Unknowns / assumptions: ','Unknowns / assumptions: E2 price. ')+'\nResearch evidence (cached public vendor observations; not a customer quote)\nE2 — Example Vendor\nSource: https://example.com/pricing\nRetrieved: 2026-12-12T12:00:00.000Z\nSHA-256: '+'0'.repeat(64)+'\nSource type: vendor page\n';
+ const g=handoffZipFiles(d,answers,{}).files['GATHER-FIRST.md'];
+ assert.doesNotMatch(g,/\bE2 lists/);assert.match(g,/As written in your Blueprint: Source \d+ lists this seat/);assert.match(g,/Source numbers are the ones in your Blueprint\./);}
 assert.equal(checkHandoffTree(built.files,built.workflowIds,opts),true);
 const refused=(files,re,why)=>assert.throws(()=>checkHandoffTree(files,built.workflowIds,opts),e=>e.status===500&&re.test(e.message),'not refused: '+why);
 for(const drop of ['YOUR-SETUP.md','GATHER-FIRST.md','your-ai-system/terminal-mode/cursor.md','your-ai-system/AGENTS.md','START-HERE.md',[...Object.keys(built.files)].find(n=>n.startsWith('workflows/W2-'))]){
