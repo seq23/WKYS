@@ -123,3 +123,11 @@ console.log('BLUEPRINT_VIEW_PASS '+Object.keys(variants).length+' canonical vari
  assert.ok(!injected.textContent.includes('hvac'),'hidden fields hide their value too');
  assert.equal(fieldLabel('ai work'),'Work the AI does');}
 console.log('Files-deleted notice: date, only-copy line and content-free record.');}
+
+// The client's page shows a sourced suggestion as its own labelled section and changes nothing above it.
+{const {outsideBlock}=await import('../server/outside-suggestion.mjs');
+ const block=outsideBlock([{product:'Example Tool',url:'https://example.com/pricing',checked:'2026-12-01',price_lines:['$5 per month'],says:[]}]);
+ const before=parseBlueprint(variants.research),after=parseBlueprint(variants.research+block),last=after.sections.at(-1);
+ assert.equal(last.heading,'Tools to check');assert.equal(last.suggestions.length,1);assert.deepEqual(after.sections.slice(0,-1),before.sections);
+ const view=renderBlueprint(variants.research+block);assert.match(view.textContent,/Example Tool \(suggestion\)/);assert.ok(view.all(n=>n.className==="bp-source-link").some(n=>n.href==="https://example.com/pricing"),"the vendor page is a link");
+ console.log('a sourced suggestion shows on the Blueprint page');}

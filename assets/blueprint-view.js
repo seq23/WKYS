@@ -16,6 +16,9 @@ const UNKNOWNS=/^Unknowns \/ assumptions: (.*)$/;
 const FIN_BEGIN=/^--- SPRY FINANCIAL MODEL v\d+ ---$/;
 const FIN_END=/^--- END SPRY FINANCIAL MODEL ---$/;
 const APPENDIX=/^Research evidence \((.+)\)$/;
+// "Tools to check": the code-written block of sourced suggestions after the whole report (server/outside-suggestion.mjs).
+export const OUTSIDE_HEADING='Tools to check';
+export const OUTSIDE_NOTE='Suggestions outside the tools you named. Each line is quoted from the vendor page shown, with the date it was checked. Not part of the plan, costs or totals above.';
 const OPTION=/(?:^|(?<=[.;])\s*)(BUY|CONFIGURE|BUILD|HYBRID): /g;
 const PICK=/(?:^|(?<=[.;])\s+)RECOMMENDED: (BUY|CONFIGURE|BUILD|HYBRID)\.?$/;
 
@@ -56,7 +59,8 @@ function financialLine(line){
 
 export function parseBlueprint(text,{firstStepEarly=false}={}){
  if(typeof text!=='string'||!text.trim())return null;
- const lines=text.replace(/\r\n/g,'\n').split('\n');
+ const all=text.replace(/\r\n/g,'\n'),mark='\n\n'+OUTSIDE_HEADING+'\n'+OUTSIDE_NOTE+'\n',outside=all.lastIndexOf(mark);
+ const lines=(outside<0?all:all.slice(0,outside)).split('\n');
  const sections=[];let section=null,record=null,financial=null,appendix=null;
  for(let i=0;i<lines.length;i++){
   const line=lines[i].trim();
@@ -81,6 +85,12 @@ export function parseBlueprint(text,{firstStepEarly=false}={}){
   return null;
  }
  if(financial||!sections.length||!sections.some(s=>s.records.length))return null;
+ // Its own property, not `appendix`: suggestions are never numbered or cited as the plan's sources.
+ if(outside>=0)sections.push({heading:OUTSIDE_HEADING,note:OUTSIDE_NOTE,records:[],financial:null,suggestions:all.slice(outside+mark.length).trim().split(/\n\n+/).map(part=>{
+  const [title,...rows]=part.trim().split('\n'),entry={title,pairs:[],lines:[]};
+  for(const row of rows){const pair=row.match(/^([A-Z][A-Za-z0-9 -]{1,30}): (.+)$/);if(pair)entry.pairs.push({label:pair[1],text:pair[2]});else entry.lines.push(row);}
+  return entry;
+ })});
  const sourceIds=citeSources(sections,firstStepEarly);
  // Workflow names (from the workflow inventory) title every card that refers to that workflow.
  const names={};
@@ -330,8 +340,9 @@ export function renderBlueprint(text,{ownerNotes=''}={}){
   if(s.heading==='Executive summary'&&s.records.length===1)sec.append(summary(s.records[0]));
   else{const grid=el('div','bp-cards');for(const r of s.records)grid.append(card(r,s,parsed.workflowNames));if(s.records.length)sec.append(grid);}
   if(s.financial)sec.append(financialBlock(s.financial));
-  if(s.appendix){sec.append(el('p','bp-fin-text',s.note));const grid=el('div','bp-cards');for(const e of s.appendix){const box=el('article','bp-card');box.append(el('h5','bp-card-title',e.title));const dl=el('dl','bp-fields');for(const p of e.pairs){const row=el('div','bp-row');let dd=null;if(typeof p.text==='string'&&p.text.startsWith('https://')){try{const u=new URL(p.text);if(u.protocol==='https:'&&!u.username&&!u.password){dd=el('dd');const a=el('a','bp-source-link',sourceLinkLabel(u.href));a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';dd.append(a);}}catch{}}row.append(el('dt',null,p.label),dd||el('dd',null,p.text));dl.append(row);}box.append(dl);for(const t of e.lines)box.append(el('p','bp-fin-text',t));grid.append(box);}sec.append(grid);}
-  if(!s.records.length&&!s.financial&&!s.appendix)sec.append(el('p','bp-empty','Nothing recorded for this section.'));
+  const listed=s.appendix||s.suggestions;
+  if(listed){sec.append(el('p','bp-fin-text',s.note));const grid=el('div','bp-cards');for(const e of listed){const box=el('article','bp-card');box.append(el('h5','bp-card-title',e.title));const dl=el('dl','bp-fields');for(const p of e.pairs){const row=el('div','bp-row');let dd=null;if(typeof p.text==='string'&&p.text.startsWith('https://')){try{const u=new URL(p.text);if(u.protocol==='https:'&&!u.username&&!u.password){dd=el('dd');const a=el('a','bp-source-link',sourceLinkLabel(u.href));a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';dd.append(a);}}catch{}}row.append(el('dt',null,p.label),dd||el('dd',null,p.text));dl.append(row);}box.append(dl);for(const t of e.lines)box.append(el('p','bp-fin-text',t));grid.append(box);}sec.append(grid);}
+  if(!s.records.length&&!s.financial&&!listed)sec.append(el('p','bp-empty','Nothing recorded for this section.'));
   root.append(sec);
   if(note&&s.heading==='First five weeks'){root.append(ownerNoteBox(note));notePlaced=true;}
  }
