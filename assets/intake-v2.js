@@ -1058,11 +1058,11 @@ export function moneyInputs(v={}){
  const ex=[eo&&'setup',em&&'monthly'].filter(Boolean);if(ex.length)out.finance_budget_exact=ex.length===2?'both':ex[0];
  return out;
 }
-// Who does a workflow, as the buyer gave it: their own words, else the role they picked; "not sure" is said in words.
+// Who does a workflow, as the buyer gave it: their own words, else the role they picked. A "not_sure" stays as it is here,
+// because the Blueprint quotes this text back as intake evidence; the handoff says it in words (assessment-llm-handoff.mjs).
 const whoDoes=(w,t)=>{
- const picked=w.who_role&&w.who_role!=='other'&&w.who_role!==NOT_SURE?lbl(WF_BY_ID.get('who_role'),t,w.who_role):'';
- const who=w.who&&w.who!==NOT_SURE?w.who:picked;
- return who?`, done by ${who}`:w.who===NOT_SURE||w.who_role===NOT_SURE?', and they are not sure who does it':'';
+ const who=w.who||(w.who_role&&w.who_role!=='other'&&w.who_role!==NOT_SURE?lbl(WF_BY_ID.get('who_role'),t,w.who_role):'');
+ return who?`, done by ${who}`:'';
 };
 /** The v1 answer keys the current engine reads, written from the v2 intake. */
 export function legacyProjection(raw={}){
