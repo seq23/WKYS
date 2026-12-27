@@ -37,6 +37,11 @@ const owners=(who,list)=>d=>{d.sections['Prioritized opportunities'].forEach((r,
  assert.match(book,/name="What it waits on"/);assert.doesNotMatch(book,/Waiting on others/);
  const widths=[...files['xl/worksheets/sheet1.xml'].matchAll(/<col [^>]*width="(\d+)"/g)].map(m=>Number(m[1]));
  assert.ok(widths[t.plan[0].indexOf('Refresh')]>=widths[t.plan[0].indexOf('Workflow')],'the refresh column is wide enough to read');
+ // A real weekly rhythm runs to a few hundred characters: its row is still a few lines tall (points, at 16 a line).
+ const long=structuredClone(p.data);long.sections['Workflow card'].forEach(c=>{c.rhythm='Each working day you file receipts and send replies. '.repeat(6).trim();});
+ const sheet=unzip(await planTracker(long,p.answers))['xl/worksheets/sheet1.xml'];
+ const heights=[...sheet.matchAll(/<row r="(\d+)" ht="(\d+)"/g)].filter(m=>m[1]!=='1').map(m=>Number(m[2]));
+ assert.ok(heights.length&&Math.max(...heights)<=140,`a tracker row is a few lines tall: ${Math.max(...heights)} points`);
  const deck=slideTexts(unzip(leadershipSlidesFile(p.data,p.answers)));
  assert.ok(deck.length>3,'slides rendered');
  for(const s of deck){assert.doesNotMatch(s,/PRIVATE DECISION BRIEF|owner: |Who says yes/);assert.ok(!s.includes(p.sha.slice(0,16)),'no source code on a slide');}
@@ -78,9 +83,12 @@ for(const [buyer,amend] of [['buyer-owner',a=>a],['buyer-solo',a=>({...a,buyer_f
  assert.ok(pages.length>1);for(const page of pages)assert.match(page.lines.join(' '),/^Sentence number \d+ .*slide\.$/);
  const p=await publication('buyer-owner');
  p.data.sections['30/60/90 roadmap']=p.data.sections['Prioritized opportunities'].map((r,i)=>({workflow_id:r.workflow_id,window:'30',exit_gate:`Result ${i+1} is checked. The owner records it every Friday.`}));
- const month=slideGroups(p.data,p.answers).find(g=>g.title==='The first 30 days').lines.flat().join('\n');
+ const month=slideGroups(p.data,p.answers).find(g=>g.title==='Finished in the first 30 days').lines.flat().join('\n');
  assert.equal(month.split('The owner records it every Friday.').length-1,1,'shared sentence printed once');
- for(let i=1;i<=4;i++)assert.ok(month.includes(`Result ${i} is checked.`),'every row keeps its own words');}
+ for(let i=1;i<=4;i++)assert.ok(month.includes(`Result ${i} is checked.`),'every row keeps its own words');
+ // The line is the exit gate, so its title says it is what is finished, not what to do.
+ p.data.sections['30/60/90 roadmap'].push({workflow_id:p.data.sections['Prioritized opportunities'][0].workflow_id,window:'90',action:'Do the next step.',exit_gate:'The next step is checked.'});
+ assert.deepEqual(slideGroups(p.data,p.answers).map(g=>g.title).filter(x=>/30|90/.test(x)),['Finished in the first 30 days','Finished by day 90']);}
 
 // 6. The kit and the download list are sized too: no team sign-off, team deck or multi-team price for one person.
 for(const [buyer,one] of [['buyer-solo',true],['buyer-owner',false]]){
@@ -114,6 +122,27 @@ assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),
  const {designFor}=await import('../server/sheet-designs.mjs');
  assert.ok(designFor(sheet).text.startsWith('Open Claims log.xlsx, already built, in the workflows folder of your setup kit. In Google Sheets, upload it'),'the plan step says open it first');
  assert.ok(designFor(sheet).text.includes('To build it by hand instead: Build Claims log with the tabs'),'the typed steps stay underneath');}
+// 7b. Two workflows with one sheet name: two files, and the plan, the workflow file and the kit name the same one.
+{const p=await publication('buyer-owner');
+ const [w1,w2]=p.data.sections['Workflow inventory'].map(r=>r.workflow_id);
+ const sheet={file:'Claims log',design:{use:'clock-log',item:'Claim',day_start:'09:00',day_end:'17:00',holidays:['2027-01-01'],target_hours:8,stops_at:'drafted'}};
+ const row=workflow_id=>({workflow_id,sheet,owner:'Owner',setup_hours:1,go_live_week:2,hours_now:3,hours_freed:2,client_text_tool:'the plan tool'});
+ const decisions={workflows:[row(w1),row(w2)]};
+ p.pub.export_json.decisions=decisions;
+ const kit=await readStoredZip(new Uint8Array(await (await exportResponse(p.pub,p.answers,'handoff-zip',{})).arrayBuffer()));
+ const second=`Claims log (${w2}).xlsx`;
+ assert.deepEqual([...kit.keys()].filter(n=>n.endsWith('.xlsx')),['workflows/Claims log.xlsx',`workflows/${second}`]);
+ const {applyFills}=await import('../server/decided-fills.mjs');
+ const outcome=applyFills({'Executive summary':[{outcome:''}]},{decisions,planned:[],today:'2026-12-14',data:null})['Executive summary'][0].outcome;
+ assert.ok(outcome.endsWith('Each workflow is measured against its own starting count.'),outcome);
+ assert.doesNotMatch(outcome,/Prioritized opportunities/,'no section a slide reader cannot see');
+ const steps=applyFills({'Build specifications':[{workflow_id:w1,steps:''},{workflow_id:w2,steps:''}]},{decisions,planned:[],today:'2026-12-14',data:null})['Build specifications'].map(r=>r.steps);
+ for(const [i,id,name] of [[0,w1,'Claims log.xlsx'],[1,w2,second]]){
+  assert.ok(steps[i].includes(`Open ${name}, already built`),`the plan names ${name}`);
+  const doc=Buffer.from(kit.get([...kit.keys()].find(n=>n.startsWith(`workflows/${id}-`)))).toString('utf8');
+  assert.deepEqual([...doc.matchAll(/Open (Claims log[^,]*\.xlsx), already built/g)].map(m=>m[1]).filter(n=>n!==name),[],`${id}'s file names only its own sheet`);
+  assert.ok(doc.includes(`Open ${name}, already built`),`${id}'s file names ${name}`);
+ }}
 // A cell address in a spreadsheet is not a mention of a personal workflow with the same letters.
 {const {businessLeaks}=await import('../server/blueprint-lanes.mjs');
  const ctx={data:{sections:{'Prioritized opportunities':[{workflow_id:'W2',hours_week:'3 personal'}]}}};

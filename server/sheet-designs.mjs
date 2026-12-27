@@ -240,9 +240,9 @@ function build(spec){
 // The text for Build specifications: tabs, columns, who fills each, and the formulas, in one paragraph.
 // The sheet's file in the kit, named as the plan names it (characters no computer allows in a file name become a space).
 export const sheetName=file=>`${(str(file).replace(/\.(xlsx|xls|csv)$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim()||'Plan sheet').slice(0,80)}.xlsx`;
-function words(file,made){
+function words(file,made,name=sheetName(file)){
  // The kit ships this sheet already built (handoff-zip.mjs); the typed steps stay underneath for anyone who builds it by hand.
- const out=[`Open ${sheetName(file)}, already built, in the workflows folder of your setup kit. In Google Sheets, upload it to Google Drive and open it there. To build it by hand instead:`,`Build ${file} with the tabs ${made.tabs.map(t=>t.name).join(', ')}. The formulas are the same in Excel and Google Sheets.`];
+ const out=[`Open ${name}, already built, in the workflows folder of your setup kit. In Google Sheets, upload it to Google Drive and open it there. To build it by hand instead:`,`Build ${file} with the tabs ${made.tabs.map(t=>t.name).join(', ')}. The formulas are the same in Excel and Google Sheets.`];
  for(const tab of made.tabs){
   if(tab.columns){
    out.push(`${tab.name} tab, row 1 headings: ${tab.columns.map((c,i)=>`${colLetter(i)} ${c.name}${c.f||c.who==='typed'?'':' ('+c.who+' fills it)'}${c.choices?' ('+c.choices.join(' or ')+')':''}`).join('; ')}.`);
@@ -261,13 +261,23 @@ function words(file,made){
 
 // The one entry point. A sheet with no design, an unknown one or wrong inputs is NOT an error: the sheet stays the
 // writer's own (marked for the review call), and nothing is ever held for it.
-export function designFor(sheet){
+export function designFor(sheet,name){
  const spec=sheet?.design;if(!spec)return null;
  try{
-  const made=build(spec),file=str(sheet.file)||'the sheet',text=words(file,made);
-  if(text.length>DESIGN_TEXT_MAX)return null;
-  return {file,...made,text};
+  const made=build(spec),file=str(sheet.file)||'the sheet',own=sheetName(file);
+  // The limit is judged on the sheet's own name, so a second sheet of one name never loses its design to the suffix.
+  if(words(file,made,own).length>DESIGN_TEXT_MAX)return null;
+  return {file,name:name||own,...made,text:words(file,made,name||own)};
  }catch{return null;}
+}
+// The one name each built sheet has, everywhere it is named (the plan, the workflow file, the kit): two workflows with
+// one sheet name would be one file, so the later one carries its workflow id. Always read over every workflow, in order.
+export function kitNames(workflows){
+ const seen=new Set(),names=new Map();
+ for(const w of arr(workflows)){if(!designFor(w?.sheet))continue;let n=sheetName(w.sheet.file);
+  while(seen.has(n.toLowerCase()))n=n.replace(/\.xlsx$/,` (${w.workflow_id}).xlsx`);
+  seen.add(n.toLowerCase());names.set(w.workflow_id,n);}
+ return names;
 }
 export function designProblem(spec){
  try{const text=words('x',build(spec));return text.length>DESIGN_TEXT_MAX?'too long to print':null;}catch(e){return e.message;}
@@ -286,5 +296,6 @@ export function stampSheets(workflows){
 
 // Ready for the kit builder: one entry per workflow that has a design. `name` is the file name, `tabs` the data.
 export function sheetsOf(decisions){
- return arr(decisions?.workflows).flatMap(w=>{const d=designFor(w?.sheet);return d?[{workflow_id:w.workflow_id,...d}]:[];});
+ const names=kitNames(decisions?.workflows);
+ return arr(decisions?.workflows).flatMap(w=>{const d=designFor(w?.sheet,names.get(w?.workflow_id));return d?[{workflow_id:w.workflow_id,...d}]:[];});
 }

@@ -452,7 +452,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
    '## Steps, settings and prompts',paras(p.plannedById[id])].join('\n\n')+'\n';
  }
  // Each tested spreadsheet, already built, beside its workflow file. A workflow with no tested design has none.
- for(const s of sheetFiles({workflows:(decisions?.workflows||[]).filter(w=>p.order.includes(w?.workflow_id))})){
+ for(const s of sheetFiles(decisions).filter(s=>p.order.includes(s.workflow_id))){
   files[s.name]=s.bytes;
   const doc=p.wfFile(s.workflow_id),file=s.name.slice('workflows/'.length);
   if(!files[doc].includes(file))files[doc]+=`\n## Your sheet\n\nOpen ${file}, already built, in this folder.\n`;

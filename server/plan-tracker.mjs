@@ -64,7 +64,7 @@ export function planTracker(data,answers={},{lane=''}={}){
  const waitName=solo?'What it waits on':'Waiting on others';
  const read=[['Your plan tracker','How to use it'],['What it is','One row per workflow, in the order to build them, with the go-live week your plan set. Keep the status up to date as you go.'],[waitName,solo?'The second sheet lists what each workflow waits on.':'The second sheet lists what each workflow waits on, and who switches it on.'],['Notice',line('r4b_cover_line')]];
  const drop=w=>oneOwner(l.data,l.answers)?w.filter((_,i)=>i!==4):w;
- return xlsxPackage([{name:'Plan',rows:plan,widths:drop([8,40,16,44,24,32,14,36,30,44])},{name:waitName,rows:waiting,widths:drop([40,50,40,40,28,14])},{name:'Read me',rows:read,widths:[24,90]}]);
+ return xlsxPackage([{name:'Plan',rows:plan,widths:drop([8,40,16,56,24,32,14,36,30,64])},{name:waitName,rows:waiting,widths:drop([40,50,40,40,28,14])},{name:'Read me',rows:read,widths:[24,90]}]);
 }
 // The leadership slides (PD87): from Your plan on one page, the plan at a glance, the dashboard metrics and the sponsor
 // edition where one exists. Business buyers only; a combined buyer's slides are the business lane only. Each group is a
@@ -95,8 +95,9 @@ export function slideGroups(data,answers={}){
  groups.push({title:'Plan at a glance',lines:opp.map((r,i)=>`${i+1}. ${nm(r.workflow_id)} · ${oneOwner(data,answers)?'':`owner: ${str(r.owner)} · `}${str(r.hours_week)} hours back a week`)});
  groups.push({title:solo?'Your yes comes first':'Who says yes',lines:byText(opp.map(r=>[r.workflow_id,str(frames.get(r.workflow_id)?.approval?.line)||'approval point set before go-live']))});
  const road=arr(s['30/60/90 roadmap']);
- groups.push({title:'The first 30 days',lines:windows(road.filter(r=>str(r.window)==='30')),short:windows(road.filter(r=>str(r.window)==='30'),id=>id)});
- groups.push({title:'Days 31 to 90',lines:windows(road.filter(r=>str(r.window)!=='30')),short:windows(road.filter(r=>str(r.window)!=='30'),id=>id)});
+ // Each line is the exit gate, what is true at the check, so the title says finished, never "do this".
+ groups.push({title:'Finished in the first 30 days',lines:windows(road.filter(r=>str(r.window)==='30')),short:windows(road.filter(r=>str(r.window)==='30'),id=>id)});
+ groups.push({title:'Finished by day 90',lines:windows(road.filter(r=>str(r.window)!=='30')),short:windows(road.filter(r=>str(r.window)!=='30'),id=>id)});
  groups.push({title:'Your dashboard',lines:arr(s['Workflow card']).map(c=>`${nm(c.workflow_id)}: ${str(c.one_number)}`)});
  groups.push({title:'Guardrails',lines:byText(arr(s['Security and permissions']).map(r=>[r.workflow_id,str(r.human_review||r.permission)]))});
  const moves=arr(s['Growth moves']);
