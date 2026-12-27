@@ -1,0 +1,36 @@
+name: Throwaway mutation matrix
+on:
+  push:
+    branches: ['mutation/wkys-db-smoke']
+permissions:
+  contents: read
+jobs:
+  mutate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WKYS_ACCEPTANCE_DB_URL: postgresql://postgres:postgres@127.0.0.1:24322/postgres
+      WKYS_ACCEPTANCE_DB_CONFIRM: DISPOSABLE:127.0.0.1:24322/postgres
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [db-control, db-unfixed, db-no-role-delete, db-no-launch-code-off, db-no-white-label-code-off, db-seed-does-nothing, cause-code-required-without-live-owner, cause-live-owner-without-code-required, js-control, js-error-body-dropped, js-email-not-redacted, js-key-not-redacted, js-every-line-printed, js-message-hidden, js-list-drifts]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - if: startsWith(matrix.id, 'db-') || startsWith(matrix.id, 'cause-')
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Disposable Supabase with every migration
+        if: startsWith(matrix.id, 'db-') || startsWith(matrix.id, 'cause-')
+        run: |
+          mkdir -p "$RUNNER_TEMP/sb" && cd "$RUNNER_TEMP/sb"
+          supabase init --force > /dev/null
+          node "$GITHUB_WORKSPACE/scripts/e2e/supabase-ports.mjs" supabase/config.jsonc
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor
+          cd "$GITHUB_WORKSPACE" && node scripts/stage-a-db-acceptance.mjs --clean > /dev/null
+      - run: node scripts/tmp-mutate.mjs ${{ matrix.id }}
