@@ -5,7 +5,7 @@ import {catalog,hash,researchOne,config} from './commercial.mjs';
 import {intakeFacts} from './assessment-structure.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
-import {VENDOR_PRICES,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS,LEFT_OUT} from './vendor-prices.mjs';
+import {LISTABLE,listEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS,LEFT_OUT} from './vendor-prices.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
@@ -43,10 +43,10 @@ function planTier(answers,names){
 // A priced tool no rule above can look up (Calendly, Wave, Trainerize) reaches the pool only by name: named by the
 // research model for one of the buyer's jobs, or listed by the buyer as a tool they use.
 // Compared by price-list product, so "QuickBooks" the buyer typed is not a second tool beside "QuickBooks Online".
-const RESEARCHED=new Set([...Object.keys(aliases),...intents.flatMap(x=>x.vendors)].map(n=>priceListEntry(n)?.product||n));
+const RESEARCHED=new Set([...Object.keys(aliases),...intents.flatMap(x=>x.vendors)].map(n=>listEntry(n)?.product||n));
 function listedTool(name){
  const n=String(name||'').replace(/\([^)]*\)/g,'').trim();
- const listed=priceListEntry(n)||priceListEntry(VENDOR_PRICES.find(e=>e.product.toLowerCase()===n.toLowerCase())?.product);
+ const listed=listEntry(n)||listEntry(LISTABLE.find(e=>e.product.toLowerCase()===n.toLowerCase())?.product);
  return listed?.product||null;
 }
 // "Stripe for payments" names Stripe: when the whole entry is no listed tool, its leading capitalised words are tried.
@@ -56,8 +56,15 @@ function buyerTool(entry){
  for(let n=words.length;n>0;n=Math.min(n-1,lead)){const p=listedTool(words.slice(0,n).join(' '));if(p)return p;}
  return null;
 }
-const buyerListed=answers=>String(intakeFacts(answers).tools||'').split(/[,;\n/+&()]|\s-\s|\b(?:and|plus(?=\s+[A-Z]))\b/i).map(buyerTool).filter(Boolean);
-const productOf=name=>priceListEntry(name)?.product||name;
+const SPLIT=/[,;\n/+&()]|\s-\s|\b(?:and|plus(?=\s+[A-Z]))\b/i;
+// A listed name that holds a separator ("Lexis+ AI", "tl;dv") is read whole before the entry is split.
+const JOINED=LISTABLE.map(e=>e.product).filter(p=>SPLIT.test(p));
+function buyerListed(answers){
+ let text=String(intakeFacts(answers).tools||'');const whole=[];
+ for(const p of JOINED){const at=text.toLowerCase().indexOf(p.toLowerCase());if(at>=0){whole.push(p);text=text.slice(0,at)+','+text.slice(at+p.length);}}
+ return [...whole,...text.split(SPLIT).map(buyerTool).filter(Boolean)];
+}
+const productOf=name=>listEntry(name)?.product||name;
 // Each "left_out" verdict in data/tool-index.json that names listed tools, as the rule that keeps them out of a plan.
 // A tool the buyer names is theirs and always stays. A rule runs only while its verdict is still in the index.
 const ASSISTANTS=['ChatGPT Plus','ChatGPT Business','Claude Pro','Claude Team','Claude Max','Google AI Pro','Microsoft 365 Copilot'];
@@ -139,7 +146,7 @@ function vendorName(product){return typeof product==='string'&&/^[A-Za-z][A-Za-z
 function nameMatches(product,text){if(!vendorName(product)||typeof text!=='string')return false;const p=product.toLowerCase(),t=text.toLowerCase();let i=-1;while((i=t.indexOf(p,i+1))!==-1){if(!/[a-z0-9]/.test(t[i-1]||'')&&!/[a-z0-9]/.test(t[i+p.length]||''))return true;}return false;}
 function provenanceIdentity(row){
  const p=row?.provenance;
- if(p?.version===4&&p.source_type==='dated_price_list'){const e=priceListEntry(row.product);return !!e&&row.source_url===e.source_url&&p.origin===new URL(e.source_url).origin&&Number.isFinite(Date.parse(row.checked_at));}
+ if(p?.version===4&&p.source_type==='dated_price_list'){const e=listEntry(row.product);return !!e&&row.source_url===e.source_url&&p.origin===new URL(e.source_url).origin&&Number.isFinite(Date.parse(row.checked_at));}
  if(p?.version===3&&p.source_type==='public_vendor_observation'){
   const u=officialURL(row.source_url);
   return !!u&&vendorName(row.product)&&!Object.keys(catalog).some(k=>k.toLowerCase()===row.product.toLowerCase())&&brandDomain(row.product,u)&&p.origin===u.origin&&p.retrieval_provider==='firecrawl'&&Number.isFinite(Date.parse(row.checked_at));
@@ -360,9 +367,9 @@ export async function priceListRow(e){const evidence=priceListEvidence(e);return
 const readOrigin=r=>r.provenance?.source_type==='dated_price_list'?null:new URL(r.source_url).origin;
 export async function withPriceList(rows,pool=[],now=Date.now()){
  const out=[];
- for(const r of rows){const e=priceListEntry(r.product);out.push(e&&listFresh(e,now)&&!explicitPriceLines(r.evidence).length?await priceListRow(e):r);}
+ for(const r of rows){const e=listEntry(r.product);out.push(e&&listFresh(e,now)&&!explicitPriceLines(r.evidence).length?await priceListRow(e):r);}
  for(const product of pool){
-  const e=priceListEntry(product);
+  const e=listEntry(product);
   if(e&&listFresh(e,now)&&!out.some(r=>productOf(r.product)===e.product))out.push(await priceListRow(e));
  }
  // The pool's order decides who keeps a slot, so a row read earlier for a later tool never crowds out an earlier one.

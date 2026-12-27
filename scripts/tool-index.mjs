@@ -141,6 +141,11 @@ function parseClaim(spec,text){
  return {claim:{says,page_words:quote}};
 }
 const quotesOf=specs=>specs.filter(s=>s!=='-').map(s=>s.split('>>')[0].trim());
+// A figure per user, seat or month on a page we hold as "priced on request": the row is wrong, a person reads it.
+export const SHOWS_PRICE=/\$\s?\d[\d,]*(\.\d+)?\s*(\/|per\s)\s*(user|seat|month|mo\b|license|attorney|lawyer)/i;
+// `request>>words;words` is a tool with no public price: the page's own words that send a buyer to ask.
+const quoteWords=spec=>spec.startsWith('request>>')?spec.slice(9).split(';').map(x=>x.trim()).filter(Boolean):null;
+const wantsPrices=(product,spec)=>{const words=quoteWords(spec);return t=>words?words.every(q=>pageHas(t,q)):spec.split(';').every(p=>!parsePrice(product,p,t).error);};
 export async function addRows(lines,{index=readIndex(),today=new Date().toISOString().slice(0,10),load=cached}={}){
  const refused=[],added=[];
  const work=lines.map(l=>l.trim()).filter(l=>l&&!l.startsWith('#'));
@@ -164,17 +169,23 @@ export async function addRows(lines,{index=readIndex(),today=new Date().toISOStr
   }
   if(f.length!==10||f.some(x=>!x)){refused.push(`${f[0]}: a row needs 10 parts, got ${f.length}`);continue;}
   const [product,category,sells,url,prices]=f;
-  const page=await load(url,{wants:t=>prices.split(';').every(p=>!parsePrice(product,p,t).error)});
+  const page=await load(url,{wants:wantsPrices(product,prices)});
   if(!page.text){refused.push(`${product}: page did not load (${page.status})`);continue;}
+  const save=row=>{index.rows=[...index.rows.filter(r=>r.product!==product),{product,category,sells:[...sells].map(c=>SELLS[c]).filter(Boolean),source_url:url,checked_on:today,...row,...verdict(f.slice(5))}];added.push(product);};
+  const words=quoteWords(prices);
+  if(words){
+   const missing=words.find(q=>!pageHas(page.text,q));
+   if(!words.length||missing){refused.push(`${product}: page does not say "${missing||''}"`);continue;}
+   if(SHOWS_PRICE.test(page.text)){refused.push(`${product}: the page shows a price, so write the price`);continue;}
+   save({page_words:words,price_lines:[],quote_only:true});continue;
+  }
   const got=prices.split(';').map(p=>parsePrice(product,p,page.text)),bad=got.find(g=>g.error);
   if(bad){refused.push(`${product}: ${bad.error}`);continue;}
   // The same rule the price list prints by: a figure in our line that is not in the page words refuses the row here.
   if(!priceSourced({product,page_words:got.map(g=>g.quote),price_lines:got.map(g=>g.line)})){refused.push(`${product}: a price line has a number its page words do not show`);continue;}
   // The writer's own reader drops any line it cannot read as one plain price; a row it would drop is refused here.
   if(explicitPriceLines(got.map(g=>g.line).join('\n')).length!==got.length){refused.push(`${product}: a price line the writer would not be given (one "USD n" and one period per line, three lines at most)`);continue;}
-  index.rows=[...index.rows.filter(r=>r.product!==product),{product,category,sells:[...sells].map(c=>SELLS[c]).filter(Boolean),source_url:url,checked_on:today,
-   page_words:got.map(g=>g.quote),price_lines:got.map(g=>g.line),...verdict(f.slice(5))}];
-  added.push(product);
+  save({page_words:got.map(g=>g.quote),price_lines:got.map(g=>g.line)});
  }
  return {index,added,refused};
 }
@@ -211,6 +222,7 @@ export async function refresh(index,{today=todayUTC(),load=fetchPage}={}){
   if(gone){changed.push(`${name}: ${gone.url}`);return;}
   const no=got.find(g=>!g.text||!(g.status<400));
   if(no){unread.push(`${name}: ${no.url} (${no.status||no.error||'no text'})`);return;}
+  if(row.quote_only&&got.some(g=>SHOWS_PRICE.test(g.text))){changed.push(`${name}: the page now shows a price, ${got[0].url}`);return;}
   row.checked_on=today;confirmed.push(name);
  };
  const jobs=index.rows.map(r=>()=>judge(`${r.product} price`,r,[[r.source_url,r.page_words]]));
@@ -254,7 +266,7 @@ async function main([mode,...args]){
   }
   if(mode==='add'){
    const rows=lines.filter(l=>!/^[VXD]\|/.test(l));
-   await pool(rows,5,l=>cached(l.split('|')[3],{wants:t=>(l.split('|')[4]||'').split(';').every(p=>!parsePrice('x',p,t).error)}).catch(()=>null));
+   await pool(rows,5,l=>cached(l.split('|')[3],{wants:wantsPrices('x',(l.split('|')[4]||'').trim())}).catch(()=>null));
    await pool(lines.filter(l=>l.startsWith('D|')),5,l=>{const [,,url,...specs]=l.split('|').map(x=>x.trim());
     return cached(url,{wants:t=>quotesOf(specs).every(q=>pageHas(t,q))}).catch(()=>null);});
    const shard=path.join(SHARD_DIR,`${group}.json`);

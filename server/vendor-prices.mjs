@@ -205,7 +205,7 @@ const READ=[...HAND_ROWS.filter(e=>!ready.has(e.product)),...priced.filter(r=>re
 // vendor's own page on checked_on. A product the library already holds keeps its library row and takes only a verdict.
 const HELD=new Set([...IMPORTED,...HAND_ROWS].map(r=>r.product));
 const INDEXED=Object.freeze(TOOL_INDEX.rows.filter(r=>!HELD.has(r.product)).map(r=>Object.freeze({...r,checked_at:r.checked_on+'T12:00:00.000Z',checked_by:'WKYS tool index',paid_relationship:false,research_evidence:true})));
-export const VENDOR_PRICES=Object.freeze([...READ,...INDEXED]);
+export const VENDOR_PRICES=Object.freeze([...READ,...INDEXED.filter(r=>r.quote_only!==true)]);
 // Buy, or configure/build instead: the verdict on one tool, from its V row or its own index row.
 export function verdictOf(product,index=TOOL_INDEX){const v=index.verdicts?.[product]||index.rows.find(r=>r.product===product);
  return v?.buy_when?{buy_when:v.buy_when,instead_when:v.instead_when,hard_to_rebuild:v.hard_to_rebuild,lock_in:v.lock_in,free_tier:v.free_tier}:null;}
@@ -249,6 +249,8 @@ export const TOOL_PRIVACY=Object.freeze([
 const day=iso=>iso.slice(0,10);
 // The evidence text of one entry: what a reader of the Blueprint appendix and the writer both see.
 export function priceListEvidence(e){
+ if(e.quote_only===true)return [`${e.product}, from our tool index (checked late 2026, ${day(e.checked_at)}) on the vendor's public page: ${e.source_url}`,
+  `${e.product} shows no price on that page: it is quoted on request. Give no figure, band or range for it.`,`The page's own words: ${e.page_words.join(' | ')}`,'Ask the vendor for a written quote before buying.'].join('\n');
  return [`${e.product} prices, from our ${e.checked_by==='WKYS tool index'?'tool index':'quarterly price list'} (checked late 2026, ${day(e.checked_at)}) on the vendor's public pricing page: ${e.source_url}`,
   ...e.price_lines,`The page's own words: ${e.page_words.join(' | ')}`,...(e.evidence||[]).map(x=>`Also on ${x.url}: ${x.page_words.join(' | ')}`),...(e.note?[e.note]:[]),'Prices exclude tax. Confirm the plan and seat count with the vendor before buying.'].join('\n');
 }
@@ -257,6 +259,9 @@ const PRODUCT_ALIASES=Object.freeze({Notion:'Notion Business',QuickBooks:'QuickB
 // The plain names a listed product is also known by in a plan (Notion for Notion Business): the same row, never another.
 export const otherNamesOf=product=>Object.keys(PRODUCT_ALIASES).filter(k=>PRODUCT_ALIASES[k]===product);
 export function priceListEntry(product){const name=PRODUCT_ALIASES[product]||product;return VENDOR_PRICES.find(e=>e.product===name&&priceSourced(e))||null;}
+// What research may look up by name: every priced row, and a tool-index row priced on request (no figure to print).
+export const LISTABLE=Object.freeze([...VENDOR_PRICES,...INDEXED.filter(r=>r.quote_only===true)]);
+export function listEntry(product){const name=PRODUCT_ALIASES[product]||product;return priceListEntry(product)||LISTABLE.find(e=>e.quote_only===true&&e.product===name)||null;}
 // The per-token prices among the evidence supplied to one order: only a row of this dated list (its page and date are the
 // row's own), never a scraped line. Typed, so code works out the cost of one run and no model multiplies.
 export const tokenPrices=evidence=>(Array.isArray(evidence)?evidence:[]).flatMap(e=>{const row=e?.provenance?.source_type==='dated_price_list'?priceListEntry(e.product):null;

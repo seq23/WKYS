@@ -6,8 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {addRows,readIndex,writeIndex,staleRows,staleWarnings,refresh,runRefresh,readShards,mergeShards,indexText,INDEX_FILE} from './tool-index.mjs';
 import {merge} from './tool-index-merge.mjs';
-import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
-import {projectEvidence} from '../server/assessment-research.mjs';
+import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,LISTABLE,listEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
+import {projectEvidence,withPriceList,discoveryPlan} from '../server/assessment-research.mjs';
 
 const VERDICT=['hard_to_rebuild','lock_in','free_tier','buy_when','instead_when'];
 const index=readIndex();
@@ -17,8 +17,9 @@ for(const r of index.rows){
  assert.equal(r.worth_buying,true,`${r.product}: a tool never worth buying belongs in left_out`);
  assert.match(r.source_url,/^https:\/\//,`${r.product}: source is not an https page`);
  assert.match(r.checked_on,/^\d{4}-\d{2}-\d{2}$/,`${r.product}: no dated check`);
- assert.ok(r.price_lines.length&&priceSourced(r),`${r.product}: a price figure is not in the vendor's page words`);
- assert.ok(VENDOR_PRICES.some(e=>e.product===r.product),`${r.product}: not on the price list the research reads`);
+ if(r.quote_only)assert.ok(r.page_words.length&&!r.price_lines.length&&!VENDOR_PRICES.some(e=>e.product===r.product),`${r.product}: a quote-only row needs its page words and no price`);
+ else assert.ok(r.price_lines.length&&priceSourced(r),`${r.product}: a price figure is not in the vendor's page words`);
+ assert.ok(LISTABLE.some(e=>e.product===r.product),`${r.product}: not on the price list the research reads`);
  assert.ok(VENDOR_LIBRARY.some(e=>e.product===r.product),`${r.product}: not in the vendor library`);
 }
 for(const list of [VENDOR_PRICES,VENDOR_LIBRARY]){
@@ -40,6 +41,30 @@ let got=await run(row('Solo=29a'),'Plans Solo $29 /mo billed yearly');
 assert.deepEqual(got.refused,[]);
 assert.deepEqual(got.index.rows[0].price_lines,['Acme Solo plan on annual plan: USD 29 per month']);
 assert.deepEqual(got.index.rows[0].sells,['bookings']);
+// A tool with no public price is held as priced on request: its page's own words, no figure, found by name.
+got=await run(row('request>>Request a demo'),'Acme for firms. Request a demo');
+assert.deepEqual([got.index.rows[0].quote_only,got.index.rows[0].price_lines,got.index.rows[0].page_words],[true,[],['Request a demo']]);
+got=await run(row('request>>Request a demo'),'Acme for firms. Contact us');
+assert.equal(got.index.rows.length,0,'a quote-only row was written without its words on the page');
+got=await run(row('request>>Request a demo'),'Acme $99 per user. Request a demo');
+assert.equal(got.index.rows.length,0,'a page that shows a price was held as priced on request');
+const quoted={rows:[{product:'Q',source_url:'https://q.example',checked_on:'2026-01-01',page_words:['Request a demo'],price_lines:[],quote_only:true}],data_handling:{}};
+const priced=await refresh(quoted,{today:'2027-03-20',load:page('Request a demo. Now $80 /user')});
+assert.deepEqual([priced.confirmed,priced.changed.length,quoted.rows[0].checked_on],[[],1,'2026-01-01'],'a page that now shows a price kept a quote-only row current');
+// Every quote-only row the older library does not already hold, picked without asking the code under test.
+const older=new Set(VENDOR_LIBRARY.filter(e=>e.checked_by!=='WKYS tool index').map(e=>e.product));
+const asked=index.rows.filter(x=>x.quote_only&&!older.has(x.product));
+assert.ok(asked.length>=10,'too few quote-only tools to check: '+asked.length);
+for(const r of asked){
+ assert.equal(listEntry(r.product)?.quote_only,true,r.product+': a quote-only tool cannot be found by name');
+ assert.ok(discoveryPlan({buyer_family:'solo',tools:r.product,workflows:'Drafting contracts'}).pool.includes(r.product),r.product+': a buyer who names it gets no place for it');
+ const [sent]=await withPriceList([],[r.product],Date.parse(r.checked_on+'T13:00:00.000Z'));
+ assert.equal(sent?.product,r.product,`${r.product}: a quote-only tool never reaches the writer`);
+ assert.doesNotMatch(sent.evidence,/\$\s?\d|USD/,`${r.product}: a figure in quote-only evidence`);
+ assert.match(sent.evidence,/quoted on request/,`${r.product}: the writer is not told the price is on request`);
+ const [seen]=projectEvidence([sent]);
+ assert.ok(seen&&!seen.price_lines.length,`${r.product}: a quote-only tool was dropped or priced before the writer`);
+}
 got=await run(row('Solo=29'),'Plans Solo $39 /mo');
 assert.equal(got.index.rows.length,0,'a price the page does not show was written');
 got=await run(row('Solo fee>>fee per sale: 5%, then USD 49'),'Solo fee 5% per sale');
