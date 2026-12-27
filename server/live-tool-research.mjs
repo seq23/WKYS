@@ -391,10 +391,12 @@ function searchedSites(chunks){
   return [...(/^[a-z0-9.-]+\.[a-z]{2,}$/.test(title)?[title]:[]),...(host&&host!=='vertexaisearch.cloud.google.com'?[host]:[])];
  });
 }
-// The vendor's own page: the site's name carries the product's name, so a review or listing site never passes.
+// The vendor's own page: the name the site is registered under IS the product's name. A name that only contains it
+// (a review or affiliate host, a look-alike) is no proof; that pick stays unconfirmed until its page is judged.
 export function vendorOwnSite(host,product){
- const site=host.split('.').slice(0,-1).join('').replace(/-/g,''),words=product.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
- return !!site&&!!words.length&&(site.includes(words.join(''))||(words[0].length>=3&&site.includes(words[0])));
+ const parts=host.split('.'),suffix=parts.at(-1)?.length===2&&['co','com','net','org'].includes(parts.at(-2))?2:1;
+ const site=(parts.at(-suffix-1)||'').replace(/-/g,''),words=product.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+ return !!words.length&&(site===words.join('')||(words[0].length>=3&&site===words[0]));
 }
 export const onOurList=name=>isIndexedTool(name)||!!priceListEntry(name);
 

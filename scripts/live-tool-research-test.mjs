@@ -12,7 +12,8 @@ import {
  parsePlan,
  parseJobResearch,
  formatLiveToolNote,
- liveToolResearch
+ liveToolResearch,
+ vendorOwnSite
 } from '../server/live-tool-research.mjs';
 import {VENDOR_PRICES,QUOTE_ONLY_TOOLS,USAGE_BILLED_TOOLS} from '../server/vendor-prices.mjs';
 import {keyFingerprint} from '../server/client-text-lanes.mjs';
@@ -427,4 +428,8 @@ try{
 }finally{
  globalThis.fetch=realFetch;
 }
+// A host that only contains the product's name is a third party until its page is judged.
+for(const host of ['fitbooker.com','app.fitbooker.com','fitbooker.co.uk','fit-booker.io'])assert.equal(vendorOwnSite(host,'Fitbooker'),true,host);
+for(const host of ['fitbooker.reviews.example.com','fitbooker-reviews.com','bestfitbooker.com','fitbooker.com.evil.io','fitbooker.github.io'])assert.equal(vendorOwnSite(host,'Fitbooker'),false,host);
+assert.equal(vendorOwnSite('fieldroute.com','Field Route Pro'),false);assert.equal(vendorOwnSite('fieldroutepro.com','Field Route Pro'),true);
 console.log('Live tool research tests passed: plan by model, every job, no cap, runaway alert only, names/emails/phones removed, fail closed, word-list fallback.');
