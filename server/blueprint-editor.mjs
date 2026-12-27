@@ -16,7 +16,7 @@ import {scopePolicy} from './assessment-scope.mjs';
 import {HttpError,need} from './funnel.mjs';
 import {schema,structurePrompt,unfence,intakeFacts,alignIntakeEvidence,customerFigures} from './assessment-structure.mjs';
 import {assertNoSecrets,qaPrompt,validateAssessmentQuality,voiceFinding,claimFindings} from './assessment-qa.mjs';
-import {splitProse} from './blueprint-prose.mjs';
+import {splitProse,splitCtx} from './blueprint-prose.mjs';
 import {COST_FIELD_RULE,isFinancialHeading} from './assessment-financial.mjs';
 import {applyFills,stripFills,FILL_RULE} from './decided-fills.mjs';
 import {cleanSections,decidedFindings,DECIDED_RULE} from './decided-facts.mjs';
@@ -194,7 +194,10 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
   // saved, and the next batch goes on (one cut batch never throws away the whole desk edit).
   catch(e){if(e?.code==='MODEL_CUT_OFF'){lastCut=e;cuts++;console.warn('EDITOR_BATCH_CUT_OFF',i+1,'of',batches.length);if(keepBatch&&i<batches.length-1)await keepBatch(cur,batches.slice(i+1).flat(),now);continue;}throw e;}
   const edits=parseEdits(raw);assertNoSecrets(JSON.stringify(edits),'editor',502);
-  record=editRecord(now,edits);const out=underWaiver(()=>applyEdits(cur,record.rest,{answers,evidence,decided:record.decided,prose}));
+  record=editRecord(now,edits);
+  // A flagged word in the edited text is read before it can throw an edit away.
+  if(prose?.names)await prose.names.confirm(...splitCtx(underWaiver(()=>applyEdits(cur,record.rest,{answers,evidence,decided:record.decided})).doc.sections,prose));
+  const out=underWaiver(()=>applyEdits(cur,record.rest,{answers,evidence,decided:record.decided,prose}));
   need(JSON.stringify(arr(out.doc.sections['Workflow inventory']).map(r=>r.workflow_id))===JSON.stringify(arr(doc.sections['Workflow inventory']).map(r=>r.workflow_id)),502,'Assessment edit changed workflow identities.');
   // Changing the record alone changes nothing the buyer reads, so it never counts as an edit.
   cur=out.doc;if(out.applied.length)now=record.decided;applied.push(...out.applied);refused.push(...record.refused,...out.refused);

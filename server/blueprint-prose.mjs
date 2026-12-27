@@ -85,13 +85,18 @@ const asName=(p,t)=>PLAIN.test(p)?new RegExp('(?<=[A-Za-z0-9,;)]\\s+)'+esc(p)+'(
 // The one rule for "this sentence names that tool", shared with the handoff kit's price note: the whole word, so
 // Squarespace is not Square, and an ordinary word only when written as a name.
 export const namesTool=(p,t)=>new RegExp('(?<![A-Za-z0-9])'+esc(p)+'(?![A-Za-z0-9])').test(t)&&asName(p,t);
-export function productFindings(sections,ctx={}){
+// A word the pattern flags is only a hit: ctx.cleared holds the hits a model read in their sentence and found to be a
+// false alarm (wordCheck below). With no model answer the pattern's answer stands.
+const hitKey=(kind,word,t)=>JSON.stringify([kind,word,t]);
+export function productHits(sections,ctx={}){
  const allowed=' '+norm(factsText(ctx))+' ',names=[...new Set(VENDOR_PRICES.map(e=>e.product))].filter(p=>str(p).length>=4),out=[];
  for(const {section,row,field,text:t} of fields(sections)){if(OPEN_FIELDS.has(field))continue;const n=' '+norm(t)+' ';
   for(const p of names){const k=norm(p);if(!k||!n.includes(' '+k+' ')||!asName(p,t)||allowed.includes(' '+k+' '))continue;
-   out.push({section,issue:`${where(row,field)} names ${p}, which is not a tool in the facts sheet (the shared sections, the tools the buyer owns or the evidence): use only the plan's tools.`});}}
+   out.push({kind:'product',section,row,field,word:p,text:t,key:hitKey('product',p,t)});}}
  return out;
 }
+const open=(hits,ctx)=>hits.filter(h=>!ctx.cleared?.has(h.key));
+export const productFindings=(sections,ctx={})=>open(productHits(sections,ctx),ctx).map(({section,row,field,word})=>({section,issue:`${where(row,field)} names ${word}, which is not a tool in the facts sheet (the shared sections, the tools the buyer owns or the evidence): use only the plan's tools.`}));
 
 // ---- owners ----
 // The roles the facts sheet gives work to: each workflow's owner in the shared sections, the team roles the shared
@@ -108,12 +113,40 @@ export function factRoles(ctx={}){
   const a=o.answers&&typeof o.answers==='object'?o.answers:{};for(const [k,v] of Object.entries(a))if(/role|team|staff|people|owner/i.test(k))put(v);}
  return roles;
 }
-export function ownerFindings(sections,ctx={}){
- const roles=[...factRoles(ctx)],out=[];
+export function ownerHits(sections,ctx={}){
+ const roles=[...factRoles(ctx)].sort(),out=[];
  for(const {section,row,field,text:t} of fields(sections)){if(!['owner','supervisor'].includes(field)||!t.trim())continue;
   const n=' '+norm(t).split(' ').map(w=>w.length>3?w.replace(/s$/,''):w).join(' ')+' ';if(roles.some(r=>n.includes(' '+r+' ')))continue;
-  out.push({section,issue:`${where(row,field)} "${t.slice(0,80)}" is not a role the facts sheet gives work to (${roles.slice(0,8).join(', ')}): use the plan's owner.`});}
+  out.push({kind:'owner',section,row,field,roles,text:t,key:hitKey('owner',roles,t)});}
  return out;
+}
+export function ownerFindings(sections,ctx={}){
+ const roles=[...factRoles(ctx)];
+ return open(ownerHits(sections,ctx),ctx).map(({section,row,field,text:t})=>({section,issue:`${where(row,field)} "${t.slice(0,80)}" is not a role the facts sheet gives work to (${roles.slice(0,8).join(', ')}): use the plan's owner.`}));
+}
+
+// ---- the model's reading of the hits ----
+// ask(hits) -> [true (false alarm) | false | undefined] or null (server/tool-name-reader.mjs confirmWords). Each hit is
+// asked once a run, in one batch of the new ones; dump() travels with the saved writer steps, so a resumed job does not
+// pay for the same hit again.
+export function wordCheck(ask){
+ const answered=new Map(),tried=new Set(),cleared=new Set();
+ const keep=(key,falseAlarm)=>{answered.set(key,falseAlarm);if(falseAlarm)cleared.add(key);};
+ return {cleared,
+  dump:()=>[...answered],
+  restore(saved){for(const e of arr(saved))if(Array.isArray(e)&&typeof e[0]==='string'&&typeof e[1]==='boolean')keep(e[0],e[1]);},
+  async confirm(sections,ctx={}){
+   const fresh=new Map();
+   for(const h of [...productHits(sections,ctx),...ownerHits(sections,ctx)])if(!answered.has(h.key)&&!tried.has(h.key))fresh.set(h.key,h);
+   const hits=[...fresh.values()];
+   if(!hits.length||!ask)return false;
+   for(const h of hits)tried.add(h.key);
+   let reply=null;try{reply=await ask(hits.map(({kind,word,roles,text:t})=>({kind,word,roles,text:t})));}catch{}
+   let learned=false;
+   hits.forEach((h,i)=>{if(typeof reply?.[i]==='boolean'){keep(h.key,reply[i]);learned=true;}});
+   return learned;
+  }
+ };
 }
 
 // ---- lines a buyer must never see ----
@@ -152,7 +185,7 @@ export function calendarNote(answers={},today=undefined){
  return ` CALENDAR NOTE (computed by the server; today is ${c.today}): ${b.length?'blocked weeks: '+b.map(w=>`week ${w.week} (${w.monday}): ${w.blocked}`).join('; '):'no blocked week'}; nothing goes live before week ${c.earliest_live_week} (approval lead time ${c.approval_lead_weeks} week${c.approval_lead_weeks===1?'':'s'}).`;
 }
 
-// Every prose check, one finding per section (the checker's verdict holds at most 12), its first issues in full and a
+// Every prose check, one finding per section (one finding per section keeps the review list readable), its first issues in full and a
 // count of the rest. ctx: {facts:[the writer's input JSON, plan facts ...], shared:{the shared sections}}.
 // The Executive summary is read first, often by a beginner: its arithmetic is said in words, never symbols (free run
 // 18 Dec 2026, solo: "50 working hours a week / 22 clients = about 2.3"). A symbol between figures is structure, not meaning.
@@ -164,8 +197,10 @@ export function summarySymbolFindings(sections){
 // Each prose slip on its own ({section,issue}); proseFindings groups them by section for the checker, and the editor
 // compares them before and after an edit (blueprint-editor.mjs applyEdits).
 export const proseIssues=(sections={},ctx={})=>[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)];
-// The split the checker uses: the headings a later call wrote are checked against the writer's facts and the other sections.
-export const splitProse=(sections={},{facts=[],checked=[]}={})=>{const c=new Set(checked);return proseIssues(Object.fromEntries(Object.entries(sections).filter(([h])=>c.has(h))),{facts,shared:Object.fromEntries(Object.entries(sections).filter(([h])=>!c.has(h)))});};
+// The headings a later call wrote are checked against the writer's facts and the other sections.
+// The split the checker uses, as [the checked sections, their ctx]; names is the run's wordCheck, when there is one.
+export const splitCtx=(sections={},{facts=[],checked=[],names=null}={})=>{const c=new Set(checked),part=own=>Object.fromEntries(Object.entries(sections||{}).filter(([h])=>c.has(h)===own));return [part(true),{facts,shared:part(false),cleared:names?.cleared}];};
+export const splitProse=(sections={},prose={})=>proseIssues(...splitCtx(sections,prose));
 export function proseFindings(sections={},ctx={}){
  const all=proseIssues(sections,ctx),by=new Map();
  for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}

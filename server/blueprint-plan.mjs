@@ -73,7 +73,7 @@ export function planCalendar(answers={},today=new Date().toISOString().slice(0,1
 
 // ---- the plan the model fills ----
 export const PER_WEEK=Object.freeze({day:null,week:1,month:12/52,quarter:4/52,year:1/52});
-export const BILLING=Object.freeze(['per_seat','per_member','per_run','flat','quote']);
+export const BILLING=Object.freeze(['per_seat','per_member','per_run','per_unit','flat','quote']);
 export const PLAN_SHAPE={
  workflows:[{id:'W1',name:'',from_intake:'exact words from the workflows answer, or null when added',added_reason:'null, or why a workflow the buyer did not list is added',goal_clauses:['exact clause from goal_clauses'],
   volume:{count:0,per:'day|week|month|quarter|year',days_per_week:5,source:'stated|measure_week1',quote:'exact intake words that state the count, when stated'},
@@ -81,7 +81,7 @@ export const PLAN_SHAPE={
   steps:[{id:'S1',owner_role:'',tool:'product name from tools',action:'',ai_does_model_work:true,removes_minutes_per_item:0,quick_win:false,build_week:1}],
   minutes_added_by_role:[{role:'',minutes_per_week:0,why:'approver, on-call, checking or new staff work'}],
   build_hours:[{role:'',hours:0,week:1}],
-  tools:[{product:'',plan:'',already_owned:false,evidence_id:'E1 or null',price_line:'exact price line of that evidence, or null',seats:0,workspace_members:0,runs_per_item:1,quote_band_usd_month:[0,0]}],
+  tools:[{product:'',plan:'',already_owned:false,evidence_id:'E1 or null',price_line:'exact price line of that evidence, or null',seats:0,workspace_members:0,runs_per_item:1,billed_for:'what the price line unit counts: people|members|work_items (one for each item this workflow handles)|account (one subscription)|other; null when the line names no unit',units_month:0,quote_band_usd_month:[0,0]}],
   approvals:[{what:'',approver_role:'',limit_quote:'exact words of the buyer limit that requires it',hours:0,week:1}],
   autonomous_sends:[{what:'',audience:''}],
   customer_facing:false,texts_customers:false,emergency_risk:false,tax_flag:false,
@@ -100,12 +100,17 @@ const n=v=>Number.isFinite(Number(v))?Number(v):0;
 const arr=v=>Array.isArray(v)?v:[];
 const round=(v,d=1)=>Math.round(v*10**d)/10**d;
 // A price line's unit and billing basis, from the evidence text (never from the model): "USD 25 per user per month".
+// The thing a price line bills, whatever the word ("outcome", "location", "1m tokens"); a period is not a thing.
+export function billedThing(line){return /\bper (?!month\b|year\b|annum\b)((?:(?:\d+[km]?|million|thousand) )?[a-z][a-z-]*)/.exec(str(line).toLowerCase())?.[1]||null;}
+// What a unit counts is read by meaning: the planner model says it (billed_for). The words below are only the fallback.
+const BILLED_FOR=Object.freeze({people:'per_seat',members:'per_member',work_items:'per_run',account:'flat',other:'per_unit'});
+const ONE_SUBSCRIPTION=/^(?:account|business|workspace|organi[sz]ation|company|team)$/;
 export function priceOf(line){
  const m=/USD\s*([\d,]+(?:\.\d+)?)/i.exec(str(line));if(!m)return null;
  const usd=Number(m[1].replaceAll(',','')),s=str(line).toLowerCase();
- const basis=/per (?:user|seat|licen[cs]e)/.test(s)?'per_seat':/per (?:member|workspace member)/.test(s)?'per_member':/per (?:run|resolution|conversation|task|request|call|minute|message|credit)/.test(s)?'per_run':'flat';
+ const basis=/per (?:user|seat|licen[cs]e)/.test(s)?'per_seat':/per (?:member|workspace member|team member)/.test(s)?'per_member':/per (?:run|resolution|conversation|task|request|call|minute|message|credit)/.test(s)?'per_run':!billedThing(s)||ONE_SUBSCRIPTION.test(billedThing(s))?'flat':'per_unit';
  const monthly=/per year|annual(?:ly)? billed|a year/.test(s)&&!/per month/.test(s)?usd/12:usd;
- return {usd_month:monthly,basis};
+ return {usd_month:monthly,basis,...(basis==='per_unit'?{unit:billedThing(s)}:{})};
 }
 export function computePlan(plan,answers={},evidence=[],today=undefined){
  const family=buyerFamily(answers),personal=family==='personal';
@@ -131,8 +136,12 @@ export function computePlan(plan,answers={},evidence=[],today=undefined){
   const tools=arr(w.tools).map(t=>{
    if(t.already_owned===true)return {product:t.product,usd_month:0,basis:'owned'};
    const e=byId.get(t.evidence_id),line=e&&arr(e.price_lines).find(l=>norm(l)===norm(t.price_line)),p=line?priceOf(line):null;
-   if(p){const units=p.basis==='per_seat'?n(t.seats):p.basis==='per_member'?Math.max(n(t.workspace_members),n(t.seats)):p.basis==='per_run'?(itemsWeek==null?null:itemsWeek*52/12*(n(t.runs_per_item)||1)):1;
-    return {product:t.product,evidence_id:t.evidence_id,basis:p.basis,units,usd_month:units==null?null:round(units*p.usd_month,2)};}
+   if(p){
+    // The model's read of the unit comes first; it can never turn a unit the words know as counted into one flat charge.
+    const unit=billedThing(line),read=unit&&Object.hasOwn(BILLED_FOR,t.billed_for)?BILLED_FOR[t.billed_for]:null,basis=read&&!(read==='flat'&&!['flat','per_unit'].includes(p.basis))?read:p.basis;
+    const units=basis==='per_seat'?n(t.seats):basis==='per_member'?Math.max(n(t.workspace_members),n(t.seats)):basis==='per_run'?(itemsWeek==null?null:itemsWeek*52/12*(n(t.runs_per_item)||1)):basis==='per_unit'?(n(t.units_month)>0?n(t.units_month):null):1;
+    // A unit nobody has named yet is kept with its price and label; only the count is asked for.
+    return {product:t.product,evidence_id:t.evidence_id,basis,...(basis==='per_unit'?{unit,unit_usd:p.usd_month}:{}),units,usd_month:units==null?null:round(units*p.usd_month,2)};}
    const band=arr(t.quote_band_usd_month).map(n);
    if(band.length===2&&band[1]>0)return {product:t.product,basis:'quote',usd_month:band[1],quote:true};
    return {product:t.product,basis:'unpriced',usd_month:null};
@@ -179,7 +188,8 @@ export function planFindings(plan,computed,answers={}){
   for(const s of arr(w.steps))if(str(s.tool)&&!toolNames.has(norm(s.tool)))add('costs',id,`Step ${s.id} uses ${s.tool}, which is not in this workflow's tools (owned or priced).`);
   for(const t of c.tools)if(t.basis==='unpriced')add('costs',id,`${t.product} is new and has no price line from its evidence or quote band: give its evidence_id and exact price_line, or quote_band_usd_month [low, high].`);
   arr(w.tools).forEach((t,k)=>{const ct=c.tools[k];if(ct?.basis==='per_member'&&!(n(t.workspace_members)>0))add('costs',id,`${t.product} bills every workspace member: give workspace_members (everyone in the workspace, not only the users).`);
-   if(ct?.basis==='per_seat'&&!(n(t.seats)>0))add('costs',id,`${t.product} bills per seat: give the seats this plan needs.`);});
+   if(ct?.basis==='per_seat'&&!(n(t.seats)>0))add('costs',id,`${t.product} bills per seat: give the seats this plan needs.`);
+   if(ct?.basis==='per_unit'&&ct.units==null)add('costs',id,`${t.product} bills per ${ct.unit}: give billed_for (people, members, work_items, account or other) and, for other, units_month (how many this plan pays for in a month).`);});
   if(arr(w.steps).some(s=>n(s.build_week)>0)&&!(c.setup_hours>0))add('costs',id,'Build steps are planned but build_hours is empty: internal build time is a cost (hours x the hourly value).');
   // Calendar: nothing live before approval lead time, outside a blocked week, measured two weeks before a stop rule.
   if(cal){const live=n(w.go_live_week);
