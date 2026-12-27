@@ -493,7 +493,8 @@ export async function liveToolResearch(env,answers,now=Date.now(),{buyerNames=[]
     if(!item||onOurList(item.pick))return item;
     // Off our list: recommended only when this search read the vendor's own page, it is on sale today, and it wins for this buyer.
     const host=hostOf(item.source_url);
-    return {...item,outside:true,confirmed:item.status==='live'&&!!item.beats_listed&&vendorOwnSite(host,item.pick)&&searchedSites(chunks).some(s=>sameSite(host,s))};
+    const searched=searchedSites(chunks).some(s=>sameSite(host,s));
+    return {...item,outside:true,searched,confirmed:item.status==='live'&&!!item.beats_listed&&vendorOwnSite(host,item.pick)&&searched};
    }catch(e){console.warn('live-tool-research: lookup failed',e.status||e.message);return null;}
   }));
   items.push(...results.filter(Boolean));
