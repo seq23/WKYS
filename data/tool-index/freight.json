@@ -39,7 +39,10 @@
   "Parade": {"checked_on":"2026-12-27","read":["https://www.parade.ai/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
   "project44": {"checked_on":"2026-12-27","read":["https://www.project44.com/privacy-policy/"],"residency":null,"training":null,"export":null,"sso":null},
   "Revenova": {"checked_on":"2026-12-27","read":["https://revenova.com/privacy-policy/"],"residency":{"says":"Hosted on the Salesforce platform.","page_words":"hosted in a secured environment hosed by salesforce.com","source_url":"https://revenova.com/privacy-policy/"},"training":null,"export":null,"sso":null},
-  "Tai TMS": {"checked_on":"2026-12-27","read":["https://tai-software.com/privacy-policy/"],"residency":null,"training":null,"export":null,"sso":null}
+  "Tai TMS": {"checked_on":"2026-12-27","read":["https://tai-software.com/privacy-policy/"],"residency":null,"training":null,"export":null,"sso":null},
+  "Rose Rocket": {"checked_on":"2026-12-27","read":["https://www.roserocket.com/privacy"],"residency":null,"training":{"says":"covers Gmail data only: not used to train general AI models without your consent","page_words":"Gmail data is not used to develop, train, or improve generalized or non-personalized AI/ML models without the user's explicit consent.","source_url":"https://www.roserocket.com/privacy"},"export":null,"sso":null},
+  "Truckbase": {"checked_on":"2026-12-27","read":["https://www.truckbase.com/privacy"],"residency":{"says":"stored and accessed in the US and other countries","page_words":"may be transferred to, stored on servers in, and accessed from the United States and countries other than the country in which the Personal Information was initially collected.","source_url":"https://www.truckbase.com/privacy"},"training":null,"export":null,"sso":null},
+  "Aljex": {"checked_on":"2026-12-27","read":["https://www.descartes.com/legal/privacy-center/general-privacy-policy"],"residency":{"says":"part of Descartes: personal information may sit in data centres worldwide; no country is named","page_words":"our network operations span multiple data centers across the world.","source_url":"https://www.descartes.com/legal/privacy-center/general-privacy-policy"},"training":null,"export":null,"sso":null}
  },
  "left_out": [
 
