@@ -356,7 +356,7 @@ export default [
   {
     slug: 'can-claude-work-around-the-clock', kind: 'question', nav: 'Claude on a schedule', published: D, updated: D,
     title: 'Can Claude Work Around the Clock? | We Keep You Spry',
-    description: 'How Claude runs scheduled jobs for a business, where they run, what stops them and what should stay with a person.',
+    description: 'How Claude runs scheduled jobs for a small business around the clock: where they run, what stops them and what should stay with a person.',
     eyebrow: 'QUESTIONS',
     h1: 'Can Claude work for your business around the clock?',
     answer: 'Yes, on a schedule. Claude can run jobs on your Mac while it is awake, or in the cloud while your computer is off, within your plan’s usage limits. Claude Pro is $20 a month. What it takes is choosing the right jobs and putting rules around them, so nothing goes to a customer that you have not approved.',
@@ -440,7 +440,7 @@ export default [
   {
     slug: 'claude-pro-vs-max-for-a-small-business', kind: 'question', nav: 'Claude Pro or Max', published: D, updated: D,
     title: 'Claude Pro vs Max for Small Business | We Keep You Spry',
-    description: 'Claude Pro and Max prices and limits read 26 December 2026, when Pro is enough for Claude Code, and when to move up.',
+    description: 'Claude Pro and Max prices and limits for a small business, read 26 December 2026: when Pro is enough for Claude Code, and when to move up.',
     eyebrow: 'QUESTIONS',
     h1: 'Claude Pro or Max for a small business running AI agents?',
     answer: 'Start on Pro: $20 a month, or $17 a month billed yearly. It includes Claude Code and is a sensible start for a few jobs. Max starts at $100 a month and gives more room before you reach a usage limit. Move up when the limit stops work you need, not before.',

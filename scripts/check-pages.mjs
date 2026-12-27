@@ -50,6 +50,8 @@ for (const file of all.filter(f => !apps.includes(f))) {
   check(title, `${file}: no <title>`);
   check(desc, `${file}: no meta description`);
   if (desc) check(desc.length >= 90 && desc.length <= 200, `${file}: description is ${desc.length} chars (aim 120-160)`);
+  // Search Readiness b2 wants 120-160 on every indexed page: say so at build time, before the live audit does.
+  if (desc && !/name="robots" content="[^"]*noindex/.test(html) && (desc.length < 120 || desc.length > 160)) console.warn(`check-pages: WARNING ${file}: description is ${desc.length} chars, outside 120-160`);
   check((html.match(/<h1[ >]/g) || []).length === 1, `${file}: needs exactly one <h1>`);
   for (const tag of ['og:title', 'og:description', 'og:image', 'og:type', 'twitter:card']) check(html.includes(`"${tag}"`), `${file}: missing ${tag}`);
   if (titles.has(title)) fail.push(`${file}: title duplicates ${titles.get(title)}`); else titles.set(title, file);
