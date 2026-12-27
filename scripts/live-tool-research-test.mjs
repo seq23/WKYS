@@ -38,9 +38,10 @@ for(const alias of [
  assert.equal(isIndexedTool(alias),true,'Tier 1 alias/band indexed: '+alias);
 }
 for(const n of [...QUOTE_ONLY_TOOLS,...USAGE_BILLED_TOOLS])assert.equal(isIndexedTool(n),true,'quote-only or usage-billed name indexed: '+n);
-assert.equal(isIndexedTool('ClickUp'),false);
-assert.equal(isIndexedTool('Practice Better'),false);
-assert.equal(isIndexedTool('Clio'),false);
+// Made-up names stand for a tool we do not list: a real one stops being an example the day the index adds it.
+assert.equal(isIndexedTool('Taskwillow'),false);
+assert.equal(isIndexedTool('Practice Harbor'),false);
+assert.equal(isIndexedTool('Lexwillow'),false);
 assert.equal(isIndexedTool('HoneyBook'),true);
 
 // 2. Only names, email addresses and phone numbers leave the buyer's text; business facts stay.
@@ -83,7 +84,7 @@ assert.equal(isIndexedTool('HoneyBook'),true);
  assert.equal(many.total,many.tools.length+many.intents.length);
 
  const dirty=JSON.stringify(extractResearchTargets({
-  tools:'ClickUp (ops@example.com), call 415-555-0134, sk-proj-AbCdEf1234567890',
+  tools:'Taskwillow (ops@example.com), call 415-555-0134, sk-proj-AbCdEf1234567890',
   software_environment:'https://app.dubsado.com/x?token=abc123secretvalue',
   workflows:'We need property management software; reach bob@private.org'
  }));
@@ -110,7 +111,7 @@ assert.equal(isIndexedTool('HoneyBook'),true);
  ]){
   assert.equal(validOfficialUrl(badUrl),null,'Bad URL rejected: '+badUrl);
  }
- assert.equal(sanitizeText('<b>ClickUp</b><script>alert(1)</script>\u0000\u200b Pro',80),'ClickUp Pro');
+ assert.equal(sanitizeText('<b>Taskwillow</b><script>alert(1)</script>\u0000\u200b Pro',80),'Taskwillow Pro');
 
  const plan=parsePlan('```json\n'+JSON.stringify([
   {job:'<b>Sell memberships</b>',category:'paid community platform',need:'300 members',candidates:['Whop','Skool','Kajabi']},
@@ -171,7 +172,7 @@ try{
  // 5a. Refused before any request exists: no key, switched off, a key that is not WKYS's billed key, nothing to send.
  {
   mock({planner:planOf(jobsNamed(1))});
-  const answers={tools:'ClickUp',workflows:'Selling memberships'};
+  const answers={tools:'Taskwillow',workflows:'Selling memberships'};
   for(const env of [{},{...PAID,SPRY_LIVE_TOOL_RESEARCH:'false'},{GEMINI_API_KEY:TEST_KEY},{...PAID,GEMINI_API_KEY:'AIzaSyFreeKeyThatMayTrainOnText000000'}]){
    const out=await liveToolResearch(env,answers,NOW);
    assert.deepEqual(out.notes,[]);
@@ -218,7 +219,7 @@ try{
 
  // 5c2. A person the stored records do not hold is found on Workers AI and never reaches Gemini, plan or fallback.
  {
-  const answers={tools:'ClickUp, Marisol Vega',workflows:'My client Marisol Vega books 40 sessions; text Marisol reminders'};
+  const answers={tools:'Taskwillow, Marisol Vega',workflows:'My client Marisol Vega books 40 sessions; text Marisol reminders'};
   for(const planner of [planOf([{job:'Booking',category:'scheduling',need:'Marisol Vega books 40 sessions',candidates:[]}]),()=>new Response('down',{status:500})]){
    const read=[];
    const AI={run:async(model,input)=>{read.push(input.messages.at(-1).content);return {response:'["Marisol Vega","Marisol"]'};}};
@@ -232,7 +233,7 @@ try{
 
  // 5c3. No name check (no binding, an error, no answer, an unreadable one): no buyer text goes to Gemini, only category words.
  {
-  const answers={tools:'ClickUp',workflows:'Marisol Vega needs property management software'};
+  const answers={tools:'Taskwillow',workflows:'Marisol Vega needs property management software'};
   const bad=[undefined,{run:async()=>{throw new Error('down');}},{run:async()=>({})},{run:async()=>({response:'no names here'})},{run:async()=>({response:'[{"name":"Marisol"}]'})}];
   // A hung model: the clock is moved past the wait.
   bad.push({run:()=>{setImmediate(()=>clock.timers.tick(61000));return new Promise(()=>{});}});
@@ -244,14 +245,14 @@ try{
    assert.deepEqual(out.targets.jobs,['property management software']);
    assert.equal(out.items.length,1);
    assert.ok(sent.every(s=>s.ground),'no planning call');
-   for(const s of sent)assert.ok(!/Marisol|Vega|ClickUp/.test(s.raw),'no buyer text');
+   for(const s of sent)assert.ok(!/Marisol|Vega|Taskwillow/.test(s.raw),'no buyer text');
   }
   clock.timers.reset();
  }
 
  // 5d. No model plan: the word-list fallback still looks up the named tool and the category. Failures give no notes.
  {
-  const answers={tools:'ClickUp',workflows:'We need property management software'};
+  const answers={tools:'Taskwillow',workflows:'We need property management software'};
   for(const planner of [
    ()=>new Response('quota',{status:429}),
    ()=>new Response('down',{status:500}),
@@ -262,7 +263,7 @@ try{
    mock({planner});
    const out=await liveToolResearch(PAID,answers,NOW);
    assert.equal(out.targets.planned,'fallback');
-   assert.ok(out.targets.jobs.includes('ClickUp'));
+   assert.ok(out.targets.jobs.includes('Taskwillow'));
    assert.ok(out.targets.jobs.includes('property management software'));
    assert.equal(out.items.length,out.targets.jobs.length);
   }
@@ -304,7 +305,7 @@ try{
  // 5f. Through durableAssessmentResearch: the stored buyer name is masked, E1-E3 evidence is untouched.
  {
   const job={id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'};
-  const assessment={client_id:'66666666-6666-4666-8666-666666666666',answers:{tools:'Google Workspace, Practice Better',workflows:'Dana Rivera drafts client proposals and follow-ups'}};
+  const assessment={client_id:'66666666-6666-4666-8666-666666666666',answers:{tools:'Google Workspace, Practice Harbor',workflows:'Dana Rivera drafts client proposals and follow-ups'}};
   let saved=null,unreadable=false,asked=[];
   const call=async(path,method,body)=>{
    asked.push(path);
@@ -312,13 +313,13 @@ try{
    if(path.includes('spry_contacts')){if(unreadable)throw new Error('database down');return [{name:'Dana Rivera'}];}
    return [];
   };
-  mock({planner:planOf([{job:'Proposals',category:'client management',need:'proposals',candidates:['Practice Better']}]),lookup:()=>reply(jobReply('Proposals',{pick:'Practice Better',source_url:'https://practicebetter.io/pricing'}))});
+  mock({planner:planOf([{job:'Proposals',category:'client management',need:'proposals',candidates:['Practice Harbor']}]),lookup:()=>reply(jobReply('Proposals',{pick:'Practice Harbor',source_url:'https://practiceharbor.io/pricing'}))});
   const out=await durableAssessmentResearch({...PAID},call,assessment,job,NOW);
   validateEvidenceIndex(out.evidence);
   assert.ok(out.evidence.length>=1&&out.evidence.length<=15,'every evidence row intact');
-  assert.ok(!saved.some(r=>r.product==='Practice Better'),'Live tool notes do not pollute E1-E3 snapshot records');
+  assert.ok(!saved.some(r=>r.product==='Practice Harbor'),'Live tool notes do not pollute E1-E3 snapshot records');
   assert.equal(out.live_tool_notes.length,1);
-  assert.ok(out.live_tool_notes[0].includes('Practice Better (live-checked 2026-12-06'));
+  assert.ok(out.live_tool_notes[0].includes('Practice Harbor (live-checked 2026-12-06'));
   assert.ok(asked.some(p=>p.includes('spry_contacts')&&p.includes(assessment.client_id)),'the buyer\'s own stored name is read');
   assert.ok(sent.length&&sent.every(s=>!/Dana|Rivera/.test(s.raw)),'stored name never sent');
 

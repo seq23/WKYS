@@ -9,7 +9,7 @@ const day=86400000,listed=Date.parse(VENDOR_PRICES[0].checked_at),now=Math.max(.
 // words are kept beside them so a reader can check the transcription.
 for(const e of VENDOR_PRICES){
  const admitted=explicitPriceLines(priceListEvidence(e));
- assert.deepEqual(admitted,e.price_lines.filter((l,i)=>i<3||/USD\s?\d/.test(l)).slice(0,limits.priceLines),e.product+': every listed price line is admitted');
+ assert.deepEqual(admitted,e.price_lines.filter((l,i)=>(i<3||/USD\s?\d/.test(l))&&!/not the list price/.test(l)).slice(0,limits.priceLines),e.product+': every listed price line is admitted');
  for(const l of admitted)assert.equal(priceBasis(l),'recurring',l);
  assert.ok(e.page_words.every(w=>priceListEvidence(e).includes(w)),e.product+': page words printed');
  assert.ok(/^https:\/\//.test(e.source_url)&&Number.isFinite(Date.parse(e.checked_at)),e.product+': page and date');

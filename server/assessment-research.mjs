@@ -5,7 +5,7 @@ import {catalog,hash,researchOne,config} from './commercial.mjs';
 import {intakeFacts} from './assessment-structure.mjs';
 import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
-import {VENDOR_PRICES,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS,LEFT_OUT} from './vendor-prices.mjs';
+import {LISTABLE,listEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS,LEFT_OUT} from './vendor-prices.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
@@ -46,10 +46,10 @@ function planTier(answers,names,read=null){
 // A priced tool no rule above can look up (Calendly, Wave, Trainerize) reaches the pool only by name: named by the
 // research model for one of the buyer's jobs, or listed by the buyer as a tool they use.
 // Compared by price-list product, so "QuickBooks" the buyer typed is not a second tool beside "QuickBooks Online".
-const RESEARCHED=new Set([...Object.keys(aliases),...intents.flatMap(x=>x.vendors)].map(n=>priceListEntry(n)?.product||n));
+const RESEARCHED=new Set([...Object.keys(aliases),...intents.flatMap(x=>x.vendors)].map(n=>listEntry(n)?.product||n));
 function listedTool(name){
  const n=String(name||'').replace(/\([^)]*\)/g,'').trim();
- const listed=priceListEntry(n)||priceListEntry(VENDOR_PRICES.find(e=>e.product.toLowerCase()===n.toLowerCase())?.product);
+ const listed=listEntry(n)||listEntry(LISTABLE.find(e=>e.product.toLowerCase()===n.toLowerCase())?.product);
  return listed?.product||null;
 }
 // "Stripe for payments" names Stripe: when the whole entry is no listed tool, its leading capitalised words are tried.
@@ -61,8 +61,15 @@ function buyerTool(entry){
 }
 // The intake writes this line as "AI: … . Suite: … . Daily software: a; b. …", so a label's colon and a sentence's
 // full stop separate entries too ("Read.ai" keeps its dot); "built on" leads the website's platform.
-const buyerListed=answers=>String(intakeFacts(answers).tools||'').split(/[,;:\n/+&()]|\.(?=\s|$)|\s-\s|\b(?:and|built on|plus(?=\s+[A-Z]))\b/i).map(buyerTool).filter(Boolean);
-const productOf=name=>priceListEntry(name)?.product||name;
+const SPLIT=/[,;:\n/+&()]|\.(?=\s|$)|\s-\s|\b(?:and|built on|plus(?=\s+[A-Z]))\b/i;
+// A listed name that holds a separator ("Lexis+ AI", "tl;dv") is read whole before the entry is split.
+const JOINED=LISTABLE.map(e=>e.product).filter(p=>SPLIT.test(p));
+function buyerListed(answers){
+ let text=String(intakeFacts(answers).tools||'');const whole=[];
+ for(const p of JOINED){const at=text.toLowerCase().indexOf(p.toLowerCase());if(at>=0){whole.push(p);text=text.slice(0,at)+','+text.slice(at+p.length);}}
+ return [...whole,...text.split(SPLIT).map(buyerTool).filter(Boolean)];
+}
+const productOf=name=>listEntry(name)?.product||name;
 // Each "left_out" verdict in data/tool-index.json that names listed tools, as the rule that keeps them out of a plan.
 // A tool the buyer names is theirs and always stays. A rule runs only while its verdict is still in the index.
 const ASSISTANTS=['ChatGPT Plus','ChatGPT Business','Claude Pro','Claude Team','Claude Max','Google AI Pro','Microsoft 365 Copilot'];
@@ -118,14 +125,14 @@ export function discoveryHints(results){
  }
  return out;
 }
-const recurringBasis=/\b(?:per\s+(?:month|year|seat|user|request|transaction|listing|(?:1M|million)\s+tokens)|monthly|annually|annual billing|monthly billing)\b/i;
+const recurringBasis=/\b(?:per\s+(?:month|year|seat|user|request|transaction|outcome|listing|(?:1M|million)\s+tokens)|monthly|annually|annual billing|monthly billing)\b/i;
 const setupBasis=/\b(?:one[- ]time|setup fee|onboarding fee|implementation fee)\b/i;
 export function priceBasis(line){const recurring=recurringBasis.test(line),setup=setupBasis.test(line);return recurring===setup?null:setup?'setup':'recurring';}
 // 26 Dec 2026 (her ask, no choke points): real pricing pages write "$29/mo", "$1,200 a year", "starting at $29" or
 // "$29–49". The line is rewritten to one plain form ("USD 29 per month") before it is judged; a range or a floor keeps
 // its low end, labelled "from"; a monthly price billed annually says "on the annual plan". A "$" with a country prefix
 // (CA$, A$) is left alone and so refused. It is idempotent, which validateEvidenceIndex relies on.
-const UNITS={mo:'month',mos:'month',mth:'month',month:'month',yr:'year',year:'year',annum:'year',user:'user',seat:'seat',agent:'agent',tech:'technician',technician:'technician',location:'location',employee:'employee',member:'member',license:'license',vehicle:'vehicle',truck:'truck',request:'request',transaction:'transaction',listing:'listing'};
+const UNITS={mo:'month',mos:'month',mth:'month',month:'month',yr:'year',year:'year',annum:'year',user:'user',seat:'seat',agent:'agent',tech:'technician',technician:'technician',location:'location',employee:'employee',member:'member',license:'license',vehicle:'vehicle',truck:'truck',request:'request',transaction:'transaction',outcome:'outcome',listing:'listing'};
 export function normalizePriceLine(line){
  let s=String(line).replace(/\*\*|__|`/g,'').replace(/\bUS\$/g,'$')
   .replace(/(?<![\p{L}$])\$\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(?![\d,]*\d|[\d.]*[kmb]\b)/giu,(_,n,d)=>'USD '+n.replaceAll(',','')+(d||''))
@@ -144,7 +151,7 @@ export function explicitPriceLines(text,{saved=false}={}){
  const joined=String(text??'').replace(/(\$\s?\d[\d,]*(?:\.\d{1,2})?\**)[ \t]*\n\s*(?=\**(?:\/\s?(?:mo|month|yr|year|user|seat)\b|per (?:month|year|user|seat)\b))/gi,'$1 ');
  return [...new Set(lines(joined).map(normalizePriceLine).filter(s=>{
  const amounts=[...s.matchAll(/\b(?:USD\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*USD)\b/gi)];
- const periods=[...s.matchAll(/\b(?:per\s+(?:month|year|seat|user|request|transaction|listing)|monthly|annually|annual billing|monthly billing)\b/gi)].map(m=>m[0].toLowerCase());
+ const periods=[...s.matchAll(/\b(?:per\s+(?:month|year|seat|user|request|transaction|outcome|listing)|monthly|annually|annual billing|monthly billing)\b/gi)].map(m=>m[0].toLowerCase());
  const month=periods.some(p=>/month/.test(p)),year=periods.some(p=>/year|annual/.test(p));
  return !/^(?:The page's own words:|Also on )/.test(s)&&s.length<=240&&amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|discount|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless)\b|\bup to (?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\bUSD \d+(?:\.\d+)?(?:\s+off\b|,\d|\s*[-–—]\s*\d)|\d\s*[-–—]\s*(?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\d,\d{1,2}(?!\d)\s*USD\b/iu.test(s.replace(/\bfrom (?=USD \d)/gi,''))&&(saved||!/\b(?:save|if)\b|\d\s*%\s*off\b/i.test(s));
 } ))].slice(0,limits.priceLines);}
@@ -166,7 +173,7 @@ function vendorName(product){return typeof product==='string'&&/^[A-Za-z][A-Za-z
 function nameMatches(product,text){if(!vendorName(product)||typeof text!=='string')return false;const p=product.toLowerCase(),t=text.toLowerCase();let i=-1;while((i=t.indexOf(p,i+1))!==-1){if(!/[a-z0-9]/.test(t[i-1]||'')&&!/[a-z0-9]/.test(t[i+p.length]||''))return true;}return false;}
 function provenanceIdentity(row){
  const p=row?.provenance;
- if(p?.version===4&&p.source_type==='dated_price_list'){const e=priceListEntry(row.product);return !!e&&row.source_url===e.source_url&&p.origin===new URL(e.source_url).origin&&Number.isFinite(Date.parse(row.checked_at));}
+ if(p?.version===4&&p.source_type==='dated_price_list'){const e=listEntry(row.product);return !!e&&row.source_url===e.source_url&&p.origin===new URL(e.source_url).origin&&Number.isFinite(Date.parse(row.checked_at));}
  if(p?.version===3&&p.source_type==='public_vendor_observation'){
   const u=officialURL(row.source_url);
   return !!u&&vendorName(row.product)&&!Object.keys(catalog).some(k=>k.toLowerCase()===row.product.toLowerCase())&&brandDomain(row.product,u)&&p.origin===u.origin&&p.retrieval_provider==='firecrawl'&&Number.isFinite(Date.parse(row.checked_at));
@@ -301,7 +308,7 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
 const buyerContactNames=async(call,a)=>((await rest(call,'spry_contacts',{client_id:'eq.'+a.client_id,select:'name',limit:'1'}))||[]).map(c=>c.name).filter(Boolean);
 // The buyer's tools as a model reads them, each under the name the catalog and price list know; null means word match.
 async function buyerToolNames(env,call,a){
- const known=Object.keys(aliases),products=[...new Set([...known,...VENDOR_PRICES.map(e=>e.product),'Google Meet','Microsoft Teams'])];
+ const known=Object.keys(aliases),products=[...new Set([...known,...LISTABLE.map(e=>e.product),'Google Meet','Microsoft Teams'])];
  const read=await readToolNames(env,a.answers,{products,contactNames:()=>buyerContactNames(call,a)});
  return read&&read.map(r=>({...r,name:known.includes(r.product)?r.product:known.find(k=>productOf(k)===productOf(r.product))||r.product}));
 }
@@ -401,9 +408,9 @@ export async function priceListRow(e){const evidence=priceListEvidence(e);return
 const readOrigin=r=>r.provenance?.source_type==='dated_price_list'?null:new URL(r.source_url).origin;
 export async function withPriceList(rows,pool=[],now=Date.now()){
  const out=[];
- for(const r of rows){const e=priceListEntry(r.product);out.push(e&&listFresh(e,now)&&!rowPriceLines(r).some(l=>/\bUSD\b|\$/.test(l))?await priceListRow(e):r);}
+ for(const r of rows){const e=listEntry(r.product);out.push(e&&listFresh(e,now)&&!rowPriceLines(r).some(l=>/\bUSD\b|\$/.test(l))?await priceListRow(e):r);}
  for(const product of pool){
-  const e=priceListEntry(product);
+  const e=listEntry(product);
   if(e&&listFresh(e,now)&&!out.some(r=>productOf(r.product)===e.product))out.push(await priceListRow(e));
  }
  // The pool's order decides who keeps a slot, so a row read earlier for a later tool never crowds out an earlier one.

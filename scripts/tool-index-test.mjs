@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {addRows,readIndex,writeIndex} from './tool-index.mjs';
-import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
-import {projectEvidence} from '../server/assessment-research.mjs';
+import {addRows,readIndex,writeIndex,staleRows,staleWarnings,refresh,runRefresh,readShards,mergeShards,indexText,INDEX_FILE} from './tool-index.mjs';
+import {merge} from './tool-index-merge.mjs';
+import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,LISTABLE,listEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
+import {projectEvidence,withPriceList,discoveryPlan} from '../server/assessment-research.mjs';
 import {writeBlueprint} from '../server/blueprint-writer.mjs';
 import {structureFixtureV3,writerReply,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 
@@ -18,8 +19,9 @@ for(const r of index.rows){
  assert.equal(r.worth_buying,true,`${r.product}: a tool never worth buying belongs in left_out`);
  assert.match(r.source_url,/^https:\/\//,`${r.product}: source is not an https page`);
  assert.match(r.checked_on,/^\d{4}-\d{2}-\d{2}$/,`${r.product}: no dated check`);
- assert.ok(r.price_lines.length&&priceSourced(r),`${r.product}: a price figure is not in the vendor's page words`);
- assert.ok(VENDOR_PRICES.some(e=>e.product===r.product),`${r.product}: not on the price list the research reads`);
+ if(r.quote_only)assert.ok(r.page_words.length&&!r.price_lines.length&&!VENDOR_PRICES.some(e=>e.product===r.product),`${r.product}: a quote-only row needs its page words and no price`);
+ else assert.ok(r.price_lines.length&&priceSourced(r),`${r.product}: a price figure is not in the vendor's page words`);
+ assert.ok(LISTABLE.some(e=>e.product===r.product),`${r.product}: not on the price list the research reads`);
  assert.ok(VENDOR_LIBRARY.some(e=>e.product===r.product),`${r.product}: not in the vendor library`);
 }
 for(const list of [VENDOR_PRICES,VENDOR_LIBRARY]){
@@ -41,6 +43,30 @@ let got=await run(row('Solo=29a'),'Plans Solo $29 /mo billed yearly');
 assert.deepEqual(got.refused,[]);
 assert.deepEqual(got.index.rows[0].price_lines,['Acme Solo plan on annual plan: USD 29 per month']);
 assert.deepEqual(got.index.rows[0].sells,['bookings']);
+// A tool with no public price is held as priced on request: its page's own words, no figure, found by name.
+got=await run(row('request>>Request a demo'),'Acme for firms. Request a demo');
+assert.deepEqual([got.index.rows[0].quote_only,got.index.rows[0].price_lines,got.index.rows[0].page_words],[true,[],['Request a demo']]);
+got=await run(row('request>>Request a demo'),'Acme for firms. Contact us');
+assert.equal(got.index.rows.length,0,'a quote-only row was written without its words on the page');
+got=await run(row('request>>Request a demo'),'Acme $99 per user. Request a demo');
+assert.equal(got.index.rows.length,0,'a page that shows a price was held as priced on request');
+const quoted={rows:[{product:'Q',source_url:'https://q.example',checked_on:'2026-01-01',page_words:['Request a demo'],price_lines:[],quote_only:true}],data_handling:{}};
+const priced=await refresh(quoted,{today:'2027-03-20',load:page('Request a demo. Now $80 /user')});
+assert.deepEqual([priced.confirmed,priced.changed.length,quoted.rows[0].checked_on],[[],1,'2026-01-01'],'a page that now shows a price kept a quote-only row current');
+// Every quote-only row the older library does not already hold, picked without asking the code under test.
+const older=new Set(VENDOR_LIBRARY.filter(e=>e.checked_by!=='WKYS tool index').map(e=>e.product));
+const asked=index.rows.filter(x=>x.quote_only&&!older.has(x.product));
+assert.ok(asked.length>=10,'too few quote-only tools to check: '+asked.length);
+for(const r of asked){
+ assert.equal(listEntry(r.product)?.quote_only,true,r.product+': a quote-only tool cannot be found by name');
+ assert.ok(discoveryPlan({buyer_family:'solo',tools:r.product,workflows:'Drafting contracts'}).pool.includes(r.product),r.product+': a buyer who names it gets no place for it');
+ const [sent]=await withPriceList([],[r.product],Date.parse(r.checked_on+'T13:00:00.000Z'));
+ assert.equal(sent?.product,r.product,`${r.product}: a quote-only tool never reaches the writer`);
+ assert.doesNotMatch(sent.evidence,/\$\s?\d|USD/,`${r.product}: a figure in quote-only evidence`);
+ assert.match(sent.evidence,/quoted on request/,`${r.product}: the writer is not told the price is on request`);
+ const [seen]=projectEvidence([sent]);
+ assert.ok(seen&&!seen.price_lines.length,`${r.product}: a quote-only tool was dropped or priced before the writer`);
+}
 got=await run(row('Solo=29'),'Plans Solo $39 /mo');
 assert.equal(got.index.rows.length,0,'a price the page does not show was written');
 got=await run(row('Solo fee>>fee per sale: 5%, then USD 49'),'Solo fee 5% per sale');
@@ -152,4 +178,75 @@ const [told]=projectEvidence([evidence({product:known,source_url:index.data_hand
 assert.deepEqual(told.data_handling,dataHandlingOf(known),'the writer is not told how the tool handles data');
 const vendorClaims=JSON.stringify([told.price_lines,told.capability_lines,told.excerpt]);
 for(const k of HANDLING)if(index.data_handling[known][k])assert.ok(!vendorClaims.includes(index.data_handling[known][k].says),`our ${k} note reads as the vendor's own words`);
+// Age warns past 45 days, on price rows and data rows alike. 2027-03-20 minus 45 days crosses a clock change.
+const aged=(price,data)=>({rows:[{product:'P',checked_on:price}],data_handling:{D:{checked_on:data}}});
+assert.deepEqual(staleRows(aged('2027-02-03','2027-02-03'),'2027-03-20'),[],'45 days is not old yet');
+assert.deepEqual(staleRows(aged('2027-02-02','2027-02-03'),'2027-03-20').map(x=>[x.kind,x.product,x.days]),[['price','P',46]],'a 46 day old price row did not warn');
+assert.deepEqual(staleRows(aged('2027-02-03','2027-02-02'),'2027-03-20').map(x=>[x.kind,x.product,x.days]),[['data handling','D',46]],'a 46 day old data row did not warn');
+assert.equal(staleRows(aged(undefined,'soon'),'2027-03-20').length,2,'a missing or unreadable date passed as fresh');
+assert.equal(staleRows(aged('2027-03-21','2027-03-20'),'2027-03-20').length,1,'a date in the future passed as fresh');
+assert.match(staleWarnings(aged('2027-01-01','2027-03-20'),'2027-03-20')[0],/^::warning::tool-index: P price row was last confirmed 2027-01-01/);
+
+// The monthly re-check re-dates a row only when its quoted words are still on a page that loaded.
+const old='2027-01-01',claim=(url,words)=>({says:'x',page_words:words,source_url:url});
+const none=Object.fromEntries(HANDLING.map(k=>[k,null]));
+const fixture=()=>({verdicts:{},left_out:[],
+ rows:['same','moved','down','refused'].map(p=>({product:p,source_url:`https://${p}.example/`,page_words:['Plan $5'],checked_on:old})),
+ data_handling:{Held:{...none,checked_on:old,export:claim('https://same.example/','CSV export'),sso:claim('https://sso.example/','SAML')},
+  Gone:{...none,checked_on:old,export:claim('https://same.example/','CSV export'),sso:claim('https://sso.example/','Okta')},
+  Half:{...none,checked_on:old,export:claim('https://same.example/','CSV export'),sso:claim('https://down.example/','SAML')},
+  Silent:{...none,checked_on:old}}});
+const site={'https://same.example/':'Plan $5 and CSV export','https://moved.example/':'Plan $9','https://sso.example/':'SAML sign-on'};
+const fake=async url=>site[url]?{status:200,text:site[url]}:url.includes('refused')?{status:403,text:'Plan $5'}:{status:0,text:''};
+const idx=fixture(),again=await refresh(idx,{today:'2027-03-20',load:fake});
+assert.deepEqual(idx.rows.map(r=>[r.product,r.checked_on]),[['same','2027-03-20'],['moved',old],['down',old],['refused',old]],'a price row was re-dated without its words on a loaded page');
+assert.deepEqual(Object.entries(idx.data_handling).map(([p,d])=>[p,d.checked_on]),[['Held','2027-03-20'],['Gone',old],['Half',old],['Silent',old]],'a data row was re-dated without every quote seen');
+assert.deepEqual(again.changed.map(x=>x.split(':')[0]).sort(),['Gone data handling','moved price']);
+assert.deepEqual(again.unread.map(x=>x.split(':')[0]).sort(),['Half data handling','down price','refused price']);
+assert.deepEqual(again.silent,['Silent']);
+
+// The run writes the dates, reports them, and stops by name when it confirmed nothing.
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tool-refresh-')),file=path.join(dir,'index.json'),report=path.join(dir,'report.md'),said=[];
+writeIndex(fixture(),file);
+const before=fs.readFileSync(file,'utf8');
+assert.equal(await runRefresh({file,report,today:'2027-03-20',load:async()=>({status:0,text:''}),log:x=>said.push(x)}),1,'a run that read nothing passed');
+assert.match(said.join('\n'),/NAMED STOP \[NOTHING_CONFIRMED\]/);
+assert.match(said.join('\n'),/OUTPUT 0 tool index rows re-confirmed/);
+assert.equal(fs.readFileSync(file,'utf8'),before,'a run that confirmed nothing changed the file');
+assert.ok(!fs.existsSync(report),'a failed run left a report to open a pull request with');
+said.length=0;
+assert.equal(await runRefresh({file,report,today:'2027-03-20',load:fake,log:x=>said.push(x)}),0);
+assert.equal(readIndex(file).rows[0].checked_on,'2027-03-20','the new date was not written');
+assert.match(fs.readFileSync(report,'utf8'),/2 rows re-confirmed, 2 changed, 3 not read/);
+assert.ok(said.includes('::warning::tool-index: moved price row was last confirmed 2027-01-01, more than 45 days ago or with no usable date'),'an old row left by the run did not warn');
+assert.ok(said.some(x=>/moved price: .* no longer shows the quoted words/.test(x)),'a changed page did not warn at once');
+
+// Builders edit the shards; the Worker imports the joined file. The two must be the same words.
+const committed=fs.readFileSync(INDEX_FILE,'utf8');
+assert.equal(committed,indexText(mergeShards(readShards())),'data/tool-index.json does not match the shards: run node scripts/tool-index-merge.mjs');
+const one=(product,extra={})=>({rows:[{product,checked_on:old,source_url:'https://same.example/',page_words:['Plan $5']}],verdicts:{},left_out:[],data_handling:{},...extra});
+const shardDir=fs.mkdtempSync(path.join(os.tmpdir(),'tool-shards-')),joined=path.join(shardDir,'..',path.basename(shardDir)+'.json');
+writeIndex(one('Acme'),path.join(shardDir,'a.json'));writeIndex(one('Bolt'),path.join(shardDir,'b.json'));
+said.length=0;
+assert.equal(merge({dir:shardDir,file:joined,log:x=>said.push(x)}),0);
+assert.deepEqual(readIndex(joined).rows.map(r=>r.product),['Acme','Bolt'],'the merge lost or reordered a shard');
+assert.equal(merge({dir:shardDir,file:joined,check:true,log:x=>said.push(x)}),0);
+writeIndex(one('Core'),path.join(shardDir,'c.json'));
+assert.equal(merge({dir:shardDir,file:joined,check:true,log:x=>said.push(x)}),1,'a stale joined file passed');
+assert.match(said.join('\n'),/NAMED STOP \[INDEX_STALE\]/);
+assert.deepEqual(readIndex(joined).rows.length,2,'--check wrote the file');
+// One product, one shard: two builders filling two groups cannot both claim it.
+for(const [kind,extra] of [['row',{}],['verdict',{verdicts:{acme:{}}}],['data entry',{data_handling:{acme:{}}}],['left-out entry',{left_out:[{product:'ACME',reason:'x'}]}]]){
+ const a=one('Acme',kind==='row'?{}:extra),b=kind==='row'?one('ACME'):one('Bolt',extra);
+ assert.throws(()=>mergeShards([{group:'a',index:a},{group:'b',index:b}]),new RegExp(`SHARDS_CONFLICT.*${kind} in both a and b`),`a ${kind} in two shards merged`);
+}
+assert.throws(()=>mergeShards([]),/SHARDS_CONFLICT.*no rows/,'no shards merged into an empty index');
+// The monthly re-check over shards writes the new date to the shard and to the joined file.
+fs.rmSync(path.join(shardDir,'c.json'));
+assert.equal(await runRefresh({file:joined,dir:shardDir,today:'2027-03-20',load:fake,log:()=>{}}),0);
+assert.equal(readIndex(path.join(shardDir,'b.json')).rows[0].checked_on,'2027-03-20','the shard kept the old date');
+assert.equal(merge({dir:shardDir,file:joined,check:true,log:()=>{}}),0,'the re-check left the joined file and the shards apart');
+
+// The real index: old rows warn on every build.
+for(const w of staleWarnings(index))console.log(w);
 console.log(`tool-index-test: ${index.rows.length} index rows, ${total} tools in the library`);
