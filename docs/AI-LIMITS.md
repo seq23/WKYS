@@ -13,6 +13,11 @@ Decided dates are the date the line was last changed in git. The reason is writt
 - **Output token ceilings** in `server/ai-providers.mjs`: `MODEL_MAX_OUTPUT` 6000, `CLAUDE_WRITER_MAX_OUTPUT` 96000, `REVIEW_MAX_OUTPUT` 48000. Cost and truncation control. Verdict: keep.
 - **Sourced better-tool suggestions** (`server/outside-suggestion.mjs`): at most 3 per revision, 2 capability lines and 3 price lines each; a suggestion with no fetched source is dropped. Verdict: keep.
 
+- **Record counts** (`server/assessment-structure.mjs` `rowRange` and `rowAccept`): one record per workflow, per week (5), per quick win (3) and one summary are the page's shape, so they refuse. Current technology, the prompt library, Learning curriculum, Ownership transfer and What we would skip are asked in the same range and accepted up to twice its top (2026-12-26): twice stops a runaway repeat, and `REPORT_MAX` bounds the report. Verdict: keep.
+- **Team roles** (same file): at most 30 roles of 120 characters, raised from 12 of 60 on 2026-12-26. The list is the closed set of names that approvers and owners must come from. Verdict: keep.
+- **Intake coach chat** (`server/intake-coach.mjs`): at most 12 messages of 3,000 characters, a 60,000-byte request. It is an open form on a public page, so this bounds what one request can spend. Verdict: keep.
+- **Word check** (`server/tool-name-reader.mjs` `confirmWords`): every pattern hit in a draft goes to the reader in one call, with no hit limit; with no answer the pattern's finding stands. Verdict: keep.
+
 ## Prompt caps and bans
 
 ### `assets/concierge-knowledge.js` · patterns
@@ -1484,7 +1489,7 @@ why: the sentence is data, never an instruction, so buyer text cannot talk the c
 | `server/handoff-zip.mjs` | companySlug | 60 | cuts a short label or a list | keeps one line or field inside its page slot | keep |
 | `server/handoff-zip.mjs` | checkHandoffTree | 8 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/intake-coach.mjs` | buildCoachPrompt | 2000 | cuts long text | bounds prompt size and cost | keep |
-| `server/intake-coach.mjs` | buildCoachPrompt | 1500 | cuts long text | bounds prompt size and cost | keep |
+| `server/intake-coach.mjs` | buildCoachPrompt | 6000 | cuts long text | the buyer's own answers for the coach, about 1,500 tokens; raised from 1,500 characters, which dropped the later answers (2026-12-26) | keep |
 | `server/intake-coach.mjs` | buildCoachPrompt | 25 | cuts a short label or a list | keeps one line or field inside its page slot | keep |
 | `server/intake-coach.mjs` | parseCoachResponse | 2000 | cuts long text | bounds prompt size and cost | keep |
 | `server/intake-coach.mjs` | parseCoachResponse | 3800 | cuts long text | bounds prompt size and cost | keep |
@@ -1492,7 +1497,7 @@ why: the sentence is data, never an instruction, so buyer text cannot talk the c
 | `server/intake-coach.mjs` | parseCoachResponse | 180 | cuts long text | keeps one line or field inside its page slot | keep |
 | `server/intake-coach.mjs` | runIntakeCoach | 4000 | cuts long text | bounds prompt size and cost | keep |
 | `server/intake-coach.mjs` | runIntakeCoach | 25 | cuts a short label or a list | keeps one line or field inside its page slot | keep |
-| `server/intake-coach.mjs` | runIntakeCoach | 1500 | cuts long text | bounds prompt size and cost | keep |
+| `server/intake-coach.mjs` | runIntakeCoach | 6000 | cuts long text | the buyer's own answers for the coach, about 1,500 tokens; raised from 1,500 characters, which dropped the later answers (2026-12-26) | keep |
 | `server/live-tool-research.mjs` | parseJobResearch | 3 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/live-tool-research.mjs` | liveToolResearch | 10 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/plan-facts.mjs` | isoToday | 10 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |

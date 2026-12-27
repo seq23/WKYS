@@ -24,7 +24,7 @@ import {cardIssue,cardContext,CARD} from './card-parts.mjs';
 import {proseFindings,calendarNote} from './blueprint-prose.mjs';
 import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
 import {planHours,personalHours} from './assessment-structure.mjs';
-import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,finishedIssue,buyerFamily,teamRoles,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
+import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,rowAccept,withoutTrailingJunk,unfence,elevationIssue,finishedIssue,buyerFamily,teamRoles,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
 // v7 (PD21, plan ambiguity 1): two workflows per part call, at most PART_PARALLEL at once, so 15 workflows are 8 parts
 // in two rounds (server/blueprint-limits.mjs). Any call that nears the output cap splits again, never shortens.
@@ -187,7 +187,7 @@ export function checkFinish(raw,ids,answers,prioritized=[],soft=null){
  for(const r of arr(doc.sections[FIRST_WEEKS]))if(r&&typeof r==='object'){r.week=weekNumber(r.week);r.hours=plainHours(r.hours);}
  cleanSections(doc.sections);
  // A record count off by some, on a non-empty list of records, is held with a flag after three strikes (soft); no list stops.
- for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r))){const issue=`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`;if(soft&&Array.isArray(rows)&&rows.length&&rows.every(object))soft.push({section:h,issue});else fail(issue);}}
+ for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>rowAccept(h,ids.length)[1]||rows.some(r=>!object(r))){const issue=`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`;if(soft&&Array.isArray(rows)&&rows.length&&rows.every(object))soft.push({section:h,issue});else fail(issue);}}
  // The shared part's ranking says which workflows are personal-lane ("2 personal"), for the combined buyer's skip lanes.
  const issue=elevationIssue({...doc.sections,'Security and permissions':[],'Prioritized opportunities':prioritized},ids,answers,soft);if(issue)fail(issue);
  return doc;
