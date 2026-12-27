@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {addRows,readIndex,writeIndex,staleRows,staleWarnings,refresh,runRefresh,readShards,mergeShards,indexText,INDEX_FILE} from './tool-index.mjs';
+import {addRows,parsePrice,readIndex,writeIndex,staleRows,staleWarnings,refresh,runRefresh,readShards,mergeShards,indexText,INDEX_FILE} from './tool-index.mjs';
 import {merge} from './tool-index-merge.mjs';
 import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,LISTABLE,listEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
 import {projectEvidence,withPriceList,discoveryPlan} from '../server/assessment-research.mjs';
@@ -246,6 +246,95 @@ fs.rmSync(path.join(shardDir,'c.json'));
 assert.equal(await runRefresh({file:joined,dir:shardDir,today:'2027-03-20',load:fake,log:()=>{}}),0);
 assert.equal(readIndex(path.join(shardDir,'b.json')).rows[0].checked_on,'2027-03-20','the shard kept the old date');
 assert.equal(merge({dir:shardDir,file:joined,check:true,log:()=>{}}),0,'the re-check left the joined file and the shards apart');
+
+// "ask": the page is read for what it means, so how a vendor words it does not decide the row.
+const reading=async(text,lane)=>addRows([row('ask')],{index:empty(),today:'2026-12-26',load:page(text),lane});
+const noModel=async()=>{throw Object.assign(new Error('no token'),{code:'PLAN_LANE_TOKEN_MISSING'});};
+const says=answer=>async()=>JSON.stringify(answer);
+// With no model to answer, the phrase list reads the wording vendors really use.
+for(const words of ['Contact sales','Request a demo for pricing','Custom quote','Talk to sales','Get a quote','Contact us for pricing','Pricing available upon request','Request pricing','Book a personalized demo','Speak with our team','Custom pricing']){
+ const g=await reading(`Acme for firms. ${words}. Trusted by 400 teams.`,noModel),r=g.index.rows[0];
+ assert.deepEqual([r?.quote_only,r?.page_words,r?.price_lines],[true,[words],[]],`"${words}" was not held as price on request: ${g.refused}`);
+ assert.match(g.notes[0],/read by the phrase list \(no model answer: PLAN_LANE_TOKEN_MISSING\)/);
+}
+for(const [words,line] of [
+ ['Starting at $49 per month','Acme, entry price: USD 49 per month'],
+ ['Plans start at $29/month billed annually','Acme on annual plan, entry price: USD 29 per month'],
+ ['From $12 per user per month','Acme, entry price: USD 12 per user per month'],
+ ['As low as $99 a month','Acme, entry price: USD 99 per month'],
+ ['Pricing starts at $1,200 per year','Acme, entry price: USD 1200 per year'],
+ ['Packages starting from $15.50/mo','Acme, entry price: USD 15.5 per month'],
+]){
+ const g=await reading(`Acme for firms. ${words}. Contact sales for more.`,noModel),r=g.index.rows[0];
+ assert.deepEqual(r?.price_lines,[line],`"${words}" was not held as an entry price: ${g.refused}`);
+ assert.ok(!r.quote_only&&priceSourced(r));
+}
+for(const text of ['Acme $99 per user. Request a demo','Acme for firms. Read our blog.']){
+ const g=await reading(text,noModel);
+ assert.equal(g.index.rows.length,0,`the phrase list wrote a row from: ${text}`);
+}
+// A model is asked first, and reads wording no list holds.
+const ownWords='Tell us about your book and we will come back with a number';
+let asked2;
+got=await reading(`Acme. ${ownWords}.`,async m=>{asked2=m;return `Here it is: {"kind":"quote","quote":"${ownWords}"}`;});
+assert.deepEqual([got.index.rows[0].quote_only,got.index.rows[0].page_words],[true,[ownWords]]);
+assert.match(asked2[1].content,/Product: Acme[\s\S]*come back with a number/,'the model was not given the page');
+got=await reading('Acme. Firms pay $75 a month and up.',says({kind:'floor',quote:'Firms pay $75 a month and up',amount:75,per:'month'}));
+assert.deepEqual(got.index.rows[0].price_lines,['Acme, entry price: USD 75 per month']);
+// Whatever the model answers, nothing the page does not show is written, and its "none" is not overruled by the list.
+for(const [answer,why] of [
+ [{kind:'quote',quote:'Ask us for a quote'},/are not on the page/],
+ [{kind:'quote',quote:'Contact ... sales'},/are not on the page/],
+ [{kind:'quote',quote:'Plans at $75 a month'},/hold a figure/],
+ [{kind:'floor',quote:'Plans at $75 a month',amount:57,per:'month'},/is not in the words quoted/],
+ [{kind:'floor',quote:'Plans at $75 a month',amount:7,per:'month'},/is not in the words quoted/],
+ [{kind:'floor',quote:'Plans at $75 a month',amount:75,per:'year'},/no month or year/],
+ [{kind:'floor',quote:'Plans at $75 a month',amount:75,per:'week'},/needs an amount and a month or year/],
+ [{kind:'priced'},/shows a price/],
+ [{kind:'none'},/neither/],
+]){
+ const g=await reading('Acme. Plans at $75 a month. Contact sales.',says(answer));
+ assert.equal(g.index.rows.length,0,`written from ${JSON.stringify(answer)}`);
+ assert.match(g.refused[0],why);
+}
+// An answer that cannot be read falls back to the phrase list.
+got=await reading('Acme. Contact sales.',async()=>'I am not sure.');
+assert.equal(got.index.rows[0].quote_only,true);
+assert.match(got.notes[0],/read by the phrase list/);
+// A figure that is not the product's price (an add-on) does not undo price on request; only a new figure does.
+const addOn='Acme. Request a quote. Add e-signatures for $10 per month.';
+got=await reading(addOn,says({kind:'quote',quote:'Request a quote'}));
+assert.deepEqual([got.index.rows[0].quote_only,got.index.rows[0].other_figures],[true,['$10permonth']]);
+const same=await refresh(got.index,{today:'2027-03-20',load:page(addOn)});
+assert.deepEqual([same.confirmed,same.changed],[['Acme price'],[]]);
+const moved=await refresh(got.index,{today:'2027-06-20',load:page(addOn+' Now $80 /user')});
+assert.equal(moved.changed.length,1,'a new price on a quote-only page was not noticed');
+
+// Priced per unit, with the billing period said elsewhere on the page: the floor is kept, and so are those words.
+const perUnit='Acme. Annual plans starting at $1.17 per unit. Your monthly price never changes. Request pricing.';
+const floor=extra=>says({kind:'floor',quote:'Annual plans starting at $1.17 per unit',amount:1.17,per:'unit per month',billed_yearly:true,...extra});
+got=await reading(perUnit,floor({period_quote:'Your monthly price never changes'}));
+assert.deepEqual([got.index.rows[0]?.page_words,got.index.rows[0]?.price_lines],[['Annual plans starting at $1.17 per unit','Your monthly price never changes'],['Acme on annual plan, entry price: USD 1.17 per unit per month']],got.refused[0]);
+assert.ok(priceSourced(got.index.rows[0]));
+for(const period_quote of [undefined,'Billed every month','Request pricing']){
+ const g=await reading(perUnit,floor({period_quote}));
+ assert.equal(g.index.rows.length,0,`a month was taken from: ${period_quote}`);
+ assert.match(g.refused[0],/no month or year/);
+}
+got=await reading('Acme. From $3 per unit per month. Contact sales.',noModel);
+assert.deepEqual(got.index.rows[0]?.price_lines,['Acme, entry price: USD 3 per unit per month'],got.refused[0]);
+// A starting figure with no period is not "price on request" when no model can judge it.
+for(const figure of ['As low as $1.50 per unit','Starting at $2,000']){
+ const g=await reading(`Acme. ${figure}. Request pricing.`,noModel);
+ assert.equal(g.index.rows.length,0,`"${figure}" was recorded as price on request or priced`);
+}
+// A figure per unit on a page sent as "request" is a price: the row is refused for a person to read.
+got=await addRows([row('request>>Request pricing')],{index:empty(),today:'2026-12-26',load:page('Acme. $2 per unit. Request pricing.'),lane:noModel});
+assert.match(got.refused[0]||'',/shows a price/);
+
+// A plan named after its tool is written once: "Acme Lite", never "Acme Acme Lite".
+assert.equal(parsePrice('Acme','from $9 a listing>>Acme Lite plan: USD 9 per listing per month','Acme from $9 a listing').line,'Acme Lite plan: USD 9 per listing per month');
+for(const r of index.rows)for(const l of r.price_lines||[])assert.ok(!l.startsWith(`${r.product} ${r.product} `),`the tool's name is doubled: ${l}`);
 
 // The real index: old rows warn on every build.
 for(const w of staleWarnings(index))console.log(w);
