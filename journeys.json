@@ -1,7 +1,9 @@
 {
   "_read_me": "The must-have list of wekeepyouspry.com, walked in a real browser (Chromium and WebKit, with the scroll check) by .github/workflows/journeys.yml. It reads the live site and never presses pay or send: the checkout journey ends at stop_before. The site \"wkys-pr\" is the live site too, except on a pull request, where journeys.yml serves that build (scripts/journey-server.mjs), so a page that is not live yet is walked before it lands. One journey per page type (home, question page, directory, workflow page, industry page, sample, scenario, pricing, legal) so the scroll check sees each one, plus one journey per audience of the search question pages, opening every one and ending on the Blueprint.",
   "sites": { "wkys": "https://wekeepyouspry.com", "wkys-pr": "https://wekeepyouspry.com" },
-  "allow_errors": [{ "name": "Refused to apply a stylesheet because its hash", "reason": "WebKit phone scroll run only: the scroll check tool's own screenshot/style is refused by this site's style-src self; no such error in Chromium or in the walked journeys (seq-bin #429 comment 8004488623); remove once the tool stops injecting it" }],
+  "allow_errors": [{ "name": "Refused to apply a stylesheet because its hash", "reason": "WebKit phone scroll run only: the scroll check tool's own screenshot/style is refused by this site's style-src self; no such error in Chromium or in the walked journeys (seq-bin #429 comment 8004488623); remove once the tool stops injecting it" },
+    { "name": "clarity.ms/", "reason": "Microsoft Clarity, the visitor-tracking service: on 27 Dec 2026 its collect address answered 502 once and failed a clean walk; its outage is not a fault of this site" },
+    { "name": "is not allowed by Access-Control-Allow-Origin. Status code: 502", "reason": "the same Clarity 502 as WebKit words it, without naming the host; only another site's server can cause this message, never our own pages" }],
   "buy_paths": ["/blueprint", "/pricing"],
   "journeys": [
     {
@@ -24,6 +26,24 @@
         { "tap": "radio=United States" },
         { "tap": "checkbox=I have read and accept the displayed Blueprint agreement" },
         { "stop_before": "Continue to secure payment" }
+      ]
+    },
+    {
+      "id": "department-head-to-plan-page",
+      "site": "wkys-pr",
+      "who": "A support department head whose VP said to do something with AI, on a phone on Sunday night: finds the company section on the home page, opens their page, copies the note to their boss and the invoice lines. No mail is sent.",
+      "must": true,
+      "steps": [
+        { "go": "/" },
+        { "tap": "See how it works for department heads" },
+        { "see": "Walk in with the plan and the slides." },
+        { "see": "$1,500 once. Written questions, no call." },
+        { "tap": "button=Copy this note" },
+        { "see": "Copied" },
+        { "tap": "button=Copy these lines" },
+        { "see": "Copied" },
+        { "see": "Asking for an invoice is not a purchase." },
+        { "stop_before": "Email us for an invoice" }
       ]
     },
     {
