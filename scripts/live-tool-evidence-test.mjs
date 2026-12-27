@@ -96,6 +96,9 @@ assert.equal((await withLiveTools([],twin,NOW)).length,1,'two outside picks from
 // 5. The writer and the checker are told the rules for an outside tool only when there is one.
 assert.match(liveToolRules([row],[],''),/only equal/,'a tie goes to the listed tool');
 assert.match(liveToolRules([row],[],''),/Beats/);
+assert.match(liveToolRules([row],[],''),/needs IT approval/,'a division head is told it needs IT approval');
+assert.match(liveToolRules([row],[],''),/only if the record says it has a phone app/);
+assert.match(liveToolRules([row],[],''),/financial or regulated records go into it only if its record shows a business plan with data controls/);
 assert.doesNotMatch(liveToolRules([{provenance:{version:2}}],[],''),/Live-checked records/);
 assert.ok(reviewRules(ANSWERS,'2026-12-06').includes(TOOL_CHECK));
 assert.match(TOOL_CHECK,/checked live on the vendor/,'the checker accepts a live-checked record with its source');
