@@ -36,9 +36,10 @@
   },
   "devDependencies": {
     "@cloudflare/puppeteer": "^2.0.1",
+    "acorn": "^8.19.2",
+    "htmlparser2": "^12.0.0",
     "pdf-lib": "^1.17.1",
     "playwright": "^1.65.2",
-    "search-loop": "github:seq23/search-loop#v1.23.0",
-    "htmlparser2": "^12.0.0"
+    "search-loop": "github:seq23/search-loop#v1.23.0"
   }
 }
