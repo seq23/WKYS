@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: [control, A, B, C, D, E, G, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y]
+        id: [control, A, B, C, D, E, G, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

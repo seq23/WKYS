@@ -58,6 +58,7 @@ run('T judge accepts person words on a plain question', check, "if(!c.sensitive&
 run('U words-only sensitive gets no fixed words', api, "(identifyAlexSignals(line).risk?'people':null)", "null")
 run('V reading does not settle the line', api, 'if(personFirst&&heard)return', 'if(false)return')
 run('W settled even with no reading', api, 'if(personFirst&&heard)return', 'if(personFirst)return')
+run('Z one quote is both a no and a yes', 'server/concierge-read.mjs', "data.turns_down.filter(e=>!contradicted(e))", "data.turns_down")
 run('X invented track record not refused', api, "if(claimsHistory(answer))return", "if(false)return")
 run('Y invented track record kept on the last try', api, "&&!claimsHistory(s)", "")
 print('unknown id', want)
