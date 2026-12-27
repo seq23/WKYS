@@ -305,6 +305,13 @@ console.log('access step ok');
 // The writer restates one of code's sentences in its own words (solo free run, 18 Dec 2026): printed once.
 {const d=make(2),s=blank(2),e=s['Executive summary'][0];e.outcome='Each workflow is measured against its before-count logged in the Admin time log. Your goal is close.';
  applyFills(s,d);assert.equal((e.outcome.match(/Each workflow is measured against/g)||[]).length,1,e.outcome);assert.match(e.outcome,/Your goal is close\.$/);}
+// The writer types code's rules again after a sentence of its own (PE free run, 27 Dec 2026): each rule prints once.
+{const d=make(1),s=blank(1),e=s['Executive summary'][0];d.decisions.folder_access_rule='Only the plan staff open the pilot folder. The operating partner gets no folder access at all.';
+ e.constraints='Customer contacts may stay inside the company workspace. Folder access rule: Only the plan staff open the pilot folder. The operating partner gets no folder access at all. No new software without a yes.';
+ applyFills(s,d);
+ assert.equal((e.constraints.match(/Only the plan staff open the pilot folder/g)||[]).length,1,e.constraints);
+ assert.equal((e.constraints.match(/The operating partner gets no folder access/g)||[]).length,1,e.constraints);
+ assert.match(e.constraints,/Customer contacts may stay inside the company workspace\. No new software without a yes\.$/);}
 console.log('restated sentence ok');
 // 6b sim of 19 Dec 2026 (multi-venture): ChatGPT seats used by W1 and W2, plus a Coupler.io seat used only by W1 and a
 // Workspace user used only by W1, both priced on request. Every new purchase reaches a cost field and the plan's quote

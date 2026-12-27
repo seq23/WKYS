@@ -247,6 +247,11 @@ const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,''),head=sentence.spl
 // "Checked on <date>" is code's too: a writer's own check date after it is dropped (solo free run, 16 Dec 2026: two dates per gate).
 const labelOf=s=>/^Checked on /.test(s)||s.startsWith(TOGETHER)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
 const without=(text,sentence)=>{let t=str(text);const label=labelOf(str(sentence));while(sentence&&t){const s=t.startsWith(sentence)?sentence:firstSentence(t);if(s!==sentence&&!repeats(s,sentence)&&!(label&&labelOf(s)===label))break;t=t.slice(s.length).trim();}return t;};
+// A sentence code prints, typed again further down the writer's own text, is dropped wherever it sits: without() only takes
+// the writer's opening sentences, so a second "Folder access rule" printed after one of the writer's own (free run, 27 Dec 2026).
+const parts=t=>str(t).split(/(?<=[.!?])\s+/);
+const unrepeated=(text,sentence)=>{const code=new Set(parts(sentence).filter(s=>s.length>=20)),all=parts(text),kept=all.filter(s=>!code.has(s));
+ return kept.length===all.length?text:kept.join(' ');};
 // Code-computable text (root fix 19 Dec 2026, her ruling "i dont want my entire blueprint held up by things like this"):
 // the rank labels and the roadmap order follow from the workflow list alone, so code writes them; the model was asked to
 // type them exactly and a draft was refused when it did not. Only a set that already matches is reordered: a missing or
@@ -268,7 +273,7 @@ export function applyFills(sections,decided){
  applyOrder(sections);
  const c=fillContext(decided);if(!c)return sections;
  moveCheckDates(sections,c.dates,c.blackouts);
- each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,without(r[f.field],value)].filter(Boolean).join(' ');});
+ each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,unrepeated(without(r[f.field],value),value)].filter(Boolean).join(' ');});
  return sections;
 }
 export function stripFills(sections,decided){
