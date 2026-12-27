@@ -187,6 +187,8 @@ assert.equal(RECORD_TRADES.length,5);
  assert.ok(helper[HELPER_FILE]&&!helper[AGENT_FILE],'a helper order gets the helper file only');
  assert.ok((await one('technology',custom))[BRIEF_FILE],'a developer gets the build brief');
  assert.ok((await one('solo',{...custom,agent_choice:'both'}))[SPLIT_FILE],'both gets the split page');
+ const both=await one('solo',{...custom,agent_choice:'both'});
+ for(const name of Object.keys(both))if(name!=='CHECKSUMS.txt')assert.ok(both['CHECKSUMS.txt'].includes(name),`CHECKSUMS.txt misses ${name}`);
  assert.equal(agentPack(null),null);
  assert.ok(AGENT_PITCH.join(' ').includes('seven-part test'));
  assert.ok(!/24\/7/.test(AGENT_PITCH.join(' ')));
