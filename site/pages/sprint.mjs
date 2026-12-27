@@ -34,7 +34,7 @@ export default [
     eyebrow: 'AGENCY ASSESSMENT OR AI BLUEPRINT',
     h1: GRID_HEADLINE,
     answer: `A multi-week agency AI assessment is published at ${AGENCY_RANGE} and typically ends in a report. The SPRY AI Blueprint is {assessment}, once: up to 15 workflows planned in full, step-by-step setup, written prompts and files for the AI you use. Answer online, no meetings.`,
-    blueprintLine: '{assessment} once. Your plan, the setup steps, prompts and AI setup files.',
+    blueprintLine: '{assessment} once. Your plan, the setup steps, prompts and the files that set up your AI.',
     sections: [
       { grid: true, h2: 'What each one hands you' },
       { h2: 'Who each option suits', list: { items: [
@@ -51,7 +51,7 @@ export default [
     ],
     faq: [
       { q: 'What does a typical agency AI assessment include?', a: 'Published offers describe a few weeks of interviews and meetings, a ranked list of about 3 to 15 opportunities, a readiness score or gap report, and a report with a presentation. Building is usually a separate project, quoted later.' },
-      { q: 'What do I get with the SPRY AI Blueprint?', a: 'For {assessment}, once: up to 15 workflows planned in full and the rest ranked, step-by-step setup for every planned workflow, prompts and templates written for your business, a plan, a workbook, slides and a tracker, and setup files for ChatGPT, Claude, Gemini and more. Business buyers also get ranked growth moves and a website kit.' },
+      { q: 'What do I get with the SPRY AI Blueprint?', a: 'For {assessment}, once: up to 15 workflows planned in full and the rest ranked, step-by-step setup for every planned workflow, prompts and templates written for your business, a plan, a workbook, slides and a tracker, and files that set up ChatGPT, Claude, Gemini and more. Business buyers also get ranked growth moves and a website kit.' },
       { q: 'How much of my time does it take?', a: 'You answer questions online, with no meetings. Our aim is to deliver your Blueprint within 72 hours of receiving your answers.' },
       { q: 'Does the Blueprint replace an agency?', a: 'If you want the plan and the build files to carry out yourself, that is what the Blueprint hands you. If you want consultants to interview staff, run workshops or inspect your systems, that is agency work.' },
       { q: 'Will you build it for me?', a: 'The Blueprint gives you the steps to build it yourself. If you want it built for you, a separately approved {install} Transformation is the option for eligible buyers.' },

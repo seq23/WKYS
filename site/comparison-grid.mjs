@@ -29,7 +29,7 @@ const ROWS = [
   { id: 'handed', label: 'What you’re handed', agency: 'A report and a presentation', blueprint: 'A plan, a workbook, slides and a tracker' },
   { id: 'build', email: true, label: 'How it gets built', agency: 'A separate project, quoted later', blueprint: 'Step-by-step setup for every planned workflow' },
   { id: 'prompts', email: true, label: 'Prompts and templates', agency: 'Rarely mentioned', blueprint: 'Written for your business, ready to copy' },
-  { id: 'tools', label: 'Your AI tools', agency: 'General recommendations', blueprint: 'Setup files for ChatGPT, Claude, Gemini and more' },
+  { id: 'tools', label: 'Your AI tools', agency: 'General recommendations', blueprint: 'Files that set up ChatGPT, Claude, Gemini and more' },
   { id: 'growth', label: 'Growing the business', agency: 'Rarely mentioned', blueprint: 'Ranked growth moves and a website kit' },
   // Off until the team interview kit ships in the Blueprint (site/flags.mjs teamInterviewKit).
   { id: 'team', flag: 'teamInterviewKit', label: 'Your team’s input', agency: 'Interviews on their schedule', blueprint: 'Questions you can send today' },
