@@ -13,6 +13,7 @@ import {exportResponse} from '../server/assessment-exports.mjs';
 import {noticeFindings} from '../server/blueprint-notices.mjs';
 import {CARD,numberedSteps} from '../server/card-parts.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
+import {ROW_TEXT} from '../server/money-keep.mjs';
 
 const {data,answers,pub}=await fixturePublication();
 const vols=blueprintVolumes(data,{answers,preparedFor:'Brightline Studio (TEST)'});
@@ -186,6 +187,10 @@ console.log('blueprint-render-test: ok');
   assert.equal(fresh.includes('check them against your local code'),!home&&local,`${b}: new Blueprint, local-code wording`);
   assert.equal(fresh.includes(GAS_LINE),!home&&!local,`${b}: new Blueprint, full wording`);
   assert.equal(old.includes(GAS_LINE),!home,`${b}: a published Blueprint keeps the full line`);
+  // Money rows: the newer rules are for new Blueprints; a published fund buyer still downloads the rows it was sent.
+  if(b==='buyer-pe'){assert.doesNotMatch(fresh,/SCORE/,'new fund Blueprint: no small-business help row');
+   assert.match(old,/SCORE/,'published Blueprint keeps its help row');assert.match(old,/Google Business Profile/,'published Blueprint keeps its accounts row');
+   assert.ok(old.includes(ROW_TEXT.deposit_check),'published Blueprint keeps its deposit row');assert.ok(!fresh.includes(ROW_TEXT.deposit_check),'new fund Blueprint: no deposit row');}
   // The tighter page layout (no near-empty pages) is for new Blueprints only.
   for(const [edition,tight] of [[2,true],[undefined,false]]){const x=blueprintVolumes({...noGrowth,wording_edition:edition},{answers:{...legacyProjection(v2),v2}});
    for(const [name,html] of [['Blueprint',x.blueprint.html],['Workbook',x.workbook.html]])assert.equal(/<body class="e2">/.test(html),tight,`${b}: ${name} edition ${edition} layout`);

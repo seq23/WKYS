@@ -259,9 +259,9 @@ export function nextStepHtml({family='owner',c1='',plans=[],complimentary=null,p
 }
 const weeksOfferLine=household=>`<p class="notice">You can do every step above yourself. Rather have our team ${household?'set it up':'build it'} with you? See “${CLOSING_TITLE}” at the end of this Blueprint.</p>`;
 // sections: the volume's own verified sections; figure A comes from their priced, cited monthly costs (all in this lane).
-export function moneyFor(answers={},lane,now,sections={}){
+export function moneyFor(answers={},lane,now,sections={},edition=2){
  const a=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
- const m=moneyKeep({answers:a,pack:packOf(answers),new_tools:newToolsFromSections(sections,()=>lane),...(Number.isFinite(now)?{now}:{})});
+ const m=moneyKeep({answers:a,pack:packOf(answers),new_tools:newToolsFromSections(sections,()=>lane),edition,...(Number.isFinite(now)?{now}:{})});
  const rows=m.rows.filter(r=>r.lane===lane&&str(r.what));
  return rows.length?{opener:m.opener,rows,lane:m.lanes[lane]||null}:null;
 }
@@ -491,7 +491,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const growth=growthFor(data,answers,family);
  if(growth){bOut.push({kind:'section',title:GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).blueprint,id:'blueprint-growth-moves'});growth.rows.forEach((m,i)=>bOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'blueprint-move-'+(i+1)}));bBody.push(`<section class="section" id="blueprint-growth-moves"><h1>${GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).blueprint}</h1>${growthSummary(growth)}</section>`);}
  addB(FINANCIAL_HEADING,moneyBlock(data.report));
- const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at),data.sections);
+ const moneyLane=lane||(household?'personal':'business'),money=moneyFor(allAnswers,moneyLane,Date.parse(data.published_at),data.sections,data.wording_edition||1);
  if(money){bOut.push({kind:'section',title:MONEY_TITLE,id:'blueprint-money-you-can-keep'});bBody.push(`<section class="section" id="blueprint-money-you-can-keep"><h1>${MONEY_TITLE}</h1>${moneyHtml(money,{full:false})}</section>`);}
  addB('What we would skip',recordTable('What we would skip',arr(data.sections['What we would skip']),nm));
  const sec=data.module_frames?.security||securityFrame(answers);
