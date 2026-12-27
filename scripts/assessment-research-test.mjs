@@ -17,7 +17,7 @@ assert(discoveryPlan({workflows:'E-commerce online store and inventory'}).pool.i
 assert(discoveryPlan({workflows:'Project management milestones'}).pool.includes('Asana'));
 // The research model reads the buyer's words first. Only its own entry about a kind of software, with their sentence,
 // may overrule a matched word; a list of products alone says nothing about it.
-const worded={workflows:'We reconcile nothing. A volunteer counts inventory of donated coats by hand'};
+const worded={workflows:'We reconcile nothing. A volunteer counts inventory of donated coats by hand. We draft thank-you letters'};
 const has=(plan,name)=>plan.pool.includes(name);
 assert(has(discoveryPlan(worded),'Shopify'),'with no model the words still answer');
 const unsaid=discoveryPlan(worded,['Airtable'],null,{byModel:true});
