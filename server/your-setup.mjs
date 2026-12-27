@@ -4,6 +4,7 @@
 // money, safety and pace choices are asked by the kit's own interview.
 import {regulatedBuyer,securityLevel,hasSite,phonePath,homePick} from '../assets/intake-v2.js';
 import {VENDOR_LIBRARY} from './vendor-prices.mjs';
+import {dataRules,CONSUMER_PLANS} from './decided-facts.mjs';
 
 export const CHECKED_ON='December 2026';
 // Every tool a swap may name, with the vendor's own pricing page and the day it was read. A kit check fails a swap that
@@ -56,7 +57,41 @@ function aiOf(a,inside,{newTools=[],workflowTools=[]}={}){
  // Gemini comes with Google Workspace, so a buyer on that suite pays nothing new for it: never invent a cost the Blueprint did not price.
  return owns(name)||(name==='Gemini'&&a.c9==='google')?mine(name):{name,page:AIS[name].page,app:AIS[name].app,claude:name==='Claude',have:false,free:c8.includes('chatgpt_free')};
 }
-export function setupFacts(answers={},{lane='',family='solo',inside=false,newTools=[],workflowTools=[]}={}){
+// Email and files hold customer text, so what the kit says to connect comes from the plan's own data rules: the buyer's
+// answers (customer text never, or approved tools only) and the plan's decisions (the one tool each workflow lets customer
+// text into). The kit never tells a buyer to connect a tool those rules keep customer text out of.
+const BUILT_IN={Gemini:/\bGoogle Workspace\b/,Copilot:/\bMicrosoft 365\b/};
+// The intake's own ids for a plan one person holds, and for a business plan. A paid Claude or ChatGPT plan the kit asks
+// someone to buy, with no business plan named, is a one-person plan too.
+const CONSUMER_OWNED=['chatgpt_plus','claude_pro'],BUSINESS_OWNED=['chatgpt_business','chatgpt_enterprise','claude_team','claude_enterprise'];
+const andList=x=>x.length<2?x.join(''):`${x.slice(0,-1).join(', ')} and ${x.at(-1)}`;
+function dataLimits(answers,{a,ai,inside,personal,decisions,order}){
+ const rules=dataRules(answers),all=Array.isArray(decisions?.workflows)?decisions.workflows:[];
+ const mine=all.filter(w=>order.includes(w?.workflow_id)),ws=mine.length?mine:all;
+ const named=t=>{const s=String(t||'').trim();return /^(none)?$/i.test(s)?'':s;};
+ const family=Object.keys(AIS).find(n=>AIS[n].named.test(ai.name));
+ const same=t=>!!family&&(AIS[family].named.test(t)||!!BUILT_IN[family]?.test(t));
+ const usesAi=w=>[w.client_text_tool,...(w.other_ai_tools||[])].some(named);
+ const c8=Array.isArray(a.c8)?a.c8:[];
+ const holds=ids=>c8.some(x=>ids.includes(x)&&AIS[family]?.own.test(x));
+ const consumer=ai.have?holds(CONSUMER_OWNED)&&!holds(BUSINESS_OWNED):ai.priced?CONSUMER_PLANS.includes(ai.name):['Claude','ChatGPT'].includes(ai.name);
+ const never=rules?.customer_text==='never',tools=[...new Set(ws.map(w=>named(w.client_text_tool)).filter(Boolean))];
+ // One sentence for a product a workflow buys or builds: what the plan says about AI for that workflow.
+ const textRules={};
+ for(const w of ws){
+  const t=named(w.client_text_tool),say=(rule,keep)=>{textRules[w.workflow_id]=`Your plan's data rule for ${w.workflow_id}: ${rule}. If this product has AI of its own, ${keep}.`;};
+  if(never||(!personal&&!t))say('no customer text goes into any AI tool','keep customer email, files and records away from it');
+  else if(personal)say('AI gets only text you have cleaned first','connect no email or files to it');
+  else say(`customer text goes into ${t} and no other AI tool`,'keep customer email, files and records away from it');
+ }
+ let inbox={ok:true,tools};
+ if(never)inbox={ok:false,tools:[],why:'Your data rules keep customer text out of every AI tool.'};
+ else if(personal&&ws.some(usesAi))inbox={ok:false,tools:[],why:'Your plan gives AI only text you have cleaned first.'};
+ else if(!personal&&ws.length&&!tools.some(same))inbox={ok:false,tools,why:tools.length?`Your plan: customer text goes into ${andList(tools)} and no other AI tool.`:'Your plan: no customer text goes into any AI tool.'};
+ else if(!inside&&!personal&&rules?.customer_text==='approved'&&consumer)inbox={ok:false,tools:[],why:'Your data rules allow customer records only in approved business tools, and this is not a business plan.'};
+ return {inbox,textRules};
+}
+export function setupFacts(answers={},{lane='',family='solo',inside=false,newTools=[],workflowTools=[],decisions=null,order=[]}={}){
  const a=answers&&typeof answers==='object'?answers:{};
  const phone=phonePath(a),money=moneyOf(a,inside),zero=money.id==='zero';
  const regulated=regulatedBuyer(a)||neverCats(a).length>0;
@@ -75,7 +110,8 @@ export function setupFacts(answers={},{lane='',family='solo',inside=false,newToo
  const newCost=inside?0:newTools.reduce((n,t)=>n+t.usd_month,0)+(ai.priced||ai.have||zero?0:20);
  return {a,lane,family,inside,phone,money,zero,regulated,personal,locked,computer,runner,sells,site,sides,ai,newCost,
   otherTools:newTools.filter(t=>!PRICED_AI.test(String(t.product))).length,
-  runnerSwap:runner==='computer'&&!locked&&!inside&&!zero};
+  runnerSwap:runner==='computer'&&!locked&&!inside&&!zero,
+  ...dataLimits(a,{a,ai,inside,personal,decisions,order})};
 }
 
 export const SAFETY_WORDS={
@@ -85,7 +121,10 @@ export const SAFETY_WORDS={
 /** Whether this buyer's work files live in GitHub. Personal records, phone-only setups and company systems never do. */
 export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal;
 const SIDE_NAMES={company:'For my company',business:'For my business',personal:'For me personally'};
-export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${SAFETY_WORDS[level]}.`);
+// The fast setting offers a connected mailbox only where the plan's data rules allow one.
+const FAST_APART='fast and practical: no separate account for the AI, my email, calendar and files are not connected to it, it drafts from what I give it and never sends, pays or deletes without my yes, keys in my password manager';
+export const safetyWords=(f,level)=>level==='fast'&&f.inbox&&!f.inbox.ok?FAST_APART:SAFETY_WORDS[level];
+export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${safetyWords(f,level)}.`);
 
 const recordsLine=f=>f.inside?'Regulated and personal records stay only in my company\'s approved tools.':f.phone?'Regulated and personal records stay only in tools approved for them.':'Regulated and personal records stay on my computer or in approved tools.';
 export const alwaysOn=f=>['Nothing is sent, posted, paid, deleted or filed without my yes.',
@@ -117,7 +156,7 @@ export function interviewParts(f){
   '- $0, shoestring: only what I already pay for\n- A little: up to $__ a month\n- My company pays\n- Not sure: suggest one for me',
   `**Safety.** We have: ${safetyLines(f).join(' ')}`,
   f.sides.length>1?'Pick one for each side; they can differ:':'Pick one:',
-  `- Maximum protection, the strongest setting: ${SAFETY_WORDS.maximum.replace('maximum protection: ','')}\n- Balanced: ${SAFETY_WORDS.balanced.replace('balanced: ','')}\n- Fast and practical: ${SAFETY_WORDS.fast.replace('fast and practical: ','')}\n- Suggest one for me`,
+  `- Maximum protection, the strongest setting: ${SAFETY_WORDS.maximum.replace('maximum protection: ','')}\n- Balanced: ${SAFETY_WORDS.balanced.replace('balanced: ','')}\n- Fast and practical: ${safetyWords(f,'fast').replace('fast and practical: ','')}\n- Suggest one for me`,
   `Always on, whatever you pick: ${alwaysOn(f).join(' ')}`,
   '## Part 2: how do you want to work?',
   '- (a) Fast: gather everything once, then your AI works through the plan without stopping and marks anything that needs you\n- (b) Step by step: one thing at a time, your AI checks with you after each step\n- (c) Not sure: suggest one for me',
@@ -138,7 +177,11 @@ export function gatherItems(f,{dashboard=false,costRows=[]}={}){
  if(f.inside)add('ai','Your company\'s approved AI plan, on your work account','it is what does the work','',15,'Paid by your company',{holder:'Your IT team',permission:'IT approval'});
  else add('ai',f.ai.have?`Your ${f.ai.name} plan (you already have it)`:f.ai.priced?aiPlan(f):f.zero?`A free ${f.ai.name} account (the paid plan is held by your spend cap)`:`A paid ${f.ai.name} plan`,'it is what does the work',f.ai.page,f.ai.have?3:10,f.ai.priced?`About ${usd(f.ai.priced.usd)} a month`:f.ai.have||f.zero?'No new cost':'About $20 a month',{permission:'sign in'});
  const mail={google:['Google','https://myaccount.google.com/permissions'],microsoft:['Microsoft','https://account.live.com/consent/Manage'],apple:['Apple','https://account.apple.com']}[f.a.c9];
- if(mail)add('mail',`Connect ${mail[0]} email and calendar`,'so the AI can read and draft, never send on its own',mail[1],10,'No new cost',{permission:'read and draft',side:f.inside?'company':side});
+ // Connected only where the plan's data rules let customer text into the AI; otherwise the AI plan's own entry says why not.
+ const tools=f.inbox?.tools||[];
+ if(mail&&(!f.inbox||f.inbox.ok))add('mail',`Connect ${mail[0]} email and calendar`,'so the AI can read and draft, never send on its own',mail[1],10,'No new cost',{permission:'read and draft',side:f.inside?'company':side});
+ else if(mail&&f.inside&&tools.length)add('mail',`Connect ${mail[0]} email and calendar to ${andList(tools)} only`,'your plan lets customer text go there and no other AI tool',mail[1],10,'No new cost',{permission:'read and draft',side:'company'});
+ else if(mail)Object.assign(items.find(i=>i.key==='ai'),{rule:`Do not connect it to your email, calendar or files. ${f.inbox.why}`});
  if(usesGitHub(f)||(dashboard&&!f.inside&&!f.phone))add('github','A GitHub account','holds your private files','https://github.com/signup',10,'Free plan');
  if(dashboard&&!f.inside&&!f.phone){
   add('cloudflare','A Cloudflare account','runs your private dashboard page','https://dash.cloudflare.com/sign-up',10,'Free plan; it may ask for a card');
@@ -156,7 +199,7 @@ export const gatherMinutes=items=>items.filter(i=>i.required).reduce((n,i)=>n+i.
 
 export function gatherFirstPage(f,items,{onlyYou='',costTable=''}={}){
  const block=(i,n)=>[`### ${n}. ${i.what}${i.required?'':' (only when you need it)'}`,
-  [`- Why: ${i.why}`,`- Who holds it: ${i.holder}. Account: ${i.side}. Permission: ${i.permission}.`,i.page?`- Page: ${i.page}`:'- Page: ask your IT team.',`- Time and price: ${i.minutes?`about ${i.minutes} minutes`:'when you start that workflow'}; ${i.price}`].join('\n')].join('\n\n');
+  [`- Why: ${i.why}`,...(i.rule?[`- ${i.rule}`]:[]),`- Who holds it: ${i.holder}. Account: ${i.side}. Permission: ${i.permission}.`,i.page?`- Page: ${i.page}`:'- Page: ask your IT team.',`- Time and price: ${i.minutes?`about ${i.minutes} minutes`:'when you start that workflow'}; ${i.price}`].join('\n')].join('\n\n');
  const own=items.filter(i=>!i.key.startsWith('cost-'));
  return ['# Gather first',`Do this once, in this order (about ${gatherMinutes(items)} minutes). Connect or grant access on the vendor's own page and keep every secret in your password manager. Never paste a password, code, card number or key into a chat.`,
   ...own.map((i,n)=>block(i,n+1)),...(f.regulated?[clientData(f)]:[]),

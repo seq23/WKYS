@@ -1102,7 +1102,6 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 - Use only the AI your company has approved.
 - Copy a prompt as written and fill only the [square brackets].
 - Mistakes to avoid
-- # What only you can do
 - to {}: do not share it outside {}
 - personal AI account, never the one you use for work
 - work AI account, never your personal one
@@ -1141,7 +1140,7 @@ why: customer kit safety and one recommended pick per job | decided: 2026-12-27 
 ### `server/kit-picks.mjs` · steps
 why: customer kit safety and one recommended pick per job | decided: 2026-12-27 | verdict: keep
 
-- Give it only the access this job needs.
+- Give it only the access this job needs.{}
 - It builds only in your company's approved tools, using what you already have.
 - No new monthly bill without your yes.
 - If a step needs a key, create it on the maker's own site and save it in that tool's own secrets box, never in chat.
@@ -1318,6 +1317,20 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 - - Maximum protection, the strongest setting: {}
 - maximum protection:
 
+### `server/your-setup.mjs` · dataLimits
+why: email and files hold customer text, so the kit never says to connect them to a tool the plan's own data rules keep it out of (the buyer's delivery read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- Your plan: customer text goes into {} and no other AI tool.
+- Your plan gives AI only text you have cleaned first.
+- customer text goes into {} and no other AI tool
+- AI gets only text you have cleaned first
+- Your data rules allow customer records only in approved business tools, and this is not a business plan.
+
+### `server/your-setup.mjs` · FAST_APART
+why: email and files hold customer text, so the kit never says to connect them to a tool the plan's own data rules keep it out of (the buyer's delivery read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- fast and practical: no separate account for the AI, my email, calendar and files are not connected to it, it drafts from what I give it and never sends, pays or deletes without my yes, keys in my password manager
+
 ### `server/your-setup.mjs` · gatherItems
 why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-27 | verdict: keep
 
@@ -1325,6 +1338,9 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 - No new cost
 - so the AI can read and draft, never send on its own
 - Only if no computer stays on: an API key with $20 of credit, auto-reload off
+- Connect {} email and calendar to {} only
+- your plan lets customer text go there and no other AI tool
+- Do not connect it to your email, calendar or files.
 
 ### `server/your-setup.mjs` · gatherFirstPage
 why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-27 | verdict: keep

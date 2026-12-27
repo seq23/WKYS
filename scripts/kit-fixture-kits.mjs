@@ -15,8 +15,8 @@ import {intakeAnswers} from './free-run-v7.mjs';
 
 export const BUYER_FIXTURES=readdirSync(new URL('./fixtures/intake-v2/',import.meta.url)).filter(f=>f.endsWith('-v2.json')).map(f=>f.slice(0,-'-v2.json'.length)).sort();
 
-export async function fixtureKits(buyer,{change=doc=>doc,n=3}={}){
- const answers=intakeAnswers(buyer),built=structureFixtureV3(answers,{n});
+export async function fixtureKits(buyer,{change=doc=>doc,n=3,decisions=undefined,amend=answers=>answers}={}){
+ const answers=amend(intakeAnswers(buyer)),built=structureFixtureV3(answers,{n});
  // A combined buyer's plan has both lanes: the plan marks a personal workflow by its hours.
  if(isCombined(answers)){const last=built.sections['Prioritized opportunities'].at(-1);last.hours_week=`${Number.parseFloat(last.hours_week)||1} personal`;}
  const doc=change(built);
@@ -24,7 +24,7 @@ export async function fixtureKits(buyer,{change=doc=>doc,n=3}={}){
  const pub={report,report_sha256:sha,published_at:'2026-12-06T00:00:00Z',proposal:'',export_json:{version:1,report_sha256:sha,sections:doc.sections,financial_model:calculateFinancialModel(money),financial_inputs:financialInputSnapshot(money),evidence:[]}};
  const approved=await publicationExport(pub,answers),kits=[];
  for(const lane of isCombined(answers)?['business','personal']:['']){
-  const zip=await handoffZip(approved,answers,{preparedFor:String(answers.v2?.c2||''),...(lane?{lane}:{})});
+  const zip=await handoffZip(approved,answers,{preparedFor:String(answers.v2?.c2||''),...(decisions?{decisions}:{}),...(lane?{lane}:{})});
   kits.push({lane,name:zip.name,files:zip.files});
  }
  return {answers,doc,approved,kits};
