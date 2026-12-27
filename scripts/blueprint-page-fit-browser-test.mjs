@@ -48,6 +48,9 @@ try{
    assert.ok(seen.checked>40,`${name} ${key}: only ${seen.checked} pieces of text were on the page`);
    assert.ok(seen.formulas>0&&seen.addresses>0,`${name} ${key}: the long formula and address are not on the page as exact text (${seen.formulas}, ${seen.addresses})`);
    assert.deepEqual(seen.over.slice(0,5),[],`${name} ${key}: ${seen.over.length} pieces of text run past the page's ${WIDTH}px text width`);
+   if(key==='workbook'){const breaks=await page.evaluate(()=>[...document.querySelectorAll('article.card')].map(c=>getComputedStyle(c).breakBefore));
+    assert.ok(breaks.length>1,name+': no workflow cards on the page');
+    assert.ok(!breaks.includes('page'),name+': a workflow card forces a new page, leaving the one before it nearly empty');}
    volumes++;
   }
  }
