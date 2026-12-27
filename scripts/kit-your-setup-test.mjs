@@ -202,3 +202,12 @@ assert.doesNotMatch(yourSetupPage(peSetup),/GitHub/);
 assert.doesNotMatch(runWherePage(peSetup),/GitHub/,'company jobs are not moved to a personal hosted runner');
 assert.match(yourSetupPage(setupFacts({},{family:'solo'})),/Private folders in GitHub/,'a solo business still keeps its folders in GitHub');
 console.log('kit phone-site and company-records checks pass');
+// A connected mailbox hands the AI every message in it, so a buyer whose rule keeps fund and LP information out of AI is
+// never told to connect one (buyer read pe-3, item 5).
+const peBuyer=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-pe-v2.json',import.meta.url),'utf8'));
+// Through the real kit, on the stored answers: GATHER-FIRST is the page that told a fund partner to connect their mailbox.
+const peGather=fundRule=>{const files=handoffZipFiles(approved,buildV2Answers({answers:{intake_version:2,v2:{...peBuyer.v2,c9:'microsoft',c7a:{...peBuyer.v2.c7a,fund_lp:fundRule,customer_records:'fine'}}},submit:false}),{preparedFor:'Sample'}).files;return files[Object.keys(files).find(f=>f.endsWith('GATHER-FIRST.md'))];};
+assert.doesNotMatch(peGather('never'),/Connect Microsoft email/,'no mailbox is connected when fund and LP information never goes into AI');
+assert.match(peGather('never'),/Do not connect it to your email.*fund and LP mail/);
+assert.match(peGather('fine'),/Connect Microsoft email/,'without that rule the mailbox is still offered');
+console.log('kit fund-mail check passes');

@@ -85,7 +85,10 @@ function dataLimits(answers,{a,ai,inside,personal,decisions,order}){
   else say(`customer text goes into ${t} and no other AI tool`,'keep customer email, files and records away from it');
  }
  let inbox={ok:true,tools};
+ // A connected mailbox hands the AI every message in it. A buyer who keeps fund or LP information out of every AI tool
+ // holds it in that mailbox, so the kit does not connect it (buyer read pe-3, item 5); they paste the one message instead.
  if(never)inbox={ok:false,tools:[],why:'Your data rules keep customer text out of every AI tool.'};
+ else if(rules?.never?.includes('Fund or LP information'))inbox={ok:false,tools:[],why:'Your mailbox can hold fund and LP mail, and your data rules keep that out of every AI tool. Paste in only the message the job needs.'};
  else if(personal&&ws.some(usesAi))inbox={ok:false,tools:[],why:'Your plan gives AI only text you have cleaned first.'};
  else if(!personal&&ws.length&&!tools.some(same))inbox={ok:false,tools,why:tools.length?`Your plan: customer text goes into ${andList(tools)} and no other AI tool.`:'Your plan: no customer text goes into any AI tool.'};
  else if(!inside&&!personal&&rules?.customer_text==='approved'&&consumer)inbox={ok:false,tools:[],why:'Your data rules allow customer records only in approved business tools, and this is not a business plan.'};
