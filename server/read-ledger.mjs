@@ -1,7 +1,7 @@
 // The owner's cost record for the AI reads outside the five draft purposes: the word check, the tool name read and its
-// name check, the price wording read, the vendor page check, the figure check, the trade research search, the intake
-// coach and the trade question step (supabase/read-usage-ledger.sql, which also takes the live tool research reads once
-// that file hands its calls here). One row per real call: reserved before it is sent,
+// name check, the price wording read, the vendor page check, the figure check, the trade research search, the live tool
+// research (its name check, its plan and each lookup), the intake coach and the trade question step
+// (supabase/read-usage-ledger.sql). One row per real call: reserved before it is sent,
 // recorded after. It never stops or fails a read: a ledger write that fails or hangs is logged by name and the read's
 // answer is still used. Only counts are written, never any text.
 import {rpc} from './funnel.mjs';

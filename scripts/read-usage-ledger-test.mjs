@@ -7,6 +7,7 @@ import {recordedRead,withReadLedger,withClientReadLedger} from '../server/read-l
 import {runIntakeCoach,callCoachProvider} from '../server/intake-coach.mjs';
 import {runTradeStep} from '../server/trade-route.mjs';
 import {researchLane} from '../server/trade-research.mjs';
+import {liveToolResearch} from '../server/live-tool-research.mjs';
 import {keyFingerprint,PAID_GEMINI_FINGERPRINT} from '../server/client-text-lanes.mjs';
 import {confirmWords,readToolNames} from '../server/tool-name-reader.mjs';
 import {billedRead} from '../server/price-reader.mjs';
@@ -187,6 +188,58 @@ try{
   assert.deepEqual(d.clientReserved().map(r=>[r.p_provider,r.p_purpose,r.p_client]),[['anthropic','trade_step',CLIENT],['anthropic','trade_step',CLIENT]]);
   assert.deepEqual(d.recorded().map(r=>[r.p_input,r.p_output]),[[90,20],[90,20]]);
   assert.doesNotMatch(JSON.stringify([d.clientReserved(),d.recorded()]),/bail/i);}
+ // LIVE. The live tool research: the name check, the plan and one row for each lookup, under the draft, with the
+ // searches Google ran. A lookup is a separate bill from the plan.
+ const BUYER={tools:'Taskwillow',workflows:'Dana Reyes sends Marco the invoices by hand every Friday'};
+ const planned=JSON.stringify([{job:'send invoices',category:'accounting',need:'',candidates:['QuickBooks']},{job:'take bookings',category:'scheduling',need:'',candidates:[]}]);
+ const looked=job=>JSON.stringify({job,pick:'Whop',why:'fits',price:'3% per sale',source_url:'https://whop.com/pricing',is_estimate:false,privacy_default:'Check terms',compared:[]});
+ let lookups=0;
+ const researchFetch=async(url,o)=>{
+  const body=JSON.parse(o.body),user=body.contents[0].parts[0].text,ground=!!body.tools;
+  if(ground)lookups++;
+  return Response.json({candidates:[{content:{parts:[{text:ground?looked(/Job: (.*)/.exec(user)[1]):planned}]},...(ground?{groundingMetadata:{webSearchQueries:['one','two','two']}}:{})}],usageMetadata:{promptTokenCount:ground?900:100,candidatesTokenCount:ground?60:40}});
+ };
+ const research={...billed,SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint(KEY),AI:{run:async()=>({response:'[]',usage:{prompt_tokens:7,completion_tokens:3}})}};
+ globalThis.fetch=researchFetch;
+ const plain=await liveToolResearch(research,BUYER);
+ assert.equal(plain.targets.planned,'model');assert.equal(plain.items.length,2);assert.equal(lookups,2);
+ d=database();lookups=0;
+ const written=await liveToolResearch(withReadLedger(research,d.call,JOB),BUYER);
+ assert.deepEqual(written,plain,'recording changes nothing the research answers');
+ assert.deepEqual(d.reserved().map(r=>[r.p_provider,r.p_purpose,r.p_model,r.p_output,r.p_job]),
+  [['cloudflare','research_name_check','@cf/openai/gpt-oss-120b',4000,JOB.id],['gemini','tool_research_plan','gemini-2.5-flash',16384,JOB.id],
+   ['gemini','tool_research_search','gemini-2.5-flash',8192,JOB.id],['gemini','tool_research_search','gemini-2.5-flash',8192,JOB.id]]);
+ for(const r of d.reserved())assert.ok(Number.isSafeInteger(r.p_input)&&r.p_input>1024);
+ assert.deepEqual(d.recorded().map(r=>[r.p_state,r.p_input,r.p_output,r.p_searches]),[['received',7,3,0],['received',100,40,0],['received',900,60,2],['received',900,60,2]],'each search counted once');
+ assert.doesNotMatch(JSON.stringify(d.seen),/Dana|Reyes|Marco|Taskwillow|invoices|Friday/i,'no buyer text reaches the record');
+ // A ledger that is down, refuses or loses the receipt never stops research, and the loss is logged by name.
+ for(const opts of [{reserve:()=>{throw new Error('Provider request failed (404).');}},{reserve:()=>null},{record:()=>{throw new Error('network down');}}]){
+  d=database(opts);logs.length=0;
+  assert.deepEqual(await liveToolResearch(withReadLedger(research,d.call,JOB),BUYER),plain);
+  for(const purpose of ['research_name_check','tool_research_plan','tool_research_search'])
+   assert.ok(logs.some(l=>l.startsWith('READ_USAGE_NOT_RECORDED '+purpose+' spry_')),purpose+': '+logs.join('|'));
+ }
+ // A provider that fails still fails as it did, and the row says what is known: a Gemini HTTP error is not billed.
+ d=database();globalThis.fetch=async()=>new Response('{}',{status:500});
+ const failed=await liveToolResearch(withReadLedger(research,d.call,JOB),BUYER);
+ assert.equal(failed.targets.planned,'fallback');
+ assert.ok(d.recorded().length>1);
+ for(const r of d.recorded().slice(1))assert.deepEqual([r.p_state,r.p_input,r.p_output],['received',0,0]);
+ // The name check's own time limit starts with the model call, not with the ledger write before it.
+ {const {mock}=await import('node:test');
+  const slow=database({reserve:()=>new Promise(()=>{})});let called=false;
+  globalThis.fetch=researchFetch;
+  mock.timers.enable({apis:['setTimeout']});
+  const settle=async()=>{for(let i=0;i<50;i++)await new Promise(r=>setImmediate(r));};
+  const env2=withReadLedger({...research,AI:{run:()=>{called=true;return new Promise(()=>{});}}},slow.call,JOB);
+  let done=false;const running=liveToolResearch(env2,BUYER).then(out=>{done=true;return out;});
+  await settle();assert.equal(called,false);
+  mock.timers.tick(5000);await settle();assert.equal(called,true,'the write is given up after 5 s and the check is sent');
+  mock.timers.tick(59999);await settle();assert.equal(done,false,'the check still has its full 60 s');
+  for(let i=0;i<20&&!done;i++){mock.timers.tick(5000);await settle();}
+  assert.equal((await running).targets.planned,'categories','no name check: only the category words are looked up');
+  mock.timers.reset();
+ }
 }finally{globalThis.fetch=real;[console.error,console.warn,console.log]=quiet;}
 
 // 11. The database side: additive, service role only, no call allowance, the read purposes and only those, applied by

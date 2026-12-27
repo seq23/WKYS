@@ -7,6 +7,8 @@
 import {remote} from './funnel.mjs';
 import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {workersAiText,DEFAULT_CLOUDFLARE_MODEL} from './intake-coach.mjs';
+import {recordedRead} from './read-ledger.mjs';
+import {searchCount} from './trade-research.mjs';
 import {VENDOR_PRICES,QUOTE_ONLY_TOOLS,USAGE_BILLED_TOOLS,priceListEntry} from './vendor-prices.mjs';
 
 export const DEFAULT_LIVE_RESEARCH_MODEL='gemini-2.5-flash';
@@ -434,7 +436,8 @@ const jobSystem=()=>`${JOB_PROMPT}\nListed products: ${[...new Set(VENDOR_PRICES
 
 async function gemini(env,key,system,user,{ground,timeoutMs,maxOutputTokens,onGrounding}){
  const model=env.SPRY_LIVE_RESEARCH_MODEL&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,119}$/.test(env.SPRY_LIVE_RESEARCH_MODEL)?env.SPRY_LIVE_RESEARCH_MODEL:DEFAULT_LIVE_RESEARCH_MODEL;
- const data=await remote(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
+ // A grounded call is the lookup for one job; the call without tools is the plan.
+ const data=await recordedRead(env,{provider:'gemini',purpose:ground?'tool_research_search':'tool_research_plan',model,request:system+user,maxOutputTokens,searches:searchCount},()=>remote(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
   method:'POST',
   headers:{'x-goog-api-key':key,'content-type':'application/json'},
   body:JSON.stringify({
@@ -443,7 +446,7 @@ async function gemini(env,key,system,user,{ground,timeoutMs,maxOutputTokens,onGr
    ...(ground?{tools:[{google_search:{}}]}:{}),
    generationConfig:{maxOutputTokens,temperature:0.1}
   })
- },timeoutMs);
+ },timeoutMs));
  onGrounding?.(data?.candidates?.[0]?.groundingMetadata?.groundingChunks||[]);
  return (data?.candidates?.[0]?.content?.parts||[]).filter(p=>p.thought!==true).map(p=>p.text||'').join('').trim();
 }
@@ -457,10 +460,11 @@ async function namedPeople(env,text){
  await assertClientTextRoute({provider:'cloudflare'},env);
  let timer;
  try{
-  const result=await Promise.race([
+  // The time limit starts with the model call, so a slow ledger write does not eat into it.
+  const result=await recordedRead(env,{provider:'cloudflare',purpose:'research_name_check',model:DEFAULT_CLOUDFLARE_MODEL,request:NAME_PROMPT+text,maxOutputTokens:4000},()=>Promise.race([
    env.AI.run(DEFAULT_CLOUDFLARE_MODEL,{messages:[{role:'system',content:NAME_PROMPT},{role:'user',content:text}],max_tokens:4000,temperature:0}),
    new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('name check timed out')),PLAN_TIMEOUT_MS);})
-  ]);
+  ]));
   const list=parseJson(workersAiText(result),'[',']');
   return Array.isArray(list)&&list.every(n=>typeof n==='string')?list.map(n=>n.trim()).filter(Boolean):null;
  }finally{clearTimeout(timer);}
