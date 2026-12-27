@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {nextPaymentReconciliation,adminCommercial,publishableAgreement,latestAgreement,hash,verifyResend,publicCommercial,researchOne,reconcileOne,marketingTick,acceptAgreement,prospectResearch} from '../server/commercial.mjs';
+import {nextPaymentReconciliation,adminCommercial,publishableAgreement,latestAgreement,hash,verifyResend,publicCommercial,researchOne,reconcileOne,marketingTick,acceptAgreement,prospectResearch,commercialTick} from '../server/commercial.mjs';
 import {onRequest} from '../functions/api/funnel/[[path]].js';
 const uuid='11111111-1111-4111-8111-111111111111',origin='https://wekeepyouspry.com';
 const event={type:'email.complained',data:{email_id:'mail-1',from:'SPRY Concierge <concierge@wekeepyouspry.com>',to:['EXAMPLE@example.com']}};
@@ -111,3 +111,10 @@ assert.equal((await nextPaymentReconciliation(scanCall,scanNow)).id,scanOrders[2
 scanOrders[199].payment_reconciliation_retry_at=new Date(scanNow).toISOString();
 assert.equal((await nextPaymentReconciliation(scanCall,scanNow)).id,scanOrders[199].id);
 console.log('Failed reconciliation backoff, unrelated order progress and due retry checks passed.');
+// Service alerts switch: an alert queue that is down never stops the rest of the commercial tick.
+{const seen=[];const down=async path=>{seen.push(path);
+ if(path.includes('spry_enqueue_lifecycle_alerts'))throw new Error('alert queue down');
+ if(path.includes('spry_weekly_snapshot'))return true;
+ return [{id:true,paused:false}];};
+assert.deepEqual(await commercialTick({SPRY_SERVICE_ALERTS_ENABLED:'true'},down),{processed:true,state:'done'});
+assert.ok(seen.some(path=>path.includes('spry_enqueue_lifecycle_alerts')),'the alert queue was asked');}
