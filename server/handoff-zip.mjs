@@ -3,6 +3,7 @@
 // to 1 page", "Our blueprint ... gives our customers the handoff for their own LLM to set up the config for everything").
 // Built only from the verified publication and the buyer's intake, through renderLLMHandoff's own parts: no model call,
 // no second wording of the plan. Customer-private: served only by the signed-in export route.
+import {legalGateIn} from './decided-fills.mjs';
 import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
 import {oneCheckRows} from './plan-facts.mjs';
 import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits,COMPACT_MAX} from './assessment-llm-handoff.mjs';
@@ -450,7 +451,8 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
 // runs the work: the kit named the Finance analyst where the CFO signs (buyer read, 27 Dec 2026). With none decided,
 // the line says who owns it and claims no approval.
 const yes=(decisions?.workflows||[]).find(w=>w?.workflow_id===id)?.approver||decisions?.c5_approver;
-return `## ${id} — ${p.names[id]}\n\n- ${yes?`Who says yes: ${yes}`:`Owner: ${p.acceptance[id].owner}`}${g?`\n- Human gate: ${g.human_gate}`:''}${s?`\n- Data: ${s.data_classification}\n- Permission: ${s.permission}\n- Kept for: ${s.retention}\n- Tool data rules: ${s.tool_data_rules||'as in your Blueprint'}`:''}`;}),
+const legal=legalGateIn((approved.sections?.['Prioritized opportunities']||[]).find(r=>r.workflow_id===id)?.effort);
+return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- ${yes?`Who says yes: ${yes}`:`Owner: ${p.acceptance[id].owner}`}${g?`\n- Human gate: ${g.human_gate}`:''}${s?`\n- Data: ${s.data_classification}\n- Permission: ${s.permission}\n- Kept for: ${s.retention}\n- Tool data rules: ${s.tool_data_rules||'as in your Blueprint'}`:''}`;}),
   ...(p.skips.length?['## What not to do yet',p.skips.join('\n')]:[])].join('\n\n')+'\n';
  // grow/: the growth moves, when the Blueprint has them (business buyers).
  const moves=approved.sections?.['Growth moves']||[];

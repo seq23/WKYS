@@ -113,6 +113,8 @@ export function checkDay(n,dates,blackouts=[]){
  while(offDay(t))t+=DAY;
  return {t,moved:t===dates.day(n)?null:{from:dates.day(n),name:b?.name||null}};
 }
+// The last working day before a date: what is due "before go-live" is due then, never on a weekend or holiday.
+export const workingDayBefore=t=>{do t-=DAY;while(offDay(t));return t;};
 // When a move puts day 60 and day 90 on one date they are one check: this opens its sentence.
 export const TOGETHER='Day 60 and day 90 together: ';
 // Each workflow's two rows for that one check print as one, in every file that prints the roadmap. Keyed on the code

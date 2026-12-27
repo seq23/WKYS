@@ -2,6 +2,7 @@
 // handoff zip"). Proven through the real export route: the zip opens, every set-up path, paste-in file, START-HERE and a
 // file per workflow is there, every vendor step names its dated official source, and an incomplete tree is refused.
 // HANDOFF_ZIP_OUT=<path> also writes the fixture zip for a person to open.
+import {slideGroups,trackerRows} from '../server/plan-tracker.mjs';
 import assert from 'node:assert/strict';
 import {weekOneSteps} from '../server/handoff-zip.mjs';
 import {execFileSync} from 'node:child_process';
@@ -147,6 +148,13 @@ const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answe
  assert.match(rules({workflows:[{workflow_id:id,approver:'Portco CFO'}],c5_approver:'You'}),/- Who says yes: Portco CFO\n/);
  assert.match(rules({workflows:[],c5_approver:'You'}),/- Who says yes: You\n/);
  assert.match(rules(undefined),/- Owner: /);assert.doesNotMatch(rules(undefined),/Who says yes/,'no decided approver: nobody is named as the yes');}
+// The legal gate the plan row carries is in the kit's rules, on the slides and in the tracker's go-live cell.
+{const gate="Legal gate before this goes live (owner: CFO, due Thursday 31 December 2026): get counsel's written answer to this question. Is consent needed? It does not go live until that answer is in.";
+ const gated=structuredClone(data),row=gated.sections['Prioritized opportunities'][0],id=row.workflow_id;row.effort=`1 hour of setup in week 1; live in week of Mon 4 Jan 2027 (week 3). ${gate}`;
+ gated.decisions={workflows:[{workflow_id:id,go_live_week:3}]};
+ assert.ok(handoffZipFiles(gated,answers,{decisions:gated.decisions}).files['governance/rules.md'].includes(gate),'kit rules');
+ assert.ok(JSON.stringify(slideGroups(gated,answers)).includes(gate),'slides');
+ assert.ok(JSON.stringify(trackerRows(gated,answers)).includes("(week 3), only with counsel's written answer in hand"),'tracker go-live');}
 const opts={rec:built.rec,technical:built.technical};
 // The plan's evidence codes never reach the buyer bare: the sign-up table shows the Blueprint's source numbers (solo read 9).
 {const d=structuredClone(data);d.sections['Cost assumptions'][0].verification='E2 lists this seat at USD 7';
