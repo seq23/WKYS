@@ -191,6 +191,7 @@ ${SCENARIOS.map(s => `- [${s.title} (${s.role})](${abs('/scenarios/' + s.slug + 
 - [All articles and landing pages](${abs('/resources')})
 - [Our approach](${abs('/approach')})
 - [Who we help](${abs('/experiences')})
+- [AI plan and slides for department heads](${abs('/for-department-heads')})
 - [Industries we serve](${abs('/industries')})
 - [FAQ](${abs('/faq')})
 - [Discover your starting point](${abs('/discover')})

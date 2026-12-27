@@ -148,8 +148,8 @@ for (const [p, button] of [['blueprint', 'purchase-submit'], ['assessment-start'
 }
 has('assessment-start', /an email you control/i, "assessment-start: What you'll need");
 has('faq', /Buying for: my company[^.]*PO number/i, 'FAQ: an approver picks Buying for: my company and adds a PO');
-has('faq', /If you can't, send a company purchase request/i, 'FAQ: no authority routes to the company purchase request');
-assert.match(page('faq'), /<a href="\/client.html">send a company purchase request<\/a>/, 'FAQ: the purchase request is a link');
+has('faq', /Need an invoice instead\? Email us for an invoice/i, 'FAQ: a company that needs an invoice is told to email us for one');
+assert.match(page('faq'), /<a href="\/for-department-heads#invoice">Email us for an invoice<\/a>/, 'FAQ: the invoice route is a link');
 
 // 2c. The public "For your IT and security team" page (PD150): linked from Inside a company? and the FAQ; states only
 // what the design commits to; no certification or approval claim; nothing about how a Blueprint is made.
