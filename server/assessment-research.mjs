@@ -8,6 +8,7 @@ import {AssessmentJobError} from './assessment-jobs.mjs';
 import {VENDOR_PRICES,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS,LEFT_OUT} from './vendor-prices.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
+import {liveCheckIdentity,withLiveTools} from './live-tool-evidence.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
 import {parseCostField,pricedItems} from './assessment-financial.mjs';
 // vendors: every tool the plan needs gets a priced row (several priced tools are fine, her ruling); the ceiling is one per
@@ -142,6 +143,7 @@ function vendorName(product){return typeof product==='string'&&/^[A-Za-z][A-Za-z
 function nameMatches(product,text){if(!vendorName(product)||typeof text!=='string')return false;const p=product.toLowerCase(),t=text.toLowerCase();let i=-1;while((i=t.indexOf(p,i+1))!==-1){if(!/[a-z0-9]/.test(t[i-1]||'')&&!/[a-z0-9]/.test(t[i+p.length]||''))return true;}return false;}
 function provenanceIdentity(row){
  const p=row?.provenance;
+ if(p?.version===5)return liveCheckIdentity(row);
  if(p?.version===4&&p.source_type==='dated_price_list'){const e=priceListEntry(row.product);return !!e&&row.source_url===e.source_url&&p.origin===new URL(e.source_url).origin&&Number.isFinite(Date.parse(row.checked_at));}
  if(p?.version===3&&p.source_type==='public_vendor_observation'){
   const u=officialURL(row.source_url);
@@ -175,6 +177,7 @@ export async function observedVendor(candidate,data,now=Date.now()){
 }
 export function evidenceIdentity(row){return row?.provenance?provenanceIdentity(row):Object.hasOwn(catalog,row?.product)&&row.source_url===catalog[row.product];}
 async function approvedRow(row,now,requireFresh=true){
+ if(row?.provenance?.version===5)return provenanceIdentity(row);
  if(row?.provenance?.version===4)return provenanceIdentity(row);
  if(row?.provenance?.version===3)return provenanceIdentity(row)&&nameMatches(row.product,row.evidence);
  if(!provenanceIdentity(row)||typeof row.corroboration!=='string'||row.corroboration.length<101||row.corroboration.length>6000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(row.corroboration)||typeof row.evidence!=='string'||!nameMatches(row.product,row.evidence)||!nameMatches(row.product,row.corroboration))return false;
@@ -211,7 +214,7 @@ export function selectApprovedVendors(registry,named,hints=[]){
   .sort((a,b)=>Number(nameMatches(b.product,named))-Number(nameMatches(a.product,named))||
    a.product.localeCompare(b.product,'en')).slice(0,limits.vendors);
 }
-export function publicProvenance(p){if(p.version===4)return {version:4,source_type:p.source_type,origin:p.origin};if(p.version===3)return {version:3,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider};return {version:p.version,source_type:p.source_type,origin:p.origin,approval_ref:p.approval_ref,corroboration_url:p.corroboration_url,corroboration_hash:p.corroboration_hash,corroborated_at:p.corroborated_at};}
+export function publicProvenance(p){if(p.version===5)return {version:5,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider};if(p.version===4)return {version:4,source_type:p.source_type,origin:p.origin};if(p.version===3)return {version:3,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider};return {version:p.version,source_type:p.source_type,origin:p.origin,approval_ref:p.approval_ref,corroboration_url:p.corroboration_url,corroboration_hash:p.corroboration_hash,corroborated_at:p.corroborated_at};}
 async function validRow(row,product,now,requireFresh=true){return row&&row.product===product&&evidenceIdentity(row)&&(!row.provenance||await approvedRow(row,now,requireFresh))&&typeof row.evidence==='string'&&row.evidence.length>=101&&row.evidence.length<=24000&&Number.isFinite(Date.parse(row.checked_at))&&Date.parse(row.checked_at)<=now&&(!requireFresh||Date.parse(row.checked_at)>now-(row.provenance?.version===4?PRICE_LIST_MAX_AGE_MS:limits.ageMs))&&await hash(row.evidence)===row.evidence_hash;}
 // Exported for the $0 replay of saved drafts (scripts/replay/saved-drafts.mjs): the same projection the writer saw.
 export function projectEvidence(rows){return project(rows);}
@@ -267,6 +270,7 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
  }
  const live=await buyerToolResearch(env,call,a,now);
  rows=await withPriceList(rows,discoveryPlan(a.answers,live.named).pool,now);
+ rows=await withLiveTools(rows,live.items,now);
  const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
  const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:live.notes,rows};
 }
@@ -354,7 +358,7 @@ export const readableCapabilities=e=>(e.capability_lines||[]).filter(l=>!pageFur
 // QuickBooks and Google Workspace pricing pages it never used). The writer model decides which evidence applies; code
 // reads only the E<n> IDs it wrote.
 export function citedEvidence(evidence,sections){const ids=new Set(JSON.stringify(sections??{}).match(/\bE[1-9][0-9]*\b/g)??[]);return evidence.filter(e=>ids.has(e.id));}
-export function researchAppendix(all,sections){const evidence=citedEvidence(all,sections);return '\n\nResearch evidence (cached public vendor observations; not a customer quote)\n'+(evidence.length?evidence.map(e=>`${e.id} — ${e.product}\nSource: ${e.source_url}\nRetrieved: ${e.checked_at}\nSHA-256: ${e.evidence_hash}${e.provenance?.version===4?'\nSource type: our dated price list, read on the vendor\'s public pricing page on '+e.checked_at.slice(0,10)+'. Confirm the plan and seat count before buying.':e.provenance?.version===3?'\nSource type: public vendor observation; brand-domain match is heuristic, not verified corporate ownership. Confirm before purchasing.':e.provenance?`\nSource type: owner-approved official source\nApproval: ${e.provenance.approval_ref}\nCorroboration: ${e.provenance.corroboration_url}\nCorroborated: ${e.provenance.corroborated_at}\nCorroboration SHA-256: ${e.provenance.corroboration_hash}`:''}\n${e.price_lines.length?'Explicit USD pricing fragments (verify plan, billing and eligibility):\n'+e.price_lines.join('\n'):'No vendor price verified on this page.'}${readableCapabilities(e).length?'\nObserved capability fragments (scope/eligibility require verification):\n'+readableCapabilities(e).join('\n'):''}`).join('\n\n'):'No matching fresh, integrity-checked public source available. Vendor costs and capabilities require verification.');}
+export function researchAppendix(all,sections){const evidence=citedEvidence(all,sections);return '\n\nResearch evidence (cached public vendor observations; not a customer quote)\n'+(evidence.length?evidence.map(e=>`${e.id} — ${e.product}\nSource: ${e.source_url}\nRetrieved: ${e.checked_at}\nSHA-256: ${e.evidence_hash}${e.provenance?.version===4?'\nSource type: our dated price list, read on the vendor\'s public pricing page on '+e.checked_at.slice(0,10)+'. Confirm the plan and seat count before buying.':e.provenance?.version===5?'\nSource type: checked live on the vendor\'s page on '+e.checked_at.slice(0,10)+'; not on our own list. Confirm the price, plan and data settings before buying.':e.provenance?.version===3?'\nSource type: public vendor observation; brand-domain match is heuristic, not verified corporate ownership. Confirm before purchasing.':e.provenance?`\nSource type: owner-approved official source\nApproval: ${e.provenance.approval_ref}\nCorroboration: ${e.provenance.corroboration_url}\nCorroborated: ${e.provenance.corroborated_at}\nCorroboration SHA-256: ${e.provenance.corroboration_hash}`:''}\n${e.price_lines.length?'Explicit USD pricing fragments (verify plan, billing and eligibility):\n'+e.price_lines.join('\n'):'No vendor price verified on this page.'}${readableCapabilities(e).length?'\nObserved capability fragments (scope/eligibility require verification):\n'+readableCapabilities(e).join('\n'):''}`).join('\n\n'):'No matching fresh, integrity-checked public source available. Vendor costs and capabilities require verification.');}
 // Writer quality v2 (6 Dec 2026): a vendor row whose page yields no admitted price, or a vendor in the plan's pool with
 // no row, takes its dated price-list entry while that entry is fresh (vendor-prices.mjs). No entry, or a stale one:
 // the row stays as it is and the Blueprint reads "Quote needed" for that cost, out of every total.

@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import {liveToolResearch} from '../server/live-tool-research.mjs';
 import {liveToolRows,withLiveTools} from '../server/live-tool-evidence.mjs';
+import {projectEvidence,validateEvidenceIndex,costCitation,publicationResearch,researchAppendix} from '../server/assessment-research.mjs';
+import {planCostFromRows} from '../server/assessment-financial.mjs';
 import {liveToolRules,analysisNote} from '../server/automation.mjs';
 import {parseReview,reviewRules,TOOL_CHECK,REVIEW_VERSION,REVIEW_FINDINGS_MAX} from '../server/assessment-review.mjs';
 import {keyFingerprint} from '../server/client-text-lanes.mjs';
@@ -100,5 +102,31 @@ assert.match(mixed[3].issue,/Money source check/);
 const crowded=parseReview(review(findings(REVIEW_FINDINGS_MAX),{money_uses:[{id:'u1',use:'other'}]}),{uses}).findings;
 assert.equal(crowded.length,REVIEW_FINDINGS_MAX);
 assert.match(crowded.at(-1).issue,/Money source check/,'money that is actually wrong is never cut to make room');
+
+// 6. The record holds up all the way: the writer's evidence index, a cited price, the total, publication and the appendix.
+const merged=await withLiveTools([],items,NOW);
+const evidence=projectEvidence(merged);
+validateEvidenceIndex(evidence);
+assert.deepEqual(evidence[0].provenance,{version:5,source_type:'live_tool_check',origin:'https://fitbooker.com',retrieval_provider:'gemini_grounded'});
+assert.ok(evidence[0].price_lines.some(l=>l.includes('USD 29')),'the live price is a price line');
+const doc={sections:{'Workflow inventory':[{workflow_id:'W1 booking',tools:'Fitbooker'}],'Technology alternatives':[{workflow_id:'W1 booking',option:'Fitbooker',alternative:'Calendly'}],Architecture:[{workflow_id:'W1 booking',components:'Fitbooker'}]}};
+const cost={workflow_id:'W1 booking',setup_cost:'Unknown pending scope',recurring_cost:'USD 29 a month: Fitbooker Pro plan, source E1'};
+assert.ok(costCitation(doc,cost,'recurring_cost',evidence),'the live price can be cited');
+const total=planCostFromRows([{...cost,setup_cost:'None: uses tools you already pay for'}]);
+assert.equal(total?.recurring_cents,2900,'the live price is in the monthly total');
+const snapshot={id:'11111111-1111-4111-8111-111111111111',client_id:'22222222-2222-4222-8222-222222222222',source_records:merged};
+const published=await publicationResearch(async()=>[snapshot],{client_id:snapshot.client_id,status:'draft',revision:1},NOW);
+assert.equal(published.evidence[0].product,'Fitbooker','a stored live-checked record publishes');
+const altered={...snapshot,source_records:[{...merged[0],provenance:{...merged[0].provenance,origin:'https://other.com'}}]};
+await assert.rejects(publicationResearch(async()=>[altered],{client_id:snapshot.client_id,status:'draft',revision:1},NOW),/stale or altered/);
+assert.match(researchAppendix(evidence,{'Technology alternatives':[{verification:'E1: Fitbooker'}]}),/checked live on the vendor's page on 2026-12-06; not on our own list/);
+
+// 7. One product under two names is one record, and a record that would push the order past the stored size is left out.
+const books=[{...items[0],pick:'QuickBooks',source_url:'https://quickbooks.com/pricing'}];
+assert.equal((await withLiveTools([],books,NOW)).length,1);
+assert.equal((await withLiveTools([{...listed(1)[0],product:'QuickBooks Online'}],books,NOW)).length,1,'the listed record for the same product wins');
+const heavy=size=>listed(3).map(r=>({...r,evidence:'x'.repeat(size)}));
+assert.equal((await withLiveTools(heavy(1000),items,NOW)).length,4);
+assert.equal((await withLiveTools(heavy(33000),items,NOW)).length,3,'a snapshot over the database limit would stop a paid Blueprint');
 
 console.log('Live tool evidence tests passed.');

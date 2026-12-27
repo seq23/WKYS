@@ -4,9 +4,13 @@ import {hash} from './commercial.mjs';
 import {officialURL,explicitPriceLines,explicitCapabilityLines} from './assessment-research.mjs';
 import {validateModelInput} from './assessment-qa.mjs';
 import {vendorOwnSite} from './live-tool-research.mjs';
+import {priceListEntry} from './vendor-prices.mjs';
 
 export const LIVE_CHECK='live_tool_check';
 const ROWS_MAX=15;
+// spry_save_assessment_research returns nothing above 100,000 bytes; its own text form is a little longer than ours.
+const SNAPSHOT_BYTES=98000;
+const bytes=rows=>new TextEncoder().encode(JSON.stringify(rows)).length;
 const NAME=/^[A-Za-z][A-Za-z0-9 .&+-]{2,79}$/;
 const DOLLARS=/\bUSD\b|\p{Sc}/iu;
 
@@ -65,12 +69,16 @@ export async function liveToolRows(items,now=Date.now()){
 
 // The rows the research already holds, plus one per confirmed outside pick, within the fifteen an order stores.
 export async function withLiveTools(rows,items,now=Date.now()){
- const held=new Set(rows.map(r=>r.product.toLowerCase()));
+ // The price list reads "QuickBooks" for "QuickBooks Online": one product, one record, or publication refuses the snapshot.
+ const name=product=>(priceListEntry(product)?.product||product).toLowerCase();
+ const held=new Set(rows.map(r=>name(r.product)));
  // A stored snapshot holds one record per vendor site (our own price-list rows aside); a second one would stop the Blueprint publishing.
  const sites=new Set(rows.filter(r=>r.provenance?.source_type!=='dated_price_list').map(r=>new URL(r.source_url).origin));
  const outside=[];
  for(const r of await liveToolRows(items||[],now)){
-  if(held.has(r.product.toLowerCase())||sites.has(r.provenance.origin))continue;
+  if(held.has(name(r.product))||sites.has(r.provenance.origin))continue;
+  // The database refuses a snapshot over its byte limit and the paid Blueprint would stop: a record that does not fit is left out.
+  if(bytes([...rows.slice(0,ROWS_MAX-outside.length-1),...outside,r])>SNAPSHOT_BYTES)continue;
   sites.add(r.provenance.origin);outside.push(r);
  }
  return outside.length?[...rows.slice(0,ROWS_MAX-outside.length),...outside]:rows;
