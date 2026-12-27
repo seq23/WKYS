@@ -180,6 +180,8 @@ const list=(xs,tag='ul')=>`<${tag}>${xs.map(x=>`<li>${esc(x)}</li>`).join('')}</
 function section(h,inner,{volume}){
  return `<section class="section" id="${slug(volume,h)}"><h1>${esc(TITLE[h]||h)}</h1>${inner}</section>`;
 }
+// Her words (27 Dec 2026): every buyer opens on a line that says they are ready, first thing on page 1.
+export const READY_LINE="You're ready to start. This plan begins with what you already have.";
 // The stored block's audit lines (its markers and fingerprints) stay in the JSON export; the buyer reads only the figures.
 export const AUDIT_LINE=/^--- (END )?SPRY FINANCIAL MODEL|^(Corroboration )?SHA-256: /;
 function moneyBlock(report){
@@ -377,7 +379,7 @@ table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12
 .card{break-before:page}.strip{display:flex;gap:10pt;align-items:center;background:${PALETTE.forest};color:${PALETTE.oat};padding:6pt 10pt;margin-bottom:10pt;font-size:8.5pt}
 .strip .num{font:400 20pt/1 "Instrument Serif";color:${PALETTE.lime}}ol.steps li{margin-bottom:4pt}
 .notice{font-size:8.8pt;line-height:12.4pt}.notice .lead{font-weight:600;color:${PALETTE.forest}}
-.intro{font-size:12pt;line-height:18pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}.page-one-lines{margin:0 0 12pt;break-inside:avoid}.page-one-lines div{display:grid;grid-template-columns:72pt 1fr;gap:8pt;padding:3pt 0;border-bottom:0.5pt solid ${PALETTE.sage}}.page-one-lines dt{font-weight:600}.page-one-lines dd{margin:0}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8pt;margin:0 0 12pt;break-inside:avoid}.tile{border-top:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 9pt}.tile p{margin:0 0 3pt}.tile .callout-label{font-weight:600}
+.intro{font-size:12pt;line-height:18pt}.ready{font-size:12pt;line-height:16pt;margin:0 0 3pt}#blueprint-executive-summary h1{margin-bottom:6pt}#blueprint-executive-summary .blueprint-id{margin-bottom:4pt}#blueprint-executive-summary .tiles,#blueprint-executive-summary .page-one-lines{margin-bottom:8pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}.page-one-lines{margin:0 0 12pt;break-inside:avoid}.page-one-lines div{display:grid;grid-template-columns:72pt 1fr;gap:8pt;padding:3pt 0;border-bottom:0.5pt solid ${PALETTE.sage}}.page-one-lines dt{font-weight:600}.page-one-lines dd{margin:0}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8pt;margin:0 0 12pt;break-inside:avoid}.tile{border-top:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 9pt}.tile p{margin:0 0 3pt}.tile .callout-label{font-weight:600}
 .money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}`;
 
 function contents(entries){
@@ -455,7 +457,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const rowsHtml=known.rows.map(r=>`<div><dt>${esc(r.label)}</dt><dd>${esc(r.text)}${r.suggested?` <em class="suggested">(${esc(SUGGESTED_MARK)})</em>`:''}</dd></div>`).join('');
   const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
   bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
- addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
+ addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p><p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
  addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm)+weeksOfferLine(household));
  if(figures.length){bOut.push({kind:'section',title:FIGURES_TITLE,id:'blueprint-figures'});bBody.push(figuresHtml(figures,'blueprint-figures'));}
  const finished=arr(data.sections['Finished work']);

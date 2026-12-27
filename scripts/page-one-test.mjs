@@ -10,6 +10,8 @@ import {line} from '../server/line-sets.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines,setupFor,freedHours} from '../server/blueprint-plan.mjs';
 import {fixturePublication,fixtureAnswers} from './render-fixture-data.mjs';
 import {volumeText} from './volume-text.mjs';
+import {blueprintVolumes} from '../server/blueprint-html.mjs';
+import {BUYER_FIXTURES,fixtureKits} from './kit-fixture-kits.mjs';
 
 const card=(id,o={})=>({id,name:'Card '+id,freq_n:10,freq_per:'week',minutes:'15',...o});
 // C1: value is the larger of win and risk, never their product; it changes rank only.
@@ -131,6 +133,12 @@ assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
  assert.equal(p.tiles.tile2.usd_year,Math.round((6+4)*80*52*0.5),'tile 2 = (overtime 6 h + outside 4 h) x the band midpoint x 52, half counted as in the money section base case');
  assert.ok(page1.includes('Invoices out by Friday: your week-1 count'),'tile 3: card 1\'s tracked number and target');
  assert.deepEqual(pageOneFindings(page1),[],'no banned page-1 phrase');}
+// Her words (27 Dec 2026): page 1 opens on the ready line, for every buyer type, before the ID and the tiles.
+{const want="You're ready to start. This plan begins with what you already have.";
+ for(const name of BUYER_FIXTURES){const k=await fixtureKits(name,{n:4});
+  const html=blueprintVolumes(k.approved,{answers:k.answers,preparedFor:'Fixture (TEST)'}).blueprint.html;
+  const first=html.match(/<h1>Your plan on one page<\/h1>\s*<p[^>]*>([\s\S]*?)<\/p>/)?.[1].replaceAll('&#39;',"'");
+  assert.equal(first,want,`${name}: page 1 does not open on the ready line`);}}
 // Each tile 2 case reads as what it is: no rate gives no dollars; time value says "not cash".
 {const base={...fixtureAnswers.v2};
  const t2=v2=>pageOneTiles(pageOneFor({v2},{}))[1].text;
