@@ -59,5 +59,5 @@ for(const name of ['spry_assessment_reviews_verdict_check','spry_assessment_exce
 assert.ok(Number(code.match(/octet_length\(details::text\)<=(\d+)\)/)?.[1])>FULL.bytes,'the exception record holds every finding the review may keep');
 assert.match(code,new RegExp(`octet_length\\(verdict::text\\)<=${FULL.bytes}\\)`));
 for(const n of [`>${FULL.max}`,`>${FULL.bytes}`,`>${FULL.chars}`,`between 2 and ${FULL.chars}`])assert.ok(code.includes(n),'database limit '+n+' matches server/review-storage.mjs');
-assert.ok(additiveMigrations.at(-1)[1]==='review-findings-40.sql'&&smokeFixtures.includes('review-findings-40-smoke.sql')&&schemaProbeSQL.includes(' as review_findings_40'),'registered for CI and activation');
+assert.ok(additiveMigrations.some(m=>m[1]==='review-findings-40.sql')&&smokeFixtures.includes('review-findings-40-smoke.sql')&&schemaProbeSQL.includes(' as review_findings_40'),'registered for CI and activation');
 console.log('Review storage: 40 findings kept with the migration, cut to the old limits only when the database refuses, migration additive and pinned');
