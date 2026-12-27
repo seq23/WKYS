@@ -3,6 +3,8 @@ name: journeys
 # The customer walk of wekeepyouspry.com in a real browser (Chromium and WebKit), with the shared scroll check and the
 # dead-end crawl. It reads the LIVE site, never presses pay or send (the checkout journey ends at stop_before), holds no
 # secrets and writes nothing. journeys.json is the list of journeys.
+# On a pull request the site "wkys-pr" is this branch's own build, served by scripts/journey-server.mjs, so a new page
+# is walked before it is live; "wkys" stays the live site. Every other run walks the live site for both.
 #
 # The tool is pinned to a seq-bin commit on main (the scroll check, and the timeout_minutes input). Change BOTH the
 # `uses:` ref and `tool_ref` below together when the pin moves. The scroll check takes about 1 minute a page (4 widths x
@@ -12,6 +14,7 @@ on:
   pull_request:
     paths:
       - journeys.json
+      - scripts/journey-server.mjs
       - .github/workflows/journeys.yml
   schedule:
     - cron: "17 9 * * 1" # Monday 03:17 Central: a weekly walk of the live site
@@ -29,3 +32,6 @@ jobs:
       timeout_minutes: 75
       dead_ends: true
       strict: false
+      base: ${{ github.event_name == 'pull_request' && 'wkys-pr=http://localhost:8788' || '' }}
+      server_command: ${{ github.event_name == 'pull_request' && 'npm ci --no-audit --no-fund --ignore-scripts && node scripts/build.mjs && node scripts/journey-server.mjs' || '' }}
+      server_url: ${{ github.event_name == 'pull_request' && 'http://localhost:8788/agency-ai-assessment-vs-ai-blueprint' || '' }}

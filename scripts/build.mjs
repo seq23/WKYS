@@ -17,6 +17,7 @@ import { trustBlock, trustFaq } from '../site/trust-blocks.mjs';
 import { ENTRIES as DIRECTORY } from '../site/directory-data.mjs';
 import { industryBlock, hubBody, entryBody, startBody, startJsonld, START_PATH, entryPath, entryImage, entryTitle, entryDescription, entryJsonld, hubJsonld, fitTitle, fitDescription } from '../site/directory.mjs';
 import { flagOn } from '../site/flags.mjs';
+import { homeAgencyGrid } from '../site/comparison-grid.mjs';
 import { fillLineMarkers } from '../server/line-sets.mjs';
 
 await rm('public', { recursive: true, force: true });
@@ -30,6 +31,7 @@ const fill = (html, hasForm) => fillLineMarkers(html)
   .replace('<!--@footer-->', foot)
   .replace('<!--@offers-->', homeOffers())
   .replace('<!--@market-compare-->', homeCompareTable())
+  .replace('<!--@agency-grid-->', homeAgencyGrid())
   .replace('<!--@inquiry-->', inquiry())
   .replace('<!--@scope-cards-->', scopeCards())
   .replace('<!--@buyer-cards-->', buyerCards())

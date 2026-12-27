@@ -1,3 +1,4 @@
+import { gridTable, gridButton, gridSmallPrint } from './comparison-grid.mjs';
 import { SITE, OFFERS, FOOTER_GROUPS, fillPrices } from './data.mjs';
 
 export const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -97,11 +98,12 @@ function firms(page) {
 
 function block(s, page) {
   if (s.firms) return firms(page);
+  if (s.grid) return `<section class="agency-compare"><h2>${esc(s.h2)}</h2>${gridTable()}${gridButton('grid')}${gridSmallPrint('#sources')}</section>`;
   let out = `<h2>${esc(s.h2)}</h2>` + (s.p || []).map(p => `<p>${text(p)}</p>`).join('');
   if (s.list) out += `<${s.list.type || 'ul'}>${s.list.items.map(i => `<li>${text(i)}</li>`).join('')}</${s.list.type || 'ul'}>`;
   if (s.table) out += `<div class="table-wrap"><table><thead><tr>${s.table.head.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map(r => `<tr>${r.map((c, i) => i === 0 ? `<th scope="row">${text(c)}</th>` : `<td data-label="${esc(s.table.head[i])}">${text(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   if (s.after) out += s.after.map(p => `<p>${text(p)}</p>`).join('');
-  return `<section>${out}</section>`;
+  return `<section${s.id ? ` id="${s.id}" class="lp-${s.id}"` : ''}>${out}</section>`;
 }
 
 // Blueprint is the initial paid offer on every organic, profile and query entry.

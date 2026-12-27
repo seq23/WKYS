@@ -44,7 +44,7 @@
     },
     {
       "path": "/",
-      "why": "Team voice replaces the founder note on the home page (her ruling: no founder face or name; WKYS #15 folded into #14, 5 Dec 2026). No-Phone Offer above-the-fold signal added in hero outside protected sections 02–03 (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print. No-call buyers (owner's yes, 22 Dec 2026): the step is the written intake, about 45 minutes, saved as you go; 72 hours is an aim; the no-call line sits under the main button; Continue to secure checkout reaches the checkout form."
+      "why": "Team voice replaces the founder note on the home page (her ruling: no founder face or name; WKYS #15 folded into #14, 5 Dec 2026). No-Phone Offer above-the-fold signal added in hero outside protected sections 02–03 (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). 14-day file deletion (12 Dec 2026, WKYS PR #115, frozen v7 PD66/PD148/PD149/V24): the privacyBlock switch is on, so the privacy block, the PD148 windows line and the PD149 line above the pay button, and the day-14 data sentences print. No-call buyers (owner's yes, 22 Dec 2026): the step is the written intake, about 45 minutes, saved as you go; 72 hours is an aim; the no-call line sits under the main button; Continue to secure checkout reaches the checkout form. Agency-assessment-vs-Blueprint grid (her yes, 27 Dec 2026): the ten-row comparison after the process section, with a buy button and a link to the full comparison."
     },
     {
       "path": "/assets/purchase.css",
@@ -116,7 +116,7 @@
     },
     {
       "path": "/assets/style.css",
-      "why": "Added editorial v4 Blueprint preview cards and blurred-detail fictional excerpt styling for /sample-blueprint and its scope previews (6 Dec 2026). Added .no-call-signal hero styling shared by / and /ai-opportunity-assessment (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block)."
+      "why": "Added editorial v4 Blueprint preview cards and blurred-detail fictional excerpt styling for /sample-blueprint and its scope previews (6 Dec 2026). Added .no-call-signal hero styling shared by / and /ai-opportunity-assessment (7 Dec 2026). Frozen v7 pre-reopen copy (12 Dec 2026, WKYS PR #113): what the page says the Blueprint includes now matches the frozen design (no payback, scenarios, roadmap name, setup file or advisory wording; setup of about one to two working days; samples and scenarios re-templated; checkout acceptance block). Agency-assessment-vs-Blueprint grid (her yes, 27 Dec 2026): styles for the comparison grid (stacked on a phone)."
     },
     {
       "path": "/ai-for-home-service-companies",
@@ -428,6 +428,7 @@
     }
   ],
   "allowNew": [
+    {"path":"/agency-ai-assessment-vs-ai-blueprint","why":"New landing page: agency AI assessment vs the SPRY AI Blueprint, ten rows, sourced agency figures (her yes, 27 Dec 2026)."},
     {"path":"/ai-for-medical-practices","why":"New medical practices page and its two front-desk one-pagers (owner ask 26 Dec 2026: speak to industries); office work only, no patient data, no clinical decisions."},
     {"path":"/assets/directory/health-front-desk-ai-stack.png","why":"New medical practices page and its two front-desk one-pagers (owner ask 26 Dec 2026: speak to industries); office work only, no patient data, no clinical decisions."},
     {"path":"/assets/directory/health-missed-call-reminders.png","why":"New medical practices page and its two front-desk one-pagers (owner ask 26 Dec 2026: speak to industries); office work only, no patient data, no clinical decisions."},
