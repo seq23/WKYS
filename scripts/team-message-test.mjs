@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import {fixtureKits,BUYER_FIXTURES} from './kit-fixture-kits.mjs';
 import {buyerOnly,teamJobs,TEAM_FILE,TEAM_LINE,TEAM_LEAD_IN} from '../server/team-message.mjs';
 
-const SHOWN={'buyer-owner':'owner','buyer-multi-venture':'owner','buyer-combined/business':'owner','buyer-pe':'pe','buyer-functional':'lead','buyer-division':'lead','buyer-division-film':'lead','buyer-ai-leader':'lead','buyer-technology':'lead'};
-const ABSENT=['buyer-champion','buyer-individual','buyer-solo','buyer-solo-coach','buyer-combined/personal'];
+const SHOWN={'buyer-owner':'owner','buyer-multi-venture':'owner','buyer-combined/business':'owner','buyer-pe':'pe','buyer-champion':'lead','buyer-functional':'lead','buyer-division':'lead','buyer-division-film':'lead','buyer-ai-leader':'lead','buyer-technology':'lead'};
+const ABSENT=['buyer-individual','buyer-solo','buyer-solo-coach','buyer-combined/personal'];
 const ASK='Think of the last time you did one of these:\n1. What slowed you down or went wrong?\n2. What should always stay with a person?';
 const VOICE={
  owner:[/^We're setting up AI to help with .+\. You know this work best, so I'd like your take\./,/Reply here, or just to me, next time you're on shift\. Please leave out [a-z ]+\.$/],
@@ -47,15 +47,18 @@ assert.ok(owner.includes('help with after-hours and web-form lead replies with b
 assert.ok((await names('buyer-pe'))[TEAM_FILE].includes('weekly KPI and variance pack for the COO and board'),'an acronym keeps its capitals');
 
 const who=(value,role)=>a=>({...a,v2:{...a.v2,wf:a.v2.wf.map(w=>({...w,who:value,who_role:role,people:1}))}});
-assert.equal((await names('buyer-owner',who('Me')))[TEAM_FILE],undefined,'an owner who does all of it alone gets no message');
+assert.equal((await names('buyer-owner',who('','owner')))[TEAM_FILE],undefined,'an owner who picks Owner for every job gets no message');
+// Words typed in "who does it" are read by the buyer's AI, never by a pattern here.
+for(const phrase of ['First read the "done by" lines','leave out any job they do entirely themselves','skip this whole section'])assert.ok((await names('buyer-champion'))['INTERVIEW-ME.md'].includes(phrase),`the AI is told to read who does the work: ${phrase}`);
+assert.ok(Object.entries(await names('buyer-champion')).some(([f,c])=>f.startsWith('your-ai-system/')&&String(c).includes('done by Bid coordinator (me)')),'the AI has the "done by" lines to read');
 // A champion with other people's work gets the inside lead's wording.
 shown(await names('buyer-champion',who('Account executives')),'champion with a team','lead','customer names');
 
-for(const [w,family,alone] of [[{who:'Me'},'owner',true],[{who:'Myself'},'functional',true],[{who:'Me (founder)'},'multi_venture',true],
- [{who:'Bid coordinator (me)'},'champion',true],[{who:'Owner'},'owner',true],[{who:'',who_role:'owner'},'owner',true],
- [{who:'Me and the editor'},'multi_venture',false],[{who:'Me',people:3},'owner',false],[{who:'Owner'},'functional',false],
- [{who:'Sam, who reports to me'},'functional',false],[{who:'not_sure'},'owner',false],[{who:''},'owner',false],[{who:'',who_role:'csr'},'owner',false]])
- assert.equal(buyerOnly(w,family),alone,`${JSON.stringify(w)} for ${family}: ${alone?'the buyer alone':'someone else'}`);
+for(const [w,family,alone] of [[{who:'',who_role:'owner'},'owner',true],[{who:'',who_role:'owner'},'multi_venture',true],
+ [{who:'',who_role:'owner'},'functional',false],[{who:'',who_role:'owner',people:3},'owner',false],[{who:'',who_role:'csr'},'owner',false],
+ // Free words are never decided here: the buyer's AI reads them.
+ [{who:'Me'},'owner',false],[{who:'Bid coordinator (me)'},'champion',false],[{who:'not_sure'},'owner',false],[{who:''},'owner',false]])
+ assert.equal(buyerOnly(w,family),alone,`${JSON.stringify(w)} for ${family}: ${alone?'the buyer alone':'not known here'}`);
 
 const plan={start:'W1',order:['W1','W2','W3','W4'],roadmapRows:[{workflow_id:'W2',window:'1-30'},{workflow_id:'W3',window:'1-30'},{workflow_id:'W4',window:'31-60'}]};
 const wf=(id,extra)=>({id,name:id,who:'Staff',...extra});
@@ -64,7 +67,7 @@ assert.deepEqual(jobs([wf('w1'),wf('w2'),wf('w3'),wf('w4')],'owner'),['W1','W2',
 assert.deepEqual(jobs([wf('w1',{lane:'personal'}),wf('w2',{lane:'business'}),wf('w3',{lane:'shared'})],'combined'),['W2','W3'],'never a household job');
 assert.deepEqual(jobs([wf('w1',{venture:'A'}),wf('w2',{venture:'B'}),wf('w3',{venture:'A'})],'multi_venture'),['W1','W3'],'one venture, never two');
 assert.deepEqual(jobs([wf('w1')],'owner','personal'),[],'a household kit has none');
-assert.deepEqual(jobs([wf('w1',{who:'Me'}),wf('w4')],'owner'),[],'only a later job is someone else\'s: nothing for month one');
+assert.deepEqual(jobs([wf('w1',{who:'',who_role:'owner'}),wf('w4')],'owner'),[],'only a later job is someone else\'s: nothing for month one');
 
 // The safety rules the buyer's AI is given with the replies (pinned: they are the guard).
 const rules=(await names('buyer-owner'))['INTERVIEW-ME.md'];

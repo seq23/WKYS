@@ -12,15 +12,11 @@ export const TEAM_JOBS_MAX=3;
 const NO_TEAM=['solo','personal'];
 const OWNER_VOICE=['owner','multi_venture','combined'];
 const text=x=>String(x??'').trim();
-// "Done only by the buyer" is read from exact self forms of the "who does it" line ("Me", "Myself", "Bid coordinator
-// (me)", "Me (founder)") and the Owner role pick. Anything else, "not sure" and "Me and the editor" included, counts as
-// someone else's work, so a doubt shows the message; the AI is told to drop it if the buyer works alone.
-const SELF=/^(?:(?:just |only )?(?:me|myself)(?: only)?(?: ?\([^()]*\))?|I do(?: it)?|.*\((?:me|myself)\))[.!]?$/i;
+// Only the clicked Owner role pick says "the buyer alone" here. The "who does it now, in your words" line is what a
+// person meant, so no pattern reads it: the buyer's AI does (it has every "done by" line in its files) and drops its
+// own jobs, or the whole message, by the instruction in the INTERVIEW-ME section below.
 export function buyerOnly(w,family){
- if(Number(w?.people)>1)return false;
- const who=text(w?.who),owner=OWNER_VOICE.includes(family);
- if(!who)return owner&&w?.who_role==='owner';
- return SELF.test(who)||(owner&&/^(?:the )?(?:owner|founder)$/i.test(who));
+ return !(Number(w?.people)>1)&&OWNER_VOICE.includes(family)&&w?.who_role==='owner';
 }
 
 const firstMonth=(p,id)=>id===p.start||p.roadmapRows.some(r=>r.workflow_id===id&&Number(String(r.window).match(/\d+/)?.[0])<=30);
@@ -65,7 +61,7 @@ export function teamMessageText(names,family,out){
 
 const interviewSection=(message,out)=>`## Your team's input
 
-For the AI. In your reply straight after the interview, as you start the work, say exactly: "${TEAM_LEAD_IN}" Then give the message below in its own copy box. Change nothing in it except the job names, which you may shorten to the two to four words the team would use. It never holds a step or a go-live date and is never marked "waits: you". If they tell you they do these jobs alone, leave it out. If they later say "ask my team about" a job, write the same message for that job.
+For the AI. In your reply straight after the interview, as you start the work, say exactly: "${TEAM_LEAD_IN}" Then give the message below in its own copy box. First read the "done by" lines in your files: leave out any job they do entirely themselves, and if that is every job, say nothing about a team and skip this whole section. Change nothing else in the message except the job names, which you may shorten to the two to four words the team would use. It never holds a step or a go-live date and is never marked "waits: you". If they tell you they do these jobs alone, leave it out. If they later say "ask my team about" a job, write the same message for that job.
 
 \`\`\`
 ${message}
@@ -100,6 +96,6 @@ export function teamMessage({p,answers,family,lane=''}){
  const names=jobs.map(w=>inSentence(w.name||p.names[w.id],answers)),out=keepOut(answers,family);
  const message=teamMessageText(names,family,out);
  return {message,jobs:jobs.map(w=>w.id),
-  file:`# ${family==='pe'?'Message to send to your company lead':'Message to send to your team'}\n\nCopy everything under the line and paste it where ${family==='pe'?'you already talk to them':'your team already talks'}. Paste the replies to your AI whenever they come.\n\n---\n\n${message}\n`,
+  file:`# ${family==='pe'?'Message to send to your company lead':'Message to send to your team'}\n\nCopy everything under the line and paste it where ${family==='pe'?'you already talk to them':'your team already talks'}. Paste the replies to your AI whenever they come. Take out any job only you do; if that is all of them, skip this file.\n\n---\n\n${message}\n`,
   interview:interviewSection(message,out)};
 }
