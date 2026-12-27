@@ -74,6 +74,30 @@ const rulesLine=d=>{const t=[['Paste rule',d?.redaction_rule],['Folder access ru
 // v8 D-N1: a sheet's five edge-row rules, decided once, as the first sentence of its build steps.
 const bare=t=>str(t).replace(/[.;\s]+$/,'');
 const sheetLine=sh=>`Sheet rules: in ${bare(sh.file)}, a row with no date: ${bare(sh.no_date)}; a blank count: ${bare(sh.no_count)}; recurring items: ${bare(sh.recurring)}; delivered or closed rows: ${bare(sh.closed)}; empty rows: ${bare(sh.empty_rows)}.`;
+// v-next (27 Dec 2026, buyer read): a workflow whose sheet code built gets ONE build, code's file. The writer and the
+// editors may add anything beside it; a step that prints a formula, a cell, a range, a sheet row or a tab of its own is a
+// second sheet, and it is left out with the "Done when" list that judged it. Code-shaped text only, never meaning.
+const RIVAL=[/(^|\s)=[A-Z]{1,}\(|(^|\n)\s*=/,/\$?\b[A-Z]{1,2}\$?\d+:\$?[A-Z]{1,2}\$?\d+\b/,/\b(?:[Cc]ells?|[Ii]n|[Ii]nto|[Oo]n|[Ff]rom|[Aa]t|[Tt]o|[Aa]nd|[Tt]ype|[Ss]ummary|[Ss]ettings)\s+\$?[A-P]\d{1,4}\b/,/\b[A-P]\d{1,4} reads?\b/,/\brows? \d+\b/i,/\brow 1 headings?\b/i,/\bSheet rules: /];
+const escaped=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+export function withoutRivalBuild(text,design){
+ const lines=str(text).split(/\s*¶\s*|\n+/).filter(Boolean);if(!lines.length)return str(text);
+ const declared=[...str(text).matchAll(/([A-Z][A-Za-z0-9 -]{0,30}?) tab, row 1/g)].map(m=>m[1]);
+ const tabs=new RegExp(`\\b(?:${[...design.tabs.map(t=>t.name),'Summary','Settings','Holidays',...declared].map(escaped).join('|')}|\\w+ summary) tabs?\\b`,'i');
+ const rival=t=>RIVAL.some(p=>p.test(t))||tabs.test(t);
+ // One unit is a step with the formula and list lines under it; "Done when" takes everything after it.
+ const stepped=lines.some(l=>/^Step \d+:/.test(l)),units=[];
+ for(const line of lines){
+  const last=units[units.length-1];
+  if(last&&(last.done||!/^Done when\b/.test(line)&&(stepped?!/^Step \d+:/.test(line):/^\s*=/.test(line))))last.lines.push(line);
+  else units.push({lines:[line],done:/^Done when\b/.test(line)});
+ }
+ const dropped=units.filter(u=>!u.done&&rival(u.lines.join('\n')));
+ if(!dropped.length&&!units.some(u=>u.done&&rival(u.lines.join('\n'))))return str(text);
+ let n=0;
+ return units.filter(u=>!dropped.includes(u)).flatMap(u=>{
+  if(u.done)return u.lines.flatMap(l=>l.split(/(?<=[.!?])\s+/)).filter(x=>/\bpass bar\b/i.test(x)&&!rival(x));
+  return u.lines.map(l=>l.replace(/^Step \d+:/,()=>`Step ${++n}:`));}).join(' ¶ ');
+}
 function hoursLine(c,w){
  const pool=poolWords(c,w.personal),now=hrs(num(w.hours_now)),freed=round2(num(w.hours_freed));
  return pool?`Hours: this work takes ${now} of ${pool}; the plan aims to free ${freed} of them${measured(w)}.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan aims to free ${freed} of them${measured(w)}.`;
@@ -199,12 +223,13 @@ export const FILLS=Object.freeze([
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
  // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
- {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet?sheetLine(w.sheet):'',designFor(w.sheet,w.sheet_name)?.text||''].filter(Boolean).join(' ');return t||null;}},
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name),t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;},
+  keep:(rest,w)=>{const d=designFor(w?.sheet,w?.sheet_name);return d?withoutRivalBuild(rest,d):rest;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
 const each=(sections,c,fn)=>{for(const f of FILLS)for(const r of arr(sections?.[f.section])){if(!r||typeof r!=='object')continue;
- const w=Object.hasOwn(r,'workflow_id')?c.ws.get(r.workflow_id)||null:null;fn(f,r,f.compose(c,w,r));}};
+ const w=Object.hasOwn(r,'workflow_id')?c.ws.get(r.workflow_id)||null:null;fn(f,r,f.compose(c,w,r),w);}};
 // The writer sometimes repeats code's lead sentence, whole or cut short (quick wins, 15 Dec 2026): a leading sentence that is code's sentence, or its start, is dropped.
 const firstSentence=t=>{const m=/[.!?](?:\s|$)/.exec(t);return m?t.slice(0,m.index+1):t;};
 // Or the same opening clause, up to code's colon, then the writer's own ending (individual free run, 18 Dec 2026: "Open the
@@ -238,7 +263,8 @@ export function applyOrder(x){
 export function applyFills(sections,decided){
  applyOrder(sections);
  const c=fillContext(decided);if(!c)return sections;
- each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,without(r[f.field],value)].filter(Boolean).join(' ');});
+ each(sections,c,(f,r,value,w)=>{if(!value)return;if(f.mode==='whole'){r[f.field]=value;return;}
+  const rest=without(r[f.field],value);r[f.field]=[value,f.keep?f.keep(rest,w):rest].filter(Boolean).join(' ');});
  return sections;
 }
 export function stripFills(sections,decided){

@@ -38,7 +38,10 @@ const holidaysTab=list=>({name:'Holidays',note:'Holiday dates in column A from r
 // Columns by key, in order. col(key) is the column letter; typed columns take the buyer's own name (labels) and filler.
 function table(spec,defs){
  const labels=spec.labels||{},who=spec.who||{};
- const columns=defs.map(([key,name,fmt,extra={}])=>({key,name:str(labels[key])||name,who:extra.f?'formula':str(who[key])||'typed',fmt,...extra}));
+ const named=([key,name,fmt,extra={}])=>({key,name:str(labels[key])||name,who:extra.f?'formula':str(who[key])||'typed',fmt,...extra});
+ // An extra heading the design already carries (a second "Brief line") is that column, not a new one.
+ const own=new Set(defs.filter(d=>!/^more\d/.test(d[0])).map(d=>named(d).name.toLowerCase()));
+ const columns=defs.filter(d=>!(/^more\d/.test(d[0])&&own.has(named(d).name.toLowerCase()))).map(named);
  need(new Set(columns.map(c=>c.name.toLowerCase())).size===columns.length,'two columns share a name');
  const at=key=>colLetter(columns.findIndex(c=>c.key===key));
  return {columns,at};
@@ -91,18 +94,19 @@ function clockLog(spec){
 // ---- (c) follow-up tracker ----------------------------------------------------------------------------------------
 function followUp(spec){
  const soon=whole(spec.soon_days,7,0,365),stale=whole(spec.stale_days,7,1,365),item=str(spec.item)||'Action';
+ const word=str(spec.done_word),done=/^[A-Za-z][A-Za-z ]{0,19}$/.test(word)&&!/^(open|blocked)$/i.test(word)?word:'Done';
  let t;const c=(key,r)=>t.at(key)+r;
  t=table(spec,[
   ['item',item,'text'],...moreCols(spec),['owner','Owner','text'],['due','Due date','date'],
-  ['status','Status','text',{choices:['Open','Blocked','Done']}],['latest','Latest update','text'],['blocker','Blocker','text'],['updated','Updated on','date'],
-  ['flag','Flag','text',{f:r=>{const today=`INT(${NOW})`,d=c('due',r),u=c('updated',r);return `IF(${c('item',r)}="","",IF(${c('status',r)}="Done","Done",IF(${c('status',r)}="Blocked","Needs a decision",IF(${c('owner',r)}="","No owner",IF(${d}="","No due date",IF(NOT(ISNUMBER(${d})),"Fix the due date",IF(${today}>${d},"Overdue",IF(${d}-${today}<=${soon},"Due soon",IF(ISNUMBER(${u}),IF(${today}-${u}>${stale},"Not updated","On track"),"Not updated")))))))))`;}}],
+  ['status','Status','text',{choices:['Open','Blocked',done]}],['latest','Latest update','text'],['blocker','Blocker','text'],['updated','Updated on','date'],
+  ['flag','Flag','text',{f:r=>{const today=`INT(${NOW})`,d=c('due',r),u=c('updated',r);return `IF(${c('item',r)}="","",IF(${c('status',r)}=${q(done)},${q(done)},IF(${c('status',r)}="Blocked","Needs a decision",IF(${c('owner',r)}="","No owner",IF(${d}="","No due date",IF(NOT(ISNUMBER(${d})),"Fix the due date",IF(${today}>${d},"Overdue",IF(${d}-${today}<=${soon},"Due soon",IF(ISNUMBER(${u}),IF(${today}-${u}>${stale},"Not updated","On track"),"Not updated")))))))))`;}}],
   // One line per row for the meeting brief or a prompt: a blank reads as words, never as 0.
   ['brief','Brief line','text',{f:r=>`IF(${c('item',r)}="","",${c('item',r)}&" | owner "&IF(${c('owner',r)}="","not set",${c('owner',r)})&" | due "&IF(${c('due',r)}="","not set",TEXT(${c('due',r)},"yyyy-mm-dd"))&" | "&${c('flag',r)}&" | latest: "&IF(${c('latest',r)}="","not updated",${c('latest',r)})&" | blocker: "&IF(${c('blocker',r)}="","none entered",${c('blocker',r)}))`}]
  ]);
  const f=range('Tracker',t.at('flag'));
- return {tabs:[logTab('Tracker',t.columns),settingsTab(),summaryTab([...['Needs a decision','Overdue','Due soon','No owner','No due date','Not updated','On track','Done'].map(w=>[w,countIs(f,w)]),
+ return {tabs:[logTab('Tracker',t.columns),settingsTab(),summaryTab([...['Needs a decision','Overdue','Due soon','No owner','No due date','Not updated','On track',done].map(w=>[w,countIs(f,w)]),
    [PAST,past('Tracker',t.at('item'),t.at('flag'))]])],
-  kept:'done rows stay, marked Done',
+  kept:`finished rows stay, marked ${done}`,
   pass:'Summary B1, B2, B4 and B5: what still needs a decision, a date or an owner'};
 }
 
@@ -241,21 +245,20 @@ function build(spec){
 // The sheet's file in the kit, named as the plan names it (characters no computer allows in a file name become a space).
 export const sheetName=file=>`${(str(file).replace(/\.(xlsx|xls|csv)$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim()||'Plan sheet').slice(0,80)}.xlsx`;
 function words(file,made,name=sheetName(file)){
- // The kit ships this sheet already built (handoff-zip.mjs); the typed steps stay underneath for anyone who builds it by hand.
- const out=[`Open ${name}, already built, in the workflows folder of your setup kit. In Google Sheets, upload it to Google Drive and open it there. To build it by hand instead:`,`Build ${file} with the tabs ${made.tabs.map(t=>t.name).join(', ')}. The formulas are the same in Excel and Google Sheets.`];
+ // The kit ships this sheet already built (handoff-zip.mjs), so the plan says open it, never build it: a second set of
+ // typed steps beside the file read as a second sheet (buyer read, 27 Dec 2026).
+ const out=[`Open ${name}, already built, in the workflows folder of your setup kit. In Google Sheets, upload it to Google Drive and open it there. It is its own file: the tabs, headings, dropdowns and formulas are already set, so the only typing is your data.`];
  for(const tab of made.tabs){
   if(tab.columns){
-   out.push(`${tab.name} tab, row 1 headings: ${tab.columns.map((c,i)=>`${colLetter(i)} ${c.name}${c.f||c.who==='typed'?'':' ('+c.who+' fills it)'}${c.choices?' ('+c.choices.join(' or ')+')':''}`).join('; ')}.`);
-   const formulas=tab.columns.map((c,i)=>c.f?`${colLetter(i)}2 ${c.f(2)}`:'').filter(Boolean);
-   if(formulas.length)out.push(`Every other column is typed. Put these in ${tab.name} row 2 and fill them down: ${formulas.join(' | ')}`);
+   out.push(`${tab.name} tab, row 1 headings: ${tab.columns.map((c,i)=>`${colLetter(i)} ${c.name}${c.f?' (fills itself)':c.who==='typed'?'':' ('+c.who+' fills it)'}${c.choices?' ('+c.choices.join(' or ')+')':''}`).join('; ')}.`);
    if(tab.note)out.push(tab.note);
   }else{
    const cells=tab.cells.filter(c=>c.f||(c.v!==''&&c.v!==undefined));
-   if(tab.name==='Settings'||tab.name==='Holidays')out.push(tab.note+(tab.name==='Holidays'&&cells.length?` Start with ${cells.map(c=>new Date((c.v-25569)*86400000).toISOString().slice(0,10)).join(', ')}.`:''));
-   else out.push(`${tab.name} tab: ${cells.map(c=>`${c.ref} ${c.f||c.v}`).join(' | ')}`);
+   if(tab.name==='Settings'||tab.name==='Holidays')out.push(`${tab.name} tab: ${tab.note}`+(tab.name==='Holidays'&&cells.length?` Already filled with ${cells.map(c=>new Date((c.v-25569)*86400000).toISOString().slice(0,10)).join(', ')}.`:''));
+   else out.push(`${tab.name} tab: ${cells.filter(c=>!c.f).map(c=>`${c.ref} ${c.v}`).join(' | ')}.`);
   }
  }
- out.push(`Kept: ${made.kept}. Pass bar: ${made.pass}.`);
+ out.push(`Kept: ${made.kept}. Where to read the result: ${made.pass}.`);
  return out.join(' ');
 }
 
@@ -285,13 +288,40 @@ export function designProblem(spec){
 
 // What the shared call is asked for, inside each workflow's sheet record. A design that cannot be built is simply not
 // used (never a refusal): that sheet stays the writer's to design, because it carries no code-stamped columns.
-export const DESIGN_ASK='"design":<the tested design that fits this sheet, or null when none does; never force one. {"use":"<'+DESIGN_USES.join('|')+'>","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer\'s own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<number>,"stops_at":"drafted|reviewed|sent" (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>. checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>';
-export const SHEET_DESIGN_RULE=' SHEET DESIGN RULE: a sheet in decisions that carries columns is written by code: its tabs, headings and exact formulas are printed in that workflow\'s Build specifications steps, so never write a formula, column list or tab layout for it, and use those headings wherever a column is named. A sheet without columns has no tested design: write its columns and every formula in full, each one right on a blank row, a weekend and a second period.';
+export const DESIGN_ASK='"design":<the tested design that fits this sheet, or null when none does; never force one. {"use":"<'+DESIGN_USES.join('|')+'>","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer\'s own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<number>,"stops_at":"drafted|reviewed|sent" (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>,"done_word":"<the status word a finished row gets, the same one sheet.closed uses>". checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>';
+export const SHEET_DESIGN_RULE=' SHEET DESIGN RULE: a sheet in decisions that carries columns is its own spreadsheet file, already built by code and shipped in the setup kit; its tabs and headings are printed in that workflow\'s Build specifications steps. Never write a formula, column list, tab, cell address, test row or build step for it, never tell the buyer to make it, and use those headings and status words wherever one is named. A sheet without columns has no tested design: write its columns and every formula in full, each one right on a blank row, a weekend and a second period.';
 // Which sheets code built, stamped on the decisions every later call reads. Anything a model typed there is dropped.
 export function stampSheets(workflows){
  return arr(workflows).map(w=>{if(!w?.sheet||typeof w.sheet!=='object')return w;
-  const {columns,...sheet}=w.sheet,d=designFor(sheet);
-  return {...w,sheet:d?{...sheet,columns:Object.fromEntries(d.tabs.filter(t=>t.columns).map(t=>[t.name,t.columns.map(c=>c.name)]))}:sheet};});
+  const {columns,choices,summary,...sheet}=w.sheet,d=designFor(sheet);
+  if(!d)return {...w,sheet};
+  // A built sheet is a file of its own: a name ending "tab" read as one more tab of a workbook the buyer had to build.
+  sheet.file=str(sheet.file).replace(/\s+tab$/i,'')||sheet.file;
+  const tables=d.tabs.filter(t=>t.columns),read=d.tabs.filter(t=>t.cells&&t.name!=='Settings'&&t.name!=='Holidays');
+  return {...w,sheet:{...sheet,columns:Object.fromEntries(tables.map(t=>[t.name,t.columns.map(c=>c.name)])),
+   choices:Object.fromEntries(tables.flatMap(t=>t.columns.filter(c=>c.choices).map(c=>[c.name,c.choices]))),
+   summary:Object.fromEntries(read.map(t=>[t.name,t.cells.filter(c=>!c.f&&c.v).map(c=>`${c.ref} ${c.v}`)]))}};});
+}
+
+// What the rest of the plan reads off a built sheet must be in the file (buyer read, 27 Dec 2026: gates and a stop rule
+// read Summary B9 to B11 and a Practice tab the supplied log did not have). Cell addresses and tab names only; a finding
+// goes to repair.
+export function designFindings(sections,decisions){
+ const built=new Map(sheetsOf(decisions).map(d=>[d.workflow_id,d]));if(!built.size)return [];
+ const out=new Map();
+ for(const [section,rows] of Object.entries(sections||{}))for(const row of arr(rows)){
+  const d=built.get(row?.workflow_id);if(!d)continue;
+  const text=Object.values(row).filter(v=>typeof v==='string').join(' \n '),missing=[];
+  for(const tab of d.tabs){const refs=new Set((tab.cells||[]).map(c=>c.ref).concat((tab.cells||[]).filter(c=>c.ref.startsWith('A')).map(c=>'B'+c.ref.slice(1))));
+   if(!refs.size||tab.name==='Holidays')continue;
+   for(const m of text.matchAll(new RegExp(`\\b${tab.name} ([A-Z]\\d{1,4})\\b(?: to ([A-Z]\\d{1,4})\\b)?`,'g')))for(const ref of [m[1],m[2]])if(ref&&!refs.has(ref))missing.push(`${tab.name} ${ref}`);}
+  const names=new Set(d.tabs.map(t=>t.name.toLowerCase()));
+  for(const m of text.matchAll(/\b([A-Z][A-Za-z-]*(?: summary)?) tab\b/g))if(!names.has(m[1].toLowerCase())&&!d.file.toLowerCase().startsWith(m[1].toLowerCase()))missing.push(`${m[1]} tab`);
+  if(!missing.length)continue;
+  const key=section+' '+row.workflow_id,read=d.tabs.filter(t=>t.cells&&!['Settings','Holidays'].includes(t.name)).flatMap(t=>t.cells.filter(c=>!c.f&&c.v).map(c=>`${t.name} ${c.ref} ${c.v}`));
+  out.set(key,{section,issue:`${section} for ${row.workflow_id} reads ${[...new Set(missing)].join(', ')}, which the built sheet ${d.name} does not have. Its tabs are ${d.tabs.map(t=>t.name).join(', ')}; it reads: ${read.join('; ')}. Use only what the file has, or say what to count by hand.`});
+ }
+ return [...out.values()];
 }
 
 // Ready for the kit builder: one entry per workflow that has a design. `name` is the file name, `tabs` the data.

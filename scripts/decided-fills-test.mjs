@@ -228,6 +228,15 @@ console.log('aim sentence ok');
  a.steps='Sheet rules: hide rows with no date. '+a.steps;applyFills(s,d);assert.equal((a.steps.match(/Sheet rules: /g)||[]).length,1,'a writer\'s own sheet rules are replaced, never printed beside code\'s');
  stripFills(s,d);assert.equal(a.steps,'1. Add the Status formula.','stripped back to the writer\'s steps');}
 console.log('sheet rules ok');
+// Buyer read, 27 Dec 2026: a sheet code built is the only build. Its file leads; a second set of build steps and the
+// writer's sheet rules are left out, the rest of the writer's steps stay, and a second pass changes nothing.
+{const sheet={file:'Requests',closed:'a row marked Done leaves the chase list',design:{use:'follow-up',item:'Client'}};
+ const d=make(2,{w:i=>i===1?{sheet}:{}}),s={'Build specifications':[{workflow_id:'W1',steps:'Sheet rules: hide rows with no date. ¶ Step 1: Requests tab, row 1 headings: A Client. ¶ Step 2: Paste in J2 and fill down: ¶ =IF(A2="","",1) ¶ Step 3: In Gmail Settings, turn on Templates.'}]};applyFills(s,d);
+ const [a]=s['Build specifications'];
+ assert.match(a.steps,/^Open Requests\.xlsx, already built/);assert.match(a.steps,/ Step 1: In Gmail Settings, turn on Templates\.$/,a.steps);
+ assert.doesNotMatch(a.steps,/Sheet rules|Paste in J2|headings: A Client\.|=IF\(A2="","",1\)/);
+ const once=a.steps;applyFills(s,d);assert.equal(a.steps,once);}
+console.log('one build ok');
 // v8 D-N2: the two named rules are code's one first sentence of Executive summary constraints, under their one names.
 {const d=make(1),s={'Executive summary':[{constraints:'Paste rule: strip only names. No budget beyond the seats.'}]};applyFills(s,d);
  assert.equal(s['Executive summary'][0].constraints,'Paste rule: Remove card and bank numbers before pasting. Folder access rule: The five seat holders, confirmed in week 1. No budget beyond the seats.','code defines both rules once; a writer\'s own Paste rule is replaced');

@@ -26,7 +26,7 @@ import {proseFindings,calendarNote} from './blueprint-prose.mjs';
 import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
 import {planHours,personalHours} from './assessment-structure.mjs';
 import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,rowAccept,withoutTrailingJunk,unfence,elevationIssue,finishedIssue,buyerFamily,teamRoles,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
-import {stampSheets} from './sheet-designs.mjs';
+import {stampSheets,designFindings} from './sheet-designs.mjs';
 
 // v7 (PD21, plan ambiguity 1): two workflows per part call, at most PART_PARALLEL at once, so 15 workflows are 8 parts
 // in two rounds (server/blueprint-limits.mjs). Any call that nears the output cap splits again, never shortens.
@@ -86,7 +86,7 @@ export const SAME_FACTS_RULE=FACTS_RULE+DECIDED_RULE+FILL_RULE;
 // The code checks one part or the finishing call must pass before it is kept (each failure is that call's one rewrite):
 // the facts sheet (plan-facts), no figure beside a tool priced on request (design v7 quote-only line) and, when the
 // facts sheet is supplied (ctx.shared, ctx.facts), the prose checks ported from #103 (server/blueprint-prose.mjs).
-export const writerFindings=(sections,ctx={})=>[...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...priceClaimFindings(sections),...dayCountFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[]),...(ctx.decided?decidedFindings(sections,{...ctx.decided,evidence:ctx.evidence||[],today:ctx.today||ctx.decided.today||null}):[])];
+export const writerFindings=(sections,ctx={})=>[...designFindings(sections,ctx.decided?.decisions),...factsFindings(sections,ctx),...quoteOnlyFindings(sections),...priceClaimFindings(sections),...dayCountFindings(sections),...(ctx.shared?proseFindings(sections,ctx):[]),...(ctx.decided?decidedFindings(sections,{...ctx.decided,evidence:ctx.evidence||[],today:ctx.today||ctx.decided.today||null}):[])];
 // The per-token prices an order works a cost per run from: only a buyer type whose For your situation holds one.
 const costPerRunPrices=(answers,evidence)=>SITUATION_KINDS[buyerFamily(answers)]?.cost_per_run?tokenPrices(evidence):[];
 export function sharedPrompt(today=isoToday(),note='',token_prices=[]){

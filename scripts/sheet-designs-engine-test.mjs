@@ -245,11 +245,14 @@ assert.deepEqual([...new Set([...books.values()].map(d=>d.use))].sort(),[...DESI
 for(const [name,design] of books){
  if(name.startsWith('past-'))continue;
  assert.ok(design.text.length<=DESIGN_TEXT_MAX,name+': text too long');
+ // The plan says open the file, so the file is where each run formula must be, and the plan prints none to type.
+ const book=Buffer.from(sheetXlsx(design)).toString(),xml=f=>f.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  for(const tab of design.tabs){
   const all=[...(tab.columns||[]).filter(c=>c.f).map(c=>c.f(2)),...(tab.cells||[]).filter(c=>c.f).map(c=>c.f)];
   for(const f of all){
    formulas++;
-   assert.ok(design.text.includes(f),`${name}: the printed text carries the formula that was run`);
+   assert.ok(book.includes(`<f>${xml(f.replace(/^=/,''))}</f>`),`${name}: the file in the kit carries the formula that was run`);
+   assert.ok(!design.text.includes(f),`${name}: the plan prints no formula to type beside the built file`);
    assert.ok(!f.includes('$'),f);
    for(const [,fn] of f.replace(/"(?:[^"]|"")*"/g,'""').matchAll(/([A-Z][A-Z0-9.]*)\(/g))assert.ok(BOTH.has(fn),`${name}: ${fn} is not documented for both Excel and Google Sheets`);
   }

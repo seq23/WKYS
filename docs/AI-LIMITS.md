@@ -1496,12 +1496,22 @@ why: the file keeps its history; figures read one period by formula, so nothing 
 why: a tested design is used only where it fits the buyer's own work; forcing one breaks the sheet | decided: 2026-12-27 | verdict: keep
 
 - "design":<the tested design that fits this sheet, or null when none does; never force one.
-- >","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer's own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<number>,"stops_at":"drafted|reviewed|sent" (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>. checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>
+- >","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer's own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<number>,"stops_at":"drafted|reviewed|sent" (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>,"done_word":"<the status word a finished row gets, the same one sheet.closed uses>". checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>
 
 ### `server/sheet-designs.mjs` · SHEET_DESIGN_RULE
-why: formulas that were run are carried by code, so the model never retypes one; no cap on what an undesigned sheet may hold | decided: 2026-12-27 | verdict: keep
+why: the file is built and checked by code; a second build written beside it is a rival the buyer can follow by mistake (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
 
-- SHEET DESIGN RULE: a sheet in decisions that carries columns is written by code: its tabs, headings and exact formulas are printed in that workflow's Build specifications steps, so never write a formula, column list or tab layout for it, and use those headings wherever a column is named.
+- Never write a formula, column list, tab, cell address, test row or build step for it, never tell the buyer to make it, and use those headings and status words wherever one is named.
+
+### `server/sheet-designs.mjs` · words
+why: the plan tells the buyer to open the built file, so nothing is typed twice | decided: 2026-12-27 | verdict: keep
+
+- It is its own file: the tabs, headings, dropdowns and formulas are already set, so the only typing is your data.
+
+### `server/sheet-designs.mjs` · designFindings
+why: a cell or tab the supplied file does not hold cannot be followed, so the writer is told to use what the file has | decided: 2026-12-27 | verdict: keep
+
+- Use only what the file has, or say what to count by hand.
 
 ## Not a prompt
 
@@ -1791,3 +1801,4 @@ why: formulas that were run are carried by code, so the model never retypes one;
 | `server/build-walk.mjs` | dayCountFindings | 2 | ids, addresses, markup, tags or fixed formats: the two numbers of one fixed shape, "past day N" on an "A-B day cycle"; the finding is arithmetic and can only ask for a repair | no | structure | keep | 2026-12-27 |
 | `server/week-steps.mjs` | ABBREVIATION | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/week-steps.mjs` | DONE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
+| `server/decided-fills.mjs` | RIVAL | 1 | ids, addresses, markup, tags or fixed formats: formulas, ranges, cell addresses and row numbers, which mark a second spreadsheet build beside the built file | no | structure | keep | 2026-12-27 |
