@@ -50,7 +50,7 @@ assert.doesNotMatch(words,/(?<![\w-])W\d(?![\w-])/,'no workflow code on a slide'
  assert.match(first,/<p:bg><p:bgPr><a:solidFill><a:srgbClr val="18302F"\/>/);
  for(const part of ['name="Prepared for"','name="Title"','name="Period"','name="Date"',`1/${slides.length}`])assert.ok(first.includes(part),'cover '+part);
  assert.match(first,/AI plan: [A-Z][a-z]+ \d{4}/);assert.match(first,/Published [A-Z][a-z]+ \d{1,2}, \d{4}/);
- assert.match(first,/name="Figure"[\s\S]*?Hours back: /);
+ assert.match(first,/name="Figure"[\s\S]*?<a:t>[\d.]+ h a week back/);assert.ok(!first.includes("Hours back:"),"the cover line says back once");
  assert.equal(first.includes('Blueprint ID'),!!data.blueprint_id&&data.preview!==true,'no Blueprint ID line without one');}
 await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'leadership-slides',{}),e=>e.status===404,'an individual is never offered or served the slides');
 // A sponsor edition leads the slides with the sponsor's metric.

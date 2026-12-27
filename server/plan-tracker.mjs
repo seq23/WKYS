@@ -169,7 +169,8 @@ function coverFacts(data,answers,preparedFor){
   period:!day?'AI plan':from===to?`AI plan: ${from}`:`AI plan: ${from} to ${to}`,
   published:plainDate(published)?`Published ${plainDate(published)}`:'',
   id:data.preview!==true&&data.blueprint_id?`Blueprint ID ${data.blueprint_id}`:'',
-  figure:figure?`${figure.label}: ${figure.text}`:''};
+  // The tile text says it by itself; with the tile label in front the line read "Hours back: 4.8 h a week back".
+  figure:figure?.text||''};
 }
 export function leadershipSlidesFile(data,answers={},{preparedFor=''}={}){
  need(buyerFamily(answers)!=='personal',409,'Leadership slides are for business buyers.');
