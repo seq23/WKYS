@@ -323,6 +323,9 @@ Unknowns / assumptions: Synthetic intake; confirm actual access, provider capabi
  insert into public.spry_blueprint_revisions(client_id,revision,assessment_revision,report,report_sha256,export_json,export_sha256,proposal,proposal_sha256,state,change_note)
   values(w,1,0,fixture_report,report_hash,fixture_export,encode(sha256(convert_to(fixture_export::text,'UTF8')),'hex'),fixture_proposal,proposal_hash,'needs_qa','Synthetic launch fixture revision');
  insert into public.spry_blueprint_current(client_id,revision) values(w,1);
+ -- A configured database names its checker model, and then only that model may reserve a review. This
+ -- synthetic review uses the unconfigured route, so the role is absent inside this rolled-back transaction.
+ delete from public.spry_ai_model_roles where role='independent_review';
  rid:=public.spry_reserve_assessment_provider('openai','publication_review','synthetic-launch-review',100,100,null,null,w,1,founder_u);
  if rid is null or not coalesce(public.spry_record_assessment_usage(rid,'received',50,50),false) then raise exception 'synthetic review reservation or usage rejected'; end if;
  prid:=public.spry_reserve_assessment_provider('openai','publication_review','synthetic-launch-review',100,100,null,null,w,1,founder_u);
@@ -338,6 +341,9 @@ Unknowns / assumptions: Synthetic intake; confirm actual access, provider capabi
   perform public.spry_publish_assessment_v2(w,1,fixture_report,fixture_proposal,true,founder_u,rid,null,fixture_export);
   raise exception 'direct publication without owner release accepted';
  exception when raise_exception then if sqlerrm<>'P1.4A exact owner-approved publication required' then raise; end if; end;
+ -- The synthetic owner has no one-time code session, which a configured database requires of an owner.
+ -- Off inside this rolled-back transaction only; p4-private-access-smoke.sql runs with it on.
+ update public.spry_commercial_settings set p4_private_code_required=false where id;
  perform set_config('request.jwt.claim.sub',founder_u::text,true),set_config('request.jwt.claims',jsonb_build_object('sub',founder_u,'role','authenticated','aal','aal2')::text,true);
  if not public.spry_blueprint_bind_review(w,1,rid,prid) then raise exception 'owner review binding rejected'; end if;
  if not public.spry_blueprint_approve(w,1) then raise exception 'owner approval rejected'; end if;
