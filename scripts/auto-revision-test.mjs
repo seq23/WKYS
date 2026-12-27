@@ -13,6 +13,8 @@ import {hash} from '../server/commercial.mjs';
 import {buildEditedBlueprint,blueprintFounder,applySectionEdits,EDIT_RULE} from '../server/blueprint-founder.mjs';
 import {autorevTick,instructionMessages,requestsText,sendFounderMail} from '../server/auto-revision.mjs';
 import {autorevEmail} from '../server/auto-revision-email.mjs';
+import {outsideBlock,OUTSIDE_HEADING} from '../server/outside-suggestion.mjs';
+import {VENDOR_PRICES,priceSourced} from '../server/vendor-prices.mjs';
 
 const client='00000000-0000-4000-8000-0000000000aa',actor='00000000-0000-4000-8000-0000000000bb',jobId='00000000-0000-4000-8000-0000000000cc';
 const raw=structureFixture(answersFixture),canon=buildEditedBlueprint(raw.sections,answersFixture,[],null);
@@ -25,7 +27,9 @@ edited['Executive summary'][0].strategy='Prepare draft invoices from completed p
 
 // A recorded fake of the database's service-role functions. `policy.auto_send` is the founder's switch; the fake honours it the way
 // the real function does, so a job that asked for a release it should not get is visible as a state change.
-function world({switchOn=false,claim='job',digestOk=true}={}){
+// `prior` is a tool an earlier revision already suggested: the stored report then ends with its block.
+function world({switchOn=false,claim='job',digestOk=true,prior=null,priorSha=null}={}){
+ const stored=prior?report+outsideBlock(prior):report,storedExport=prior?{...exportJson,outside_suggestions:prior,report_sha256:priorSha}:exportJson;
  const w={log:[],job:null,announced:[],mails:[],policy:{auto_send:switchOn},digestPut:0};
  w.job={job_id:jobId,client_id:client,state:'drafting',window_label:'inside',revision_until:'2026-12-27T00:00:00Z',base_revision:1,draft_revision:null,instructions:null,changes:null,qa:null,failure:null,customer,requests:[{id:'r1',created_at:'2026-12-20T10:00:00Z',message:REQUEST}]};
  let saved=null;
@@ -33,11 +37,11 @@ function world({switchOn=false,claim='job',digestOk=true}={}){
   const name=path.replace('/rest/v1/rpc/','');w.log.push(name);
   switch(name){
    case 'spry_autorev_claim':if(claim==='404')throw Error('Supabase request failed (404)');return claim==='job'?w.job:null;
-   case 'spry_autorev_get':return {client_id:client,revision:1,assessment_revision:1,report,export_json:exportJson,proposal:'',research_snapshot_id:null,intake:answersFixture,actor};
+   case 'spry_autorev_get':return {client_id:client,revision:1,assessment_revision:1,report:stored,export_json:storedExport,proposal:'',research_snapshot_id:null,intake:answersFixture,actor};
    case 'spry_autorev_start':w.job.draft_revision=2;return 2;
-   case 'spry_autorev_draft':return {client_id:client,revision:saved?3:2,assessment_revision:1,state:'needs_qa',report:saved?saved.report:report,export_json:saved?saved.export:exportJson,proposal:'',research_snapshot_id:null,change_note:'x',intake:answersFixture,submitted_at:'2026-12-01T00:00:00Z'};
+   case 'spry_autorev_draft':return {client_id:client,revision:saved?3:2,assessment_revision:1,state:'needs_qa',report:saved?saved.report:stored,export_json:saved?saved.export:storedExport,proposal:'',research_snapshot_id:null,change_note:'x',intake:answersFixture,submitted_at:'2026-12-01T00:00:00Z'};
    case 'spry_autorev_record':w.job.instructions=body.p_instructions;w.job.changes=body.p_changes;return true;
-   case 'spry_autorev_save':saved={report:body.p_report,export:body.p_export,note:body.p_note};w.job.draft_revision=3;return 3;
+   case 'spry_autorev_save':w.saved=saved={report:body.p_report,export:body.p_export,note:body.p_note};w.job.draft_revision=3;return 3;
    case 'spry_blueprint_digest_put':w.digestPut++;if(!digestOk)throw Error('Supabase request failed (500)');return {digest_sha256:'a'.repeat(64),flag_count:body.p_content.blocking.length,cleared:false};
    case 'spry_autorev_bind':w.bound=body;w.job.state='ready';w.job.qa=body.p_qa;return true;
    case 'spry_autorev_finish':w.job.state=body.p_state;w.job.qa=body.p_qa??w.job.qa;w.job.failure=body.p_failure;return true;
@@ -50,11 +54,11 @@ function world({switchOn=false,claim='job',digestOk=true}={}){
  return w;
 }
 const R1='00000000-0000-4000-8000-000000000001',R2='00000000-0000-4000-8000-000000000002';
-function deps(w,{instructions='Name Make where the Blueprint names Zapier. Do not invent tools or prices. Change only the Executive summary.',reply,verdict,flagged=[],mailFail=false,reviewThrows=false,realDigest=false}={}){
+function deps(w,{instructions='Name Make where the Blueprint names Zapier. Do not invent tools or prices. Change only the Executive summary.',reply,verdict,flagged=[],mailFail=false,reviewThrows=false,realDigest=false,suggestions,remove}={}){
  const d={models:[],reviews:[]};
  d.model=async(env,call,messages,ctx)=>{
   d.models.push({system:messages[0].content,user:messages[1].content,ctx});
-  if(/founder's editor/.test(messages[0].content)){if(instructions instanceof Error)throw instructions;return {value:JSON.stringify({instructions})};}
+  if(/founder's editor/.test(messages[0].content)){if(instructions instanceof Error)throw instructions;return {value:JSON.stringify({instructions,suggestions,remove_suggestions:remove})};}
   return {value:reply??JSON.stringify({version:1,edits:[{section:'Executive summary',find:blueprint.sections['Executive summary'][0].strategy,replace:edited['Executive summary'][0].strategy}]})};
  };
  d.review=async(env,call,answers,rep,evidence,context)=>{
@@ -229,4 +233,42 @@ await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.c
  assert.match(d.models[1].system,/never a whole section/,'the revision call asks for edits');
  assert.equal(out.drafted,'held');assert.equal(w.job.state,'held');assert.match(w.job.failure,/1 of the writer's edits did not match/);
  assert.match(JSON.stringify(w.job.qa.findings),/a passage the writer misquoted/);assert.equal(w.released||0,0,'never sent by itself');}
+
+// 9. Her yes 26 Dec 2026: "if ai wants to suggest something better that we dont have it should be able to within our guardrails".
+// A client asking for a better tool gets one only when code can quote its source; one with no source is left out and named.
+const row=VENDOR_PRICES.find(r=>priceSourced(r)&&!report.includes(r.product)),now=Date.parse(row.checked_at)+86400000;
+const sourced={product:row.product,url:row.source_url},unsourced={product:'Zzyzx Ledger'},NONE=JSON.stringify({version:1,edits:[]});
+const run=async(w,opts)=>{const d=deps(w,opts);d.now=now;const out=await autorevTick(env,w.call,d);return {d,out};};
+
+// 9a. One sourced, one not: the sourced one is listed with its source, the other is named to the founder, and it is never
+// sent by itself.
+{const w=world({switchOn:true}),{d,out}=await run(w,{suggestions:[sourced,unsourced],reply:NONE});
+ assert.equal(out.drafted,'held');assert.equal(w.released||0,0,'a dropped suggestion is never sent by itself');
+ assert.match(d.models[0].system,/"suggestions"/,'the instruction writer is told it may suggest');
+ assert.ok(w.saved.report.includes(row.product+' (suggestion)')&&w.saved.report.includes('Source: '+row.source_url),'listed with its source');
+ assert.ok(!w.saved.report.includes('Zzyzx'),'no source, not listed');
+ assert.deepEqual(w.saved.export.outside_suggestions.map(x=>x.product),[row.product]);
+ assert.deepEqual(w.job.changes.map(c=>c.section),[OUTSIDE_HEADING],'the list is a change the founder sees');
+ assert.match(w.job.failure,/1 suggested tool\(s\) had no source/);assert.match(JSON.stringify(w.job.qa.findings),/Not suggested: Zzyzx Ledger/);
+ assert.match(w.mails[0].text,/something in it is for you to decide/);assert.match(w.mails[0].text,/Held for you\. /);assert.ok(!/did not pass/.test(w.mails[0].text),'a held draft that passed is not called a fail');
+}
+// 9b. Every suggestion sourced and nothing else wrong: it goes like any clean revision.
+{const w=world({switchOn:true}),{out}=await run(w,{suggestions:[sourced],reply:NONE});
+ assert.equal(out.drafted,'ready');assert.equal(w.job.state,'sent');assert.ok(w.saved.report.includes(row.product+' (suggestion)'));
+}
+// 9c. Only an unsourced one: nothing changes, and the founder reads which tool and why.
+{const w=world(),{out}=await run(w,{suggestions:[unsourced],reply:NONE});
+ assert.equal(out.drafted,'failed');assert.equal(w.saved,undefined,'nothing is saved');
+ assert.match(w.job.failure,/Not suggested: Zzyzx Ledger \(not on the price list and no vendor page was given\)/);
+}
+// 9d. A listed tool stays through a normal edit, and goes only when the client asks.
+const prior=[{product:row.product,url:row.source_url,checked:row.checked_at.slice(0,10),price_lines:row.price_lines.slice(0,1),says:[]}],priorSha=await hash(report+outsideBlock(prior));
+{const w=world({prior,priorSha});await run(w,{});
+ assert.ok(w.saved.report.endsWith(outsideBlock(prior)),'carried through an edit');assert.ok(w.job.changes.every(c=>c.section!==OUTSIDE_HEADING),'unchanged list is not a change');
+}
+{const w=world({prior,priorSha}),{d}=await run(w,{remove:[row.product.toUpperCase()],reply:NONE});
+ assert.ok(d.models[0].user.includes(row.product),'the writer knows what is listed');
+ assert.equal(w.saved.report,report,'removed, plan text unchanged');assert.deepEqual(w.saved.export.outside_suggestions,[]);
+ const c=w.job.changes.find(x=>x.section===OUTSIDE_HEADING);assert.ok(c.before.includes(row.product)&&c.after==='');
+}
 console.log('AUTO_REVISION_TEST_PASS switch off/on, red list held either way, hold, failures plain, untrusted text, window label, mail receipts, rollout');
