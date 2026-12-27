@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {liveToolResearch} from '../server/live-tool-research.mjs';
 import {liveToolRows,withLiveTools} from '../server/live-tool-evidence.mjs';
-import {projectEvidence,validateEvidenceIndex,costCitation,publicationResearch,researchAppendix} from '../server/assessment-research.mjs';
+import {projectEvidence,validateEvidenceIndex,costCitation,publicationResearch,researchAppendix,durableAssessmentResearch} from '../server/assessment-research.mjs';
 import {planCostFromRows} from '../server/assessment-financial.mjs';
 import {liveToolRules,analysisNote,advancedDraft} from '../server/automation.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
@@ -22,12 +22,16 @@ const outside={job:'booking',pick:'Fitbooker',why:'built for coaches',price:'USD
  status:'live',phone_app:true,business_data_controls:'',does:['online booking for sessions','text reminders to clients'],
  price_usd:29,price_unit:'month',per_seat:false,plan:'Pro',closest_listed:'Calendly',beats_listed:'it charges per coach rather than per booking page',
  is_estimate:false,privacy_default:'Check terms',compared:[]};
-// One live lookup: `reply` is the model's JSON, `grounded` the sites its search really opened.
-async function research(reply,grounded=['fitbooker.com']){
+// The mocked research model: the search call returns `reply` and the sites it opened, the planner call one booking job.
+function gemini(reply,grounded){
  const body=(text,chunks)=>new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text}]},...(chunks?{groundingMetadata:{groundingChunks:chunks}}:{})}]}),{status:200,headers:{'Content-Type':'application/json'}});
- globalThis.fetch=async(url,init)=>JSON.parse(init.body).tools
+ return async(url,init)=>JSON.parse(init.body).tools
   ?body(JSON.stringify(reply),grounded.map(title=>({web:{title,uri:'https://'+title}})))
   :body(JSON.stringify([{job:'booking',category:'booking software',need:'take bookings and remind clients',candidates:[]}]));
+}
+// One live lookup: `reply` is the model's JSON, `grounded` the sites its search really opened.
+async function research(reply,grounded=['fitbooker.com']){
+ globalThis.fetch=gemini(reply,grounded);
  try{return await liveToolResearch(PAID,ANSWERS,NOW);}finally{globalThis.fetch=realFetch;}
 }
 const rowsFor=async(over={},grounded)=>liveToolRows((await research({...outside,...over},grounded)).items,NOW);
@@ -54,7 +58,19 @@ for(const [why,over,grounded] of [
  ['a waitlist',{status:'waitlist'}],
  ['a beta',{status:'beta'}],
  ['no reason it beats the closest listed option',{beats_listed:''}],
-])assert.deepEqual(await rowsFor(over,grounded),[],why);
+]){
+ const found=await research({...outside,...over},grounded);
+ assert.deepEqual(await liveToolRows(found.items,NOW),[],why);
+ // The writer is told not to recommend switching to it, never that it was checked and confirmed.
+ if(over.source_url!=='')assert.equal(found.notes.length,1,why);
+ for(const note of found.notes)assert.match(note,/do not recommend/i,why);
+}
+// A tool on our own list is not held to the outside-pick proof.
+{
+ const own=await research({...outside,pick:'Calendly',source_url:'https://calendly.com/pricing'},['calendly.com']);
+ assert.equal(own.notes.length,1);
+ assert.doesNotMatch(own.notes[0],/not on our list|do not recommend/i);
+}
 
 // 3. Data controls and phone app are only what the live check found.
 const [controlled]=await rowsFor({business_data_controls:'Business plan has a data processing agreement and no training on client records',phone_app:false});
@@ -121,6 +137,8 @@ const published=await publicationResearch(async()=>[snapshot],{client_id:snapsho
 assert.equal(published.evidence[0].product,'Fitbooker','a stored live-checked record publishes');
 const altered={...snapshot,source_records:[{...merged[0],provenance:{...merged[0].provenance,origin:'https://other.com'}}]};
 await assert.rejects(publicationResearch(async()=>[altered],{client_id:snapshot.client_id,status:'draft',revision:1},NOW),/stale or altered/);
+const elsewhere={...snapshot,source_records:[{...merged[0],source_url:'https://g2.com/products/fitbooker',provenance:{...merged[0].provenance,origin:'https://g2.com'}}]};
+await assert.rejects(publicationResearch(async()=>[elsewhere],{client_id:snapshot.client_id,status:'draft',revision:1},NOW),/stale or altered/,'a record must point at the vendor\'s own site');
 assert.match(researchAppendix(evidence,{'Technology alternatives':[{verification:'E1: Fitbooker'}]}),/checked live on the vendor's page on 2026-12-06; not on our own list/);
 
 // 7. One product under two names is one record, and a record that would push the order past the stored size is left out.
@@ -131,19 +149,40 @@ const heavy=size=>listed(3).map(r=>({...r,evidence:'x'.repeat(size)}));
 assert.equal((await withLiveTools(heavy(1000),items,NOW)).length,4);
 assert.equal((await withLiveTools(heavy(33000),items,NOW)).length,3,'a snapshot over the database limit would stop a paid Blueprint');
 
-// 8. Every finding the review keeps reaches the repair, not only the first dozen.
-{
+// 8. Every finding the review keeps reaches the repair, not only the first dozen: on a failed draft and on a passing one.
+// What the repair was handed when the independent review answered `verdict`.
+async function handedToRepair(verdict){
  const answers={goals:'Example',workflows:'Example weekly invoice workflow from rows',friction:'Example friction in approvals'},draft=structureFixtureV3(answers);
  const env=await jobEnv({SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fake'});
  let handed='';
  const h=await blueprintJob(env,messages=>{
   const system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
   if(isEditorRepair(system)){handed=messages.filter(m=>m.role==='user').map(m=>JSON.stringify(m.content)).join('\n');return NO_EDITS;}
-  return writerReply(draft,messages)??review(findings(20));
+  return writerReply(draft,messages)??verdict;
  });
  try{await advancedDraft(env,{answers},[],h.call,h.job).catch(()=>{});}finally{globalThis.fetch=realFetch;}
+ return handed;
+}
+{
+ const handed=await handedToRepair(review(findings(20)));
  assert.match(handed,/Problem number 1 in the report/,'the repair ran');
  assert.match(handed,/Problem number 20 in the report/,'the twentieth finding reaches the repair');
+ const classed=findings(20).map((f,i)=>({...f,class:i<10?'flag':'cleanup'}));
+ const light=await handedToRepair(review(classed,{verdict:'pass'}));
+ assert.match(light,/Problem number 1 in the report/,'the light repair ran');
+ assert.match(light,/Problem number 20 in the report/,'a passing draft\'s later flags and cleanups reach its repair too');
+}
+
+// 8b. The research step saves the confirmed outside pick in the order's own snapshot.
+{
+ let saved=null;
+ const call=async(path,method,body)=>{
+  if(path.includes('spry_save_assessment_research')){saved=body.p_records;return '33333333-3333-4333-8333-333333333333';}
+  return path.includes('spry_contacts')?[{name:'Example Person'}]:[];
+ };
+ globalThis.fetch=gemini(outside,['fitbooker.com']);
+ try{await durableAssessmentResearch(PAID,call,{client_id:'22222222-2222-4222-8222-222222222222',answers:ANSWERS},{id:'11111111-1111-4111-8111-111111111111',lease_id:'44444444-4444-4444-8444-444444444444'},NOW);}finally{globalThis.fetch=realFetch;}
+ assert.ok(saved?.some(r=>r.product==='Fitbooker'&&r.provenance.version===5),'the saved snapshot holds the live-checked record');
 }
 
 // 9. The search plan is told to look at the tools the buyer names, in their own words.
