@@ -26,6 +26,8 @@ const tall=(lines,size)=>lines*(size+5)/72;
 const LEFT=0.65,WIDE=12,TOP=1.55,BOTTOM=6.45,GAP=0.16;
 // Two type sizes, both readable on a laptop. The second is used only when it saves a slide.
 const SIZES=[{bullet:18,cell:14,call:16,note:15},{bullet:16,cell:13,call:15,note:13}];
+// More points than this on one slide reads as a wall of text, even when every line fits (docs/AI-LIMITS.md).
+const POINTS=7;
 
 // ---- shapes ----
 const run=(s,size,color,bold)=>`<a:r><a:rPr lang="en-US" sz="${size*100}" b="${bold?1:0}"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>${x(s)}</a:t></a:r>`;
@@ -79,15 +81,18 @@ function pieces(block,sizes){
  const {head,widths,rows}=block.table,size=sizes.cell,top=measureRow(head,widths,size,true);
  return rows.flatMap(r=>splitRow(measureRow(r,widths,size),room-top.h,size)).map(row=>({kind:'row',size,widths,head:top,row,h:row.h}));
 }
-function paginate(lists,limit){
- const pages=[];let page=[],used=0;
- const turn=()=>{if(page.length)pages.push(page);page=[];used=0;};
+// `slides` shares a list of points evenly over that many slides instead of filling each to the brim.
+function paginate(lists,limit,slides=0){
+ const pages=[];let page=[],used=0,points=0,left=lists.flat().filter(p=>p.kind==='bullet').length;
+ const turn=()=>{if(page.length)pages.push(page);page=[];used=0;points=0;};
  for(const list of lists){
   list.forEach((p,i)=>{
    // A table's header prints above its first row on every slide it reaches.
    const opens=p.kind==='row'&&(!i||!page.length),gap=opens&&!i?GAP:0;
    let need=p.h+(opens?p.head.h+gap:0);
-   if(used+need>limit){turn();need=p.h+(p.kind==='row'?p.head.h:0);}
+   const most=slides>pages.length?Math.min(POINTS,Math.ceil((left+points)/(slides-pages.length))):POINTS;
+   if(used+need>limit||(p.kind==='bullet'&&points>=most)){turn();need=p.h+(p.kind==='row'?p.head.h:0);}
+   if(p.kind==='bullet'){points++;left--;}
    page.push({...p,opens:p.kind==='row'&&(!i||!page.length)});used+=need;
   });
  }
@@ -101,7 +106,8 @@ function layout(blocks){
  if(count>1&&paginate(small,room).length<count){lists=small;count=paginate(small,room).length;}
  let low=0,high=room;
  if(count>1)for(let i=0;i<20;i++){const mid=(low+high)/2;if(paginate(lists,mid).length>count)low=mid;else high=mid;}
- return paginate(lists,high);
+ const even=lists.flat().every(p=>p.kind==='bullet')?paginate(lists,high,count):null;
+ return even?.length===count?even:paginate(lists,high);
 }
 export function leadershipSlides(packet){
  return packet.slides.flatMap(group=>{
@@ -150,7 +156,8 @@ export function leadershipDeck(packet,zip){const slides=leadershipSlides(packet)
  'ppt/slideLayouts/slideLayout1.xml':XML+`<p:sldLayout ${pRoot} type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${emptyTree}</p:spTree></p:cSld>${override}</p:sldLayout>`,
  'ppt/slideLayouts/_rels/slideLayout1.xml.rels':relations([['rId1','slideMaster','../slideMasters/slideMaster1.xml']]),
  'ppt/theme/theme1.xml':theme};
- slides.forEach((s,i)=>{const title=wrap(s.title,fit(WIDE,26));
-  files[`ppt/slides/slide${i+1}.xml`]=XML+`<p:sld ${pRoot}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="F7FAF8"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${emptyTree}${box(2,'Brand',LEFT,0.26,WIDE,0.3,para(packet.header,13,BRAND,{bold:true}))}${box(3,'Title',LEFT,title.length>1?0.6:0.82,WIDE,1.05,para(title,26,DARK,{bold:true}))}${body(s.items)}${s.foot?box(90,'Foot',LEFT,6.47,WIDE,0.3,para(s.foot,13,BRAND,{bold:true})):''}${box(91,'Provenance',LEFT,6.92,WIDE,0.3,para(`Review and redact before sharing  |  ${i+1}/${slides.length}`,11,MUTED))}</p:spTree></p:cSld>${override}</p:sld>`;
+ // A title too long for one line prints smaller, so it never crowds the first line under it.
+ slides.forEach((s,i)=>{const size=wrap(s.title,fit(WIDE,26)).length>1?22:26,title=wrap(s.title,fit(WIDE,size));
+  files[`ppt/slides/slide${i+1}.xml`]=XML+`<p:sld ${pRoot}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="F7FAF8"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>${emptyTree}${box(2,'Brand',LEFT,0.26,WIDE,0.3,para(packet.header,13,BRAND,{bold:true}))}${box(3,'Title',LEFT,title.length>1?0.6:0.82,WIDE,1.05,para(title,size,DARK,{bold:true}))}${body(s.items)}${s.foot?box(90,'Foot',LEFT,6.47,WIDE,0.3,para(s.foot,13,BRAND,{bold:true})):''}${box(91,'Provenance',LEFT,6.92,WIDE,0.3,para(`Review and redact before sharing  |  ${i+1}/${slides.length}`,11,MUTED))}</p:spTree></p:cSld>${override}</p:sld>`;
   files[`ppt/slides/_rels/slide${i+1}.xml.rels`]=relations([['rId1','slideLayout','../slideLayouts/slideLayout1.xml']]);});
  return zip(files);}

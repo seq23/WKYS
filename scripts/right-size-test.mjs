@@ -88,7 +88,15 @@ for(const [buyer,amend] of [['buyer-owner',a=>a],['buyer-solo',a=>({...a,buyer_f
  assert.ok(pages.length>1);assert.deepEqual(held.flat(),lines,'every bullet is on a slide, whole and in order');
  const sizes=held.map(h=>h.length);assert.ok(Math.max(...sizes)-Math.min(...sizes)<=1,`no slide holds a stray remainder: ${sizes}`);
  // Just over one slide at the larger type: the smaller type saves the slide.
- assert.equal(leadershipSlides({slides:[{title:'Just over',blocks:[{bullets:lines.slice(0,12)}]}]}).length,1);
+ const two=Array.from({length:7},(_,i)=>`Sentence number ${i+1} runs on past the end of the first line of the slide, so that it takes a second line, as most real points do.`);
+ assert.equal(leadershipSlides({slides:[{title:'Just over',blocks:[{bullets:two}]}]}).length,1);
+ // Ten short points fit one slide by height and still read as a wall of text: two slides, shared evenly.
+ assert.deepEqual(leadershipSlides({slides:[{title:'Ten points',blocks:[{bullets:lines.slice(0,10)}]}]}).map(s=>s.items.length),[5,5]);
+ assert.equal(leadershipSlides({slides:[{title:'Seven points',blocks:[{bullets:lines.slice(0,7)}]}]}).length,1);
+ // A title too long for one line prints smaller, clear of the body under it.
+ const heading=title=>unzip(leadershipDeck({header:'SPRY',slides:[{title,blocks:[{bullets:lines.slice(0,3)}]}]},storedZip))['ppt/slides/slide1.xml'].split('name="Title"')[1].split('</p:sp>')[0].match(/sz="(\d+)"/)[1];
+ assert.equal(heading('Plan at a glance'),'2600');
+ assert.equal(heading('First 30 days: W1 — Weekly KPI and variance pack for the COO and board'),'2200');
  const p=await publication('buyer-owner');
  p.data.sections['30/60/90 roadmap']=p.data.sections['Prioritized opportunities'].map((r,i)=>({workflow_id:r.workflow_id,window:'30',action:`Step ${i+1} is set up. Then it is tried once.`,exit_gate:`Result ${i+1} is checked. The owner records it every Friday.`}));
  const month=slideGroups(p.data,p.answers).filter(g=>g.title.startsWith('First 30 days')),text=month.map(said).join('\n');
