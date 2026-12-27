@@ -46,6 +46,7 @@ const DELETION_LINES=Object.freeze(Object.fromEntries(['early_delete_tick','earl
 import {stages,uuid,emailOK,HttpError,need,reply,enabled,remote,db,rest,rpc,capture,verifyStripe,boundedText,publicRate} from '../../../server/funnel.mjs';
 import {missingIntake,missingScopeSelection,allowedIntakeKeys,validScopeSelection,usesBusinessFinancialModel,modules} from '../../../assets/assessment-questions.js';
 import {UPGRADE_BALANCE_CENTS} from '../../../server/prices.mjs';
+import {invoicePaid} from '../../../server/invoice-order.mjs';
 import {runIntakeCoach} from '../../../server/intake-coach.mjs';
 import {runTradeStep,viewTrade,loadTradeSets} from '../../../server/trade-route.mjs';
 import {isV2Body,buildV2Answers,hasTradeAnswers,fitForStorage,TOO_LONG_TO_SAVE} from '../../../server/intake-v2-save.mjs';
@@ -395,6 +396,10 @@ export async function onRequest({request,env,params,waitUntil}){try{need(enabled
   need(await rpc(call,'spry_review_corporate_request',{...decision,p_actor:user.id})===true,409,'Review changed; refresh before deciding.');
   return reply({ok:true,invoice_issued:false});
  }
+ // "Invoice paid" (her ask 27 Dec 2026): off unless the switch is set; same founder and MFA check as the other founder money decisions.
+ if(path==='admin/invoice-paid'&&method==='POST'){need(env.SPRY_INVOICE_PAID_ENABLED==='true',404,'Invoice orders are switched off.');
+  need(founder&&(await config(call))?.founder_mfa_required===true&&await rpc(userCall,'spry_founder_session_allowed',{}),403,'Founder MFA required.');
+  return reply(await invoicePaid(env,call,user.id,b,{request:remote,expire:expireHeldCheckout,invite}));}
  if(path==='direct-transformation/signing'){need(directOrderEnabled(env),404,'Direct signing unavailable.');if(method==='POST')await publicRate(env,request,'checkout',call);const result=await directSigning(env,call,user,method,b);if(result instanceof Response)return result;if(result.order)return await checkout(env,call,result.contact,'implementation',u.origin,result.order);return reply(result);}
  if(path==='direct-transformation/order'){need(directOrderEnabled(env),404,'Direct order authorization unavailable.');if(method==='POST')await publicRate(env,request,'checkout',call);return await directOrder(call,user,method,b);}
  if(path==='direct-transformation'){need(directEnabled(env),404,'Direct intake unavailable.');if(method==='POST')await publicRate(env,request,'capture',call);return await directCustomer(call,user,method,b);}
