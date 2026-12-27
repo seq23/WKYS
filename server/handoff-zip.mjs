@@ -462,7 +462,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)})});
- files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
+ files['YOUR-SETUP.md']=yourSetupPage(setup,{one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  files['RUN-WHERE.md']=runWherePage(setup);
  files['RUN-LEAN.md']=leanGuide(lean);
  files['your-answers.json']=JSON.stringify(stored,null,2)+'\n';

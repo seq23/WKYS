@@ -7,7 +7,8 @@ import {intakeAnswers} from './free-run-v7.mjs';
 import {attachFinancialModel,financialInputSnapshot,withPlanFromSections} from '../server/assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {renderStructure} from '../server/assessment-structure.mjs';
-import {publicationExport,exportResponse} from '../server/assessment-exports.mjs';
+import {publicationExport,exportResponse,deliveryFiles} from '../server/assessment-exports.mjs';
+import {readFileSync} from 'node:fs';
 import {hash} from '../server/commercial.mjs';
 import {soloBuyer} from '../server/buyer-voice.mjs';
 import {trackerRows,planTracker,slideGroups,leadershipSlidesFile} from '../server/plan-tracker.mjs';
@@ -79,5 +80,21 @@ for(const [buyer,amend] of [['buyer-owner',a=>a],['buyer-solo',a=>({...a,buyer_f
  const month=slideGroups(p.data,p.answers).find(g=>g.title==='The first 30 days').lines.flat().join('\n');
  assert.equal(month.split('The owner records it every Friday.').length-1,1,'shared sentence printed once');
  for(let i=1;i<=4;i++)assert.ok(month.includes(`Result ${i} is checked.`),'every row keeps its own words');}
+
+// 6. The kit and the download list are sized too: no team sign-off, team deck or multi-team price for one person.
+for(const [buyer,one] of [['buyer-solo',true],['buyer-owner',false]]){
+ const p=await publication(buyer);
+ const get=async f=>exportResponse(p.pub,p.answers,f,{});
+ const kit=Object.fromEntries([...readStoredZip(new Uint8Array(await (await get('handoff-zip')).arrayBuffer()))].map(([n,v])=>[n,Buffer.from(v).toString('utf8')]));
+ const setup=kit['YOUR-SETUP.md'],all=Object.values(kit).join('\n'),single=await (await get('llm-handoff')).text();
+ assert.ok(setup.includes('Our 30-day plan is $10,000'),buyer);assert.equal(setup.includes('$25,000'),!one,buyer+' multi-team price');
+ assert.equal(single.includes('The owner signs off every workflow.'),one,buyer);assert.equal(single.includes('Who signs off: W1'),!one,buyer);
+ assert.equal(/its (own )?owner signs/.test(single),!one,buyer+' a sole owner is not a second person');
+ assert.equal(/(its (own )?|, )owner signs/.test(all),!one,buyer+' the start prompts too');assert.equal(all.includes('I sign it off'),one&&p.data.sections['Workflow inventory'].length>1,buyer);
+ assert.ok(all.includes('until you, or whoever is named for that workflow, says yes'),buyer);
+ const slides=await get('leadership-slides'),label=deliveryFiles(p.answers).find(x=>x.format==='leadership-slides').label;
+ assert.equal(label,one?'Plan slides (.pptx)':'Leadership slides (.pptx)');
+ assert.ok(slides.headers.get('Content-Disposition').includes(one?'SPRY-Plan-Slides-':'SPRY-Leadership-Slides-'),buyer);}
+assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8'),/deck\.label\.replace/,'the portal note names the file as the list does');
 
 console.log('RIGHT_SIZE_TEST_PASS');

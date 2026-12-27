@@ -274,7 +274,7 @@ function rows(f,{dashboard}){
  return r;
 }
 
-export function yourSetupPage(f,{dashboard=false,picks=[],order=null}={}){
+export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false}={}){
  const kind={solo:'a one-person practice',owner:'your business',personal:'your household',multi_venture:'several ventures',combined:'your business and your household',functional:'your function',division:'your division',pe:'a portfolio',champion:'your team',ai_leader:'your AI program',technology:'your technology team'}[f.family]||'your work';
  const venture=(Array.isArray(f.a.mv1)?f.a.mv1:[]).map(v=>String(v?.nick||'').replace(/\|/g,'/').trim()).filter(Boolean);
  const swaps=[];
@@ -306,7 +306,7 @@ export function yourSetupPage(f,{dashboard=false,picks=[],order=null}={}){
   '## Change a part','Say any of these to your AI, and it rewrites this page and your steps:',swaps.map(s=>`- ${s}`).join('\n'),
   ...(f.zero?['Held by your $0 cap: anything with a new monthly bill. Raise the cap in your interview to see those choices.']:[]),
   ...(f.inside?['You can forward this page to your IT team: the list under "What never changes" is locked.']:[]),
-  `Prices are the vendors' own as of ${CHECKED_ON} and may change; you pay those services directly. Want it done for you? Our 30-day plan is $10,000, and our 90-day plan starts at $25,000.`].join('\n\n')+'\n';
+  `Prices are the vendors' own as of ${CHECKED_ON} and may change; you pay those services directly. Want it done for you? ${one?'Our 30-day plan is $10,000.':'Our 30-day plan is $10,000, and our 90-day plan starts at $25,000.'}`].join('\n\n')+'\n';
 }
 
 // The default for where jobs run, plus only the one swap this buyer can pick. Never a menu of options.

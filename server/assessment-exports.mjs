@@ -15,6 +15,7 @@ import {handoffZip,companySlug} from './handoff-zip.mjs';
 import {isCombined} from './blueprint-lanes.mjs';
 import {planTracker,leadershipSlidesFile} from './plan-tracker.mjs';
 import {renderVolume,VOLUME_FILES} from './blueprint-render.mjs';
+import {soloBuyer} from './buyer-voice.mjs';
 const enc=new TextEncoder();
 const bytes=s=>enc.encode(s);
 const join=parts=>{const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
@@ -140,7 +141,7 @@ export function deliveryFiles(answers){
   ...(combined?[f('kit-personal','Personal AI setup kit (.zip)')]:[]),
   f('plan-tracker',combined?'Plan tracker, business (.xlsx)':'Plan tracker (.xlsx)'),
   ...(combined?[f('plan-tracker-personal','Plan tracker, personal (.xlsx)')]:[]),
-  ...(personal?[]:[f('leadership-slides','Leadership slides (.pptx)')]),
+  ...(personal?[]:[f('leadership-slides',soloBuyer(answers)?'Plan slides (.pptx)':'Leadership slides (.pptx)')]),
   f('llm-handoff','Single setup file (.txt)',true),
   f('json','Blueprint data (JSON)',true)]);
 }
@@ -153,7 +154,7 @@ export async function exportResponse(pub,answers,format,{preparedFor='',complime
  const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor});let body,filename='SPRY-assessment.'+format;
  if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=renderLLMHandoff(data,answers,{preparedFor,setupFiles:true});filename=HANDOFF_FILE;}
  else if(format==='plan-tracker'||format==='plan-tracker-personal'){need(!!data.sections,409,'Verified structured publication required for the plan tracker.');const lane=format==='plan-tracker-personal'?'personal':isCombined(answers)?'business':'';body=planTracker({...data,decisions:pub.export_json?.decisions},answers,{lane});filename=`SPRY-Plan-Tracker${lane==='business'?'-Business':lane==='personal'?'-Personal':''}-${companySlug(preparedFor)||'Blueprint'}.xlsx`;}
- else if(format==='leadership-slides'){need(!!data.sections,409,'Verified structured publication required for the slides.');body=leadershipSlidesFile(data,answers);filename=`SPRY-Leadership-Slides-${companySlug(preparedFor)||'Blueprint'}.pptx`;}
+ else if(format==='leadership-slides'){need(!!data.sections,409,'Verified structured publication required for the slides.');body=leadershipSlidesFile(data,answers);filename=`SPRY-${soloBuyer(answers)?'Plan':'Leadership'}-Slides-${companySlug(preparedFor)||'Blueprint'}.pptx`;}
  else if(format==='handoff-zip'||format==='kit-personal'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');({body,name:filename}=await handoffZip(data,answers,{preparedFor,decisions:pub.export_json?.decisions,...(format==='kit-personal'?{lane:'personal'}:{})}));}
  else if(format==='json')body=JSON.stringify(data,null,2);
  else{need(!!data.sections,409,'Verified structured publication required for the Blueprint volumes.');const volume=format.split('-')[0];body=await renderVolume(render,data,volume,{answers,preparedFor,complimentary,detail:data.preview===true,...(build?{build}:{})});filename=companySlug(preparedFor)?VOLUME_FILES[volume].replace(/\.pdf$/,'-'+companySlug(preparedFor)+'.pdf'):VOLUME_FILES[volume];}
