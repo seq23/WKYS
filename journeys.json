@@ -27,6 +27,24 @@
       ]
     },
     {
+      "id": "department-head-to-plan-page",
+      "site": "wkys-pr",
+      "who": "A support department head whose VP said to do something with AI, on a phone on Sunday night: finds the company section on the home page, opens their page, copies the note to their boss and the invoice lines. No mail is sent.",
+      "must": true,
+      "steps": [
+        { "go": "/" },
+        { "tap": "See how it works for department heads" },
+        { "see": "Walk in with the plan and the slides." },
+        { "see": "$1,500 once. Written questions, no call." },
+        { "tap": "button=Copy this note" },
+        { "see": "Copied" },
+        { "tap": "button=Copy these lines" },
+        { "see": "Copied" },
+        { "see": "Asking for an invoice is not a purchase." },
+        { "stop_before": "Email us for an invoice" }
+      ]
+    },
+    {
       "id": "home-page-to-blueprint",
       "site": "wkys",
       "who": "A first-time visitor who types the name from a card and reads the home page, then opens the Blueprint",
