@@ -209,7 +209,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  const how=[
   `Start here: ${start} — ${names[start]}. Your first reply is the OPENING INTERVIEW in ${AI_WORKS} above; then start ${start}.${startRow.action?` First step (days ${days(startRow.window)||'1-30'}): ${flat(startRow.action)}`:''}${startRow.exit_gate?` It is finished when: ${flat(startRow.exit_gate)}`:''}`,
   `Order: ${order.map(id=>`${id} ${names[id]}`).join(' → ')}.${order.length>1?` Start each workflow in the days the roadmap gives it, even while an earlier one is still running; each one is used for real only after ${v.solo?'the owner':'its own owner'} signs it off.`:''}`,
-  'For each workflow: 1. Read its plan below (inputs, systems, steps, owner). 2. Draft its first piece here in this chat: the prompt, template, checklist or email it needs; where the plan gives finished work, start from that. 3. Try it on one made-up or redacted example shaped like its inputs before any real use, and check the result against the acceptance test. 4. Give it to the owner to read through; nothing is used for real, sent or changed until they say yes.',
+  'For each workflow: 1. Read its plan below (inputs, systems, steps, owner). 2. Draft its first piece here in this chat: the prompt, template, checklist or email it needs; where the plan gives finished work, start from that. 3. Try it on one made-up example shaped like its inputs before any real use, and check the result against the acceptance test. 4. Give it to the owner to read through; nothing is used for real, sent or changed until they say yes.',
   v.solo?'The owner signs off every workflow.':`Who signs off: ${order.map(id=>`${id} ${owner(id)||MISSING}`).join('; ')}.`,
   'YOUR RULES above apply to every step here: data, review points, voice, what needs a yes first, the budget and the status line.',
   `Done means: the workflow\'s acceptance test, run as written (including any live weeks it names, once the owner allows real data), gives its expected result, and ${v.solo?'the owner':'its owner'} signs it off. A try on a made-up example comes first and is not done. Neither is a workflow with a line on OPEN-WORK.md that the AI could still build (SHIP READY).`,
@@ -262,7 +262,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
    item('Failure action',accept.failure_action),item('Rollback',accept.rollback),item('Owner',spec.owner),
    ...handovers.map(h=>item('Transfer and revocation',`${line(h.asset)}: ${line(h.transfer)}; ${line(h.revocation)}`)),...prompts,
    ...extra('flow','Flow'),...extra('eval','Eval'),
-   'Checkpoint: Stop after a draft tried on a made-up or redacted example. The owner reads it and says yes before anything is used for real, sent, connected or bought.'].join('\n');
+   'Checkpoint: Stop after a draft tried on a made-up example. The owner reads it and says yes before anything is used for real, sent, connected or bought.'].join('\n');
  }).map((t,i)=>(plannedById[workflows[i].workflow_id]=t)).join('\n\n');
  const roadmap=roadmapRows.map(r=>`DAYS ${days(r.window)||MISSING} — ${r.workflow_id?`${line(r.workflow_id)} ${line(names[r.workflow_id])}: `:''}${line(r.action)} | Owner: ${line(r.owner)} | Exit gate: ${line(r.exit_gate)}`).join('\n');
  const unplanned=(s['Workflows we ranked but did not plan in detail']||[]).map(r=>`${line(r.rank)} — ${line(r.name)}: ${line(r.why_lower)}`).join('\n');
@@ -284,7 +284,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
   'IMPLEMENTATION ROADMAP',roadmap||'See the roadmap in your Blueprint.',
   ...(unplanned?['RANKED, NOT PLANNED IN THIS BLUEPRINT',unplanned]:[]),
   'SECURITY AND VALIDATION RULES',
-  'Never paste API keys, passwords, customer records, health records, account numbers or sensitive third-party data into an AI service the owner has not cleared. Share only minimal, redacted context. Keep personal and business information apart, and keep each business’s information separate. If your AI assistant writes code, review every change and test it before it goes live. Report gaps honestly and preserve rollback access.',
+  'Never paste API keys, passwords, customer records, health records, account numbers or sensitive third-party data into an AI service the owner has not cleared. Share only the columns the job needs. Keep personal and business information apart, and keep each business’s information separate. If your AI assistant writes code, review every change and test it before it goes live. Report gaps honestly and preserve rollback access.',
   'WHAT THIS DOES NOT DO',
   'This is a self-service instruction packet, not an installed system, an executed agent, a guaranteed outcome, an independent compliance review or authorization for third-party purchases. Vendor documentation, security requirements and real costs still require verification.',
   ...(setupFiles?[]:['READY-MADE SETUP FILES',`The downloadable handoff (a zip with a step-by-step set-up guide for each assistant, or the single file ${HANDOFF_FILE}) carries ready-to-paste setup for ChatGPT, Claude (CLAUDE.md), Gemini, Codex and other coding agents (AGENTS.md) and Cursor.`])
@@ -446,7 +446,7 @@ function fullBrief(c,{coding=false}={}){
   '## Ask a person first, every time',
   ...ASK_FIRST.map(x=>`- ${x}`),...c.theirRules.map(r=>`- ${v.inWords}: "${clip(r,400)}"`),'',
   '## How to work',
-  '- Work here in the chat: draft, try each draft on one made-up or redacted example, then give it to the owner to read through. Made-up data only until the owner says yes to real data; nothing is sent or goes live without the owner\'s yes. A try on a made-up example comes first and is not done.',
+  '- Work here in the chat: draft, try each draft on one made-up example, then give it to the owner to read through. Made-up data only until the owner says yes to real data; nothing is sent or goes live without the owner\'s yes. A try on a made-up example comes first and is not done.',
   ...(c.skips?['- Never start anything under WHAT NOT TO DO YET in the handoff file.']:[]),
   `- Do not ask ${v.us} to repeat what the handoff file says. If a fact is missing, write ASSUMPTION: <what>, take the safer option, keep going, and list it under "To confirm with <owner>".`,
   '- Every reply: what you did, where it stands against the acceptance test (a try on a made-up example now, the real run once real data is allowed), what needs a yes and from whom, the next step. Plain words. End with the status line from END OF EVERY ANSWER in the handoff file.',
@@ -456,7 +456,7 @@ function fullBrief(c,{coding=false}={}){
 }
 function compactBrief(c){
  const body=lim=>[`You help ${clip(c.who,lim.who)} carry out ${c.company?'its':c.v.our} SPRY AI Blueprint. First read the uploaded ${c.file||HANDOFF_FILE} and follow it.`,
-  `Run its OPENING INTERVIEW (${AI_WORKS}), follow its YOUR RULES, then start ${c.start} ${clip(c.startName,lim.name)}. Keep roadmap days; redacted or made-up data until the owner says yes (${c.start}:${clip(c.owner(c.start)||'the owner',lim.owner)}).`,
+  `Run its OPENING INTERVIEW (${AI_WORKS}), follow its YOUR RULES, then start ${c.start} ${clip(c.startName,lim.name)}. Keep roadmap days; made-up data until the owner says yes (${c.start}:${clip(c.owner(c.start)||'the owner',lim.owner)}).`,
   `Ask ${c.v.solo?'me':'the owner'} first before: using live data or systems; sending, posting or publishing; spending money; deleting or overwriting; changing accounts, permissions, sharing or settings. Never ask for passwords or keys.`+(c.theirRules.length&&lim.rule?` Also: "${clip(c.theirRules[0],lim.rule)}"`:''),
   `Don't ask what the file says. If a fact is missing, write ASSUMPTION, take the safer option, list it to confirm.`,
   `Done: test passes, ${c.v.solo?'I sign':'owner signs'} off. SHIP READY: unfinished work goes at once on one list, OPEN-WORK: what | why | who | waits. Only what waits on ${c.v.solo?'me':'the owner'}, an outsider or a date, or got a no, stays; build the rest, every phase, then walk it as the customer on phone and computer. Open each chat with the list. "what's left?": paste it all. "Leave that out": mark "Left out by your choice", never re-raise.`,

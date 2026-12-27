@@ -106,6 +106,10 @@ assert.ok(mac['dashboard/SETUP.md'],'a computer buyer who picked a web address g
 assert.match(mac['START-HERE.md'],/Mac: double-click the zip/);
 const health=storedKit({c7b:['hipaa']});
 assert.match(health[Object.keys(health).find(f=>f.endsWith('/AGENTS.md'))],/Client records: keep them on my computer/,'a health-records buyer gets the client-records rule');
+assert.match(health[Object.keys(health).find(f=>f.endsWith('/AGENTS.md'))],/send only the columns the job needs, never card, bank, tax or ID numbers/,'the rule names the columns, not masking');
+const healthText=Object.values(health).filter(v=>typeof v==='string').join('\n');
+assert.match(healthText,/Where a real record is needed and your data rules allow it, send only the columns the job needs/);
+assert.doesNotMatch(healthText,/mask names|names and numbers masked/i,'a name taken out never makes a record safe to paste');
 assert.deepEqual(JSON.parse(phone['your-answers.json']),JSON.parse(JSON.stringify(save(onlyPhone))),'the answers file is the stored intake, unchanged');
 const sides={cb1_business:'Shop',i2_computer:'mac',i_bills:['rent'],cb1_personal:['home'],daily_how_personal:['text'],c11_personal:'x'};
 assert.deepEqual(Object.keys(intakeAnswers({v2:sides},'business')).sort(),['cb1_business','i2_computer','v2'],'a business kit takes no personal answer');
@@ -202,3 +206,12 @@ assert.doesNotMatch(yourSetupPage(peSetup),/GitHub/);
 assert.doesNotMatch(runWherePage(peSetup),/GitHub/,'company jobs are not moved to a personal hosted runner');
 assert.match(yourSetupPage(setupFacts({},{family:'solo'})),/Private folders in GitHub/,'a solo business still keeps its folders in GitHub');
 console.log('kit phone-site and company-records checks pass');
+// A connected mailbox hands the AI every message in it, so a buyer whose rule keeps fund and LP information out of AI is
+// never told to connect one (buyer read pe-3, item 5).
+const peBuyer=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-pe-v2.json',import.meta.url),'utf8'));
+// Through the real kit, on the stored answers: GATHER-FIRST is the page that told a fund partner to connect their mailbox.
+const peGather=fundRule=>{const files=handoffZipFiles(approved,buildV2Answers({answers:{intake_version:2,v2:{...peBuyer.v2,c9:'microsoft',c7a:{...peBuyer.v2.c7a,fund_lp:fundRule,customer_records:'fine'}}},submit:false}),{preparedFor:'Sample'}).files;return files[Object.keys(files).find(f=>f.endsWith('GATHER-FIRST.md'))];};
+assert.doesNotMatch(peGather('never'),/Connect Microsoft email/,'no mailbox is connected when fund and LP information never goes into AI');
+assert.match(peGather('never'),/Do not connect it to your email.*fund and LP mail/);
+assert.match(peGather('fine'),/Connect Microsoft email/,'without that rule the mailbox is still offered');
+console.log('kit fund-mail check passes');

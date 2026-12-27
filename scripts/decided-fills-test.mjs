@@ -23,6 +23,19 @@ const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},
 const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Executive summary'?[{}]:f.section==='First five weeks'?[1,2,3,4,5].map(k=>({week:String(k),hours:'1'})):f.section==='30/60/90 roadmap'?['30','60','90'].flatMap(window=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),window}))):Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));for(const r of s[f.section])r[f.field]??='Wrong 99.';}return s;};
 const P='Prioritized opportunities',S='Security and permissions',C='Cost assumptions';
 
+// The data rule sentence is code's, word for word (panel wkys-safe-to-paste C1 and C6).
+{const d=make(2,{w:i=>({client_text_tool:'ChatGPT Business',rows:i===1?{what:'client requests',kind:'Customer records and contact details',columns:['Date','Amount','Note'],by:'ai'}:{what:'client ledgers',kind:'not listed',columns:['Date','Payee','Amount'],by:'sheet'}})});
+ d.decisions.redaction_rule='Mask names first.';
+ const s=applyFills(blank(2),d),text=JSON.stringify(s);
+ const c1='Client names may go into ChatGPT Business. Paste only Date, Amount, Note. Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.';
+ const c6='Do not paste client ledgers into an AI, even with the names out. This workflow uses the sheet instead.';
+ assert.ok(s['Executive summary'][0].constraints.startsWith(`Paste rule: ${c1} ${c6.slice(0,-1)}.`),s['Executive summary'][0].constraints);
+ assert.ok(!text.includes('Mask names first'),'the model\'s own paste rule is replaced, not added to');
+ const rule=s[S].map(r=>r.tool_data_rules);
+ assert.ok(!rule[0].includes('Do not paste'),'a workflow whose rows may go in carries no ban');
+ assert.ok(rule[1].startsWith(c6),rule[1]);
+}
+
 for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stringify(s);
  assert.ok(s[P].every(r=>r.owner==='Owner'&&r.hours_week==='3'),'owner and hours_week are the decided values');
  for(const h of ['Build specifications','Acceptance and rollback','30/60/90 roadmap'])assert.ok(s[h].every(r=>r.owner==='Owner'),h+' owner is code\'s');
@@ -230,6 +243,34 @@ console.log('aim sentence ok');
  a.steps='Sheet rules: hide rows with no date. '+a.steps;applyFills(s,d);assert.equal((a.steps.match(/Sheet rules: /g)||[]).length,1,'a writer\'s own sheet rules are replaced, never printed beside code\'s');
  stripFills(s,d);assert.equal(a.steps,'1. Add the Status formula.','stripped back to the writer\'s steps');}
 console.log('sheet rules ok');
+// Buyer read, 27 Dec 2026: a sheet code built is the only build. Code leads with its file and removes nothing the
+// writer wrote, formulas included (a half-cut step is one the buyer cannot follow); a second pass changes nothing.
+{const sheet={file:'Requests',closed:'a row marked Done leaves the chase list',design:{use:'follow-up',item:'Client'}};
+ const wrote='Step 1: Add the Status formula: =IF(A2="","",1) ¶ Step 2: Tell the COO.';
+ const d=make(2,{w:i=>i===1?{sheet}:{}}),s={'Build specifications':[{workflow_id:'W1',steps:'Sheet rules: hide rows with no date. ¶ '+wrote}]};applyFills(s,d);
+ const [a]=s['Build specifications'];
+ assert.match(a.steps,/^Open Requests\.xlsx, already built/);assert.ok(a.steps.endsWith(' Sheet rules: hide rows with no date. ¶ '+wrote),a.steps);
+ const once=a.steps;applyFills(s,d);assert.equal(a.steps,once);}
+// The writer path on recorded replies: rival steps are rewritten once with the finding. A reply that clears them leaves
+// no flag; a reply that does not ships as written with one founder flag, never held.
+{const a={...multiAnswersFixture,buyer_family:'technology',automation_scope:'department'},doc=structureFixtureV3(a,{n:4});
+ const planned=doc.sections['Workflow inventory'].map(r=>({workflow_id:r.workflow_id,name:'Job '+r.workflow_id,lane:'business',intake_workflow:'added'}));
+ const rival='Step 1: Add the Status formula: =IF(A2="","",TODAY()-A2) ¶ Step 2: Tell the COO.',cleared='Step 1: Tell the COO. ¶ Done when the COO has the list.';
+ const run=async repaired=>{const repairs=[];
+  const reply=async m=>{const d=JSON.parse(writerReply(doc,m)),asked=m.filter(x=>x.role==='system'&&/may build a second sheet/.test(x.content));repairs.push(...asked);
+   for(const w of d.decisions?.workflows||[])if(w.workflow_id==='W1')w.sheet={file:'Weekly log',no_date:'it shows flagged for review',no_count:'it counts as zero and shows flagged',recurring:'one new row each period',closed:'a row marked Done leaves the chase list',empty_rows:'they stay blank',...w.sheet,design:{use:'follow-up',item:'Client'}};
+   for(const r of d.sections?.['Build specifications']||[])if(r.workflow_id==='W1')r.steps=asked.length?repaired:rival;
+   return JSON.stringify(d);};
+  const out=await writeBlueprint(reply,'',JSON.stringify({answers:a,decided_facts:{workflow_ranking:{planned,not_planned:[]}},public_vendor_evidence:[]}),{left:1},{today:'2026-12-14'});
+  assert.equal(repairs.length,1,'the part with the second sheet is rewritten once, with the finding');
+  assert.ok(repairs[0].content.includes('=IF(A2=""'),'the repair sees the whole step, formula included');
+  return {steps:JSON.parse(out.raw).sections['Build specifications'].find(r=>r.workflow_id==='W1').steps,flags:out.flags.filter(f=>/may build a second sheet/.test(f.issue))};};
+ const clean=await run(cleared);
+ assert.ok(clean.steps.endsWith(cleared),clean.steps);assert.doesNotMatch(clean.steps,/=IF\(A2="",""/);assert.deepEqual(clean.flags,[],'a repair that clears it leaves no flag');
+ const left=await run(rival);
+ assert.ok(left.steps.endsWith(rival),'what the repair left ships as written: code never cuts it');
+ assert.equal(left.flags.length,1,'and is flagged for the founder');assert.equal(left.flags[0].section,'Build specifications');}
+console.log('one build ok');
 // v8 D-N2: the two named rules are code's one first sentence of Executive summary constraints, under their one names.
 {const d=make(1),s={'Executive summary':[{constraints:'Paste rule: strip only names. No budget beyond the seats.'}]};applyFills(s,d);
  assert.equal(s['Executive summary'][0].constraints,'Paste rule: Remove card and bank numbers before pasting. Folder access rule: The five seat holders, confirmed in week 1. No budget beyond the seats.','code defines both rules once; a writer\'s own Paste rule is replaced');

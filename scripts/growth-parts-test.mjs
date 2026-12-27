@@ -64,7 +64,7 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.ok(n>=90,'read every pack growth row, saw '+n);
  assert.equal(worthSentence('booked calls a week, from the week-1 missed-call count'),'Measure it by booked calls a week, from the week-1 missed-call count.');
  assert.equal(worthSentence('returns per season → target'),'Measure it by returns per season, against a target you set.');
- assert.equal(worthSentence(undefined),worthSentence('  '));assert.match(worthSentence(''),/^Measure it against your week-1 count/);}
+ assert.equal(worthSentence(undefined),worthSentence('  '));assert.match(worthSentence(''),/^Measure it against your starting count/);}
 // 3. Code parts of a full move: the expert lens, the worth unit from the pack's own library row (never a model figure),
 // the approval point and the per-card line; a move from their answers carries the tracked number, no figure.
 {const a=v2({c1b:'accounting',c5:['customer_messages','spending'],c5_spend_over:'500'}),ctx=growthContext(a);
