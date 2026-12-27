@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {addRows,readIndex,writeIndex,staleRows,staleWarnings,refresh,runRefresh,readShards,mergeShards,indexText,INDEX_FILE} from './tool-index.mjs';
+import {addRows,parsePrice,readIndex,writeIndex,staleRows,staleWarnings,refresh,runRefresh,readShards,mergeShards,indexText,INDEX_FILE} from './tool-index.mjs';
 import {merge} from './tool-index-merge.mjs';
 import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,LISTABLE,listEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
 import {projectEvidence,withPriceList,discoveryPlan} from '../server/assessment-research.mjs';
@@ -331,6 +331,10 @@ for(const figure of ['As low as $1.50 per unit','Starting at $2,000']){
 // A figure per unit on a page sent as "request" is a price: the row is refused for a person to read.
 got=await addRows([row('request>>Request pricing')],{index:empty(),today:'2026-12-26',load:page('Acme. $2 per unit. Request pricing.'),lane:noModel});
 assert.match(got.refused[0]||'',/shows a price/);
+
+// A plan named after its tool is written once: "Acme Lite", never "Acme Acme Lite".
+assert.equal(parsePrice('Acme','from $9 a listing>>Acme Lite plan: USD 9 per listing per month','Acme from $9 a listing').line,'Acme Lite plan: USD 9 per listing per month');
+for(const r of index.rows)for(const l of r.price_lines||[])assert.ok(!l.startsWith(`${r.product} ${r.product} `),`the tool's name is doubled: ${l}`);
 
 // The real index: old rows warn on every build.
 for(const w of staleWarnings(index))console.log(w);

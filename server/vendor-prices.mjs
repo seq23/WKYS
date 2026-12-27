@@ -204,7 +204,7 @@ const READ=[...HAND_ROWS.filter(e=>!ready.has(e.product)),...priced.filter(r=>re
 // The tool index (data/tool-index.json, written by scripts/tool-index.mjs): tools worth buying, each price read on the
 // vendor's own page on checked_on. A product the library already holds keeps its library row and takes only a verdict.
 const HELD=new Set([...IMPORTED,...HAND_ROWS].map(r=>r.product));
-const INDEXED=Object.freeze(TOOL_INDEX.rows.filter(r=>!HELD.has(r.product)).map(r=>Object.freeze({...r,checked_at:r.checked_on+'T12:00:00.000Z',checked_by:'WKYS tool index',paid_relationship:false,research_evidence:true})));
+const INDEXED=Object.freeze(TOOL_INDEX.rows.filter(r=>!HELD.has(r.product)).map(r=>Object.freeze({...r,checked_at:r.checked_on+'T00:00:00.000Z',checked_by:'WKYS tool index',paid_relationship:false,research_evidence:true})));
 export const VENDOR_PRICES=Object.freeze([...READ,...INDEXED.filter(r=>r.quote_only!==true)]);
 // Buy, or configure/build instead: the verdict on one tool, from its V row or its own index row.
 export function verdictOf(product,index=TOOL_INDEX){const v=index.verdicts?.[product]||index.rows.find(r=>r.product===product);

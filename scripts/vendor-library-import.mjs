@@ -127,7 +127,7 @@ export function importRow(raw,pages,{read='2026-12-12'}={}){
   facts[f]={value,source_url:u,page_words:words};
  }
  const sourceUrl=priceUrl||r.source_url;
- const row={product:r.product,category:r.category,pack:r.pack,source_url:sourceUrl,checked_at:`${read}T12:00:00.000Z`,
+ const row={product:r.product,category:r.category,pack:r.pack,source_url:sourceUrl,checked_at:`${read}T00:00:00.000Z`,
   checked_by:'scripts/vendor-library-import.mjs (each quote re-read on its page)',paid_relationship:r.paid_relationship===false?false:true,
   page_words:quotesOn(sourceUrl),price_lines:priceOk?lines:[],quote_only:quoteOnly,sells_through_partners:PARTNER_SELLERS.test(r.product),
   // Quotes found on other pages of the same row, so the recheck job reads them too.

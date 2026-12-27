@@ -98,10 +98,12 @@ export function findQuote(text,plan,amount){
  }
  return best?best.q:null;
 }
+// The tool's name is written once, even when the plan's own name starts with it ("Guesty Lite").
+const named=(product,rest)=>rest.toLowerCase().startsWith(`${product.toLowerCase()} `)?rest:`${product} ${rest}`;
 export function parsePrice(product,spec,text){
  if(spec.includes('>>')){const [quote,line]=spec.split('>>').map(x=>x.trim());
   if(!pageHas(text,quote))return {error:`page does not say "${quote}"`};
-  return {quote,line:`${product} ${line}`};}
+  return {quote,line:named(product,line)};}
  const m=spec.match(/^(.+?)=\s*([\d.]+)\s*([uams]*)$/);
  if(!m)return {error:`price "${spec}" not understood`};
  const [,plan,amount,flags]=[m[0],m[1].trim(),m[2],m[3]];
@@ -109,7 +111,7 @@ export function parsePrice(product,spec,text){
  if(!quote)return {error:`no "${plan}" at $${amount} on the page`};
  const terms=flags.includes('a')?' on annual plan':flags.includes('m')?' on monthly billing':'';
  const start=flags.includes('s')?', entry price':'';
- return {quote,line:`${product}${plan==='-'?'':` ${plan} plan`}${terms}${start}: USD ${amount} per ${flags.includes('u')?'user per month':'month'}`};
+ return {quote,line:`${plan==='-'?product:named(product,`${plan} plan`)}${terms}${start}: USD ${amount} per ${flags.includes('u')?'user per month':'month'}`};
 }
 const SELLS={p:'products',s:'services',c:'courses',b:'bookings'};
 const verdict=([hard,lock,free,buy,instead])=>({worth_buying:true,hard_to_rebuild:hard,lock_in:lock,free_tier:free,buy_when:buy,instead_when:instead});

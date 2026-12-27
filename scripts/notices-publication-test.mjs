@@ -32,3 +32,14 @@ for(const [volume,format,how,want,what] of cases){const r=captureRender();
  assert.equal(r.calls,0,what+': nothing is sent to print');}
 assert.equal(NOTICE_IDS.length,11);
 console.log('NOTICES_PUBLICATION_PASS: every volume (business, individual, combined) is read back before printing; a dropped, altered or repeated notice or a missing never-relax line refuses it by name and nothing is printed');
+
+// A sourced tool suggestion is printed in the workbook, the closing notices still close it, and the stored list must match the report.
+{const {outsideBlock}=await import('../server/outside-suggestion.mjs'),{createHash}=await import('node:crypto');
+ const list=[{product:'Example Tool',url:'https://example.com/pricing',checked:'2026-12-01',price_lines:['$5 per month'],says:[]}];
+ const report=pub.report+outsideBlock(list),sha=createHash('sha256').update(report).digest('hex');
+ const p2={...pub,report,report_sha256:sha,export_json:{...pub.export_json,report_sha256:sha,outside_suggestions:list}};
+ const read=async p=>JSON.stringify(blueprintVolumes(await publicationExport(p,answers),{answers}));
+ assert.match(await read(p2),/workbook-tools-to-check/);assert.match(await read(p2),/Example Tool/);assert.doesNotMatch(await read(pub),/workbook-tools-to-check/);
+ const res=await exportResponse(p2,answers,'workbook-pdf',{render:captureRender(),preparedFor:'Fixture Holdings LLC (TEST)'});assert.equal(res.status,200);
+ await assert.rejects(async()=>publicationExport({...p2,export_json:{...p2.export_json,outside_suggestions:[]}},answers),'a stored list that does not match the report is refused');
+ console.log('a sourced suggestion prints in the workbook');}
