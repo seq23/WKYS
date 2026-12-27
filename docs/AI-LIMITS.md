@@ -1519,7 +1519,7 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | `server/assessment-research.mjs` | aliases | 4 | tool names in buyer answers | no | meaning | pending | 2026-12-07 |
 | `server/assessment-research.mjs` | intents | 10 | what the buyer wants done | no | meaning | pending | 2026-12-07 |
 | `server/assessment-research.mjs` | PERSONAL_PLAN | 1 | which plan a buyer is on | no | meaning | pending | 2026-12-27 |
-| `server/assessment-research.mjs` | buyerListed | 1 | tool names in buyer answers | no | meaning | pending | 2026-12-27 |
+| `server/assessment-research.mjs` | SPLIT | 1 | tool names in buyer answers | no | meaning | pending | 2026-12-27 |
 | `server/assessment-research.mjs` | LEFT_OUT_RULES | 1 | which tools to leave out | no | meaning | pending | 2026-12-27 |
 | `server/assessment-research.mjs` | discoveryHints | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `server/assessment-research.mjs` | recurringBasis | 1 | price wording on vendor pages | no | meaning | pending | 2026-12-27 |
