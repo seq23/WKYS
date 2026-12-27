@@ -3,7 +3,7 @@
 // same card for every workflow, no cap), money and tools, anything else, and review. Saves as you go (autosave after 2.5 s, on tab hide and on
 // leave), resumes from the last save, and loads a saved v1 intake into the new form.
 import {buyerGuides,buyers} from './assessment-questions.js';
-import {NOTE_HINT,answerContext,BRIEFING_STARTER,CALENDAR_STARTER,CORE,MONEY,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
+import {NOTE_HINT,answerContext,BRIEFING_STARTER,CALENDAR_STARTER,NEXT_LINE,CORE,MONEY,PACKS,PACK_NOTES,FINAL_NOTES,WF_FIELDS,BUYER_TYPES,STARTERS,NOT_SURE,FULL_PLANS,NOTE_REMINDER,SUBMIT_ACK,ADVICE_LINE,FIRST_SCREEN_TIME,FIRST_SCREEN_WARNING,NDA_LINE,PATIENT_LINE,HEALTH_CONSENT,WF_DETAIL_HINT,TYPE_SCOPE,
  AI_PLANNING_LINE,CHAMPION_VENDOR_LINE,OTHER_ADULTS_LINE,EMPLOYER_AI_LINE,INDUSTRY_FIELDS,DATA_CHOICES,MEASURE,keepUnitRowIds,removeUnitRow,
  typeOf,visibleFor,shown,requiredFor,homePick,householdNotes,phonePath,preselectHome,PHONE_PATH_LINE,ALL_FIELDS,retickRecipients,industriesOf,industryTools,fieldLabel,optionsFor,wfFieldsFor,missingIntakeV2,rankWorkflows,totals,notSureList,topFiveNotSureShare,detailScore,needsHealthConsent,showsPatientLine,showsNdaLine,fromLegacy,newWorkflowId,intakeVersion,workflowHours,isTeamType,DATA_HELP,ALWAYS_PREFILLED,INDUSTRY_UPDATED_NOTE,retireIndustries} from './intake-v2.js';
 import {createTradeBlock} from './intake-v2-trade.js';
@@ -331,6 +331,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   if(peSubmitBlocked(typeOf(v),purchase.buying_for))sReview.append(el('p',PE_BLOCK_MESSAGE,'intake-reminder intake-reminder-privacy'));
   const missing=missingIntakeV2(v);
   if(missing.length){const d=el('div',null,'iv2-missing');d.id='iv2-missing';d.append(el('strong',`${missing.length} required answer${missing.length===1?'':'s'} left`));const ul=el('ul');for(const [ref,label] of showErrors?missing:missing.slice(0,12)){const li=el('li'),a=el('a',label);a.href='#';a.addEventListener('click',e=>{e.preventDefault();focusField(ref);});li.append(a);ul.append(li);}d.append(ul);if(!showErrors&&missing.length>12)d.append(el('p',`and ${missing.length-12} more; pressing Submit lists them all.`,'muted'));sReview.append(d);}
+  sReview.append(el('p',NEXT_LINE,'intake-reminder intake-reminder-tip iv2-next'));
   sReview.append(el('p',ADVICE_LINE,'muted'));
   ack.checked=v.ack===true;const al=el('label',' '+SUBMIT_ACK,'intake-consent');al.prepend(ack);
   const cl=el('label',' I consent to AI processing of these answers for this assessment.','intake-consent');cl.prepend(consent);

@@ -1,5 +1,5 @@
 import {need} from './funnel.mjs';
-import {FINANCIAL_PLACEHOLDER,FINANCIAL_HEADING,COST_FIELD_RULE,costFieldIssue,personalHours,hoursNumber} from './assessment-financial.mjs';
+import {FINANCIAL_PLACEHOLDER,FINANCIAL_HEADING,LEGACY_FINANCIAL_HEADING,COST_FIELD_RULE,costFieldIssue,personalHours,hoursNumber} from './assessment-financial.mjs';
 import {intakeQuestions,optionalIntakeQuestions} from '../assets/assessment-questions.js';
 import {soloBuyer} from './buyer-voice.mjs';
 import {CARD,CARD_RULE,cardIssue} from './card-parts.mjs';
@@ -79,6 +79,8 @@ export const longField=(heading,key)=>key==='approach'||(heading==='Executive su
 // hold a Blueprint); empty, padded, control characters or the money block's markers stay "Invalid text".
 const plain=(v,max=600)=>typeof v==='string'&&v.trim()===v&&v.length>=1&&v.length<=max&&!/[\u0000-\u001f\u007f\u2028\u2029]/u.test(v)&&!v.includes(FINANCIAL_PLACEHOLDER)&&!v.includes('--- BEGIN SPRY FINANCIAL MODEL ---')&&!v.includes('--- END SPRY FINANCIAL MODEL ---');
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+const HEADINGS=new Set([...sections,FINANCIAL_HEADING,LEGACY_FINANCIAL_HEADING]);
+const forgesHeading=v=>v.split(/[\r\n]+/).slice(1).some(line=>HEADINGS.has(line.trim()));
 // Fields a record may carry and is never required to: printed after the record's own fields when present, and read
 // back the same way (assessment-qa.mjs publicationDetails). A combined buyer's skips name their workflow (K7, 15 Dec 2026).
 // Build specifications messages (v8 P4, 16 Dec 2026): each workflow's ready-to-send texts in their own field with their own
@@ -374,7 +376,8 @@ export function parseStructure(raw,answers,{version:required,soft=null}={}){
    if(s.heading===FIRST_WEEKS&&object(r))delete r.workflow_id;
    if(!exact(r,[...common,...fields,...optionalPresent(s,r)]))fail('Invalid fields: '+s.heading);
    // A line break inside a field is layout, not a fault: it is joined here instead of costing a paid repair call.
-   for(const k of Object.keys(r))if(typeof r[k]==='string'&&/[\r\n\t]/.test(r[k]))r[k]=r[k].replace(/\s*[\r\n]+\s*/g,' ').replace(/\t/g,' ').trim();
+   // A break that would open a line with a section's heading forges a section: that field stays refused.
+   for(const k of Object.keys(r))if(typeof r[k]==='string'&&/[\r\n\t]/.test(r[k])&&!forgesHeading(r[k]))r[k]=r[k].replace(/\s*[\r\n]+\s*/g,' ').replace(/\t/g,' ').trim();
 for(const k of [...common,...fields])if(!plain(r[k],fieldMax(s.heading,k)))fail(plain(r[k],Infinity)?'Too long: '+s.heading+' / '+k+' holds at most '+fieldMax(s.heading,k)+' characters':'Invalid text: '+s.heading+' / '+k);for(const k of optionalPresent(s,r))if(!plain(r[k],k==='messages'?MESSAGES_MAX:k==='title'?90:40))fail('Invalid text: '+s.heading+' / '+k);
    if(!Object.hasOwn(facts,r.fact_key)||r.fact_quote.length<3||!facts[r.fact_key].includes(r.fact_quote))fail('Unmatched intake evidence: '+s.heading);
   }
