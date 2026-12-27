@@ -4,8 +4,8 @@ create table public.spry_launch_settings(id boolean primary key default true che
 insert into public.spry_launch_settings default values;
 create table public.spry_campaign_templates(kind text primary key, marketing boolean not null, subject text not null check(length(subject) between 1 and 150), body text not null check(length(body) between 1 and 5000), enabled boolean not null default false, updated_at timestamptz not null default now());
 insert into public.spry_campaign_templates(kind,marketing,subject,body) values
-('inquiry_ack',false,'Your SPRY inquiry is received','Thank you for reaching out. Your inquiry is in our review queue. You can contact concierge@wekeepyouspry.com if your goals change.'),
-('profile_results',false,'Your AI readiness next steps','Your readiness profile is recorded. Pick one repeatable task, measure how long it takes, and identify the information it needs. Compare that task to the priorities shown on your readiness profile.'),
+('inquiry_ack',false,'Your SPRY inquiry is received','Thank you for reaching out. Your inquiry is in our review queue. Questions? Reply to this email. We answer within one business day.'),
+('profile_results',false,'Your AI readiness next steps','Your request and your priorities reached us. Start this week: pick one task you repeat, time it once, and list the information it needs.'),
 ('checkout_recovery',true,'Still considering your AI assessment?','If you are still considering the assessment, revisit the assessment page or ask concierge for assistance. No payment is required to ask a question.'),
 ('assessment_welcome',false,'Welcome to your SPRY assessment','Your assessment payment is recorded. Sign in to your private portal using the invitation or email login to begin.'),
 ('intake_received',false,'Your assessment intake is received','Your submitted information is in the assessment queue. Your blueprint will be reviewed before it is published.'),

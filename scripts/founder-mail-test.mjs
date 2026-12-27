@@ -240,6 +240,16 @@ tick=await exception(2,{store:read,down:true});
 assert.deepEqual([tick.state,tick.subject],['queued',null],'an unread retry of a readable first try waits, it never sends a second kind of mail');
 tick=await exception(2,{store:read,to:'other@mail.test'});
 assert.deepEqual([tick.state,tick.subject],['failed',null],'changed recipients are never resent');
+// Service alerts switch: a real customer's undelivered email alerts the founder; a test record never does,
+// and a contact that cannot be read sends nothing.
+sendEnv.SPRY_SERVICE_ALERTS_ENABLED='true';
+const overdue=email=>({...tables(),spry_service_delivery_overview:[{source:'lifecycle',record_id:ID,contact_id:BUYER.id,needs_review:true}],spry_contacts:[{...BUYER,email}]});
+const lost={event_key:'service-delivery:'+ID};
+assert.equal((await notice('service_delivery_exception',{...lost,t:overdue('real@mail.test')})).subject,'CHECK — an email or invite may not have gone out (not a sale)');
+assert.equal(await notice('service_delivery_exception',{...lost,t:overdue('probe@example.invalid')}),null,'a test record never alerts');
+const unread=overdue('real@mail.test');Object.defineProperty(unread,'spry_contacts',{get(){throw new Error('contacts down');}});
+await assert.rejects(notice('service_delivery_exception',{...lost,t:unread}),/contacts down/);
+assert.equal(sent,null,'a contact that cannot be read sends nothing');
 globalThis.fetch=realFetch;
 
 console.log('founder-mail: every founder email says sale, test, nothing taken or real customer from stored facts');

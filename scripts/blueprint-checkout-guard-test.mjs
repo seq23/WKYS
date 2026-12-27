@@ -22,7 +22,7 @@ const goodKeys={anthropic:await sealed('sk-ant-'+'f'.repeat(40)),gemini:await se
 // The job's private client-text lane accepts the Gemini key only when its sha256 is the recorded paid-key fingerprint.
 env.SPRY_GEMINI_PAID_KEY_SHA256=createHash('sha256').update(geminiKey).digest('hex');
 
-let state,seen,logs;
+let state,seen,logs,posted=[];
 const original=fetch,originalError=console.error;
 globalThis.fetch=async(url,o={})=>{
  const u=new URL(url),m=(o.method||'GET').toUpperCase(),p=u.pathname.replace('/rest/v1/','');seen.push(m+' '+(u.hostname==='api.stripe.com'?'stripe':p));
@@ -39,7 +39,7 @@ globalThis.fetch=async(url,o={})=>{
  if(p==='rpc/spry_public_rate')return Response.json(true);
  if(p==='rpc/spry_capture')return Response.json(contact.id);
  if(p==='spry_contacts')return Response.json([contact]);
- if(p==='spry_orders')return new Response('fixture stop',{status:500});
+ if(p==='spry_orders'){if(state.orderRows&&m==='GET')return Response.json([]);if(m==='POST')posted.push(JSON.parse(o.body));return new Response('fixture stop',{status:500});}
  return Response.json([]);
 };
 console.error=(...a)=>{logs.push(a.join(' '));};
@@ -91,5 +91,11 @@ try{
  // Open: the moment both route rows exist, the page opens and checkout goes on to the order and Stripe steps.
  set({});assert.equal(await terms('assessment'),true,'routes present: checkout opens by itself');assert.deepEqual(logs,[]);
  set({});await buy();assert.ok(seen.some(x=>/ spry_orders$/.test(x)),'routes present: checkout proceeds to the order: '+seen.join());
+ // SPRY_ACQUISITION_ATTRIBUTION_ENABLED: on, the new order carries this checkout's own event (the request id); off, no link.
+ for(const [flag,linked] of [['true','55555555-5555-4555-8555-555555555555'],['false',undefined],[undefined,undefined]]){
+  if(flag===undefined)delete env.SPRY_ACQUISITION_ATTRIBUTION_ENABLED;else env.SPRY_ACQUISITION_ATTRIBUTION_ENABLED=flag;
+  set({orderRows:true});posted=[];await buy();
+  assert.equal(posted.length,1,'one order insert: '+seen.join());assert.equal(posted[0].acquisition_event_id,linked,'attribution flag '+flag);
+ }
 }finally{globalThis.fetch=original;console.error=originalError;}
 console.log('Blueprint checkout guard: closed with no writer/reviewer route (all named gates, including an outage and unpaid Gemini key), no order or Stripe call, opens by itself when routes exist: PASS');
