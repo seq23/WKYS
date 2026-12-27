@@ -1686,6 +1686,7 @@ why: a cell or tab the supplied file does not hold cannot be followed, so the wr
 | `assets/acquisition-attribution.js` | safePath | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `assets/alex-intelligence.js` | identifyAlexSignals | 35 | what a chat visitor is interested in (fallback when the chat answer carries no reading) | yes: `server/concierge-read.mjs` askReading | meaning | keep | 2026-12-26 |
 | `assets/alex-widget.js` | top-level | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
+| `assets/blueprint-view.js` | APPENDIX_LABEL | 1 | the field labels our own research appendix writes (Source, Retrieved and so on), so a price line is not read as a field | no | structure | keep | 2026-12-27 |
 | `assets/blueprint-view.js` | CELL | 1 | spreadsheet cells and whole formulas, so a column letter E is never read as a source code | no | structure | keep | 2026-12-27 |
 | `assets/blueprint-view.js` | OPTION | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `assets/blueprint-view.js` | PICK | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
