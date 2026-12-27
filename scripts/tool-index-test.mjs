@@ -75,7 +75,7 @@ assert.match(got.refused[0],/number its page words do not show/);
 got=await run(row('Solo is 29 a month>>USD 29 per month'),'Plans Solo $39 /mo');
 assert.equal(got.index.rows.length,0,'quoted words the page does not say were written');
 assert.match(got.refused[0],/page does not say/);
-got=await run(row('$1,000 /yr billed annually>>Acme: USD 1,000 per year, billed annually'),'$1,000 /yr billed annually');
+got=await run(row('$1,000 /yr save 20% today>>Acme: USD 1,000 per year, save 20% today'),'$1,000 /yr save 20% today');
 assert.equal(got.index.rows.length,0,'a price line the writer would never be given was written');
 assert.match(got.refused[0],/the writer would not be given/);
 got=await addRows([row('Solo=29')],{index:empty(),load:async()=>({status:503,text:''})});

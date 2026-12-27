@@ -1,7 +1,7 @@
 // Dated vendor price list (writer quality v2, item 3, 6 Dec 2026): a real price with its page and date, or "Quote needed".
 import assert from 'node:assert/strict';
 import {VENDOR_PRICES,PRICE_LIST_MAX_AGE_DAYS,priceListEvidence,quoteOnlyFindings} from '../server/vendor-prices.mjs';
-import {durableAssessmentResearch,withPriceList,priceListRow,explicitPriceLines,priceBasis,evidenceIdentity,validateEvidenceIndex,publicProvenance,explicitCapabilityLines,researchAppendix,publicationResearch,discoveryPlan,projectEvidence} from '../server/assessment-research.mjs';
+import {limits,durableAssessmentResearch,withPriceList,priceListRow,explicitPriceLines,priceBasis,evidenceIdentity,validateEvidenceIndex,publicProvenance,explicitCapabilityLines,researchAppendix,publicationResearch,discoveryPlan,projectEvidence} from '../server/assessment-research.mjs';
 
 // now: the day after the newest row was read (the imported library rows are newer than the hand rows).
 const day=86400000,listed=Date.parse(VENDOR_PRICES[0].checked_at),now=Math.max(...VENDOR_PRICES.map(e=>Date.parse(e.checked_at)))+day;
@@ -9,7 +9,7 @@ const day=86400000,listed=Date.parse(VENDOR_PRICES[0].checked_at),now=Math.max(.
 // words are kept beside them so a reader can check the transcription.
 for(const e of VENDOR_PRICES){
  const admitted=explicitPriceLines(priceListEvidence(e));
- assert.deepEqual(admitted,e.price_lines.slice(0,3),e.product+': every listed price line is admitted');
+ assert.deepEqual(admitted,e.price_lines.filter((l,i)=>(i<3||/USD\s?\d/.test(l))&&!/not the list price/.test(l)).slice(0,limits.priceLines),e.product+': every listed price line is admitted');
  for(const l of admitted)assert.equal(priceBasis(l),'recurring',l);
  assert.ok(e.page_words.every(w=>priceListEvidence(e).includes(w)),e.product+': page words printed');
  assert.ok(/^https:\/\//.test(e.source_url)&&Number.isFinite(Date.parse(e.checked_at)),e.product+': page and date');
@@ -26,8 +26,9 @@ assert.ok(index.every(e=>e.price_lines.length>0&&e.capability_lines.length===0),
 assert.deepEqual(await withPriceList([],pool,listed+(PRICE_LIST_MAX_AGE_DAYS+1)*day),[],'a stale list adds nothing');
 assert.equal((await withPriceList([],['Claude Team'],listed+(PRICE_LIST_MAX_AGE_DAYS-1)*day)).length,1,'within quarterly window is still used');
 // V4 a scraped page with no admitted price is replaced by its entry; one with an admitted price is kept as scraped.
-const scraped={product:'Google Workspace',source_url:'https://workspace.google.com/pricing.html',evidence:'Business Standard $14 per user per month\n'+'x'.repeat(120),evidence_hash:'0'.repeat(64),checked_at:new Date(now).toISOString()};
+const scraped={product:'Google Workspace',source_url:'https://workspace.google.com/pricing.html',evidence:'Business Standard: contact sales for pricing\n'+'x'.repeat(120),evidence_hash:'0'.repeat(64),checked_at:new Date(now).toISOString()};
 assert.equal((await withPriceList([scraped],[],now))[0].provenance?.source_type,'dated_price_list','no admitted price: the dated entry');
+assert.equal((await withPriceList([{...scraped,evidence:'Business Standard $14 per user per month\\n'+'x'.repeat(120)}],[],now))[0].provenance?.source_type,undefined,'a $ price on the live page counts and is kept as scraped');
 const priced={...scraped,evidence:'Business Standard: USD 14 per user per month\n'+'x'.repeat(120)};
 assert.equal(await withPriceList([priced],[],now).then(r=>r[0]),priced,'an admitted scraped price is kept');
 // V5 identity: a row that changes the page or names a vendor not on the list is not price-list evidence.

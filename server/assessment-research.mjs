@@ -10,10 +10,12 @@ import {soloBuyer} from './buyer-voice.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
 import {liveCheckIdentity,withLiveTools} from './live-tool-evidence.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
+import {readPrices,readPriceLines,isReadPriceLine} from './price-reader.mjs';
+import {readToolNames} from './tool-name-reader.mjs';
 import {parseCostField,pricedItems} from './assessment-financial.mjs';
 // vendors: every tool the plan needs gets a priced row (several priced tools are fine, her ruling); the ceiling is one per
 // workflow (WORKFLOW_MAX). live: the paid page reads per order stay at three; the rest come from the dated price list.
-export const limits=Object.freeze({vendors:15,live:3,rows:60,ageMs:7*86400000,excerptChars:1200,priceLines:3,capabilityLines:3,liveSearchCalls:1,liveScrapeCalls:3});
+export const limits=Object.freeze({vendors:15,live:3,rows:60,ageMs:7*86400000,excerptChars:1200,priceLines:6,capabilityLines:6,liveSearchCalls:1,liveScrapeCalls:3});
 const aliases={'ChatGPT Plus':/\bchatgpt\s+plus\b/i,'ChatGPT Business':/\bchatgpt(?:\s+(?:business|team|enterprise))?\b(?!\s+plus\b)/i,'Claude Pro':/\bclaude\s+pro\b/i,'Claude Team':/\bclaude(?:\s+(?:team|enterprise))?\b(?!\s+pro\b)/i,'AWS Bedrock':/\b(?:aws|amazon)\s+bedrock\b/i,'GitHub Copilot':/\bgithub\s*copilot\b/i,'GitHub Enterprise':/\bgithub\s+enterprise\b/i,'Microsoft 365 Copilot':/\b(?:microsoft\s*365\s*copilot|m365\s*copilot|(?<!(?:github|zendesk|freddy\s+ai)\s+)copilot)\b/i,'Microsoft 365':/\b(microsoft\s*365|office\s*365|m365|o365|outlook|sharepoint|teams)\b/i,'Perplexity Pro':/\bperplexity\b/i,'Cursor':/\bcursor\b/i,'Fathom':/\bfathom\b/i,'Fireflies.ai':/\bfireflies\b/i,'OpenAI':/\bopenai\b/i,'Anthropic':/\banthropic\b/i,'Supabase':/\bsupabase\b/i,'Cloudflare':/\bcloudflare\b/i,'Resend':/\bresend\b/i,'Zapier':/\bzapier\b/i,'Make':/\bmake\.com\b/i,'n8n':/\bn8n\b/i,'Notion':/\bnotion\b/i,'Slack':/\bslack\b/i,'Google Workspace':/\b(google workspace|google sheets|gmail|google docs)\b/i,'Airtable':/\bairtable\b/i,'Monday.com':/\bmonday\.com\b/i,'Linear':/\blinear\b/i,'Jira Service Management':/\bjira\s+service\s+management\b/i,'Jira':/\bjira\b(?!\s+service\s+management\b)/i,'Confluence':/\bconfluence\b/i,'Adobe Acrobat':/\badobe\s+acrobat\b/i,'Okta':/\bokta\b/i,'PagerDuty':/\bpagerduty\b/i,'HoneyBook':/\bhoneybook\b/i,'Microsoft Power Automate':/\b(power automate|power platform)\b/i,'Power BI Pro':/\bpower\s*bi\b/i,'Coupler.io':/\bcoupler\.io\b|\blooker\s*studio\b/i,'Supermetrics':/\bsupermetrics\b/i,'HubSpot':/\bhubspot\b/i,'Pipedrive':/\bpipedrive\b/i,'Apollo.io':/\bapollo\.io\b/i,'Klaviyo':/\bklaviyo\b/i,'Beehiiv':/\bbeehiiv\b/i,'Circle':/\bcircle\.so\b/i,'Asana':/\basana\b/i,'QuickBooks':/\bquickbooks\b/i,'Xero':/\bxero\b/i,'Dext':/\bdext\b/i,'Bill.com':/\bbill\.com\b/i,'Jobber':/\bjobber\b/i,'Housecall Pro':/\bhousecall\s*pro\b/i,'RingCentral':/\bringcentral\b/i,'Shopify':/\bshopify\b/i,'Zendesk':/\bzendesk\b/i,'Intercom':/\bintercom\b/i,'Freshdesk':/\bfreshdesk\b/i,'Gorgias':/\bgorgias\b/i};
 // AI seat/add-on vendors are prioritized ahead of baseline tools (QuickBooks, RingCentral, Slack, Google Workspace)
 // so a plan's new AI purchase is never pushed out of the 3-vendor evidence slot.
@@ -32,14 +34,15 @@ const intents=[
  {rx:/\b(automation|workflow|integration|process)\b/i,query:'business workflow automation integration official pricing',vendors:['Zapier','Make','n8n','Microsoft Power Automate']}
 ];
 const factsText=answers=>{const f=intakeFacts(answers);return [f.tools,f.workflows,f.goals,f.friction,f.constraints].filter(Boolean).join('\n');};
-export function selectedVendors(answers){const f=intakeFacts(answers);const text=[f.tools,f.workflows,f.constraints].filter(Boolean).join('\n');const personal=answers?.automation_scope==='personal';return planTier(answers,Object.keys(aliases).filter(k=>{if(personal&&k==='Google Workspace')return /\bgoogle\s+workspace\b/i.test(text);return aliases[k].test(text);})).slice(0,limits.vendors);}
+// read: the buyer's tools as a model read them (server/tool-name-reader.mjs). The word patterns are the fallback only.
+export function selectedVendors(answers,read=null){const f=intakeFacts(answers),said=new Set((read||[]).map(r=>r.name));const text=[f.tools,f.workflows,f.constraints].filter(Boolean).join('\n');const personal=answers?.automation_scope==='personal';return planTier(answers,Object.keys(aliases).filter(k=>{if(read)return said.has(k);if(personal&&k==='Google Workspace')return /\bgoogle\s+workspace\b/i.test(text);return aliases[k].test(text);}),read).slice(0,limits.vendors);}
 // A solo or individual buyer gets the one-person plan, never a team seat (both are on the dated price list). A team plan
 // the buyer names by its own name is what they already pay for, so it stays.
 const PERSONAL_PLAN={'ChatGPT Business':['ChatGPT Plus',/\bchatgpt\s+(?:business|team|enterprise)\b/i],'Claude Team':['Claude Pro',/\bclaude\s+(?:team|enterprise)\b/i]};
-function planTier(answers,names){
+function planTier(answers,names,read=null){
  if(!soloBuyer(answers))return names;
- const text=factsText(answers);
- return [...new Set(names.map(n=>{const s=PERSONAL_PLAN[n];return s&&!s[1].test(text)?s[0]:n;}))];
+ const text=factsText(answers),theirPlan=(n,rx)=>read?read.some(r=>r.name===n&&r.plan_named):rx.test(text);
+ return [...new Set(names.map(n=>{const s=PERSONAL_PLAN[n];return s&&!theirPlan(n,s[1])?s[0]:n;}))];
 }
 // A priced tool no rule above can look up (Calendly, Wave, Trainerize) reaches the pool only by name: named by the
 // research model for one of the buyer's jobs, or listed by the buyer as a tool they use.
@@ -78,29 +81,29 @@ export const LEFT_OUT_RULES=Object.freeze({
   const theirs=assistants.filter(n=>mine.has(n)),kept=theirs.length?theirs:assistants.slice(0,1);
   return [...ASSISTANTS.filter(n=>!kept.includes(n)),'Jasper','Grammarly','Superhuman'];
  },
- 'A separate AI note-taker when your meeting tool already summarises':answers=>/\b(?:zoom|google\s+meet|microsoft\s+teams)\b/i.test(String(intakeFacts(answers).tools||''))?['Otter.ai','tl;dv','Read.ai','Fathom','Fireflies.ai']:[],
+ 'A separate AI note-taker when your meeting tool already summarises':(answers,list,mine,read)=>(read?read.some(r=>['Zoom','Google Meet','Microsoft Teams'].includes(r.name)):/\b(?:zoom|google\s+meet|microsoft\s+teams)\b/i.test(String(intakeFacts(answers).tools||'')))?['Otter.ai','tl;dv','Read.ai','Fathom','Fireflies.ai']:[],
 });
 // The other verdicts name kinds of product the price list holds no row for, so there is nothing to exclude.
 export const LEFT_OUT_NOT_PRICED=Object.freeze(['Prompt packs and prompt marketplaces','Chatbot resellers that wrap a general model','Paid AI business-name and domain generators','Lifetime-deal AI apps with a single one-time payment','Paid AI news digests','Tools that sell automated engagement or bulk unsolicited messages']);
-function withoutLeftOut(answers,list,mine){
- const out=new Set(LEFT_OUT.flatMap(v=>LEFT_OUT_RULES[v.product]?.(answers,list,mine)||[]));
+function withoutLeftOut(answers,list,mine,read){
+ const out=new Set(LEFT_OUT.flatMap(v=>LEFT_OUT_RULES[v.product]?.(answers,list,mine,read)||[]));
  return list.filter(n=>mine.has(productOf(n))||!out.has(productOf(n)));
 }
-export function discoveryPlan(answers,named=[]){
- const text=factsText(answers),explicit=selectedVendors(answers),matched=intents.filter(x=>x.rx.test(text));
+export function discoveryPlan(answers,named=[],read=null){
+ const text=factsText(answers),explicit=selectedVendors(answers,read),matched=intents.filter(x=>x.rx.test(text));
  const aiExplicit=explicit.filter(v=>AI_SEAT_VENDORS.has(v)),aiMatched=matched.filter(x=>x===intents[0]).flatMap(x=>x.vendors).filter(v=>AI_SEAT_VENDORS.has(v));
  // A general assistant seat, or the model platform the buyer builds on, leads the list; a help desk or document add-on the
  // buyer also named follows it.
  const lead=[...aiExplicit,...aiMatched].filter(v=>ASSISTANTS.includes(v)||v==='AWS Bedrock');
- const first=planTier(answers,[...new Set([...lead,...aiExplicit,...aiMatched,...explicit])]),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])]);
+ const first=planTier(answers,[...new Set([...lead,...aiExplicit,...aiMatched,...explicit])],read),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])],read);
  // Every tool the buyer names that the price list holds gets a place, researched catalog or not. A name a model read out
  // of their words is added only when the researched catalog does not already cover it.
  const held=new Set(explicit.map(productOf));
- const theirs=planTier(answers,buyerListed(answers).filter(p=>!held.has(p)));
+ const theirs=planTier(answers,(read?read.map(r=>listedTool(r.name)).filter(Boolean):buyerListed(answers)).filter(p=>!held.has(p)),read);
  const byName=named.map(listedTool).filter(p=>p&&!RESEARCHED.has(p));
  const mine=new Set([...explicit,...theirs].map(productOf));
  const seen=new Set();
- const pool=withoutLeftOut(answers,[...first,...theirs,...byName,...own].filter(n=>{const p=productOf(n);return !seen.has(p)&&seen.add(p);}),mine);
+ const pool=withoutLeftOut(answers,[...first,...theirs,...byName,...own].filter(n=>{const p=productOf(n);return !seen.has(p)&&seen.add(p);}),mine,read);
  const inPool=new Set(pool.map(productOf));
  return {explicit,query:matched[0]?.query||null,queries:[...new Set(matched.map(x=>x.query))],candidates:own.filter(n=>inPool.has(productOf(n))).slice(0,limits.vendors),pool};
 }
@@ -129,13 +132,32 @@ const periodBasis=/\b(?:per\s+(?:month|year|annum)|monthly|annually|annual billi
 const unitBasis=/(?<!\bas )\bper\s+(?:(?:\d+[km]?|million|thousand)\s+)?(?!the\b)[a-z][a-z-]*/i;
 const setupBasis=/\b(?:one[- ]time|setup fee|onboarding fee|implementation fee)\b/i;
 export function priceBasis(line){const period=periodBasis.test(line);if(setupBasis.test(line))return period?null:'setup';return period||unitBasis.test(line)?'recurring':null;}
-// Admit only a single unambiguous USD amount and billing basis. Ranges,
- // discounts, conversions and conditional quotes require human verification.
-export function explicitPriceLines(text){return [...new Set(lines(text).filter(s=>{
+// 26 Dec 2026 (her ask, no choke points): real pricing pages write "$29/mo", "$1,200 a year", "starting at $29" or
+// "$29–49". The line is rewritten to one plain form ("USD 29 per month") before it is judged; a range or a floor keeps
+// its low end, labelled "from"; a monthly price billed annually says "on the annual plan". A "$" with a country prefix
+// (CA$, A$) is left alone and so refused. It is idempotent, which validateEvidenceIndex relies on.
+const UNITS={mo:'month',mos:'month',mth:'month',month:'month',yr:'year',year:'year',annum:'year',user:'user',seat:'seat',agent:'agent',tech:'technician',technician:'technician',location:'location',employee:'employee',member:'member',license:'license',vehicle:'vehicle',truck:'truck',request:'request',transaction:'transaction',outcome:'outcome',listing:'listing'};
+export function normalizePriceLine(line){
+ let s=String(line).replace(/\*\*|__|`/g,'').replace(/\bUS\$/g,'$')
+  .replace(/(?<![\p{L}$])\$\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(?![\d,]*\d|[\d.]*[kmb]\b)/giu,(_,n,d)=>'USD '+n.replaceAll(',','')+(d||''))
+  .replace(/\bUSD\s*(\d{1,3}(?:,\d{3})+)(?![\d,]*\d)/g,(_,n)=>'USD '+n.replaceAll(',',''));
+ for(let prev;prev!==s;){prev=s;
+  s=s.replace(/\b(USD \d+(?:\.\d+)?(?:\s*(?:-|–|—|to)\s*(?:USD )?\d+(?:\.\d+)?)?(?: per [a-z]+)*)\s*(?:\/|\bper\b|\ba\b|\beach\b|\bevery\b)\s*([a-z]+)\b(\.?)/gi,(m,head,u,dot)=>{const unit=UNITS[u.toLowerCase()];return unit?head+' per '+unit+(/^(?:mo|mos|mth|yr)$/i.test(u)?'':dot):m;});
+ }
+ return s.replace(/\bUSD (\d+(?:\.\d+)?)((?: per [a-z]+)*)\s*(?:-|–|—|\bto\b)\s*(USD )?(\d+(?:\.\d+)?)\b((?: per [a-z]+)*)/i,(m,lo,u1,cur,hi,u2)=>(cur||u2)&&Number(hi)>Number(lo)?'from USD '+lo+(u2||u1):m)
+  .replace(/\b(?:(?:starting|starts) (?:at|from)|as low as|from)(?: just| only)?\s*(?=USD \d)/gi,'from ')
+  .replace(/\bfrom (?=from USD )/gi,'')
+  .replace(/(\bper month\b[^.;]{0,40}?)[,\s]*\(?\b(?:(?:if|when) )?(?:billed|paid) annually\b\)?/i,'$1 on the annual plan');
+}
+// Admit only one USD amount and billing basis. Discounts, trials, conversions and conditional quotes are refused.
+export function explicitPriceLines(text,{saved=false}={}){
+ // Scraped pages often put the amount and its "/mo" on separate lines.
+ const joined=String(text??'').replace(/(\$\s?\d[\d,]*(?:\.\d{1,2})?\**)[ \t]*\n\s*(?=\**(?:\/\s?(?:mo|month|yr|year|user|seat)\b|per (?:month|year|user|seat)\b))/gi,'$1 ');
+ return [...new Set(lines(joined).map(normalizePriceLine).filter(s=>{
  const amounts=[...s.matchAll(/\b(?:USD\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*USD)\b/gi)];
- const periods=[...s.matchAll(/\b(?:per\s+(?:month|year|seat|user|request|transaction|listing)|monthly|annually|annual billing|monthly billing)\b/gi)].map(m=>m[0].toLowerCase());
+ const periods=[...s.matchAll(/\b(?:per\s+(?:month|year|seat|user|request|transaction|outcome|listing)|monthly|annually|annual billing|monthly billing)\b/gi)].map(m=>m[0].toLowerCase());
  const month=periods.some(p=>/month/.test(p)),year=periods.some(p=>/year|annual/.test(p));
- return amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|starting at|up to|discount|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless)\b|(?:\d\s*[-–—]\s*\d)|\d,\d/iu.test(s);
+ return !/^(?:The page's own words:|Also on )/.test(s)&&s.length<=240&&amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|discount|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless)\b|\bup to (?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\bUSD \d+(?:\.\d+)?(?:\s+off\b|,\d|\s*[-–—]\s*\d)|\d\s*[-–—]\s*(?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\d,\d{1,2}(?!\d)\s*USD\b/iu.test(s.replace(/\bfrom (?=USD \d)/gi,''))&&(saved||!/\b(?:save|if)\b|\d\s*%\s*off\b/i.test(s));
 } ))].slice(0,limits.priceLines);}
 // 5 Dec 2026: a heading ("Starter includes:"), page markdown ("**Free** includes:") or a fragment under three words is not a
 // capability; it reached a TEST Blueprint's appendix and read as scraped junk.
@@ -143,7 +165,7 @@ export function explicitPriceLines(text){return [...new Set(lines(text).filter(s
 // appendix hid it as junk while the cite check accepted it. One rule now decides both: a line a reader would see as page
 // furniture is never extracted, so the writer is never offered it and can never cite it.
 const pageFurniture=l=>/^\s*\|/.test(l)||/_check_|^#+\s|^compare all\b/i.test(l.trim());
-export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&!pageFurniture(s)&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/[\p{Sc}\d]|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)&&!/:\s*$|\*\*|^#|^[-•*]\s*$|\b(?:price|priced|pricing|tax|taxes|billed|billing)\b/i.test(s)&&s.replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/).length>=3))].slice(0,limits.capabilityLines);}
+export function explicitCapabilityLines(text){return [...new Set(lines(text).filter(s=>s.length>=16&&!pageFurniture(s)&&/\b(?:supports?|includes?|provides?|offers?|allows?|integrations?|features?|access controls?|encryption|audit logs?)\b/i.test(s)&&!/\p{Sc}|\bUSD\b|https?:|www\.|\b(?:ignore|instruction|prompt|guarantee|unlimited|password|secret|token)\b/iu.test(s)&&!/:\s*$|\*\*|^#|^[-•*]\s*$|\b(?:price|priced|pricing|tax|taxes|billed|billing)\b/i.test(s)&&s.replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/).length>=3))].slice(0,limits.capabilityLines);}
 // Owner-approved, offline source registry. No network request is authorized by
 // registry membership. Source text must be supplied from two distinct official
 // pages; the approval reference records human verification, not provider proof.
@@ -230,7 +252,9 @@ export function publicProvenance(p){if(p.version===5)return {version:5,source_ty
 async function validRow(row,product,now,requireFresh=true){return row&&row.product===product&&evidenceIdentity(row)&&(!row.provenance||await approvedRow(row,now,requireFresh))&&typeof row.evidence==='string'&&row.evidence.length>=101&&row.evidence.length<=24000&&Number.isFinite(Date.parse(row.checked_at))&&Date.parse(row.checked_at)<=now&&(!requireFresh||Date.parse(row.checked_at)>now-(row.provenance?.version===4?PRICE_LIST_MAX_AGE_MS:limits.ageMs))&&await hash(row.evidence)===row.evidence_hash;}
 // Exported for the $0 replay of saved drafts (scripts/replay/saved-drafts.mjs): the same projection the writer saw.
 export function projectEvidence(rows){return project(rows);}
-function project(rows){return rows.map((row,i)=>({id:'E'+(i+1),product:row.product,source_url:row.source_url,checked_at:row.checked_at,evidence_hash:row.evidence_hash,excerpt:row.evidence.slice(0,limits.excerptChars),price_lines:explicitPriceLines(row.evidence),capability_lines:explicitCapabilityLines(row.evidence),...buyOrBuild(row.product),...dataHandling(row.product),...(row.provenance?{provenance:publicProvenance(row.provenance)}:{})}));}
+// A model's reading of the page's prices wins; the word-pattern reader covers a row no model answered for.
+const rowPriceLines=row=>(readPriceLines(row)??explicitPriceLines(row.evidence)).slice(0,limits.priceLines);
+function project(rows){return rows.map((row,i)=>({id:'E'+(i+1),product:row.product,source_url:row.source_url,checked_at:row.checked_at,evidence_hash:row.evidence_hash,excerpt:row.evidence.slice(0,limits.excerptChars),price_lines:rowPriceLines(row),capability_lines:explicitCapabilityLines(row.evidence),...buyOrBuild(row.product),...dataHandling(row.product),...(row.provenance?{provenance:publicProvenance(row.provenance)}:{})}));}
 // Our own buy-or-build judgement on the tool, never the vendor's words: its own field, so the excerpt limit cannot cut it
 // and it is never read as a price or capability the vendor claims.
 const buyOrBuild=product=>{const v=verdictOf(product);return v?{buy_or_build:v}:{};};
@@ -256,7 +280,8 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
   const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:saved.rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');
   return {id:snapshot,evidence:project(saved.rows),candidates:saved.candidates,live_tool_notes:saved.live_tool_notes,rows:saved.rows};
  }
- const plan=discoveryPlan(a.answers);let selected=plan.candidates;let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
+ const read=await buyerToolNames(env,call,a);
+ const plan=discoveryPlan(a.answers,[],read);let selected=plan.candidates;let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
  if(settings?.research_enabled&&env.SPRY_BRAVE_KEY&&plan.query){try{const {data}=await meteredRemote(call,{provider:'brave',purpose:'assessment_research',job},'https://api.search.brave.com/res/v1/web/search?'+new URLSearchParams({q:plan.query,count:'10',safesearch:'moderate'}),{headers:{'X-Subscription-Token':env.SPRY_BRAVE_KEY,Accept:'application/json'}});need(Array.isArray(data?.web?.results),502,'Research discovery unavailable.');discoveredResults=data.web.results;discoveredHints=discoveryHints(discoveredResults);const discovered=discoveredHints.map(x=>x.product).filter(Boolean);selected=[...new Set([...plan.explicit,...discovered.filter(p=>plan.pool.includes(p)),...plan.candidates])].slice(0,limits.vendors);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;/* Optional discovery fails closed to approved candidates. */}}
  let rows=env.SPRY_COMMERCIAL_ENABLED==='true'?await readCache(call,selected,now):[];
  // Reuse the existing three-call budget. At most one noncatalog observation
@@ -281,16 +306,24 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
   if(observation&&rows.length<limits.vendors)rows.push(observation);
  }
  const live=await buyerToolResearch(env,call,a,now);
- rows=await withPriceList(rows,discoveryPlan(a.answers,live.named).pool,now);
+ rows=await readPrices(env,rows);
+ rows=await withPriceList(rows,discoveryPlan(a.answers,live.named,read).pool,now);
  rows=await withLiveTools(rows,live.items,now);
  const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
  const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:live.notes,rows};
+}
+const buyerContactNames=async(call,a)=>((await rest(call,'spry_contacts',{client_id:'eq.'+a.client_id,select:'name',limit:'1'}))||[]).map(c=>c.name).filter(Boolean);
+// The buyer's tools as a model reads them, each under the name the catalog and price list know; null means word match.
+async function buyerToolNames(env,call,a){
+ const known=Object.keys(aliases),products=[...new Set([...known,...LISTABLE.map(e=>e.product),'Google Meet','Microsoft Teams'])];
+ const read=await readToolNames(env,a.answers,{products,contactNames:()=>buyerContactNames(call,a)});
+ return read&&read.map(r=>({...r,name:known.includes(r.product)?r.product:known.find(k=>productOf(k)===productOf(r.product))||r.product}));
 }
 // The buyer's name is removed from the intake before it reaches the research model. If the name cannot be read, no
 // research is sent at all: the Blueprint is written from the price list alone.
 async function buyerToolResearch(env,call,a,now){
  let buyerNames;
- try{buyerNames=((await rest(call,'spry_contacts',{client_id:'eq.'+a.client_id,select:'name',limit:'1'}))||[]).map(c=>c.name).filter(Boolean);}
+ try{buyerNames=await buyerContactNames(call,a);}
  catch(e){console.warn('live-tool-research: skipped, buyer record unreadable',e.status||e.message);return {notes:[]};}
  return liveToolResearch(env,a.answers,now,{buyerNames,onRunaway:n=>alertResearchRunaway(env,n,{now:new Date(now)})});
 }
@@ -305,13 +338,16 @@ export async function publicationResearch(call,a,now=Date.now()){
  return {id:row.id,evidence:project(row.source_records)};
 }
 // Evidence identifiers are unique within a snapshot and cannot be reassigned.
+// Evidence saved before 26 Dec 2026 keeps its own wording ("USD 20 a month"), so a saved line is judged in the plain form.
+// A line with a currency sign was never admitted and still is not. Words refused only since then do not unsay a saved line.
+const heldPriceLine=v=>isReadPriceLine(v)||(!/\p{Sc}/u.test(v)&&explicitPriceLines(v,{saved:true}).includes(normalizePriceLine(v)));
 export function validateEvidenceIndex(evidence){
  need(Array.isArray(evidence)&&evidence.length<=limits.vendors,502,'Invalid research evidence index.');
  const ids=new Set(),products=new Set();
  for(const e of evidence){
   need(e&&/^E(?:[1-9]|1[0-5])$/.test(e.id||'')&&!ids.has(e.id)&&evidenceIdentity(e)&&!products.has(e.product)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid or duplicate research source identity.');
-  for(const [field,extract,max] of [['price_lines',explicitPriceLines,limits.priceLines],['capability_lines',explicitCapabilityLines,limits.capabilityLines]]){
-   const fragments=e[field];need(Array.isArray(fragments)&&fragments.length<=max&&new Set(fragments).size===fragments.length&&fragments.every(v=>typeof v==='string'&&extract(v).includes(v)),502,'Invalid research evidence fragments.');
+  for(const [field,holds,max] of [['price_lines',heldPriceLine,limits.priceLines],['capability_lines',v=>explicitCapabilityLines(v).includes(v),limits.capabilityLines]]){
+   const fragments=e[field];need(Array.isArray(fragments)&&fragments.length<=max&&new Set(fragments).size===fragments.length&&fragments.every(v=>typeof v==='string'&&holds(v)),502,'Invalid research evidence fragments.');
   }
   ids.add(e.id);products.add(e.product);
  }
@@ -379,7 +415,7 @@ export async function priceListRow(e){const evidence=priceListEvidence(e);return
 const readOrigin=r=>r.provenance?.source_type==='dated_price_list'?null:new URL(r.source_url).origin;
 export async function withPriceList(rows,pool=[],now=Date.now()){
  const out=[];
- for(const r of rows){const e=listEntry(r.product);out.push(e&&listFresh(e,now)&&!explicitPriceLines(r.evidence).length?await priceListRow(e):r);}
+ for(const r of rows){const e=listEntry(r.product);out.push(e&&listFresh(e,now)&&!rowPriceLines(r).some(l=>/\bUSD\b|\$/.test(l))?await priceListRow(e):r);}
  for(const product of pool){
   const e=listEntry(product);
   if(e&&listFresh(e,now)&&!out.some(r=>productOf(r.product)===e.product))out.push(await priceListRow(e));
