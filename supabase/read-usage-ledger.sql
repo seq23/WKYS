@@ -1,5 +1,6 @@
 -- The small AI reads are written down too (27 Dec 2026). The word check, the tool name read and its name check, the
--- price wording read, the vendor page check, the figure check, the trade research search, the intake coach and the trade
+-- price wording read, the vendor page check, the figure check, the trade research search, the tool research (its plan, its
+-- searches and its name check), the intake coach and the trade
 -- question step ran with no usage row, so the owner's cost records and alerts left them out. Each now reserves a row here
 -- before it is sent and records the billed tokens after it (server/read-ledger.mjs).
 -- Four new functions and nothing else: no table, column, constraint, row or existing function changes, and no budget or
@@ -20,20 +21,21 @@ create or replace function public.spry_read_price(p_model text) returns bigint[]
   when p_model='claude-sonnet-4-6' then array[3000,15000]
   else array[4000,20000] end::bigint[];
 $$;
--- A read made for a draft job. The trade research search also holds 5 Google searches (the most query lines it sends);
+-- A read made for a draft job. A read that may search also holds 5 Google searches (the most query lines the trade
+-- research sends; a tool research search is not told a number);
 -- searches are $14 per 1,000 (Gemini 3 grounding price, read 27 Dec 2026), 14,000,000 billionths each.
 create or replace function public.spry_reserve_read_usage(p_provider text,p_purpose text,p_model text,p_input bigint,p_output bigint,p_job uuid) returns uuid language plpgsql security invoker set search_path='' as $$
 declare j public.spry_automation_jobs%rowtype;owner_id uuid;price bigint[];cost bigint;rid uuid;
 begin
  if p_provider is null or p_purpose is null or p_model is null or p_input is null or p_output is null or p_job is null then return null;end if;
- if p_purpose not in ('word_check','tool_name_read','name_check','price_read','vendor_page_check','figure_check','trade_research') or p_provider not in ('gemini','cloudflare')
+ if p_purpose not in ('word_check','tool_name_read','name_check','price_read','vendor_page_check','figure_check','trade_research','tool_research_plan','tool_research_search','research_name_check') or p_provider not in ('gemini','cloudflare')
   or p_model!~'^[@a-zA-Z0-9][@a-zA-Z0-9._:/-]{1,119}$' or p_input not between 1 and 10000000 or p_output not between 1 and 64000 then return null;end if;
  select * into j from public.spry_automation_jobs where id=p_job and kind='assessment_draft' for update;
  if not found then return null;end if;
  select c.client_id into owner_id from public.spry_contacts c where c.id=j.contact_id;
  if owner_id is null then return null;end if;
  price:=public.spry_read_price(p_model);
- cost:=(p_input*price[1]+p_output*price[2]+case when p_purpose='trade_research' then 5*14000000 else 0 end+999)/1000;
+ cost:=(p_input*price[1]+p_output*price[2]+case when p_purpose in ('trade_research','tool_research_search') then 5*14000000 else 0 end+999)/1000;
  -- input_rate and output_rate are whole microdollars a token, rounded up: a label on the row, not what prices it.
  insert into public.spry_ai_reservations(model,reserved_microusd,assessment_job_id,assessment_attempt,provider,purpose,
  client_id,assessment_revision,input_reserved,output_reserved,input_rate,output_rate,original_reserved_microusd,receipt_state)
@@ -72,7 +74,7 @@ begin
   or (p_input is not null and (p_input not between 0 and 10000000 or p_output not between 0 and 10000000))
   or p_searches is null or p_searches not between 0 and 1000 then return false;end if;
  select * into r from public.spry_ai_reservations where id=p_id;
- if not found or r.purpose not in ('word_check','tool_name_read','name_check','price_read','vendor_page_check','figure_check','trade_research','intake_coach','trade_step') then return false;end if;
+ if not found or r.purpose not in ('word_check','tool_name_read','name_check','price_read','vendor_page_check','figure_check','trade_research','tool_research_plan','tool_research_search','research_name_check','intake_coach','trade_step') then return false;end if;
  if r.assessment_job_id is not null then perform 1 from public.spry_automation_jobs where id=r.assessment_job_id for update;end if;
  perform 1 from public.spry_ai_budget where id for update;
  select * into r from public.spry_ai_reservations where id=p_id for update;

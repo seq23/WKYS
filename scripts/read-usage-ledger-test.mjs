@@ -201,10 +201,12 @@ assert.doesNotMatch(sql,/ai_calls/i,'a read never counts against the draft call 
 // The budget row is only locked, in the same order as the other receipt function: no budget refuses or changes a read.
 assert.deepEqual([...sql.matchAll(/[^;\n]*spry_ai_budget[^;\n]*/gi)].map(m=>m[0].trim()),['perform 1 from public.spry_ai_budget where id for update']);
 const purposes=fn=>sql.slice(sql.indexOf('function public.'+fn+'(')).match(/purpose not in\s*\(([^)]*)\)/i)[1].match(/[a-z_]+/g).sort();
-const job=['figure_check','name_check','price_read','tool_name_read','trade_research','vendor_page_check','word_check'],client=['intake_coach','trade_step'];
+const job=['figure_check','name_check','price_read','research_name_check','tool_name_read','tool_research_plan','tool_research_search','trade_research','vendor_page_check','word_check'],client=['intake_coach','trade_step'];
 assert.deepEqual(purposes('spry_reserve_read_usage'),job);
 assert.deepEqual(purposes('spry_reserve_client_read_usage'),client);
 assert.deepEqual(purposes('spry_record_read_usage'),[...job,...client].sort(),'the receipt writes read rows only');
+// The two reads that may search hold the searches until the provider says how many it ran.
+assert.match(sql,/when p_purpose in \('trade_research','tool_research_search'\) then 5\*14000000 else 0 end/);
 assert.match(sql,/insert into public\.spry_schema_version\(migration\) values\('read-usage-ledger'\)\s*on conflict/i);
 assert.ok(additiveMigrations.some(m=>m[0]==='read_usage_ledger'&&m[1]==='read-usage-ledger.sql'));
 assert.ok(smokeFixtures.includes('read-usage-ledger-smoke.sql'));

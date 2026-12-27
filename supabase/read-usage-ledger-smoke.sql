@@ -5,7 +5,7 @@ begin;
 do $$
 declare c uuid;w uuid;o uuid;j public.spry_automation_jobs%rowtype;a public.spry_automation_jobs%rowtype;k uuid;rid uuid;nid uuid;zid uuid;
  r public.spry_ai_reservations%rowtype;total bigint;bad text;em text:=gen_random_uuid()::text||'@example.invalid';
- sid uuid;oid uuid;cid uuid;xid uuid;sig text;
+ sid uuid;oid uuid;cid uuid;xid uuid;tid uuid;pid uuid;mid uuid;sig text;
 begin
  if not coalesce((select paused from public.spry_automation_settings where id for update),false) or exists(select 1 from public.spry_automation_jobs where state='running') then raise exception 'pause and drain automation before read-usage smoke';end if;
  foreach sig in array array['public.spry_read_price(text)','public.spry_reserve_read_usage(text,text,text,bigint,bigint,uuid)',
@@ -46,6 +46,12 @@ begin
  if sid is null or not public.spry_record_read_usage(sid,'received',400,900,2) then raise exception 'trade research not recorded';end if;
  xid:=public.spry_reserve_read_usage('gemini','trade_research','gemini-2.5-flash',1000,4096,k);
  if xid is null or not public.spry_record_read_usage(xid,'received',400,900,20) then raise exception 'extra searches read as an overrun';end if;
+ -- The tool research: its search holds 5 searches, its plan and its name check hold none.
+ tid:=public.spry_reserve_read_usage('gemini','tool_research_search','gemini-2.5-flash',1000,8192,k);
+ if tid is null or not public.spry_record_read_usage(tid,'received',400,900,3) then raise exception 'tool search not recorded';end if;
+ pid:=public.spry_reserve_read_usage('gemini','tool_research_plan','gemini-2.5-flash',1000,16384,k);
+ if pid is null or not public.spry_record_read_usage(pid,'received',400,900,0) then raise exception 'research plan not recorded';end if;
+ if public.spry_reserve_read_usage('cloudflare','research_name_check','@cf/openai/gpt-oss-120b',1,1,k) is null then raise exception 'research name check refused';end if;
  -- More tokens than were held is an overrun, as it is for every other call.
  oid:=public.spry_reserve_read_usage('gemini','word_check','gemini-2.5-flash',1,1,k);
  if oid is null or not public.spry_record_read_usage(oid,'received',1000,1000,0) then raise exception 'overrun receipt not written';end if;
@@ -66,6 +72,7 @@ begin
  cid:=public.spry_reserve_client_read_usage('anthropic','intake_coach','claude-sonnet-4-6',1000,1800,w);
  if cid is null or not public.spry_record_read_usage(cid,'received',400,100,0) then raise exception 'coach not recorded';end if;
  if public.spry_reserve_client_read_usage('cloudflare','trade_step','@cf/openai/gpt-oss-120b',1,1,w) is null then raise exception 'trade step refused';end if;
+ mid:=public.spry_reserve_client_read_usage('gemini','trade_step','gemini-2.5-flash',3,3,w);
  foreach bad in array array['generation','repair','draft_review','word_check','trade_research','anything'] loop
   if public.spry_reserve_client_read_usage('gemini',bad,'gemini-2.5-flash',1000,100,w) is not null then raise exception 'client purpose % accepted',bad;end if;
  end loop;
@@ -73,8 +80,9 @@ begin
  if public.spry_reserve_client_read_usage('gemini','intake_coach','gemini-2.5-flash',1000,100,null) is not null then raise exception 'no client accepted';end if;
  if public.spry_reserve_client_read_usage('gemini','intake_coach','gemini-2.5-flash',1000,100,gen_random_uuid()) is not null then raise exception 'unknown client accepted';end if;
  reset role;
+ if (select reserved_microusd from public.spry_ai_reservations where id=mid) is distinct from 9 then raise exception 'a client read is rounded more than once';end if;
 
- if (select count(*) from public.spry_ai_reservations where assessment_job_id=k)<>9 then raise exception 'a refused read left a row';end if;
+ if (select count(*) from public.spry_ai_reservations where assessment_job_id=k)<>12 then raise exception 'a refused read left a row';end if;
  select * into r from public.spry_ai_reservations where id=rid;
  -- (1000 x $0.30 + 8192 x $2.50) per million = 20780 microdollars, rounded up once for the call.
  if r.client_id is distinct from w or r.purpose<>'word_check' or r.provider<>'gemini' or r.assessment_attempt is distinct from j.attempts
@@ -87,6 +95,9 @@ begin
  if r.reserved_microusd<>80540 or r.reported_microusd<>30370 or r.receipt_state<>'received' then raise exception 'search cost is wrong';end if;
  select * into r from public.spry_ai_reservations where id=xid;
  if r.reported_microusd<>282370 or r.reserved_microusd<>282370 or r.receipt_state<>'received' then raise exception 'extra searches not billed';end if;
+ select * into r from public.spry_ai_reservations where id=tid;
+ if r.reserved_microusd<>90780 or r.reported_microusd<>44370 then raise exception 'tool search cost is wrong';end if;
+ if (select reserved_microusd from public.spry_ai_reservations where id=pid)<>41260 then raise exception 'research plan holds searches';end if;
  if (select receipt_state from public.spry_ai_reservations where id=oid)<>'overrun' then raise exception 'overrun not kept';end if;
  select coalesce(sum(reserved_microusd),0) into total from public.spry_ai_reservations where assessment_job_id=k;
  select * into a from public.spry_automation_jobs where id=k;
