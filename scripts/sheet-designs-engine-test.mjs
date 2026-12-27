@@ -54,7 +54,8 @@ book('claims',claims,{Settings:{B1:at('2027-01-22 17:00')},Log:[
  /* 17 drafted before logged */full('2027-01-12 10:00',{drafted:at('2027-01-11 10:00')}),
  /* 18 logged exactly at closing */full('2027-01-12 17:00',{drafted:at('2027-01-13 09:00')}),
  /* 19 logged before opening */full('2027-01-12 07:00',{drafted:at('2027-01-12 10:00')}),
- /* 20 sent after the yes */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 12:00'),sent:at('2027-01-11 13:00')})
+ /* 20 sent after the yes */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 12:00'),sent:at('2027-01-11 13:00')}),
+ /* 21 reviewed, the yes not yet answered */full('2027-01-11 09:00',{...reviewed})
 ]});
 
 // A clock that runs every hour of every day (a response promise in calendar hours).
@@ -184,13 +185,13 @@ const near_=(sheet,ref,expected)=>near(cell(sheet,ref),expected,`${sheet} ${ref}
 columnIs('claims','hours',{2:'0',3:'3',4:'1',5:'2',6:'9',7:'1',12:'',13:'',14:'',15:'1',17:'',18:'0',19:'1'});
 columnIs('claims','ontime',{2:'Yes',3:'Yes',4:'Yes',5:'Yes',6:'No',7:'Yes',12:'',13:'',14:'',15:'Open',16:'No',17:'',18:'Yes',19:'Yes'});
 assert.ok(Number(col('claims','hours',16))>8,'an open claim two days old is past its 8 hours');
-columnIs('claims','status',{2:'Waiting for review',7:'Refused: redraft',8:'SENT WITHOUT A YES',9:'SENT BEFORE THE YES',10:'Ready to send',11:'Add the time of the yes',12:'',13:'Add the logged time',14:'Fix a time typed as text',15:'Waiting for a draft',17:'A time is earlier than the logged time',20:'Sent'});
+columnIs('claims','status',{2:'Waiting for review',7:'Refused: redraft',8:'SENT WITHOUT A YES',9:'SENT BEFORE THE YES',10:'Ready to send',11:'Add the time of the yes',12:'',13:'Add the logged time',14:'Fix a time typed as text',15:'Waiting for a draft',17:'A time is earlier than the logged time',20:'Sent',21:'Waiting for the yes'});
 // Due: the next working day for Friday 15:00, Monday for a Saturday, and past the holiday.
 const due=(r,iso)=>near(col('claims','due',r),at(iso),`claims row ${r} due`);
 due(2,'2027-01-07 17:00');due(3,'2027-01-11 15:00');due(4,'2027-01-11 17:00');due(5,'2027-01-04 16:00');due(18,'2027-01-13 17:00');due(19,'2027-01-12 17:00');
 for(const r of [12,13,14])assert.equal(col('claims','due',r),'',`claims row ${r}: no due time without a logged time`);
-cellsAre('claims/Summary',{B1:'17',B2:'12',B3:'2',B4:'1',B6:'2',B7:'3',B8:'0'});
-near_('claims/Summary','B5',12/16);
+cellsAre('claims/Summary',{B1:'18',B2:'13',B3:'2',B4:'1',B6:'2',B7:'3',B8:'0'});
+near_('claims/Summary','B5',13/17);
 columnIs('always','hours',{2:'4',3:'36'});
 columnIs('always','ontime',{2:'Yes',3:'No'});
 near(col('always','due',2),at('2027-01-10 22:00'),'calendar-hours due');
