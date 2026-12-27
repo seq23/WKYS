@@ -43,7 +43,7 @@ export async function checkFigures(env,research,{read=billedRead,fetcher=globalT
  const quotes=new Map(),served=asked.map((r,id)=>({id,claim:r.claim,page:pages[id]})).filter(x=>x.page);
  if(served.length){
   try{
-   const got=await read(env,FIGURE_PROMPT,{rows:served});
+   const got=await read(env,FIGURE_PROMPT,{rows:served},'figure_check');
    for(const x of Array.isArray(got?.reply?.rows)?got.reply.rows:[])quotes.set(x?.id,x?.quote);
   }catch(e){log({event:'FIGURE_READ_FAILED',error:String(e?.message||e).slice(0,120)});}
  }

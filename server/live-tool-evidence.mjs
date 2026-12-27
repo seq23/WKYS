@@ -68,7 +68,7 @@ export async function checkVendorPages(env,items,pages,now=Date.now()){
  const served=pages.map((page,id)=>({page,id,text:servedPage(page)})).filter(p=>p.text);
  let read=null;
  if(served.length)try{
-  read=await billedRead(env,JUDGE_PROMPT,served.map(({page,id,text})=>({id,url:page.url,product:page.item?.pick||'',plan:page.item?.plan||'',text})));
+  read=await billedRead(env,JUDGE_PROMPT,served.map(({page,id,text})=>({id,url:page.url,product:page.item?.pick||'',plan:page.item?.plan||'',text})),'vendor_page_check');
  }catch(e){console.error('vendor page check fell back',String(e?.message||e).slice(0,120));}
  const verdicts=Array.isArray(read?.reply?.pages)?read.reply.pages:null;
  const out=[...items||[]],found=[];

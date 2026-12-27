@@ -3,6 +3,7 @@
 // the quote is on the page, the amount and the currency are in the quote. The word-pattern reader in
 // assessment-research.mjs is the fallback for a row no model answered for.
 import {remote} from './funnel.mjs';
+import {recordedRead} from './read-ledger.mjs';
 import {assertClientTextRoute} from './client-text-lanes.mjs';
 import {DEFAULT_LIVE_RESEARCH_MODEL} from './live-tool-research.mjs';
 
@@ -61,16 +62,15 @@ export function readPriceLines(row){
 
 // One JSON read on WKYS's billed lane, the lane live research uses (the price reader and the vendor page check share
 // it). Null when the lane is off or has no key; a refused route, a timeout or a bad reply throws.
-export async function billedRead(env,prompt,input){
+export async function billedRead(env,prompt,input,purpose='price_read'){
  const key=env.GEMINI_API_KEY;
  if(env.SPRY_LIVE_TOOL_RESEARCH==='false'||!key||key.length<20)return null;
  await assertClientTextRoute({provider:'gemini',key},env);
  const model=env.SPRY_LIVE_RESEARCH_MODEL&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,119}$/.test(env.SPRY_LIVE_RESEARCH_MODEL)?env.SPRY_LIVE_RESEARCH_MODEL:DEFAULT_LIVE_RESEARCH_MODEL;
- const data=await remote(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
-  method:'POST',headers:{'x-goog-api-key':key,'content-type':'application/json'},
-  body:JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts:[{text:JSON.stringify(input)}]}],
-   generationConfig:{maxOutputTokens:32768,temperature:0,responseMimeType:'application/json'}})
- },TIMEOUT_MS);
+ const body=JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts:[{text:JSON.stringify(input)}]}],
+  generationConfig:{maxOutputTokens:32768,temperature:0,responseMimeType:'application/json'}});
+ const data=await recordedRead(env,{provider:'gemini',purpose,model,request:body,maxOutputTokens:32768},()=>remote(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
+  method:'POST',headers:{'x-goog-api-key':key,'content-type':'application/json'},body},TIMEOUT_MS));
  const text=(data?.candidates?.[0]?.content?.parts||[]).filter(p=>p.thought!==true).map(p=>p.text||'').join('').trim();
  return {model,reply:JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g,''))};
 }
