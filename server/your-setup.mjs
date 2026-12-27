@@ -90,6 +90,9 @@ function dataLimits(answers,{a,ai,inside,personal,decisions,order}){
  if(never)inbox={ok:false,tools:[],why:'Your data rules keep customer text out of every AI tool.'};
  else if(rules?.never?.includes('Fund or LP information'))inbox={ok:false,tools:[],why:'Your mailbox can hold fund and LP mail, and your data rules keep that out of every AI tool. Paste in only the message the job needs.'};
  else if(personal&&ws.some(usesAi))inbox={ok:false,tools:[],why:'Your plan gives AI only text you have cleaned first.'};
+ // A plan that names what goes in (rows: columns, or what never goes) is a paste-only plan: its Paste rule is in every file,
+ // and a connected mailbox would hand the AI every message whole, so no kit page asks for that connection.
+ else if(ws.some(w=>w?.rows))inbox={ok:false,tools:[],why:'Your Paste rule says what may go in: paste in only that.'};
  else if(!personal&&ws.length&&!tools.some(same))inbox={ok:false,tools,why:tools.length?`Your plan: customer text goes into ${andList(tools)} and no other AI tool.`:'Your plan: no customer text goes into any AI tool.'};
  else if(!inside&&!personal&&rules?.customer_text==='approved'&&consumer)inbox={ok:false,tools:[],why:'Your data rules allow customer records only in approved business tools, and this is not a business plan.'};
  return {inbox,textRules};
