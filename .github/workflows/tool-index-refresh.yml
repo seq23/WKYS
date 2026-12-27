@@ -38,6 +38,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Re-read every price and data page
         run: node scripts/tool-index.mjs refresh "$RUNNER_TEMP/refresh-report.md"
+      - name: Rewrite the index page
+        run: node scripts/tool-index-view.mjs
       - name: Check the index
         run: node scripts/tool-index-test.mjs
       - name: Open a pull request with the new check dates
@@ -57,6 +59,6 @@ jobs:
           git switch -c "$branch"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "tool index: monthly re-check $today" -- data/tool-index.json data/tool-index
+          git commit -m "tool index: monthly re-check $today" -- data/tool-index.json data/tool-index docs/tool-index.html
           git push origin "$branch"
           gh pr create --base "$GITHUB_REF_NAME" --head "$branch" --title "tool index: monthly re-check $today" --body-file "$body"
