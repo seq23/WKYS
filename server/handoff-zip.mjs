@@ -313,6 +313,9 @@ function onlyYou(rec,{dashboard,it}){
   ...(it?[['C','Send the IT request','it goes from your work account']]:[]),['C','Sign any agreement (a BAA or any other)','only you can bind yourself or your company'],['C','Switch on each item in "Waiting on others"','each needs someone else first']];
  return ['# What only you can do',ONLY_TOP,['| Step | What | Why |','|---|---|---|',...rows.map(r=>`| ${r.join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
 }
+// A plan cost field under its own label. The plan writes "None: <why>"; the label replaces the "None:" so the two never
+// read as one broken sentence.
+const costSaid=(label,v)=>{const t=String(v||'').trim().replace(/^none\s*:\s*/i,'');return t?`${label}: ${t[0].toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t)?'':'.'}`:'';};
 // "What you'll sign up for, and what may cost money" (PD157 part 4). Accounts and the plan's own cost rows, as written in
 // the Blueprint. Who pays is always the buyer, never us.
 function signUp(p,approved,rec,{dashboard,github}){
@@ -323,7 +326,7 @@ function signUp(p,approved,rec,{dashboard,github}){
  if(dashboard&&!rec.inside){rows.push(['A Cloudflare account, for your private dashboard page','Required for the dashboard','Free plan','You','It may ask for a card even on the free plan','The free plan']);
   }
  if(github||(dashboard&&!rec.inside))rows.push([`A GitHub account, to hold your private files${dashboard?' and the dashboard':''}`,'Required','Free plan','You','No','The free plan']);
- for(const r of approved.sections?.['Cost assumptions']||[])rows.push([`${r.workflow_id} — ${p.names[r.workflow_id]||'workflow'}: ${String(r.setup_cost||'').trim()} setup; ${String(r.recurring_cost||'').trim()} recurring`,'Optional until you start this workflow','As written in your Blueprint: '+String(r.verification||'check the vendor\'s page').trim(),'You','Check the vendor\'s page','The lowest tier that passes the workflow\'s test']);
+ for(const r of approved.sections?.['Cost assumptions']||[])rows.push([`${r.workflow_id} — ${p.names[r.workflow_id]||'workflow'}. ${costSaid('One-time',r.setup_cost)} ${costSaid('Ongoing',r.recurring_cost)}`.trim(),'Optional until you start this workflow','As written in your Blueprint: '+String(r.verification||'check the vendor\'s page').trim(),'You','Check the vendor\'s page','The lowest tier that passes the workflow\'s test']);
  const cell=v=>String(v).replace(/\|/g,'/').replace(/\s+/g,' ');
  return ['# What you\'ll sign up for, and what may cost money',rec.inside?'Every account below is set up through your IT team, on your work account. Nothing here goes on a personal email or card.':'You pay each provider directly. We are paid by no provider named here.',
   ['| What and why | Required? | Price | Who pays | Card asked? | Cheapest that works |','|---|---|---|---|---|---|',...rows.map(r=>`| ${r.map(cell).join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
@@ -453,14 +456,12 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const dashboard=!!files['dashboard/SETUP.md'];
  // The six saved-links upgrades (16 Dec 2026): corrections log, operating habits, build specs, AI search, legal checklist.
  const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard,ctx:{family,lane,modes:modeOrder(rec).filter(m=>rec.allowed.has(m)),inside:!!rec.inside}});Object.assign(files,upgrades.files);
- files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,...interviewParts(setup),
+ files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,interviewParts(setup),
   '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.'].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)})});
- files['ONLY-YOU-CAN-DO.md']='# What only you can do\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
- files['SIGN-UP-AND-BUY.md']='# What you will sign up for, and what may cost money\n\nThis list is now part of GATHER-FIRST.md, with everything to gather in one place. Open GATHER-FIRST.md.\n';
  files['YOUR-SETUP.md']=yourSetupPage(setup,{dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  files['RUN-WHERE.md']=runWherePage(setup);
  files['RUN-LEAN.md']=leanGuide(lean);
@@ -489,8 +490,8 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
    '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"'+(onPhone(answers)?'':' (your coach asks as step A ends, if a computer stays on)')+'; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
-   '- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.','- ONLY-YOU-CAN-DO.md — short pointer to GATHER-FIRST.md.',
-   '- SIGN-UP-AND-BUY.md — short pointer to GATHER-FIRST.md.','- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
+   '- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.',
+   '- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
  // The order lists point at the workflow file for its test instead of carrying the whole test inline.
  const shortCheck=t=>t.replace(/^(\d+\. (W\d+)\b.*?) Done when this check passes\. Test: [^\n]*$/gm,(m,head,id)=>`${head} Done when the check in ${p.wfFile(id)} passes.`);
@@ -515,7 +516,7 @@ function openWorkList(p,family){
 export const SHIP_READY_FILES=['START-HERE.md',`${AI}/CLAUDE.md`,`${AI}/AGENTS.md`,`${AI}/GEMINI.md`,`${AI}/chatgpt-instructions.txt`,`${AI}/gemini-gem.txt`,
  `${AI}/skills/gemini-skill/SKILL.md`,`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`];
 // The PD88 tree. A kit missing any of these, a workflow's file, a setup mode, a safety line or the SHIP READY rule is never served (500).
-export const REQUIRED_FILES=['START-HERE.md',OPEN_WORK,'SETUP-GUIDE-PROMPT.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md','YOUR-SETUP.md','GATHER-FIRST.md','RUN-WHERE.md','RUN-LEAN.md','INTERVIEW-ME.md','your-answers.json',
+export const REQUIRED_FILES=['START-HERE.md',OPEN_WORK,'SETUP-GUIDE-PROMPT.md','YOUR-SETUP.md','GATHER-FIRST.md','RUN-WHERE.md','RUN-LEAN.md','INTERVIEW-ME.md','your-answers.json',
  ...SETUP_PATHS.map(([f])=>`${AI}/${f}.md`),`${AI}/SETUP.md`,`${AI}/terminal-mode/SETUP-PROMPT.md`,`${AI}/CLAUDE.md`,`${AI}/AGENTS.md`,`${AI}/GEMINI.md`,
  `${AI}/chatgpt-instructions.txt`,`${AI}/gemini-gem.txt`,`${AI}/skills/gemini-skill/SKILL.md`,`${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc`,
  `${AI}/your-business.md`,`${AI}/prompts.md`,`${AI}/rollout.md`,`${AI}/${ONE_FILE}`,'governance/rules.md'];

@@ -48,11 +48,11 @@ for(const family of Object.keys(FAMILIES))for(const mode of ['web','desktop','te
   // The never list is the one ask-first list, never retyped.
   for(const x of ASK_FIRST_LIST)assert.ok(s.includes(`- ${x}`),label+': never list carries "'+x.slice(0,30)+'"');
   // Modes: the kit's own recommended mode first; terminal words only when the terminal mode ships.
-  const heads=[...s.matchAll(/^## (Web|Desktop app|Terminal \(optional\)):/gm)].map(m=>m[1]);
+  const heads=[...s.matchAll(/^### (Web|Desktop app|Terminal \(optional\)):/gm)].map(m=>m[1]);
   const want={web:'Web',desktop:'Desktop app',terminal:'Terminal (optional)'};
   assert.equal(heads[0],want[mode],label+': recommended mode first');
   // The web section never has a terminal word, even in a kit that also ships the terminal section.
-  const webSection=/^## Web:[\s\S]*?(?=^## (?:Desktop app|Terminal \(optional\)):|$(?![\s\S]))/m.exec(s);
+  const webSection=/^### Web:[\s\S]*?(?=^### (?:Desktop app|Terminal \(optional\)):|$(?![\s\S]))/m.exec(s);
   assert.ok(webSection&&webSection[0].includes('Make a project in your AI chat app'),label+': a web section ships');
   assert.doesNotMatch(webSection[0],TERMINAL_WORDS,label+': the web section has no terminal word');
   // Panel items B, D, E, L in every kit: once each, in the one file that carries the handoff; no HANDOFF.md anywhere.
@@ -87,7 +87,7 @@ assert.equal(kits,36,'11 buyer types by 3 modes, with combined twice');
 
 // Mode text: a web-only kit has no terminal word; a terminal kit carries the short script and the allowlist; never a skip-permissions flag.
 {const web=kitOf('functional','web',{it_modes:['browser']}).files[SKILL];
- assert.equal([...web.matchAll(/^## (Web|Desktop app|Terminal \(optional\)):/gm)].length,1,'IT allowed web only: one mode');
+ assert.equal([...web.matchAll(/^### (Web|Desktop app|Terminal \(optional\)):/gm)].length,1,'IT allowed web only: one mode');
  assert.doesNotMatch(web,TERMINAL_WORDS,'a web-only kit has no terminal word');
  assert.match(web,/Make a project in your AI chat app/);
  const t=kitOf('technology','terminal').files[SKILL];
@@ -95,7 +95,7 @@ assert.equal(kits,36,'11 buyer types by 3 modes, with combined twice');
  assert.match(t,/"allow": \["Read", "Edit", "Write"\][\s\S]*"deny": \[[^\]]*curl/,'allowlist has no network tool; deny list is its own block');
  assert.doesNotMatch(t,/dangerously|bypassPermissions|skip-permissions/i,'no flag that skips permission checks');
  const allowBlock=/"allow": \[([^\]]*)\]/.exec(t)[1];assert.doesNotMatch(allowBlock,/curl|wget|ssh|mail|git push|Bash/,'nothing risky in the allow block');
- const n=kitOf('owner','web').files[SKILL];assert.ok(n.indexOf('## Web:')<n.indexOf('--max-turns'),'an owner on web mode sees the web steps before the optional script');
+ const n=kitOf('owner','web').files[SKILL];assert.ok(n.indexOf('### Web:')<n.indexOf('--max-turns'),'an owner on web mode sees the web steps before the optional script');
  assert.match(n,/Checked against these pages on 23 December 2026:\n- https:\/\/help\.openai\.com/);}
 
 // IT request: only inside kits carry the line; the owner kit has no IT request line about it.

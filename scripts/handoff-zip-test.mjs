@@ -127,7 +127,9 @@ for(const n of ['your-ai-system/rollout.md',`your-ai-system/${ONE_FILE}`,'your-a
 assert.match(coach,/password, card number, two-step code or key/);
 assert.match(get('GATHER-FIRST.md'),/never ask for your passwords, codes or card/);
 assert.match(get('GATHER-FIRST.md'),/\| What and why \| Required\? \| Price \| Who pays \| Card asked\? \| Cheapest that works \|/);
-for(const n of ['ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md'])assert.match(get(n),/GATHER-FIRST\.md/,n+' points to the one gather list');
+// One gather list, holding what only the buyer can do and what they sign up for; no file that only points to it.
+assert.match(get('GATHER-FIRST.md'),/\n## What only you can do\n\n\S[\s\S]*\n## What you'll sign up for, and what may cost money\n\n\S/);
+for(const n of ['ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md'])assert.ok(!entries.has(n),n+' held only a pointer');
 assert.match(get('RUN-LEAN.md'),/Use your plan for the work you do yourself/);
 for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])assert.match(get(n),/## Run lean/,n+' carries the lean efficiency rules');
 
@@ -138,7 +140,7 @@ const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answe
 const opts={rec:built.rec,technical:built.technical};
 assert.equal(checkHandoffTree(built.files,built.workflowIds,opts),true);
 const refused=(files,re,why)=>assert.throws(()=>checkHandoffTree(files,built.workflowIds,opts),e=>e.status===500&&re.test(e.message),'not refused: '+why);
-for(const drop of ['YOUR-SETUP.md','GATHER-FIRST.md','your-ai-system/terminal-mode/cursor.md','your-ai-system/AGENTS.md','START-HERE.md','SIGN-UP-AND-BUY.md',[...Object.keys(built.files)].find(n=>n.startsWith('workflows/W2-'))]){
+for(const drop of ['YOUR-SETUP.md','GATHER-FIRST.md','your-ai-system/terminal-mode/cursor.md','your-ai-system/AGENTS.md','START-HERE.md',[...Object.keys(built.files)].find(n=>n.startsWith('workflows/W2-'))]){
  const files={...built.files};delete files[drop];refused(files,new RegExp((drop.startsWith('workflows/')?'workflows/W2-':drop).replace(/[.]/g,'\\.')),drop);}
 for(const m of MODES)refused({...built.files,'your-ai-system/SETUP.md':built.files['your-ai-system/SETUP.md'].replace(MODE_HEADING[m.id],'## Other')},new RegExp('setup mode missing.*'+m.title),'guide missing '+m.title+' mode');
 refused({...built.files,'your-ai-system/terminal-mode/SETUP-PROMPT.md':built.files['your-ai-system/terminal-mode/SETUP-PROMPT.md'].replaceAll(TERMINAL_SAFETY[3],'')},/terminal safety line missing/,'safety line');
@@ -195,7 +197,7 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
  assert.match(pRes.headers.get('Content-Disposition'),/kit-personal\.zip/);
  const pk=readStoredZip(new Uint8Array(await pRes.arrayBuffer()));const pw=[...pk.keys()].filter(n=>n.startsWith('workflows/'));
  assert.deepEqual(pw.map(n=>n.split('/')[1].split('-')[0]),[pid],'personal kit holds only the personal workflow');
- for(const n of ['START-HERE.md','ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md'])assert.ok(pk.has(n),'personal kit has its own '+n);
+ for(const n of ['START-HERE.md','GATHER-FIRST.md','INTERVIEW-ME.md'])assert.ok(pk.has(n),'personal kit has its own '+n);
  // K6 (hostile read 15 Dec 2026): the personal kit carries no studio-only role, the whole-plan outcome or constraints, or the business hours and rate.
  {const all=[...pk].map(([,v])=>Buffer.from(v).toString('utf8')).join('\n'),ex=cDoc.sections['Executive summary'][0];
   const pRows=JSON.stringify(Object.entries(cDoc.sections).filter(([h])=>h!=='Executive summary').map(([,r])=>r.filter?.(x=>x?.workflow_id===pid))).toLowerCase();

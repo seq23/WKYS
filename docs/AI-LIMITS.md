@@ -1107,7 +1107,6 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 - personal AI account, never the one you use for work
 - work AI account, never your personal one
 - Modes your IT has not allowed are marked "
-- - ONLY-YOU-CAN-DO.md — short pointer to GATHER-FIRST.md.
 
 ### `server/handoff-zip.mjs` · openWorkList
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-24 | verdict: keep
