@@ -127,11 +127,16 @@ export function checkSponsor(raw){
  const issue=sponsorIssue(doc.sections[SPONSOR]);if(issue)fail(issue);
  return doc;
 }
+// The refusal as the rewrite is told it: all of it, on one line. A character filter here once turned every rule holding a
+// quote or an apostrophe into the word "shape", and three tries were spent blind (solo sample, 27 Dec 2026).
+export const ruleText=message=>String(message).replace(/[\u0000-\u001f\u007f\s]+/g,' ').trim().replace(/\.$/,'').slice(0,2000);
 // The shared call's own shape: the set of sections it owns and a ranked Workflow inventory W1..Wn.
 // decided (decided-facts.mjs decidedInput, in the writer input): when present, the shared call carries exactly the ranked
 // workflows and returns its decisions once; they are checked against the buyer's own data rules here, kept beside the
 // document (never printed) and given to every later call.
-export function checkShared(raw,decided=null,{answers=null,evidence=null,today=isoToday()}={}){
+// soft (the call is out of tries): a miss on an optional line of the decisions is settled by code and held for the
+// founder with a flag, so the plan is written; data rules, tools, seats, hours and venture sign-off still stop it.
+export function checkShared(raw,decided=null,{answers=null,evidence=null,today=isoToday(),soft=null}={}){
  const token_prices=costPerRunPrices(answers||{},evidence);
  const doc=json(raw);
  const keys=decided?['version','sections','decisions']:['version','sections'];
@@ -154,7 +159,9 @@ export function checkShared(raw,decided=null,{answers=null,evidence=null,today=i
   // A busy season is only ever the buyer's own (decided_facts.busy). With none given, one the writer adds is invented: code
   // drops it, because asking the writer to repair it can end in a held plan.
   if(decisions&&!decided.busy)delete decisions.blackouts;
-  const issue=decisionsIssue(decisions,ids,{roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today),busy:decided.busy||null,today});if(issue)fail(issue);
+  const flags=soft?[]:null;
+  const issue=decisionsIssue(decisions,ids,{flags,roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today),busy:decided.busy||null,today});if(issue)fail(issue);
+  for(const f of flags||[])soft.push({section:'Workflow inventory',issue:f});
   if(decisions)decisions={...decisions,workflows:stampSheets(shareSetup(decisions.workflows,decided.setup?.hours),today)};
   applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null,token_prices});
   delete doc.decisions;}
@@ -256,7 +263,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
    throw e;
   }
  };
- const ruleOf=e=>{const rule=e.message.replace(/^Structured assessment: /,'').replace(/\.$/,'');return /^[\w .:\/,()-]{1,200}$/.test(rule)?rule:'';};
+ const ruleOf=e=>ruleText(e.message.replace(/^Structured assessment: /,''));
  const admission=e=>e instanceof HttpError&&/^Structured assessment:/.test(e.message);
  // A paid reply is kept under its step's key the moment it arrives, as an unfinished draft (no 'value'), and again after
  // each rewrite, so a run that ends during a rewrite resumes from the reply already paid for instead of writing the part
@@ -319,7 +326,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // The server's calendar (blocked weeks, approval lead time; #103 calendarNote) rides in every writer call.
  const note=calendarNote(JSON.parse(input).answers||{},today)+agentNote(JSON.parse(input).answers||{});
  const decided_facts=JSON.parse(input).decided_facts||null;
- const {doc:shared,ids,decisions=null}=await step('shared',[{role:'system',content:sharedPrompt(today,note,costPerRunPrices(JSON.parse(input).answers||{},JSON.parse(input).public_vendor_evidence||[]))+system},{role:'user',content:input}],'generation',raw=>checkShared(raw,decided_facts,{answers:JSON.parse(input).answers||{},evidence:JSON.parse(input).public_vendor_evidence||[],today}));
+ const {doc:shared,ids,decisions=null}=await step('shared',[{role:'system',content:sharedPrompt(today,note,costPerRunPrices(JSON.parse(input).answers||{},JSON.parse(input).public_vendor_evidence||[]))+system},{role:'user',content:input}],'generation',(raw,soft)=>checkShared(raw,decided_facts,{answers:JSON.parse(input).answers||{},evidence:JSON.parse(input).public_vendor_evidence||[],today,soft}));
  // What every later call is checked against by name: the decisions, the excluded ventures and the data rules.
  const decided=decided_facts?{decisions,ventures:decided_facts.ventures||null,data:decided_facts.data_rules||null,planned:namedPlan(decided_facts.workflow_ranking?.planned,shared.sections),today,token_prices:costPerRunPrices(JSON.parse(input).answers||{},JSON.parse(input).public_vendor_evidence||[])}:null,filled=doc=>{applyFills(doc.sections,decided);return doc;};
  const plan=partPlan(ids);

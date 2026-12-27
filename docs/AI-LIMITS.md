@@ -1013,6 +1013,7 @@ why: at most 3 plan messages and 3 situations so one page stays readable | decid
 ### `server/decided-facts.mjs` · DECIDED_RULE
 why: one decision record across the whole document, and buyer data safety | decided: 2026-12-19 | verdict: keep
 
+- [] when by is sheet, since nothing is pasted>"],"never":["<the fields of these records that never go into any AI, named as they would be as columns, such as claim number;
 - DECIDED FACTS RULE: decided_facts (when supplied) is fixed by code from the buyer's own answers. workflow_ranking.planned gives W1..Wn: Workflow inventory and Prioritized opportunities carry exactly those workflows in that order (W1 is workflow_ranking.planned[0]); workflow_ranking.not_planned are the ranked-but-not-planned ones. hours_week_now is the hours a week the work takes today by the buyer's answers: when it is 0 the buyer gave no task time, and when their own words give a larger figure, their words win. ventures.excluded are ventures the buyer excluded: never plan, move, price or schedule anything for them. data_rules says what may go into which AI tool: a category in never goes into no AI tool (no names, record, job, ticket, order, case or invoice numbers from it either); a category in approved_tools_only goes only into a tool under commercial confidentiality terms, never into a consumer plan (data_rules.consumer_plans); company_policy (when present) overrides every other answer; when customer_text is never, no AI step receives customer text, identifiers removed or not: the AI works only on the buyer's own policies, templates, counts and non-customer text.
 - NAMES RULE: every named rule, file and tab is defined once in decisions and written only by that name, letter for letter: redaction_rule is the Paste rule and folder_access_rule is the Folder access rule (code prints both, defined, as the first sentence of Executive summary constraints), each plan_rules topic is that rule's name, and every file, tab, log, tracker or template is a canonical_files name; refer to a rule by its name and never restate it in other or shorter words, and never write a rule, file or tab name that decisions does not define.
 - TOOL DATA RULE: each workflow's decisions tool_data says which kinds of information each AI tool receives; a step, prompt, example or sample text for a tool uses only those kinds, and an example written for a consumer plan (or for a household's own chats) never holds a child's name, age, school or other detail or any health or medical detail: it uses a placeholder such as [child] or [appointment].
@@ -1047,6 +1048,7 @@ why: one decision record across the whole document, and buyer data safety | deci
 ### `server/decided-facts.mjs` · rowsIssue
 why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
 
+- decisions {} rows columns must name what is pasted into the AI when by is "ai" (columns may be [] only when by is "sheet")
 - decisions {} puts {} into {}, which the buyer's data rules do not allow: set rows.by to "sheet", do that step with a spreadsheet formula or by hand (never ask for masked, redacted or made-anonymous rows), and count hours_freed and run_minutes that way only
 - decisions {} rows needs what, kind, columns, never and by ("ai" or "sheet"), or null
 - decisions {} rows pastes "{}" and also never pastes it: columns are exactly what goes into the AI, never is what stays out
@@ -1693,6 +1695,9 @@ why: same list of shown words, stamped on the record the writer reads | decided:
 
 | file | holder | size | what | why | verdict |
 | --- | --- | --- | --- | --- | --- |
+| `server/automation.mjs` | advancedDraft | 4000 | cuts long text | bounds the refusal rule and the earlier fixes in one admission repair note; 500 cut a long rule in half before the writer read it (27 Dec 2026) | keep |
+| `server/blueprint-writer.mjs` | ruleText | 2000 | cuts long text | bounds one refusal rule, ours, before it goes back to the writer or into a hold note; the longest rule is about 1,100 characters, so no rule is cut | keep |
+| `server/decided-facts.mjs` | decisionsIssue | 3 | cuts a list, or a date or id string | once the tries are spent, keeps the first three complete plan messages, the number the page prints | keep |
 | `assets/concierge-knowledge.js` | relevantKnowledge | 2 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `assets/concierge-knowledge.js` | relevantObjections | 2 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `functions/api/concierge.js` | trimAnswer | 1100 | cuts long text | keeps whole sentences up to 70 words (and 1,100 characters), keeping the sentence with the page link: her brief 26 Dec 2026, under 70 words | keep |
