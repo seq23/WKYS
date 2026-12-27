@@ -9,6 +9,7 @@ import {VENDOR_PRICES,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,
 import {soloBuyer} from './buyer-voice.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
+import {readPrices,readPriceLines,isReadPriceLine} from './price-reader.mjs';
 import {parseCostField,pricedItems} from './assessment-financial.mjs';
 // vendors: every tool the plan needs gets a priced row (several priced tools are fine, her ruling); the ceiling is one per
 // workflow (WORKFLOW_MAX). live: the paid page reads per order stay at three; the rest come from the dated price list.
@@ -234,7 +235,9 @@ export function publicProvenance(p){if(p.version===4)return {version:4,source_ty
 async function validRow(row,product,now,requireFresh=true){return row&&row.product===product&&evidenceIdentity(row)&&(!row.provenance||await approvedRow(row,now,requireFresh))&&typeof row.evidence==='string'&&row.evidence.length>=101&&row.evidence.length<=24000&&Number.isFinite(Date.parse(row.checked_at))&&Date.parse(row.checked_at)<=now&&(!requireFresh||Date.parse(row.checked_at)>now-(row.provenance?.version===4?PRICE_LIST_MAX_AGE_MS:limits.ageMs))&&await hash(row.evidence)===row.evidence_hash;}
 // Exported for the $0 replay of saved drafts (scripts/replay/saved-drafts.mjs): the same projection the writer saw.
 export function projectEvidence(rows){return project(rows);}
-function project(rows){return rows.map((row,i)=>({id:'E'+(i+1),product:row.product,source_url:row.source_url,checked_at:row.checked_at,evidence_hash:row.evidence_hash,excerpt:row.evidence.slice(0,limits.excerptChars),price_lines:explicitPriceLines(row.evidence),capability_lines:explicitCapabilityLines(row.evidence),...buyOrBuild(row.product),...dataHandling(row.product),...(row.provenance?{provenance:publicProvenance(row.provenance)}:{})}));}
+// A model's reading of the page's prices wins; the word-pattern reader covers a row no model answered for.
+const rowPriceLines=row=>(readPriceLines(row)??explicitPriceLines(row.evidence)).slice(0,limits.priceLines);
+function project(rows){return rows.map((row,i)=>({id:'E'+(i+1),product:row.product,source_url:row.source_url,checked_at:row.checked_at,evidence_hash:row.evidence_hash,excerpt:row.evidence.slice(0,limits.excerptChars),price_lines:rowPriceLines(row),capability_lines:explicitCapabilityLines(row.evidence),...buyOrBuild(row.product),...dataHandling(row.product),...(row.provenance?{provenance:publicProvenance(row.provenance)}:{})}));}
 // Our own buy-or-build judgement on the tool, never the vendor's words: its own field, so the excerpt limit cannot cut it
 // and it is never read as a price or capability the vendor claims.
 const buyOrBuild=product=>{const v=verdictOf(product);return v?{buy_or_build:v}:{};};
@@ -285,6 +288,7 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
   if(observation&&rows.length<limits.vendors)rows.push(observation);
  }
  const live=await buyerToolResearch(env,call,a,now);
+ rows=await readPrices(env,rows);
  rows=await withPriceList(rows,discoveryPlan(a.answers,live.named).pool,now);
  const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
  const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:live.notes,rows};
@@ -313,8 +317,8 @@ export function validateEvidenceIndex(evidence){
  const ids=new Set(),products=new Set();
  for(const e of evidence){
   need(e&&/^E(?:[1-9]|1[0-5])$/.test(e.id||'')&&!ids.has(e.id)&&evidenceIdentity(e)&&!products.has(e.product)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid or duplicate research source identity.');
-  for(const [field,extract,max] of [['price_lines',explicitPriceLines,limits.priceLines],['capability_lines',explicitCapabilityLines,limits.capabilityLines]]){
-   const fragments=e[field];need(Array.isArray(fragments)&&fragments.length<=max&&new Set(fragments).size===fragments.length&&fragments.every(v=>typeof v==='string'&&extract(v).includes(v)),502,'Invalid research evidence fragments.');
+  for(const [field,holds,max] of [['price_lines',v=>isReadPriceLine(v)||explicitPriceLines(v).includes(v),limits.priceLines],['capability_lines',v=>explicitCapabilityLines(v).includes(v),limits.capabilityLines]]){
+   const fragments=e[field];need(Array.isArray(fragments)&&fragments.length<=max&&new Set(fragments).size===fragments.length&&fragments.every(v=>typeof v==='string'&&holds(v)),502,'Invalid research evidence fragments.');
   }
   ids.add(e.id);products.add(e.product);
  }
@@ -382,7 +386,7 @@ export async function priceListRow(e){const evidence=priceListEvidence(e);return
 const readOrigin=r=>r.provenance?.source_type==='dated_price_list'?null:new URL(r.source_url).origin;
 export async function withPriceList(rows,pool=[],now=Date.now()){
  const out=[];
- for(const r of rows){const e=priceListEntry(r.product);out.push(e&&listFresh(e,now)&&!explicitPriceLines(r.evidence).length?await priceListRow(e):r);}
+ for(const r of rows){const e=priceListEntry(r.product);out.push(e&&listFresh(e,now)&&!rowPriceLines(r).some(l=>/\bUSD\b|\$/.test(l))?await priceListRow(e):r);}
  for(const product of pool){
   const e=priceListEntry(product);
   if(e&&listFresh(e,now)&&!out.some(r=>productOf(r.product)===e.product))out.push(await priceListRow(e));
