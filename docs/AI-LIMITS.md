@@ -88,11 +88,12 @@ why: the chat answers a phone screen: 2 or 3 short sentences (asked under 60 wor
 - Answer again, in under 60 words, without that.
 
 ### `functions/api/concierge.js` · turnNotes
-why: what this visitor meant, said to the answering model for this turn only: a "no" is kept and a buyer who cannot pay gets a free next step, not a price list; a price the visitor asks for is still answered, unless the same line refuses something (her brief 26 Dec 2026, hand review 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+why: what this visitor meant, said to the answering model for this turn only: a "no" is kept and a buyer who cannot pay gets a free next step, not a price list; a price the visitor asks for is still answered, unless the same line refuses something (her brief 26 Dec 2026, hand review 27 Dec 2026). A turned-down offer never leads to a dearer one unless the line asks for hands-on or custom help. Hiring, firing, screening people, credit, medical, legal or regulated data gets one sentence (a person looks first), no offer and no tool: the live chat had said the free tools screen job applicants (27 Dec 2026) | decided: 2026-12-27 | verdict: keep
 
 - Leave price figures out of this reply; they are all public on /solutions.
 - Accept that in a few words and never name, price or link it again.
 - Never name, price or link {}.
+- Say only: "That is a decision a person needs to look at first, so I will not point you to a tool or an offer for it."
 
 ### `server/concierge-read.mjs` · readSystem
 why: the separate reading call (JSON schema mode) says what the visitor meant before the answer is written; it only reports, every value is checked against the schema and the visitor's own words, and the word list's "no" is kept whatever it says | decided: 2026-12-27 | verdict: keep

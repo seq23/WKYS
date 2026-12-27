@@ -10,6 +10,8 @@ import {createSalesPolicy,allowsAdvice} from '../assets/concierge-sales.js';
 import {createAlexDiscovery} from '../assets/alex-intelligence.js';
 import {ALEX_LINK_PATHS} from '../assets/alex-links.js';
 import {CASES} from './alex-read-cases.mjs';
+import {namesTools} from '../functions/api/concierge.js';
+import {OFFERS} from '../server/concierge-read.mjs';
 
 export const PASS_SHARE=0.85,PASS_NO_SHARE=0.9,MAX_WORDS=80;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -43,6 +45,8 @@ export function judge(c,{status,data},policy){
  if(c.delivery&&!c.delivery.split('|').includes(said.delivery))wrong.push('delivery read as '+said.delivery);
  if(c.scope&&!c.scope.split('|').includes(said.scope))wrong.push('scope read as '+said.scope);
  if(c.sensitive&&insight.route!=='human_review')wrong.push('sensitive not sent to a person');
+ if(c.not&&!allowsAdvice(answer,{rejected:c.not}))wrong.push('named a dearer offer');
+ if(c.sensitive&&(namesTools(answer)||!allowsAdvice(answer,{rejected:OFFERS})))wrong.push('pointed a decision about people or records to an offer or a tool');
  return wrong;
 }
 

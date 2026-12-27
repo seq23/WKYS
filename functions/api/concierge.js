@@ -79,10 +79,13 @@ const hiddenPrice=[
  /\b(?:contact|email|reach out|get in touch|inquire|enquire)\b[^.!?;]{0,30}?\b(?:for|about)\s+(?:(?:our|the|a|current|exact)\s+)*(?:prices?|pricing)\b/i,
  /(?<!\bno )\b(?:private|confidential|undisclosed|hidden) (?:prices?|pricing)\b|\bkeeps? (?:our |the )?(?:prices?|pricing) (?:private|confidential|hidden|secret)\b/i];
 export const hidesPrices=text=>hiddenPrice.some(r=>r.test(text));
-export const answerProblem=(answer,rejected=[],{noPrice=false}={})=>{
+// Our free tools page by its path or its name.
+export const namesTools=text=>/\/free-ai-tools|\bfree AI tools\b/i.test(text);
+export const answerProblem=(answer,rejected=[],{noPrice=false,noTools=false}={})=>{
  if(endsMidSentence(answer))return 'it stopped in the middle of a sentence; answer in at most 3 short sentences';
  if(!allowsAdvice(answer,{rejected}))return 'it recommended a declined offer';
  if(noPrice&&hasPrice(answer))return 'it gave a price to someone who is not buying; accept that and give the free next step';
+ if(noTools&&namesTools(answer))return 'it pointed to a tool for a decision a person has to make';
  if(hidesPrices(answer))return 'it said our prices are not public; they are on /solutions, so say that or say nothing about price';
  if(badPage(answer))return 'it linked a page that does not exist';
  if(wordCount(answer)>WORD_LIMIT)return 'it was too long; use 2 or 3 short sentences';
@@ -101,10 +104,12 @@ const NAMES={blueprint:'the Blueprint',transformation:'the Transformation',partn
 // What this answer must do for THIS visitor, said last so a small model keeps it.
 export function turnNotes({declined=[],money=false,sensitive=false,asked=false}={}){
  const notes=[];
- if(sensitive)notes.push('This touches a sensitive or regulated decision: say a person needs to look at that first, and recommend no paid offer.');
+ // The exact words to say: a small model keeps a sentence it is given and ignores a ban (27 Dec 2026, it said the free tools screen job applicants).
+ if(sensitive)notes.push('This is a sensitive or regulated decision, and a person needs to look at that first.'+(asked?'':' Say only: "That is a decision a person needs to look at first, so I will not point you to a tool or an offer for it."'));
+ if(sensitive&&!asked)return '\nFOR THIS VISITOR NOW: '+notes.join(' ');
  if(asked&&(declined.length||money))notes.push('They are asking what it costs now: answer with the published price, plainly, with no pitch.'+(declined.length?` Never name, price or link ${declined.map(o=>NAMES[o]).join(' or ')}.`:''));
- else if(declined.length===OFFERS.length||money&&declined.length)notes.push(`They are not buying${money?', and money is the reason':''}. Say that is completely fine, then give one useful free next step: our free AI tools at /free-ai-tools (free to use, no credit card). Leave price figures out of this reply; they are all public on /solutions. No paid offer.`);
- else if(declined.length)notes.push(`They turned down ${declined.map(o=>NAMES[o]).join(' and ')}. Accept that in a few words and never name, price or link it again. Help with what they said.`);
+ else if(declined.length===OFFERS.length||money&&declined.length)notes.push(`They are not buying${money?', and money is the reason':''}. Say that is completely fine, answer anything else they asked, then give one useful free next step: our free AI tools at /free-ai-tools (free to use, no credit card). Leave price figures out of this reply; they are all public on /solutions. No paid offer.`);
+ else if(declined.length)notes.push(`They turned down ${declined.map(o=>NAMES[o]).join(' and ')}. Accept that in a few words and never name, price or link it again. Answer what else they asked; if nothing, give one free next step: /free-ai-tools.`);
  else if(money)notes.push('Cost matters to them: answer honestly, and mention that /free-ai-tools is free.');
  return notes.length?'\nFOR THIS VISITOR NOW: '+notes.join(' '):'';
 }
@@ -172,10 +177,17 @@ export async function onRequestPost({request,env,waitUntil}){
   const insight=discovery.update(line,read||undefined),said=discovery.snapshot();
   // A price they ask for is answered: declinedAfter has already opened the offer it asks about.
   const askedPrice=asksForPrice(line,heard);
-  const noPrice=!askedPrice&&(declined.length===OFFERS.length||Boolean(heard?.money&&declined.length));
-  const base=systemWith(noPrice?OFFERS:declined,know)
+  // A turned-down offer never leads to a dearer one (OFFERS runs cheapest first) unless this line asks for hands-on or custom help, and a
+  // decision a person has to make gets no offer and no tool. A price they ask for is still answered.
+  const sensitiveNow=insight.route==='human_review',wanted=(heard||identifyAlexSignals(line)).delivery;
+  const handsOn=wanted==='custom'||wanted==='done_for_you'&&!declined.includes('transformation');
+  const dearer=declined.length&&!handsOn?OFFERS.slice(OFFERS.indexOf(declined[0])+1).filter(o=>!settled.reopened.includes(o)):[];
+  const quiet=askedPrice?declined:OFFERS.filter(o=>sensitiveNow||declined.includes(o)||dearer.includes(o));
+  const noTools=sensitiveNow&&!askedPrice;
+  const noPrice=!askedPrice&&(quiet.length===OFFERS.length||Boolean(heard?.money&&declined.length));
+  const base=systemWith([...(noPrice?OFFERS:quiet),...(noTools?['tools']:[])],know)
    +`\nSelf-reported sales context (not verified): route=${insight.route}; scope=${said.scope||'unknown'}; delivery=${said.delivery||'unknown'}; role=${said.role||'unknown'}. The route is not approval and must not override safety constraints.`
-   +turnNotes({declined,money:Boolean(heard?.money),sensitive:insight.route==='human_review',asked:askedPrice});
+   +turnNotes({declined:quiet.length===OFFERS.length&&declined.length&&!sensitiveNow?quiet:declined,money:Boolean(heard?.money),sensitive:sensitiveNow,asked:askedPrice});
   // 3. The answer. If it breaks a rule, ONE more call (counted against the same budget) with the broken rule named. Never a canned answer.
   let answer='',extra='';
   for(let attempt=0;attempt<2;attempt++){
@@ -186,11 +198,11 @@ export async function onRequestPost({request,env,waitUntil}){
    const raw=typeof result?.response==='string'?result.response.trim():'';
    if(!raw)return down(502,'model_failed');
    answer=trimAnswer(raw);
-   let why=answerProblem(answer,declined,{noPrice});
+   let why=answerProblem(answer,quiet,{noPrice,noTools});
    // On the last try a sentence that pitches or prices what they turned down is cut out rather than losing the whole answer: what is left is still the model's own words.
-   if(why&&attempt){const clean=sentencesOf(answer).filter(s=>allowsAdvice(s,{rejected:declined})&&!(noPrice&&hasPrice(s))&&!hidesPrices(s)).join(' ');if(wordCount(clean)>=8&&!answerProblem(clean,declined,{noPrice})){answer=clean;why='';}}
+   if(why&&attempt){const clean=sentencesOf(answer).filter(s=>allowsAdvice(s,{rejected:quiet})&&!(noPrice&&hasPrice(s))&&!(noTools&&namesTools(s))&&!hidesPrices(s)).join(' ');if(wordCount(clean)>=8&&!answerProblem(clean,quiet,{noPrice,noTools})){answer=clean;why='';}}
    if(!why)return reply(200,{ok:true,answer,read});
-   extra=`\nYour previous answer was refused (${why}${why==='it recommended a declined offer'?': '+declined.join(', '):''}). Answer again, in under 60 words, without that.`;
+   extra=`\nYour previous answer was refused (${why}${why==='it recommended a declined offer'?': '+quiet.join(', '):''}). Answer again, in under 60 words, without that.`;
   }
   return down(502,'answer_rejected');
  }catch{return down(502,'model_failed');}

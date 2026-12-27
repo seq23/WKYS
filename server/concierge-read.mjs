@@ -24,15 +24,16 @@ turns_down: each offer this line refuses, puts off or says they do not need, wit
 - they or their team will do it themselves, no done-for-you, no outside people: "transformation", not "blueprint".
 - a price limit ("nothing over $5k") refuses both "transformation" AND "partnership".
 - no money, cannot afford it, too expensive, budget is frozen, not buying anything now: "all".
-- they already have a plan, or someone else wrote one or is handling it, or they need hands-on help rather than another plan: "blueprint".
-  Example: "Our consultant has this covered" -> turns_down [{"offer":"blueprint","words":"Our consultant has this covered"}].
+- they already have a plan, someone wrote them one, or they need hands-on help rather than another plan: "blueprint".
+- someone else is handling all of it, or they are covered: "all".
+  Example: "Our consultant has this covered" -> turns_down [{"offer":"all","words":"Our consultant has this covered"}].
   Example: "Budget is frozen till spring" -> turns_down [{"offer":"all","words":"Budget is frozen"}], money_is_why true.
 - a greeting, small talk, a plain question, asking the price or what is included refuses NOTHING: use [].
 asks_again: only an offer in "Already declined" that this line now wants or asks about again, with their exact words. Else [].
 money_is_why: true only if cost or budget is why they refuse or hesitate.
-delivery: done_for_you = they want someone else to do or build it ("can you just do it for me", "we need hands, not a plan"); custom = work across several teams or companies; self_service = they say they will do it themselves; if the line does not say, unknown.
+delivery: done_for_you = they ask US to do it ("just do it for me", "we need hands, not a plan") or ask about the Transformation; custom = work across teams or companies, or asking about the Partnership; self_service = they will do it themselves; else unknown. A relative or consultant doing it is unknown.
 scope: who it is for, only if the line says; else unknown.
-sensitive: true if it involves patient, medical, legal, hiring, credit or regulated personal data.
+sensitive: true for choosing or judging a person (hiring, firing, screening applicants or tenants, staff warnings), credit, medical, legal or regulated personal data.
 ready: true if they ask the price, what to buy, or how to start.`;
 
 export const readMessages=(line,context)=>[{role:'system',content:readSystem(context)},{role:'user',content:line}];

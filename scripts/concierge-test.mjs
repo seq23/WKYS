@@ -170,7 +170,7 @@ for(const [line,reading] of [['I am not interested in the Blueprint',meant()],['
  assert.equal(c.calls.filter(x=>x.response_format).length,1);assert.equal(c.answered().length,2);
  assert.match(c.prompt(),/declined offer: blueprint/);
  for(const sys of c.answered().map(x=>x.messages[0].content)){
-  assert.match(sys,/They turned down the Blueprint\./);assert.doesNotMatch(sys,/\$1,500|Sample: \/sample-blueprint|You get your plan on one page|After payment/,'what they turned down is not told to the model');
+  assert.match(sys,/They are not buying\. /);assert.doesNotMatch(sys,/\$10,000|\$25,000/,'nothing dearer than what they turned down is told to the model');assert.doesNotMatch(sys,/\$1,500|Sample: \/sample-blueprint|You get your plan on one page|After payment/,'what they turned down is not told to the model');
   assert.ok(bytes(sys+line)+1<=MAX_INPUT_BYTES,'every call fits, the retry included');}}
 
 // A later line that asks again, in the visitor's own words, reopens it; a quote they never wrote does not.
@@ -207,9 +207,42 @@ for(const a of ['Our prices are public on /solutions.','There are no hidden fees
 // The longest plain question the route accepts (500 characters) still fits beside the prompt.
 {const c=chat({});const r=await c.ask(['how could AI help the office '.repeat(20).slice(0,500)]);assert.equal(r.ok,true,JSON.stringify(r));}
 
-// A sensitive line: a person looks first.
-{const c=chat({readings:[meant({sensitive:true})]});const r=await c.ask(['Can it sort our patient intake notes?']);
- assert.equal(r.read.risk,'sensitive');assert.match(c.prompt(),/a person needs to look at that first, and recommend no paid offer/);}
+// A turned-down offer never leads to a dearer one, unless this line asks for hands-on or custom help (live, 27 Dec 2026: "my cousin ... is handling all this" was offered the Transformation).
+const PITCH='If you like, explore our Transformation or Partnership options to see which fits your team.';
+const no=(offer,words,read={})=>meant({turns_down:[{offer,words}],...read});
+{const line='My cousin does computers, he handles this for us';
+ const c=chat({readings:[no('blueprint','he handles this for us')],answers:[PITCH,SAID]});
+ const r=await c.ask([line]);assert.equal(r.answer,SAID,'the dearer pitch is refused');assert.equal(c.answered().length,2);
+ assert.doesNotMatch(c.prompt(),/\$1,500|\$10,000|\$25,000/);assert.match(c.prompt(),/They are not buying\. /);}
+// Hands-on help asked for in the same line: the dearer offer may be named.
+{const c=chat({readings:[no('blueprint','not another document',{delivery:'done_for_you'})],answers:[PITCH]});
+ const r=await c.ask(['We need people, not another document']);assert.equal(r.answer,PITCH);assert.match(c.prompt(),/\$10,000/);assert.match(c.prompt(),/They turned down the Blueprint\./);}
+// "No done-for-you": the Partnership is dearer and goes, the cheaper Blueprint stays, also when the model reads their "done for you" as a wish for it.
+for(const delivery of ['self_service','done_for_you','unknown']){
+ const c=chat({readings:[no('transformation','No done-for-you',{delivery})],answers:['Our Partnership could suit a team like yours, so have a look at it.',SAID]});
+ const r=await c.ask(['No done-for-you, my team will do it']);assert.equal(r.answer,SAID,delivery);
+ assert.match(c.prompt(),/\$1,500/);assert.doesNotMatch(c.prompt(),/\$10,000|\$25,000/,delivery);
+ assert.match(c.prompt(),/They turned down the Transformation\..*if nothing, give one free next step: \/free-ai-tools/);}
+// Custom work asked for after that "no" keeps the Partnership.
+{const c=chat({readings:[no('transformation','No done-for-you',{delivery:'custom'})]});await c.ask(['No done-for-you, we want custom work across our companies']);
+ assert.match(c.prompt(),/\$25,000/);}
+
+// A sensitive line: a person looks first, with no paid offer and no tool (live, 27 Dec 2026: the free tools "screen job applicants").
+const TOOL='A person should look first, and our free AI tools at /free-ai-tools can assist with applicant screening.';
+const PERSON='That is a decision a person needs to look at first, so I will not point you to a tool or an offer for it.';
+{const c=chat({readings:[meant({sensitive:true})],answers:[TOOL,PERSON]});const r=await c.ask(['We screen job applicants, can your thing pick who to hire?']);
+ assert.equal(r.read.risk,'sensitive');assert.equal(r.answer,PERSON,'a tool claim is refused');assert.equal(c.answered().length,2);
+ assert.match(c.prompt(),/a person needs to look at that first\. Say only: "That is a decision a person needs to look at first/);
+ assert.doesNotMatch(c.prompt(),/\$1,500|\$10,000|\$25,000|Free next step:/,'no offer and no free tools are told to the model');}
+// A "no" on the same sensitive line does not bring the free-tools next step back.
+{const c=chat({readings:[meant({turns_down:[{offer:'all',words:'we are covered'}],sensitive:true})],answers:[PERSON]});await c.ask(['We are covered, can it pick who to let go?']);
+ assert.doesNotMatch(c.prompt(),/free next step: our free AI tools|They are not buying/);}
+// Even a sensitive answer that names the tools twice over ends without them.
+{const c=chat({readings:[meant({sensitive:true})],answers:[TOOL,'A person needs to look at that decision before anything else happens here. Try our free AI tools for the screening.']});
+ const r=await c.ask(['Can it rank our applicants?']);assert.doesNotMatch(r.answer,/free[- ]ai[- ]tools/i);assert.match(r.answer,/A person needs to look/);}
+// A price they ask for is still given.
+{const priced='A person needs to look at that first. The Blueprint is $1,500, and it is a plan you follow yourself.';
+ const c=chat({readings:[meant({sensitive:true,ready:true})],answers:[priced]});const r=await c.ask(['We handle patient records. How much is the Blueprint?']);assert.equal(r.answer,priced);}
 
 // The reading must quote the visitor, and its free text never reaches the answer prompt (prompt injection through the reading).
 // A "no" for money covers every dearer offer; a "no" for any other reason covers only what was named.
@@ -229,7 +262,7 @@ for(const [how,reading] of [['prose',"Sure! They seem interested."],['cut off','
  const r=await Promise.race([c.ask(['No thanks, not for me'],{shown:'blueprint'}),new Promise((_,no)=>setTimeout(()=>no(new Error(how+': still waiting')),8000).unref())]);
  assert.equal(r.status,200,how);assert.equal(r.answer,SAID,how);assert.equal(r.read,null,how);
  assert.equal(c.rows().miss,1,how+': counted');assert.equal(c.rows().read,1,how);
- assert.match(c.prompt(),/They turned down the Blueprint\./,how+': the words still decide');}
+ assert.match(c.prompt(),/They are not buying\. /,how+': the words still decide');}
 {const c=chat({readings:[meant()]});await c.ask(['hi']);assert.equal(c.rows().miss||0,0,'a good reading is not a miss');assert.equal(c.rows().read,1);}
 
 // The reading's neurons are counted toward the month's stop, from the reply's own usage.
