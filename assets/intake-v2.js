@@ -196,7 +196,7 @@ export function safetyCritical(v={}){return typeOf(v)!=='individual'&&industries
 // What one more unit of work is worth (Grow-the-business panel, 11 Dec 2026): worded in the industry's unit; freight
 // reuses its margin question. "Not sure" or blank is no value at all, never a default.
 // PD90 unit words, per pack: each industry counts its own unit of work in its own words.
-const UNIT_WORD={home_services:'booked call',property_mgmt:'door a month (your fee)',insurance:'policy',wealth:'client',accounting:'return or client',law_pi:'signed case (your fee, after case costs)',law_other:'matter',msp:'client',manufacturing:'job',construction:'project',distribution:'order',staffing:'placement',freight:'load'};
+const UNIT_WORD={home_services:'booked call',property_mgmt:'door a month (your fee)',insurance:'policy',wealth:'client',accounting:'return or client',law_pi:'signed case (your fee, after case costs)',law_other:'matter',msp:'client',manufacturing:'job',construction:'project',distribution:'order',staffing:'placement',freight:'load',fitness:'client'};
 // The words that follow the sub-type or lines written: accounting by sub (tax, CAS, mixed), a specialty sub's job, and
 // insurance "account" when the agency writes commercial lines.
 const UNIT_BY_SUB={accounting:{tax:'return',cas:'client',mixed:'return or client'},construction:{specialty:'job'}};
