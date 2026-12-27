@@ -1,0 +1,54 @@
+# Throwaway: each job breaks one fix and requires its test to go red. No secrets. This branch is never merged.
+name: mutation
+on:
+  push:
+    branches: [fix/alex-read-mutation]
+permissions:
+  contents: read
+jobs:
+  mutate:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: '01 an empty reading cancels the words no', file: 'assets/concierge-sales.js', from: 'Li4udy5kZWNsaW5lZCwuLi4ocmVhZD8uZGVjbGluZWR8fFtdKQ==', to: 'Li4uKHJlYWQ/cmVhZC5kZWNsaW5lZDp3LmRlY2xpbmVkKQ==', test: 'scripts/concierge-test.mjs'}
+          - {name: '02 a model decline is not added', file: 'assets/concierge-sales.js', from: 'Li4udy5kZWNsaW5lZCwuLi4ocmVhZD8uZGVjbGluZWR8fFtdKQ==', to: 'Li4udy5kZWNsaW5lZA==', test: 'scripts/concierge-test.mjs'}
+          - {name: '03 a quote the visitor never wrote counts', file: 'server/concierge-read.mjs', from: 'JiZ0aGVpcnMoZS53b3Jkcyk=', to: '', test: 'scripts/concierge-test.mjs'}
+          - {name: '04 a reply that ignores the shape counts as a reading', file: 'server/concierge-read.mjs', from: 'aWYoIWRhdGF8fCFBcnJheS5pc0FycmF5KGRhdGEudHVybnNfZG93bil8fCFBcnJheS5pc0FycmF5KGRhdGEuYXNrc19hZ2FpbikpcmV0dXJuIG51bGw7', to: 'aWYoIWRhdGEpcmV0dXJuIG51bGw7ZGF0YT17dHVybnNfZG93bjpbXSxhc2tzX2FnYWluOltdLC4uLmRhdGF9Ow==', test: 'scripts/concierge-test.mjs'}
+          - {name: '05 a late reading is waited for', file: 'server/concierge-read.mjs', from: 'c2V0VGltZW91dCgoKT0+bm8obmV3IEVycm9yKCdyZWFkX3RpbWVvdXQnKSksUkVBRF9USU1FT1VUX01TKQ==', to: 'MA==', test: 'scripts/concierge-test.mjs'}
+          - {name: '06 an injected scope is accepted', file: 'server/concierge-read.mjs', from: 'aWYoT2JqZWN0Lmhhc093bihBTEVYX1NDT1BFUyxkYXRhLnNjb3BlKSk=', to: 'aWYoZGF0YS5zY29wZSk=', test: 'scripts/concierge-test.mjs'}
+          - {name: '07 price to a non-buyer is shown', file: 'functions/api/concierge.js', from: 'aWYobm9QcmljZSYmaGFzUHJpY2UoYW5zd2VyKSlyZXR1cm4=', to: 'aWYoZmFsc2UpcmV0dXJu', test: 'scripts/concierge-test.mjs'}
+          - {name: '08 the answer is not cut to the word limit', file: 'functions/api/concierge.js', from: 'JiZ3b3JkQ291bnQoYSk8PVdPUkRfTElNSVQpcmV0dXJuIGE7', to: 'KXJldHVybiBhOw==', test: 'scripts/concierge-test.mjs'}
+          - {name: '09 an unknown page is linked', file: 'functions/api/concierge.js', from: 'aWYoYmFkUGFnZShhbnN3ZXIpKXJldHVybg==', to: 'aWYoZmFsc2UpcmV0dXJu', test: 'scripts/concierge-test.mjs'}
+          - {name: '10 the declined offer stays in the prompt', file: 'functions/api/concierge.js', from: 'Y29uc3QgYmFzZT1zeXN0ZW1XaXRoKG5vUHJpY2U/T0ZGRVJTOmRlY2xpbmVkLGtub3cp', to: 'Y29uc3QgYmFzZT1zeXN0ZW1XaXRoKFtdLGtub3cp', test: 'scripts/concierge-test.mjs'}
+          - {name: '11 the turn notes are not sent', file: 'functions/api/concierge.js', from: 'K3R1cm5Ob3Rlcyh7ZGVjbGluZWQsbW9uZXk6Qm9vbGVhbihoZWFyZD8ubW9uZXkpLHNlbnNpdGl2ZTppbnNpZ2h0LnJvdXRlPT09J2h1bWFuX3Jldmlldyd9KTs=', to: 'Ow==', test: 'scripts/concierge-test.mjs'}
+          - {name: '12 the reading is not paid for in the budget', file: 'functions/api/concierge.js', from: 'ICBhd2FpdCBzcGVuZChuZXVyb25zVXNlZChnb3Q/LnVzYWdlLGluQnl0ZXMoYXNrZWRbMF0uY29udGVudCkraW5CeXRlcyhsaW5lKSxnb3Q/SlNPTi5zdHJpbmdpZnkoZ290LnJlc3BvbnNlPz8nJykubGVuZ3RoOlJFQURfTUFYX1RPS0VOUyozKSk7', to: '', test: 'scripts/concierge-budget-test.mjs'}
+          - {name: '13 a missing reading is not counted', file: 'functions/api/concierge.js', from: 'YXdhaXQgY291bnRSZWFkaW5nKGVudiwhaGVhcmQpOw==', to: '', test: 'scripts/concierge-budget-test.mjs'}
+          - {name: '14 the allowance stop on the reading is ignored', file: 'functions/api/concierge.js', from: 'Y2F0Y2goZSl7aWYoaXNBbGxvd2FuY2VVc2VkKGUpKXJldHVybiBhbGxvd2FuY2VVc2VkKCk7fQ==', to: 'Y2F0Y2h7fQ==', test: 'scripts/concierge-budget-test.mjs'}
+          - {name: '15 a long chat is refused', file: 'functions/api/concierge.js', from: 'aGlzdG9yeS5zaGlmdCgpOw==', to: 'YnJlYWs7', test: 'scripts/concierge-budget-test.mjs'}
+          - {name: '16 the live check reads delivery from update', file: 'scripts/alex-read-check.mjs', from: 'aW5jbHVkZXMoc2FpZC5kZWxpdmVyeSkp', to: 'aW5jbHVkZXMoaW5zaWdodC5kZWxpdmVyeSkp', test: 'scripts/alex-read-check-test.mjs'}
+          - {name: '17 one case no leaks into the next', file: 'scripts/alex-read-check.mjs', from: 'cG9saWN5LnJlc2V0KCk7', to: '', test: 'scripts/alex-read-check-test.mjs'}
+          - {name: '18 the live check never says the reading is missing', file: 'scripts/live-endpoints-check.mjs', from: 'IGlmKHJlYWRpbmc9PT0nb2Z0ZW5fbWlzc2luZycpc3RvcHMucHVzaChbJ0FMRVhfUkVBRElOR19NSVNTSU5HJyxvcmlnaW4rJy9hcGkvaGVhbHRoL2FsZXggc2F5cyBvZnRlbl9taXNzaW5nOiB0aGUgcmVhZGluZyBtb2RlbCBpcyBub3QgcmVhZGluZyB3aGF0IHZpc2l0b3JzIG1lYW4nXSk7', to: '', test: 'scripts/live-endpoints-check-test.mjs'}
+          - {name: '19 the live score runs after every deploy', file: '.github/workflows/deploy.yml', from: 'aWY6IG5lZWRzLnByb2R1Y3Rpb24ub3V0cHV0cy5hbGV4X21vZGUgPT0gJ2Fzayc=', to: 'aWY6IGFsd2F5cygp', test: 'scripts/alex-changed-test.mjs'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Green before the mutation
+        run: timeout 240 node ${{ matrix.test }} > /tmp/before.log 2>&1 || { tail -20 /tmp/before.log; exit 1; }
+      - name: Red after the mutation
+        env:
+          FILE: ${{ matrix.file }}
+          FROM: ${{ matrix.from }}
+          TO: ${{ matrix.to }}
+          TEST: ${{ matrix.test }}
+        run: |
+          node -e 'const fs=require("fs"),d=s=>Buffer.from(s||"","base64").toString("utf8"),p=process.env.FILE,t=fs.readFileSync(p,"utf8"),f=d(process.env.FROM);if(t.split(f).length!==2)throw new Error("target not found once");fs.writeFileSync(p,t.replace(f,()=>d(process.env.TO)))'
+          if timeout 240 node "$TEST" > /tmp/after.log 2>&1; then echo "SURVIVED: the test stayed green"; exit 1; fi
+          echo "CAUGHT: $(grep -m1 -E 'Error|assert|rror:' /tmp/after.log | cut -c1-300)"
+          grep -m3 -E 'message:|AssertionError|SyntaxError|at file' /tmp/after.log | cut -c1-200 || true
