@@ -3,8 +3,9 @@
 // so every limit is a D1 table row. One atomic upsert per count keeps each limit exact: the count only
 // rises while it is under the limit, and a call that cannot be counted is refused, never allowed.
 // Her ruling 22 Dec 2026: Alex may use the Workers Paid plan past the free allowance and stops for the rest of the calendar month when his
-// PAID use reaches $5. There is NO daily cap on total replies (her words 22 Dec 2026: "real buyers should not be capped anymore"): at about 16 neurons
-// worst case a reply, $5 is roughly 28,000 extra replies a month, so the $5 stop is the one total stop. Price source, read 22 Dec 2026: https://developers.cloudflare.com/workers-ai/platform/pricing/
+// PAID use reaches $5. There is NO daily cap on total replies (her words 22 Dec 2026: "real buyers should not be capped anymore"): a visitor's question is two
+// model calls (the reading of the line, server/concierge-read.mjs, then the answer), 29 neurons worst case and about 16 as measured, so $5 is 15,000 to
+// 28,000 extra questions a month, and the $5 stop is the one total stop. Price source, read 22 Dec 2026: https://developers.cloudflare.com/workers-ai/platform/pricing/
 // ("$0.011 per 1,000 Neurons" above the free allocation of 10,000 Neurons per day on Workers Paid; llama-3.1-8b-instruct-fp8-fast costs
 // 4,119 neurons per million input tokens and 34,868 per million output tokens).
 // What counts as paid: the free 10,000 a day is shared by the whole account, and the nightly question-page job (own tier
@@ -13,15 +14,24 @@
 // Limits that keep one abuser from spending the $5 (per visitor, never alarm mail per hit):
 //  - 8 questions a minute per IP: a person reads an answer before asking again, so no buyer reaches it; a script does at once.
 //  - 300 questions a day per IP: abuse only, logged (ALEX_IP_DAILY_ABUSE). A long real conversation is 10 to 20 questions, so no buyer, and no
-//    office sharing one address, reaches it. One IP can therefore use at most 300 replies (about 5 cents) a day.
-//  - a conversation is at most 3 questions of 500 characters per request, 6,000 bytes into the model (below).
-// A call is capped at MAX_INPUT_BYTES in (3 bytes a token, a safe overcount for English: 2,000 tokens) and MAX_OUTPUT_TOKENS out:
-// 8.2 + 7.7 = 16 neurons worst case, about $0.0002. Real prompts are 4.2 to 4.9 KB. Reaching a limit never turns into a canned answer.
+//    office sharing one address, reaches it. One IP can therefore use at most 300 replies (under 10 cents) a day.
+//  - a conversation is at most 3 questions of 500 characters per request, 6,600 bytes into the model (below).
+// An answer call is capped at MAX_INPUT_BYTES in (3 bytes a token, a safe overcount for English: 2,200 tokens) and MAX_OUTPUT_TOKENS out:
+// 9.1 + 7.7 = 17 neurons worst case. The reading call is capped at READ_INPUT_BYTES in and READ_MAX_TOKENS out: 12 neurons worst case.
+// Both run on llama-3.1-8b-instruct-fp8-fast, so one price covers them. Reaching a limit never turns into a canned answer.
+import {READ_MAX_TOKENS} from './concierge-read.mjs';
 export const ACCOUNT_FREE_NEURONS=10000;
 export const SEARCH_LOOP_CEILING_NEURONS=9000;
-export const MAX_INPUT_BYTES=6000;
+export const MAX_INPUT_BYTES=6600;
 export const MAX_OUTPUT_TOKENS=220;
 export const WORST_CALL_NEURONS=Math.ceil(MAX_INPUT_BYTES/3*4119/1e6+MAX_OUTPUT_TOKENS*34868/1e6);
+// The reading call: its own prompt plus one line of at most 500 characters (2,000 bytes at the very worst).
+export const READ_INPUT_BYTES=4500;
+export const READ_WORST_NEURONS=Math.ceil(READ_INPUT_BYTES/3*4119/1e6+READ_MAX_TOKENS*34868/1e6);
+export const WORST_QUESTION_NEURONS=WORST_CALL_NEURONS+READ_WORST_NEURONS;
+// How often the reading may be missing (last two days, at least this many read) before the health check says so.
+export const READ_CHECK_MIN=10;
+export const READ_MISSING_SHARE=0.3;
 export const ALEX_RESERVE_NEURONS=ACCOUNT_FREE_NEURONS-SEARCH_LOOP_CEILING_NEURONS;
 export const IP_DAILY_LIMIT=300;
 export const IP_BURST_LIMIT=8;
@@ -64,6 +74,22 @@ export async function recordSpend(env,neurons,now=new Date()){
   return true;
  }catch{return false;}
 }
+// Count one reading of a visitor's line, and whether it came back usable. Counts only, no text. Never throws: a lost count never costs a visitor an answer.
+export async function countReading(env,missed,now=new Date()){
+ try{
+  const db=env?.CONCIERGE_DB;if(!db?.prepare)return false;
+  const day=dayOf(now);await ensure(db);
+  for(const k of missed?['read:','miss:']:['read:'])await db.prepare('INSERT INTO concierge_usage(k,n,day) VALUES(?1,1,?2) ON CONFLICT(k) DO UPDATE SET n=n+1').bind(k+day,day).run();
+  return true;
+ }catch{return false;}
+}
+// 'ok', 'often_missing' or 'unknown' (too few lines read in the last two days to say). No counts leave the server: the health route is public.
+async function readingState(db,now){
+ const since=dayOf(new Date(now.getTime()-86400000));
+ const {results}=await db.prepare("SELECT k,n FROM concierge_usage WHERE (k LIKE 'read:%' OR k LIKE 'miss:%') AND day>=?1").bind(since).all();
+ const total=p=>results.filter(r=>r.k.startsWith(p)).reduce((n,r)=>n+r.n,0),asked=total('read:');
+ return asked<READ_CHECK_MIN?'unknown':total('miss:')/asked>READ_MISSING_SHARE?'often_missing':'ok';
+}
 // Count one call before the model runs. Never throws: any failure is "unavailable". Reasons: 'spend' (the month's paid use reached the stop),
 // 'burst' (this visitor asked more than 8 in a minute: the next minute works) and 'ip' (300 in a day from one address, abuse only), 'unavailable' (a count could not be read or written).
 export async function takeCall(env,ip,now=new Date()){
@@ -76,7 +102,7 @@ export async function takeCall(env,ip,now=new Date()){
   if(spent>=MONTHLY_PAID_STOP_DOLLARS)return {ok:false,reason:'spend',dollars:spent};
   if(!await take(db,await ipKey(ip,day+'T'+now.toISOString().slice(11,16),'min:'),day,IP_BURST_LIMIT))return {ok:false,reason:'burst'};
   if(!await take(db,await ipKey(ip,day),day,IP_DAILY_LIMIT))return {ok:false,reason:'ip'};
-  await db.prepare("DELETE FROM concierge_usage WHERE (day<?1 AND k NOT LIKE 'neu:%') OR day<?2").bind(day,monthStart(day)).run().catch(()=>{});
+  await db.prepare("DELETE FROM concierge_usage WHERE (day<?1 AND k NOT LIKE 'neu:%' AND k NOT LIKE 'read:%' AND k NOT LIKE 'miss:%') OR day<?2").bind(day,monthStart(day)).run().catch(()=>{});
   return {ok:true};
  }catch{return {ok:false,reason:'unavailable'};}
 }
@@ -84,8 +110,8 @@ export async function takeCall(env,ip,now=new Date()){
 // Is Alex set up to answer? Flags on, the AI binding and the count's database present. Never counts a call or asks a model.
 export const alexConfigured=env=>env.SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED==='true'&&env.SPRY_CONCIERGE_BILLING_MODE==='free_only'&&!!env.AI?.run&&!!env.CONCIERGE_DB?.prepare;
 // The deploy-time check (GET /api/health/alex): the setup above plus a count database that can be read. It costs no neurons.
-export async function alexSetup(env){
+export async function alexSetup(env,now=new Date()){
  if(!alexConfigured(env))return {status:503,body:{ok:false,error:'not_configured'}};
- try{const db=env.CONCIERGE_DB;await ensure(db);await db.prepare('SELECT count(*) AS n FROM concierge_usage WHERE day=?1').bind(dayOf(new Date())).first();return {status:200,body:{ok:true}};}
+ try{const db=env.CONCIERGE_DB;await ensure(db);return {status:200,body:{ok:true,reading:await readingState(db,now)}};}
  catch{return {status:503,body:{ok:false,error:'budget_unreadable'}};}
 }
