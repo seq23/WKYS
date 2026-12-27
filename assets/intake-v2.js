@@ -160,9 +160,30 @@ export function decideHouseholdHome(v={}){
  return techCount(v)>=4?{home:'page',reason:'We picked the private page plus the morning email, because you already have most of the basics set up; you can choose email only instead.'}
   :{home:'email_only',reason:'We picked the morning email only, because a page is optional and the email needs no extra setup; you can choose the page instead.'};
 }
+/** A buyer unsure about a dashboard gets the page the expert rule picks (11 Dec 2026: every Blueprint ships one;
+ *  her yes 27 Dec 2026). Unsure = the home says "Not sure", or it was left blank and the daily view is "Not sure".
+ *  Null for every clear no, a phone or tablet, the health rule (practice software), a pick that is email only
+ *  (nothing changes: the email is already the plan) and a new domain on a zero budget. */
+export function unsurePick(v={}){
+ const t=typeOf(v),field=DASH_HOME_TYPES.includes(t)?'dash_home':t==='individual'?'home_page':null;
+ if(!field||phonePath(v)||healthSignal(v))return null;
+ if(v[field]!==NOT_SURE&&!(v[field]===undefined&&v.daily_view===NOT_SURE))return null;
+ const how=[].concat(v.daily_how||[]);
+ if(how.length&&!how.some(x=>x==='own_site'||x==='you_decide'||x===NOT_SURE))return null; // they said how they want to see it
+ const p=field==='dash_home'?decideBusinessHome(v):decideHouseholdHome(v);
+ if(!UNSURE_DASH_LINES[p.home]||(p.home==='new_domain'&&v.c14==='zero'&&!v.c14_exact))return null;
+ return {...p,field,decided:true};
+}
+/** The one Blueprint line for that buyer. No morning-email claim: it names only what the kit sets up. */
+export const UNSURE_DASH_LINES=Object.freeze({
+ keep_site:'You were not sure, so we picked a private page only you can open. Your domain’s DNS moves to Cloudflare; your site and email keep working. Steps are in your kit.',
+ new_domain:'You were not sure, so we picked a private page only you can open, on a new web address (about $10 a year). Steps are in your kit.',
+ page:'You were not sure, so we picked a private page only you can open. Steps are in your kit.',
+});
 /** The dashboard home the buyer will get, with the reason when we picked it ("You decide"), or null when not asked. */
 export function homePick(v={}){
- const t=typeOf(v);
+ const t=typeOf(v),unsure=unsurePick(v);
+ if(unsure)return unsure;
  if(DASH_HOME_TYPES.includes(t)&&v.dash_home!==undefined&&v.dash_home!==NOT_SURE)return v.dash_home==='you_decide'?{...decideBusinessHome(v),field:'dash_home',decided:true}:{home:v.dash_home,field:'dash_home',decided:false};
  if(t==='individual'&&!phonePath(v)&&v.home_page!==undefined&&v.home_page!==NOT_SURE)return v.home_page==='you_decide'?{...decideHouseholdHome(v),field:'home_page',decided:true}:{home:v.home_page,field:'home_page',decided:false};
  return null;

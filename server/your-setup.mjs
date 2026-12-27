@@ -185,7 +185,7 @@ export function gatherItems(f,{dashboard=false,costRows=[]}={}){
  if(usesGitHub(f)||(dashboard&&!f.inside&&!f.phone))add('github','A GitHub account','holds your private files','https://github.com/signup',10,'Free plan');
  if(dashboard&&!f.inside&&!f.phone){
   add('cloudflare','A Cloudflare account','runs your private dashboard page','https://dash.cloudflare.com/sign-up',10,'Free plan; it may ask for a card');
-  if(f.a.dash_home==='new_domain'&&!f.zero)add('domain','A web address of your own','your dashboard and site live on it','https://domains.cloudflare.com',10,'About $10 a year');
+  if(homePick(f.a)?.home==='new_domain'&&!f.zero)add('domain','A web address of your own','your dashboard and site live on it','https://domains.cloudflare.com',10,'About $10 a year');
  }
  if(f.sells&&!f.inside){
   const tool=payTool(f);
@@ -261,7 +261,7 @@ function rows(f,{dashboard}){
   if(home==='practice')changed('Your dashboard','Your practice or firm software\'s own dashboard','you already look there');
   else changed('Your dashboard',how.includes('tool_page')?'A page in an app you already use':how.includes('morning_email')||home==='email_only'?'One email each morning':'A daily summary from your AI','no web page for you to look after');
  }
- else kept('Your dashboard',`A private page only you can open${f.a.dash_home==='new_domain'&&!f.zero?', on a new web address (about $10 a year)':''}. It turns amber if no new numbers arrive for 7 days`,'one place to look each morning');
+ else kept('Your dashboard',`A private page only you can open${homePick(f.a)?.home==='new_domain'&&!f.zero?', on a new web address (about $10 a year)':''}. It turns amber if no new numbers arrive for 7 days`,'one place to look each morning');
  if(f.site&&!f.inside&&!f.personal){
   if(f.phone)changed('Your website',hasSite(f.a)?'Keep your current site builder':'A site builder with a phone app and a free plan','you work from a phone or tablet');
   else if(f.a.site_works==='brings_work')changed('Your website','Keep your current site builder','you told us your site already brings in work');

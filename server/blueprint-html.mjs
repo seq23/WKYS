@@ -12,7 +12,7 @@
 //  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
 //    render time (fontFaces), so Chromium never reaches for a system font.
 import {laneData,laneAnswers} from './blueprint-lanes.mjs';
-import {INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
+import {unsurePick,UNSURE_DASH_LINES,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 import {understandBusiness,SUGGESTED_MARK} from './understand-business.mjs';
 import {moneyKeep,moneySourceLabel} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
@@ -448,7 +448,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const recorded=Array.isArray(data.benchmarks),figures=recorded?data.benchmarks.filter(figureShape):[];
  const basis=recorded?`<p class="intro">${esc(ESTIMATE_LINE)}</p>`:'';
  // C4: page 1's three tiles, worked out in code from the order (blueprint-plan.mjs pageOneFor), never model words.
- const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}),tiles=pageOneTiles(p1),p1Lines=pageOneLines(p1);
+ const p1=pageOneFor(allAnswers,data.sections,{now:Date.parse(data.published_at)}),tiles=pageOneTiles(p1),dash=unsurePick(answers?.v2||answers),p1Lines=[...pageOneLines(p1),...(dash?[{label:'Your dashboard',text:UNSURE_DASH_LINES[dash.home]}]:[])];
  const tilesHtml=(tiles.length?`<div class="tiles">${tiles.map(t=>`<div class="tile"><p class="callout-label">${esc(t.label)}</p><p>${esc(t.text)}</p></div>`).join('')}</div>`:'')
   +(p1Lines.length?`<dl class="page-one-lines">${p1Lines.map(l=>`<div><dt>${esc(l.label)}</dt><dd>${esc(l.text)}</dd></div>`).join('')}</dl>`:'');
  // Her ruling 18 Dec 2026: the Blueprint shows it understands the business before it shows any plan (server/understand-business.mjs).
