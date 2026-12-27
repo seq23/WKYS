@@ -80,16 +80,23 @@ function clockLog(spec){
   ['status','Status','text',{f:r=>`IF(${c('check',r)}<>"",${c('check',r)},IF(${blank(r)},"",IF(${c('sent',r)}<>"",IF(${c('yes',r)}<>"Yes","SENT WITHOUT A YES",IF(${c('yes_at',r)}="","Sent: add the time of the yes",IF(${c('sent',r)}<${c('yes_at',r)},"SENT BEFORE THE YES","Sent"))),IF(${c('yes',r)}="No","Refused: redraft",IF(${c('yes',r)}="Yes",IF(${c('yes_at',r)}="","Add the time of the yes","Ready to send"),IF(${c('reviewed',r)}<>"","Waiting for the yes",IF(${c('drafted',r)}<>"","Waiting for review","Waiting for a draft")))))))`}]
  ]);
  const on=range('Log',t.at('ontime')),st=range('Log',t.at('status'));
- return {tabs:[logTab('Log',t.columns),settingsTab(),holidaysTab(spec.holidays),summaryTab([
+ // One week's share beside the all-time one, so a weekly pass bar reads a cell the file has (buyer read pe-3, item 2).
+ const logged=range('Log',t.at('logged')),week=`(${logged}>=B10)*(${logged}<B10+7)`;
+ const today=`INT(${NOW})`,monday=d=>`${d}-WEEKDAY(${d},3)`;
+ const summary=summaryTab([
    ['Rows logged',`SUMPRODUCT((${range('Log',t.at('logged'))}<>"")*1)`],
    ['On time',countIs(on,'Yes')],['Late',countIs(on,'No')],['Open, still inside the time',countIs(on,'Open')],
    // Every logged row counts except one that is open and not yet due: a row that needs fixing counts against the share.
    ['On-time share of rows that are finished or overdue',`IF(B1-B4=0,"",B2/(B1-B4))`,'percent'],
    ['Sent without a yes, or before it',`${countIs(st,'SENT WITHOUT A YES')}+${countIs(st,'SENT BEFORE THE YES')}`],
    ['Rows to fix',`SUMPRODUCT((${range('Log',t.at('check'))}<>"")*1)`],
-   [PAST,past('Log',t.at('logged'),t.at('status'))]])],
+   [PAST,past('Log',t.at('logged'),t.at('status'))]]);
+ summary.cells.push({ref:'A9',v:'Week to show: type any date in it in B9 (blank = this week)'},
+  {ref:'A10',v:'That week starts'},{ref:'B10',f:`IF(B9="",${monday(today)},${monday('B9')})`,fmt:'date'},
+  {ref:'A11',v:'On-time share that week'},{ref:'B11',f:`IF(SUMPRODUCT(${week})-SUMPRODUCT(${week}*(${on}="Open"))=0,"",SUMPRODUCT(${week}*(${on}="Yes"))/(SUMPRODUCT(${week})-SUMPRODUCT(${week}*(${on}="Open"))))`,fmt:'percent'});
+ return {tabs:[logTab('Log',t.columns),settingsTab(),holidaysTab(spec.holidays),summary],
   kept:'every row stays in Log; nothing is moved or cleared',
-  pass:`Summary B5, the share logged-to-sent within ${target} working hours; B6 and B8 must be 0`};
+  pass:`Summary B5 (all rows) or B11 (one week, set by B9), the share logged-to-sent within ${target} working hours; B6 and B8 must be 0`};
 }
 
 // ---- (c) follow-up tracker ----------------------------------------------------------------------------------------
@@ -106,9 +113,16 @@ function followUp(spec){
  ]);
  const f=range('Tracker',t.at('flag'));
  return {tabs:[logTab('Tracker',t.columns),settingsTab(),summaryTab([...['Needs a decision','Overdue','Due soon','No owner','No due date','Not updated','On track',done].map(w=>[w,countIs(f,w)]),
-   [PAST,past('Tracker',t.at('item'),t.at('flag'))]])],
+   [PAST,past('Tracker',t.at('item'),t.at('flag'))]]),...(spec.export_lines?[linesTab(spec.export_lines)]:[])],
   kept:`finished rows stay, marked ${done}`,
   pass:'Summary B1, B2, B4 and B5: what still needs a decision, a date or an owner'};
+}
+
+// One question a line from dated export rows, so no record goes into an AI to write it (panel wkys-safe-to-paste D8).
+function linesTab(labels){
+ const typed=(key,name,fmt)=>({key,name:str(labels?.[key])||name,who:'typed',fmt});
+ return {name:'Lines',fill:FILL_ROWS,columns:[typed('date','Date','date'),typed('text','Payee','text'),typed('amount','Amount','number'),
+  {key:'question',name:'Question',who:'formula',fmt:'text',f:r=>`IF(COUNTA(A${r}:C${r})=0,"",IF(OR(A${r}="",TRIM(B${r})="",C${r}="",NOT(ISNUMBER(A${r})),NOT(ISNUMBER(C${r}))),"CHECK",TEXT(A${r},"mmm d")&", "&TRIM(B${r})&", "&TEXT(C${r},"#,##0.00")&": what was this for?"))`}]};
 }
 
 // ---- (d) month-end or per-client checklist ------------------------------------------------------------------------
@@ -291,7 +305,7 @@ export function designProblem(spec){
 
 // What the shared call is asked for, inside each workflow's sheet record. A design that cannot be built is simply not
 // used (never a refusal): that sheet stays the writer's to design, because it carries no code-stamped columns.
-export const DESIGN_ASK='"design":<the tested design that fits this sheet, or null when none does; never force one. {"use":"<'+DESIGN_USES.join('|')+'>","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer\'s own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<working hours from logged to sent> (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>,"done_word":"<the status word a finished row gets, the same one sheet.closed uses>". checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>';
+export const DESIGN_ASK='"design":<the tested design that fits this sheet, or null when none does; never force one. {"use":"<'+DESIGN_USES.join('|')+'>","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer\'s own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<working hours from logged to sent> (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>,"done_word":"<the status word a finished row gets, the same one sheet.closed uses>"; when dated export rows (a date, a name, an amount) become one question a line, also "export_lines":{"date":"<heading>","text":"<heading>","amount":"<heading>"}, and the sheet\'s Lines tab writes each line with no AI. checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>';
 export const SHEET_DESIGN_RULE=' SHEET DESIGN RULE: a sheet in decisions that carries columns is its own spreadsheet file, already built by code and shipped in the setup kit; its tabs and headings are printed in that workflow\'s Build specifications steps. Never write a formula, column list, tab, cell address, test row or build step for it, never tell the buyer to make it, and use those headings and status words wherever one is named. A sheet without columns has no tested design: write its columns and every formula in full, each one right on a blank row, a weekend, a second period and a period saved or pasted twice (count the newest save only, and tie each total to a figure typed from the source before anything is sent).';
 // Which sheets code built, stamped on the decisions every later call reads. Anything a model typed there is dropped.
 export function stampSheets(workflows){

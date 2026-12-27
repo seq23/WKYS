@@ -7,7 +7,7 @@ import {repairSections,REVIEW_VERSION,DECIDED_CHECK,reviewRules} from '../server
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
-import {toolDataIssue,CONSUMER_NEVER,nameFindings,DECIDED_RULE,DECISIONS_SHAPE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,SHEET_RULES,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
+import {pasteVerdict,toolDataIssue,CONSUMER_NEVER,nameFindings,DECIDED_RULE,DECISIONS_SHAPE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,SHEET_RULES,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
 import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {editorPrompt,readerPrompt,DESK_READERS} from '../server/blueprint-editor.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
@@ -38,6 +38,19 @@ assert.equal(decisionsIssue(ok,['W1','W2'],{roles,data:approved}),null,'a sound 
 const bad=f=>{const d=structuredClone(ok);f(d);return decisionsIssue(d,['W1','W2'],{roles,data:approved});};
 assert.match(bad(d=>{d.workflows[0].client_text_tool='ChatGPT Plus';}),/never a consumer plan/,'customer text to a consumer plan is refused when the buyer allows approved tools only');
 assert.match(decisionsIssue(ok,['W1','W2'],{roles,data:never}),/must be none/,'any AI tool for customer text is refused when the buyer allows none');
+// One data rule per workflow, decided by code from the buyer's answer and the plan of the receiving tool (D1).
+{const lists={customer_text:'approved',approved_tools_only:['Customer records and contact details'],fine:[],never:['Passwords']},records='Customer records and contact details';
+ assert.equal(pasteVerdict('ChatGPT Business',records,lists),'names');
+ assert.equal(pasteVerdict('Gemini in Google Workspace',records,lists),'names');
+ for(const [tool,kind,data] of [['ChatGPT Plus',records,lists],['Gemini Advanced',records,{...lists,customer_text:'fine',fine:[records]}],['ChatGPT Business','not listed',lists],['ChatGPT Business','Passwords',lists],['ChatGPT Business',records,{...lists,customer_text:'never'}],['ChatGPT Business',records,{...lists,customer_text:'open'}]])
+  assert.equal(pasteVerdict(tool,kind,data),'none',`${tool} / ${kind} / ${data.customer_text}`);
+ const rows={what:'client ledgers',kind:'not listed',columns:['Date','Payee','Amount'],by:'ai'};
+ assert.match(bad(d=>{d.workflows[0].rows=rows;d.workflows[1].rows=null;}),/W1 puts client ledgers into .*do not allow.*by to "sheet"/s,'rows the rules do not allow never go into an AI');
+ assert.equal(bad(d=>{d.workflows[0].rows={...rows,by:'sheet'};d.workflows[1].rows=null;}),null,'the same rows done by the sheet are admitted');
+ assert.match(bad(d=>{d.workflows[0].rows=null;}),/W2 needs "rows"/);
+ assert.match(bad(d=>{d.workflows[0].rows={what:'client ledgers'};d.workflows[1].rows=null;}),/rows needs what, kind, columns and by/);
+}
+for(const s of [DECIDED_RULE,DECIDED_CHECK])assert.match(s,/mask, redact or anonymize[\s\S]*anonymous, de-identified or compliant/,'the writer and the checker are both told');
 // Who approves each kind of item (free run of 18 Dec 2026): a team plan groups every label of its approvals answer by who
 // approves it; a missing, repeated or made-up label, or a who outside team_roles, is refused.
 {const team={intake_version:2,v2:{c1:'owner',c5:['customer_messages','spending','pay_change'],c5_spend_over:750}},L=decidedInput(team).approvals;

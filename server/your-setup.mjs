@@ -146,7 +146,7 @@ export function ruleBlock(f){
   'Before you set up a workflow, read which way is ticked for it under "Build or buy" in YOUR-SETUP.md and follow that way in its workflow file. When I say "switch W1 to BUY" (or CONFIGURE, BUILD, HYBRID), move the tick first.',
   'Always on, whatever I pick:',...alwaysOn(f).map(x=>`- ${x}`),
   `Money: ${f.money.line}`,...safetyLines(f),
-  ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, mask names before anything leaves them, and check the data settings of my AI plan before the first real record.`]:[]),
+  ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, send only the columns the job needs, never card, bank, tax or ID numbers or passwords, and check the data settings of my AI plan before the first real record.`]:[]),
   ...(f.phone?[]:['Night shift: off unless PLAN.md says a computer stays on and your-ai-system/skills/night-shift/SKILL.md is in my folder. Then ask me to switch it on as the AI setup step ends, after IT allows scheduled runs where IT decides. Never switch it on while every open item waits on me.']),
   'End every sitting with three lines at the top of PLAN.md: done, next, waits on you.'].join('\n');
 }
@@ -216,7 +216,7 @@ export function clientData(f){
  return ['## Client data: settle this before your AI reads anything',
   [regimes.length?`- You told us these rules apply: ${regimes.join(', ')}.`:'',never.length?`- You marked these as never going into an AI tool: ${never.join(', ')}.`:'',
    f.phone?'- Keep client records only in tools you or your firm have approved. Never put them in a code repository or a hosted runner.':'- Keep client records on your computer or in tools your firm has approved. Never put them in a code repository or a hosted runner.',
-   '- Where a job needs a client example, use a copy with names and numbers masked.',
+   '- Where a job needs a client example, use made-up rows. Where a real record is needed and your data rules allow it, send only the columns the job needs.',
    '- Before the first job that touches client data, check your AI plan\'s data settings and any agreement you need (a BAA or other).'].filter(Boolean).join('\n')].join('\n\n');
 }
 

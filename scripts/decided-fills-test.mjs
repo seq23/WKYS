@@ -23,6 +23,19 @@ const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},
 const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Executive summary'?[{}]:f.section==='First five weeks'?[1,2,3,4,5].map(k=>({week:String(k),hours:'1'})):f.section==='30/60/90 roadmap'?['30','60','90'].flatMap(window=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),window}))):Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));for(const r of s[f.section])r[f.field]??='Wrong 99.';}return s;};
 const P='Prioritized opportunities',S='Security and permissions',C='Cost assumptions';
 
+// The data rule sentence is code's, word for word (panel wkys-safe-to-paste C1 and C6).
+{const d=make(2,{w:i=>({client_text_tool:'ChatGPT Business',rows:i===1?{what:'client requests',kind:'Customer records and contact details',columns:['Date','Amount','Note'],by:'ai'}:{what:'client ledgers',kind:'not listed',columns:['Date','Payee','Amount'],by:'sheet'}})});
+ d.decisions.redaction_rule='Mask names first.';
+ const s=applyFills(blank(2),d),text=JSON.stringify(s);
+ const c1='Client names may go into ChatGPT Business. Paste only Date, Amount, Note. Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.';
+ const c6='Do not paste client ledgers into an AI, even with the names out. This workflow uses the sheet instead.';
+ assert.ok(s['Executive summary'][0].constraints.startsWith(`Paste rule: ${c1} ${c6.slice(0,-1)}.`),s['Executive summary'][0].constraints);
+ assert.ok(!text.includes('Mask names first'),'the model\'s own paste rule is replaced, not added to');
+ const rule=s[S].map(r=>r.tool_data_rules);
+ assert.ok(!rule[0].includes('Do not paste'),'a workflow whose rows may go in carries no ban');
+ assert.ok(rule[1].startsWith(c6),rule[1]);
+}
+
 for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stringify(s);
  assert.ok(s[P].every(r=>r.owner==='Owner'&&r.hours_week==='3'),'owner and hours_week are the decided values');
  for(const h of ['Build specifications','Acceptance and rollback','30/60/90 roadmap'])assert.ok(s[h].every(r=>r.owner==='Owner'),h+' owner is code\'s');

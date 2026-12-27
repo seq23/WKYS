@@ -97,7 +97,7 @@ assert.ok(solo.includes('\nWORKFLOW CONTEXT\n')&&solo.includes('\nIMPLEMENTATION
 {const how=solo.split('\nHOW TO WORK WITH THE OWNER\n')[1].split('\nWORKFLOW CONTEXT\n')[0],[chat,coding]=how.split('IF YOU USE A CODING AGENT (optional; skip this if you work in a chat): ');
  assert.ok(coding&&/AGENTS\.md/.test(coding)&&/test version/.test(coding),'optional coding-agent part');
  assert.ok(!/AGENTS\.md|Cursor|Codex|Claude Code|test version|deploy|dry-run|dry run/i.test(chat),'coding-agent rule in the default rules: '+(/.{30}(AGENTS\.md|Cursor|Codex|Claude Code|test version|deploy|dry-run|dry run).{30}/i.exec(chat)||[''])[0]);
- assert.match(chat,/Draft its first piece here in this chat/);assert.match(chat,/one made-up or redacted example/);assert.match(chat,/read through/);
+ assert.match(chat,/Draft its first piece here in this chat/);assert.match(chat,/one made-up example/);assert.doesNotMatch(chat,/redacted|masked/i);assert.match(chat,/read through/);
  const use=solo.split('\nHOW TO USE THIS FILE\n\n')[1].split('\n')[0];assert.match(use,/Then say "Start with W1\." It opens with a short interview \(HOW YOUR AI WORKS WITH YOU\), then starts\. Only if you use a coding agent \(Claude Code, Codex, Cursor\): /,'coding agents come after the chat setup, as optional');
  assert.ok(!/Code|Codex|Cursor/.test(use.split('Only if you use a coding agent')[0]),'chat setup names a coding agent');
  for(const blk of solo.split('\n\n').filter(b=>b.startsWith('WORKFLOW W')))assert.ok(!/deployment|test-only/.test(blk),'coding words in a workflow checkpoint');}

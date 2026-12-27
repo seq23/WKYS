@@ -230,8 +230,8 @@ why: customer kit safety: the buyer's own AI asks before anything risky | decide
 - Ready-to-send texts (sent only after the approver's yes)
 - Only if you use a coding agent (Claude Code, Codex, Cursor): save the CLAUDE.md or AGENTS.md block (and, for Cursor, the rules file) in the folder it works in; a chat assistant needs none of that.
 - Never paste API keys, passwords, customer records, health records, account numbers or sensitive third-party data into an AI service the owner has not cleared.
-- Share only minimal, redacted context.
 - Use only the ones for the assistants you use.
+- Share only the columns the job needs.
 
 ### `server/assessment-llm-handoff.mjs` · TOGGLES
 why: customer kit safety: the buyer's own AI asks before anything risky | decided: 2026-12-07 | verdict: keep
@@ -382,6 +382,7 @@ why: review rubric and repair rules: guards against false findings, invented fac
 - Each Aim sentence ends with code's pinned line "This is a target to measure, not a guarantee.": it stays on every aim and is never a finding.
 - A passage that says a tool must not receive something, or names a share of the total, agrees with them.
 - Any passage that states or applies a plan rule with another number, condition, day or outcome (at least 4 of 5 where the rule says all 5 of 5; a holiday week handled another way; a tier bought where the rule says not to buy) is ONE finding under Global, naming the rule's topic and the exact heading of every section that departs from it; never one finding per section.
+- (b) real customer or client records go into an AI where decisions rows say by sheet, or where the buyer's data rules do not allow that tool;
 
 ### `server/assessment-review.mjs` · OUTCOME_CHECK
 why: review rubric and repair rules: guards against false findings, invented facts and overreach in repairs | decided: 2026-12-16 | verdict: keep
@@ -911,6 +912,8 @@ why: one decision record across the whole document, and buyer data safety | deci
 - Two copies of one text drift apart (a safety line kept in one and dropped in the other), so never print a second copy, a shorter version or a variant of a text that Finished work prints.
 - ACCESS RULE: list every access row in decisions; code writes each one's dated access sentence at the start of that workflow's Build specifications steps, so never write your own.
 - ONE SETUP RULE: every piece of configuration the plan itself writes (prompts, saved views, filters, columns, macros, rules, templates, access, workbook formulas) is done in the one setup in week 1 (decided_facts.setup: about one to two working days, with pause points); outside clocks (an IT approval, a vendor review) are named as waiting on others; later weeks and the 60 and 90 day windows hold use, review and tuning only, never new configuration.
+- DATA ROWS RULE: each decisions.workflows record carries "rows": null when it handles no customer or client record, else {"what":"<the records in the buyer's words, such as client ledgers>","kind":"<the kind copied exactly from decided_facts.data_rules, or not listed>","columns":["<only the columns the step needs>"],"by":"ai or sheet"}. by is ai only when the kind is in data_rules approved_tools_only or fine, data_rules.customer_text is approved or fine, and client_text_tool is a business plan; otherwise it is sheet, and every step, prompt, hour and deadline of that workflow works without putting those records into any AI.
+- Names being removed changes nothing: never tell the buyer to mask, redact or anonymize, and never call data anonymous, de-identified or compliant.
 
 ### `server/decided-facts.mjs` · DECISIONS_SHAPE
 why: one decision record across the whole document, and buyer data safety | decided: 2026-12-21 | verdict: keep
@@ -923,6 +926,11 @@ why: one decision record across the whole document, and buyer data safety | deci
 - TOOL NAMES: every AI tool a workflow uses, bought or already owned, has exactly one seats row, and client_text_tool and other_ai_tools repeat that row's tool name letter for letter (the plan that is paid for, such as Notion Business, never its feature name, such as Notion AI). client_text_tool follows decided_facts.data_rules: none when customer_text is never; never a consumer plan when customer_text is approved_tools_only.
 - Never a never kind; a consumer plan never receives an approved_tools_only or not_answered kind, Children’s details or Health details>"]}],"sheet":<null when this workflow keeps no rows in a spreadsheet, tracker or table; otherwise {"file":"<the one canonical_files name where its rows live>","no_date":"<what a row with a blank date shows: it is shown and flagged, never hidden>","no_count":"<what a blank count or amount reads as in every total, and how it is flagged>","recurring":"<how a recurring item stays on the list after it is done>","closed":"<how a delivered, paid or closed row leaves the chase list>","empty_rows":"<how empty or filled-down rows are left out of every formula and count>",
 - }>}, ... one per Workflow inventory record, in order],"seats":[{"tool":"<a tool the plan buys or assigns seats on>","count":<whole number, every seat the plan needs counted once>,"for":"<the roles that hold them>","already_paid":<true when the buyer already pays for these seats, else false>,"workflows":["<each workflow_id that uses this tool, AI or not: a connector, add-on or app the plan buys names the workflows that need it>"],"evidence_id":"<E<n> that prices it: a supplied evidence row whose price lines price this tool is always used, never priced on request; empty only when already paid or no supplied row prices it>","unit_usd_month":<the monthly per-user price in that evidence, or null>}],"hours_pool":{"business":<the hours a week the buyer says all these business workflows take today, or null when no answer gives one>,"personal":<the same for personal workflows, or null>,"fact_quote":"<the buyer's exact words that give it, or empty>"}}.
+
+### `server/decided-facts.mjs` · rowsIssue
+why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- decisions {} puts {} into {}, which the buyer's data rules do not allow: set rows.by to "sheet", do that step with a spreadsheet formula or by hand (never ask for masked, redacted or made-anonymous rows), and count hours_freed and run_minutes that way only
 
 ### `server/decided-facts.mjs` · tokensShape
 why: one decision record across the whole document, and buyer data safety | decided: 2026-12-14 | verdict: keep
@@ -974,6 +982,17 @@ why: one decision record across the whole document, and buyer data safety | deci
 why: fill-in lines must match the decided record | decided: 2026-12-16 | verdict: keep
 
 - {} receives only these kinds of information from your data rules: {}.
+
+### `server/decided-fills.mjs` · notAllowed
+why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- Do not paste {} into an AI, even with the names out.
+
+### `server/decided-fills.mjs` · pasteRule
+why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- Paste only {}.
+- Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.
 
 ### `server/decided-fills.mjs` · personalLine
 why: fill-in lines must match the decided record | decided: 2026-12-16 | verdict: keep
@@ -1310,6 +1329,7 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 - If there is no PLAN.md yet and I have not given you the start prompt from START-HERE.md, do not begin the interview or any work: point me to START-HERE.md.
 - only in approved tools
 - Never switch it on while every open item waits on me.
+- Client records: keep them {}, send only the columns the job needs, never card, bank, tax or ID numbers or passwords, and check the data settings of my AI plan before the first real record.
 
 ### `server/your-setup.mjs` · interviewParts
 why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-27 | verdict: keep
@@ -1356,6 +1376,7 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 - - You marked these as never going into an AI tool: {}.
 - - Keep client records only in tools you or your firm have approved.
 - Never put them in a code repository or a hosted runner.
+- Where a real record is needed and your data rules allow it, send only the columns the job needs.
 
 ### `server/your-setup.mjs` · payTool
 why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-27 | verdict: keep
@@ -1497,7 +1518,7 @@ why: the file keeps its history; figures read one period by formula, so nothing 
 why: a tested design is used only where it fits the buyer's own work; forcing one breaks the sheet | decided: 2026-12-27 | verdict: keep
 
 - "design":<the tested design that fits this sheet, or null when none does; never force one.
-- >","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer's own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<working hours from logged to sent> (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>,"done_word":"<the status word a finished row gets, the same one sheet.closed uses>". checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>
+- >","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer's own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<working hours from logged to sent> (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>,"done_word":"<the status word a finished row gets, the same one sheet.closed uses>"; when dated export rows (a date, a name, an amount) become one question a line, also "export_lines":{"date":"<heading>","text":"<heading>","amount":"<heading>"}, and the sheet's Lines tab writes each line with no AI. checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>
 
 ### `server/sheet-designs.mjs` · SHEET_DESIGN_RULE
 why: the file is built and checked by code; a second build written beside it is a rival the buyer can follow by mistake (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep

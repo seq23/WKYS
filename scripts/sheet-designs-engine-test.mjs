@@ -13,7 +13,7 @@ import {designFor,designProblem,sheetsOf,sheetName,colLetter,DESIGN_USES,DESIGN_
 import {sheetXlsx,sheetFiles} from '../server/sheet-xlsx.mjs';
 
 // Functions documented by both Excel (support.microsoft.com) and Google Sheets (support.google.com/docs/table/25273).
-const BOTH=new Set(['ABS','AND','COUNT','COUNTA','COUNTIF','COUNTIFS','EDATE','EOMONTH','IF','INT','ISNUMBER','LARGE','LEFT','MAX','MEDIAN','MIN','MOD','NETWORKDAYS.INTL','NOT','NOW','OR','ROUND','SUMIFS','SUMPRODUCT','TEXT','TIME','TODAY','WEEKDAY','WORKDAY.INTL']);
+const BOTH=new Set(['ABS','AND','COUNT','COUNTA','COUNTIF','COUNTIFS','EDATE','EOMONTH','IF','INT','ISNUMBER','LARGE','LEFT','MAX','MEDIAN','MIN','MOD','NETWORKDAYS.INTL','NOT','NOW','OR','ROUND','SUMIFS','SUMPRODUCT','TEXT','TIME','TODAY','TRIM','WEEKDAY','WORKDAY.INTL']);
 const day=iso=>Date.parse(iso+'T00:00:00Z')/86400000+25569;
 const at=iso=>{const [d,t]=iso.split(' '),[h,m]=t.split(':').map(Number);return day(d)+(h*60+m)/1440;};
 
@@ -37,7 +37,55 @@ const full=(logged,extra={})=>({item:'TEST claim',logged:at(logged),...extra});
 // A response drafted, agreed and sent in the same minute.
 const sentAt=t=>({drafted:at(t),yes:'Yes',yes_at:at(t),sent:at(t)});
 const reviewed={drafted:at('2027-01-11 10:00'),reviewed:at('2027-01-11 11:00')};
+book('claims-empty',claims,{Summary:{B9:day('2027-06-02')},Settings:{B1:at('2027-01-22 17:00')},Log:[
+ /* 2 */full('2027-01-06 18:00',{...sentAt('2027-01-06 19:00')})]});
 book('claims',claims,{Settings:{B1:at('2027-01-22 17:00')},Log:[
+ /* 2 after hours */full('2027-01-06 18:00',{...sentAt('2027-01-06 19:00')}),
+ /* 3 Friday 15:00 */full('2027-01-08 15:00',{...sentAt('2027-01-11 10:00')}),
+ /* 4 Saturday */full('2027-01-09 11:00',{...sentAt('2027-01-11 10:00')}),
+ /* 5 over a holiday */full('2026-12-31 16:00',{...sentAt('2027-01-04 10:00')}),
+ /* 6 late */full('2027-01-11 09:00',{...sentAt('2027-01-12 10:00')}),
+ /* 7 refused yes */full('2027-01-11 09:00',{...reviewed,yes:'No'}),
+ /* 8 sent without a yes */full('2027-01-11 09:00',{...reviewed,sent:at('2027-01-11 13:00')}),
+ /* 9 sent before the yes */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 14:00'),sent:at('2027-01-11 13:00')}),
+ /* 10 ready */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 12:00')}),
+ /* 11 yes with no time */full('2027-01-11 09:00',{...reviewed,yes:'Yes'}),
+ /* 12 blank */{},
+ /* 13 item only */{item:'TEST claim'},
+ /* 14 time typed as text */{item:'TEST claim',logged:'6 Jan 9am'},
+ /* 15 open, inside the time */full('2027-01-22 16:00'),
+ /* 16 open and overdue */full('2027-01-20 09:00'),
+ /* 17 drafted before logged */full('2027-01-12 10:00',{drafted:at('2027-01-11 10:00')}),
+ /* 18 logged exactly at closing */full('2027-01-12 17:00',{...sentAt('2027-01-13 09:00')}),
+ /* 19 logged before opening */full('2027-01-12 07:00',{...sentAt('2027-01-12 10:00')}),
+ /* 20 sent after the yes */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 12:00'),sent:at('2027-01-11 13:00')}),
+ /* 21 reviewed, the yes not yet answered */full('2027-01-11 09:00',{...reviewed}),
+ /* 22 drafted inside the time, never sent */full('2027-01-11 09:00',{drafted:at('2027-01-11 10:00')})
+]});
+book('claims-week',claims,{Summary:{B9:day('2027-01-06')},Settings:{B1:at('2027-01-22 17:00')},Log:[
+ /* 2 after hours */full('2027-01-06 18:00',{...sentAt('2027-01-06 19:00')}),
+ /* 3 Friday 15:00 */full('2027-01-08 15:00',{...sentAt('2027-01-11 10:00')}),
+ /* 4 Saturday */full('2027-01-09 11:00',{...sentAt('2027-01-11 10:00')}),
+ /* 5 over a holiday */full('2026-12-31 16:00',{...sentAt('2027-01-04 10:00')}),
+ /* 6 late */full('2027-01-11 09:00',{...sentAt('2027-01-12 10:00')}),
+ /* 7 refused yes */full('2027-01-11 09:00',{...reviewed,yes:'No'}),
+ /* 8 sent without a yes */full('2027-01-11 09:00',{...reviewed,sent:at('2027-01-11 13:00')}),
+ /* 9 sent before the yes */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 14:00'),sent:at('2027-01-11 13:00')}),
+ /* 10 ready */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 12:00')}),
+ /* 11 yes with no time */full('2027-01-11 09:00',{...reviewed,yes:'Yes'}),
+ /* 12 blank */{},
+ /* 13 item only */{item:'TEST claim'},
+ /* 14 time typed as text */{item:'TEST claim',logged:'6 Jan 9am'},
+ /* 15 open, inside the time */full('2027-01-22 16:00'),
+ /* 16 open and overdue */full('2027-01-20 09:00'),
+ /* 17 drafted before logged */full('2027-01-12 10:00',{drafted:at('2027-01-11 10:00')}),
+ /* 18 logged exactly at closing */full('2027-01-12 17:00',{...sentAt('2027-01-13 09:00')}),
+ /* 19 logged before opening */full('2027-01-12 07:00',{...sentAt('2027-01-12 10:00')}),
+ /* 20 sent after the yes */full('2027-01-11 09:00',{...reviewed,yes:'Yes',yes_at:at('2027-01-11 12:00'),sent:at('2027-01-11 13:00')}),
+ /* 21 reviewed, the yes not yet answered */full('2027-01-11 09:00',{...reviewed}),
+ /* 22 drafted inside the time, never sent */full('2027-01-11 09:00',{drafted:at('2027-01-11 10:00')})
+]});
+book('claims-week2',claims,{Summary:{B9:day('2027-01-13')},Settings:{B1:at('2027-01-22 17:00')},Log:[
  /* 2 after hours */full('2027-01-06 18:00',{...sentAt('2027-01-06 19:00')}),
  /* 3 Friday 15:00 */full('2027-01-08 15:00',{...sentAt('2027-01-11 10:00')}),
  /* 4 Saturday */full('2027-01-09 11:00',{...sentAt('2027-01-11 10:00')}),
@@ -103,6 +151,7 @@ book('close',close,{Settings:{B1:at('2027-01-08 12:00')},Summary:{B1:dec},Checkl
 // ---- (c) follow-up tracker ------------------------------------------------------------------------------------------
 const trackSheet={file:'Action tracker',design:{use:'follow-up',item:'Action',soon_days:7,stale_days:7}};
 const tracker=designFor(trackSheet);
+const asked=designFor({...trackSheet,design:{...trackSheet.design,export_lines:{date:'Date',text:'Payee',amount:'Amount'}}});
 const row=(extra)=>({item:'TEST row',owner:'Ana',status:'Open',...extra}),far=day('2027-03-01');
 book('tracker',tracker,{Settings:{B1:at('2027-01-15 12:00')},Tracker:[
  /* 2 */row({status:'Done'}),
@@ -119,6 +168,7 @@ book('tracker',tracker,{Settings:{B1:at('2027-01-15 12:00')},Tracker:[
  /* 13 seven days old */row({due:far,updated:day('2027-01-08')}),
  /* 14 blank */{}
 ]});
+book('followup',asked,{Lines:[{date:day('2027-01-05'),text:' Acme Supply ',amount:1234.5},{date:day('2027-01-06'),text:'',amount:10},{date:'last week',text:'Bolt Co',amount:10},{}]});
 
 // ---- (e) reminder log -----------------------------------------------------------------------------------------------
 const chaseSheet={file:'Invoice chase',design:{use:'reminder-log',item:'Invoice',offsets:[1,7,14],holidays:['2027-01-18']}};
@@ -198,6 +248,18 @@ const due=(r,iso)=>near(col('claims','due',r),at(iso),`claims row ${r} due`);
 due(2,'2027-01-07 17:00');due(3,'2027-01-11 15:00');due(4,'2027-01-11 17:00');due(5,'2027-01-04 16:00');due(18,'2027-01-13 17:00');due(19,'2027-01-12 17:00');
 for(const r of [12,13,14])assert.equal(col('claims','due',r),'',`claims row ${r}: no due time without a logged time`);
 cellsAre('claims/Summary',{B1:'19',B2:'9',B3:'7',B4:'1',B6:'2',B7:'3',B8:'0'});
+// The question a line (panel wkys-safe-to-paste D8).
+cellsAre('followup/Lines',{D2:'Jan 5, Acme Supply, 1,234.50: what was this for?',D3:'CHECK',D4:'CHECK',D5:''});
+// One week's share, worked again here from the Log's own columns. A blank B9 is the as-of week; any date in B9 picks its week.
+for(const [name,monday] of [['claims','2027-01-18'],['claims-week','2027-01-04'],['claims-week2','2027-01-11']]){
+ const from=day(monday),mine=Array.from({length:39},(_,i)=>i+2).filter(r=>{const v=col(name,'logged',r);return v!==''&&num(v)>=from&&num(v)<from+7;});
+ const yes=mine.filter(r=>col(name,'ontime',r)==='Yes').length,open=mine.filter(r=>col(name,'ontime',r)==='Open').length;
+ near_(name+'/Summary','B10',from);
+ // Every week read here holds rows; a week with none (claims-empty) reads as blank, never as 0% or 100%.
+ assert.ok(mine.length>open,`${name}: the week holds rows to count`);
+ near_(name+'/Summary','B11',yes/(mine.length-open));
+}
+cellsAre('claims-empty/Summary',{B11:''});
 near_('claims/Summary','B5',9/18);
 columnIs('always','hours',{2:'4',3:'36'});
 columnIs('always','ontime',{2:'Yes',3:'No'});

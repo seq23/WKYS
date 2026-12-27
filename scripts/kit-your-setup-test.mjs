@@ -106,6 +106,10 @@ assert.ok(mac['dashboard/SETUP.md'],'a computer buyer who picked a web address g
 assert.match(mac['START-HERE.md'],/Mac: double-click the zip/);
 const health=storedKit({c7b:['hipaa']});
 assert.match(health[Object.keys(health).find(f=>f.endsWith('/AGENTS.md'))],/Client records: keep them on my computer/,'a health-records buyer gets the client-records rule');
+assert.match(health[Object.keys(health).find(f=>f.endsWith('/AGENTS.md'))],/send only the columns the job needs, never card, bank, tax or ID numbers/,'the rule names the columns, not masking');
+const healthText=Object.values(health).filter(v=>typeof v==='string').join('\n');
+assert.match(healthText,/Where a real record is needed and your data rules allow it, send only the columns the job needs/);
+assert.doesNotMatch(healthText,/mask names|names and numbers masked/i,'a name taken out never makes a record safe to paste');
 assert.deepEqual(JSON.parse(phone['your-answers.json']),JSON.parse(JSON.stringify(save(onlyPhone))),'the answers file is the stored intake, unchanged');
 const sides={cb1_business:'Shop',i2_computer:'mac',i_bills:['rent'],cb1_personal:['home'],daily_how_personal:['text'],c11_personal:'x'};
 assert.deepEqual(Object.keys(intakeAnswers({v2:sides},'business')).sort(),['cb1_business','i2_computer','v2'],'a business kit takes no personal answer');
