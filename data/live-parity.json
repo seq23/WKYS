@@ -433,6 +433,7 @@
   ],
   "allowNew": [
     {"path": "/for-department-heads", "why": "New page for department heads and AI leads: the plan and slides to present at work, the boss note, and the invoice request by email (her yes, 27 Dec 2026)."},
+    {"path": "/assets/sample-who-says-yes-slide.png", "why": "The fictional sample slide shown on /for-department-heads (her yes, 27 Dec 2026)."},
     {"path": "/assets/agreement-pdf.js", "why": "Founder screen: the purchase agreement as a PDF to send with an invoice (her ask, 27 Dec 2026)."},
     {"path": "/assets/copy-text.js", "why": "The copy buttons on /for-department-heads."},
     {"path":"/agency-ai-assessment-vs-ai-blueprint","why":"New landing page: agency AI assessment vs the SPRY AI Blueprint, ten rows, sourced agency figures (her yes, 27 Dec 2026)."},

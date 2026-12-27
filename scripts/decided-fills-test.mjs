@@ -133,6 +133,7 @@ console.log('busy seasons ok');
 assert.match(applyFills(blank(1),make(1,{checker:'Claims lead reviews every claim draft'}))[S][0].human_review,/^You named who checks this work: "Claims lead reviews every claim draft"\./);
 assert.match(applyFills(blank(1),make(1,{seats:[{...seat,already_paid:true}]}))[C][0].recurring_cost,/^None: uses 5 ChatGPT Business seats/);
 assert.match(applyFills(blank(1),make(1,{seats:[{...seat,evidence_id:'',unit_usd_month:null}]}))[C][0].recurring_cost,/^Quote needed: 5 ChatGPT Business seats/);
+assert.match(applyFills(blank(1),make(1,{seats:[{...seat,tool:'ChatGPT Business added pilot seats',already_paid:true,workflows:['W1']}]}))[C][0].recurring_cost,/^None: uses 5 ChatGPT Business added pilot seats for /,'a tool name ending in seats is not followed by a second "seats"');
 assert.equal(shareSetup([wf(1,{setup_hours:3}),wf(2,{setup_hours:1})],9).reduce((a,w)=>a+w.setup_hours,0),9,'setup shares add up to the one setup');
 
 // The hours arithmetic and the seat price are checked against their sources before any fill.

@@ -20,14 +20,15 @@ globalThis.document={createElement:t=>t==='canvas'?{getContext:()=>({measureText
 const all=n=>[n,...n.children.flatMap(all)],button=(box,t)=>all(box).find(n=>n.tag==='button'&&n.textContent===t),text=box=>all(box).map(n=>n.textContent).join('\n');
 const versions=[{id:'new-implementation',kind:'implementation',version:9,published_at:'2026-12-20'},{id:'v3',kind:'assessment',version:3,published_at:'2026-12-08'},{id:'v4',kind:'assessment',version:4,published_at:'2026-12-12T01:00:00Z'}];
 const asked=[],saved=[],copied=[];
-let box=agreementPanel('token',versions,async(_t,path,b)=>{asked.push([path,b.id]);return {version:4,body};},(b,name)=>saved.push([b.length,name]),async t=>copied.push(t));
+let box=agreementPanel('token',versions,async(_t,path,b)=>{asked.push([path,b]);return {required:true,terms:{id:'v4',version:4,body}};},(b,name)=>saved.push([b.length,name]),async t=>copied.push(t));
 await button(box,'Download the agreement (PDF)').listeners.click();
-assert.deepEqual(asked,[['admin/commercial/agreement-preview','v4']],'the current Blueprint agreement, not an older one or the Transformation one');
+assert.deepEqual(asked,[['terms?kind=assessment',undefined]],'the public Blueprint agreement: no founder-only route, so no second sign-in step');
 assert.equal(saved[0][1],'SPRY-AI-Blueprint-Agreement-v4.pdf');assert.ok(saved[0][0]>1000);assert.match(text(box),/Version 4 downloaded/);
 await button(box,'Copy this line').listeners.click();assert.deepEqual(copied,[invoiceAgreementLine(4)]);assert.match(copied[0],/version 4.*accepts it/);
-box=agreementPanel('token',versions,async()=>{throw Error('Founder MFA required.');},()=>assert.fail('nothing to save'),async()=>{throw Error('refused');});
-await button(box,'Download the agreement (PDF)').listeners.click();assert.match(text(box),/Founder MFA required/);
+box=agreementPanel('token',versions,async()=>{throw Error('Service unavailable.');},()=>assert.fail('nothing to save'),async()=>{throw Error('refused');});
+await button(box,'Download the agreement (PDF)').listeners.click();assert.match(text(box),/Service unavailable/);
 await button(box,'Copy this line').listeners.click();assert.match(text(box),/Could not copy/);
+for(const terms of [null,{id:'v3',version:3,body}]){box=agreementPanel('token',versions,async()=>({terms}),()=>assert.fail('an old or missing agreement is never saved'));await button(box,'Download the agreement (PDF)').listeners.click();assert.match(text(box),/could not be read/);}
 box=agreementPanel('token',[versions[0]]);assert.match(text(box),/No Blueprint agreement is published/);assert.equal(button(box,'Download the agreement (PDF)'),undefined);
 delete globalThis.document;
 console.log('founder agreement: exact text in the PDF, current version, memo line, refusals OK');

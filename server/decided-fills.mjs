@@ -151,7 +151,8 @@ export function seatCarriers(c){
  return {at,more,uncarried,uses};
 }
 const priced=s=>!!str(s.evidence_id)&&num(s.unit_usd_month)>0;
-const plainSeat=s=>`${num(s.count)} ${str(s.tool)} seat${num(s.count)===1?'':'s'}${str(s.for)?' for '+str(s.for):''}`;
+// A tool's own name can end in "seats" ("... added pilot seats"); the word is added once.
+const plainSeat=s=>`${num(s.count)} ${str(s.tool).replace(/\s+seats?$/i,'')} seat${num(s.count)===1?'':'s'}${str(s.for)?' for '+str(s.for):''}`;
 const usd=n=>Number.isInteger(n)?n.toLocaleString('en-US'):n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 // The cost of one run, worked out by code: the dated per-token price times the plan's own run size, for the first three
 // ranked workflows that run on that tool. A run size that is missing holds the draft (decisionsIssue, and need here).
