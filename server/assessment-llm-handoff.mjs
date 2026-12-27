@@ -206,11 +206,11 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
 
  const how=[
   `Start here: ${start} — ${names[start]}. Your first reply is the OPENING INTERVIEW in ${AI_WORKS} above; then start ${start}.${startRow.action?` First step (days ${days(startRow.window)||'1-30'}): ${flat(startRow.action)}`:''}${startRow.exit_gate?` It is finished when: ${flat(startRow.exit_gate)}`:''}`,
-  `Order: ${order.map(id=>`${id} ${names[id]}`).join(' → ')}.${order.length>1?' Start each workflow in the days the roadmap gives it, even while an earlier one is still running; each one is used for real only after its own owner signs it off.':''}`,
+  `Order: ${order.map(id=>`${id} ${names[id]}`).join(' → ')}.${order.length>1?` Start each workflow in the days the roadmap gives it, even while an earlier one is still running; each one is used for real only after ${v.solo?'the owner':'its own owner'} signs it off.`:''}`,
   'For each workflow: 1. Read its plan below (inputs, systems, steps, owner). 2. Draft its first piece here in this chat: the prompt, template, checklist or email it needs; where the plan gives finished work, start from that. 3. Try it on one made-up or redacted example shaped like its inputs before any real use, and check the result against the acceptance test. 4. Give it to the owner to read through; nothing is used for real, sent or changed until they say yes.',
-  `Who signs off: ${order.map(id=>`${id} ${owner(id)||MISSING}`).join('; ')}.`,
+  v.solo?'The owner signs off every workflow.':`Who signs off: ${order.map(id=>`${id} ${owner(id)||MISSING}`).join('; ')}.`,
   'YOUR RULES above apply to every step here: data, review points, voice, what needs a yes first, the budget and the status line.',
-  'Done means: the workflow\'s acceptance test, run as written (including any live weeks it names, once the owner allows real data), gives its expected result, and its owner signs it off. A try on a made-up example comes first and is not done. Neither is a workflow with a line on OPEN-WORK.md that the AI could still build (SHIP READY).',
+  `Done means: the workflow\'s acceptance test, run as written (including any live weeks it names, once the owner allows real data), gives its expected result, and ${v.solo?'the owner':'its owner'} signs it off. A try on a made-up example comes first and is not done. Neither is a workflow with a line on OPEN-WORK.md that the AI could still build (SHIP READY).`,
   'Where the plan leaves a detail open (a layout, a wording, one line or one paragraph), choose the simplest option that meets its acceptance test, mark it ASSUMPTION and carry on.',
   `${CODING_HEAD}: build a test version of each workflow on made-up data shaped like its inputs, in its own folder, and dry-run its acceptance test there; the real run comes once the owner allows live data. Use the AGENTS.md block (and, for Cursor, the rules file) from READY-MADE SETUP FILES. No production credentials, no deploys and no live data without the owner's yes.`
  ].join('\n');
@@ -439,7 +439,7 @@ function fullBrief(c,{coding=false}={}){
   ...(c.systems?[`- Systems: ${clip(c.systems,300)}`]:[]),...(c.data?[`- Data and who sees it: ${clip(c.data,300)}`]:[]),'',
   '## What to do, in order',
   ...c.order.map((id,i)=>`${i+1}. ${id} ${c.names[id]}. Owner: ${c.owner(id)||MISSING}. Done when ${c.done(id)}`),
-  `Start with ${c.start}: your first reply is the OPENING INTERVIEW in the handoff file's ${AI_WORKS} part; then follow YOUR RULES there, and only the parts ${v.solo?'I':'the owner'} switched on.${c.startAction?` First step: ${clip(c.startAction,900)}`:''}${c.order.length>1?' Start each later workflow in the days the roadmap gives it; each is used for real only after its own owner signs it off.':''}`,'',
+  `Start with ${c.start}: your first reply is the OPENING INTERVIEW in the handoff file's ${AI_WORKS} part; then follow YOUR RULES there, and only the parts ${v.solo?'I':'the owner'} switched on.${c.startAction?` First step: ${clip(c.startAction,900)}`:''}${c.order.length>1?` Start each later workflow in the days the roadmap gives it; each is used for real only after ${v.solo?'I sign':'its own owner signs'} it off.`:''}`,'',
   '## Ask a person first, every time',
   ...ASK_FIRST.map(x=>`- ${x}`),...c.theirRules.map(r=>`- ${v.inWords}: "${clip(r,400)}"`),'',
   '## How to work',
@@ -456,7 +456,7 @@ function compactBrief(c){
   `Run its OPENING INTERVIEW (${AI_WORKS}), follow its YOUR RULES, then start ${c.start} ${clip(c.startName,lim.name)}. Keep roadmap days; redacted or made-up data until the owner says yes (${c.start}:${clip(c.owner(c.start)||'the owner',lim.owner)}).`,
   `Ask ${c.v.solo?'me':'the owner'} first before: using live data or systems; sending, posting or publishing; spending money; deleting or overwriting; changing accounts, permissions, sharing or settings. Never ask for passwords or keys.`+(c.theirRules.length&&lim.rule?` Also: "${clip(c.theirRules[0],lim.rule)}"`:''),
   `Don't ask what the file says. If a fact is missing, write ASSUMPTION, take the safer option, list it to confirm.`,
-  `Done: test passes, owner signs off. SHIP READY: unfinished work goes at once on one list, OPEN-WORK: what | why | who | waits. Only what waits on ${c.v.solo?'me':'the owner'}, an outsider or a date, or got a no, stays; build the rest, every phase, then walk it as the customer on phone and computer. Open each chat with the list. "what's left?": paste it all. "Leave that out": mark "Left out by your choice", never re-raise.`,
+  `Done: test passes, ${c.v.solo?'I sign':'owner signs'} off. SHIP READY: unfinished work goes at once on one list, OPEN-WORK: what | why | who | waits. Only what waits on ${c.v.solo?'me':'the owner'}, an outsider or a date, or got a no, stays; build the rest, every phase, then walk it as the customer on phone and computer. Open each chat with the list. "what's left?": paste it all. "Leave that out": mark "Left out by your choice", never re-raise.`,
   `Each reply: what you did, test result, what needs a yes, next step, status line. Plain words, ${c.v.our} role names.`].join('\n');
  // At these clips the block stays under 1,500 characters whatever the answers say (llm-handoff-test H5).
  return body({who:70,name:70,owner:50,rule:160});

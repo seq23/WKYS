@@ -20,7 +20,7 @@ Open a new chat (or a second AI) that has not seen the build. Give it only the a
 Send every finding back to the builder at once, not one at a time. Then review again with a fresh chat.
 
 ## 5. A person says yes
-Nothing goes live, is sent or touches an account until the person named for that workflow says yes. Note the date and what was approved.
+Nothing goes live, is sent or touches an account until you, or whoever is named for that workflow, says yes. Note the date and what was approved.
 
 ## 6. Nothing left behind
 A job is done only when every phase is built, the reviewer's findings are fixed and nothing for it is left open on OPEN-WORK.md. Anything not built goes on that list in the same answer: what, why, who has it, what it waits for. Ask the reviewer: "What was asked for that is not here, and is it on OPEN-WORK.md?"
