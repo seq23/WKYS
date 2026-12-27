@@ -86,15 +86,18 @@ console.log('Export route: authenticated membership, suspension, draft denial, u
  const {line}=await import('../server/line-sets.mjs');const notice11=line('notice_11').split(' {release date}')[0];
  const test100='Complimentary (TEST100) Blueprints carry no refund or $1,500 credit.';
  const flat=t=>t.replace(/\s+/g,' ');
- let order='paid',orderReads=0;
+ let order='paid',orderReads=0,amount=150000;
  globalThis.fetch=async(url)=>{const p=new URL(url).pathname;{const r7=p7(p);if(r7)return r7;}if(p.endsWith('/auth/v1/user'))return Response.json({id:user,email:'fixture@example.com'});if(p.endsWith('/spry_founders'))return Response.json([]);if(p.endsWith('/spry_memberships'))return Response.json([{client_id:client,user_id:user}]);if(p.endsWith('/spry_clients'))return Response.json([{id:client,service_tier:'assessment'}]);if(p.endsWith('/spry_assessments'))return Response.json([{client_id:client,status:'published',answers}]);if(p.endsWith('/spry_assessment_publications'))return Response.json([structured]);
   if(p.endsWith('/spry_contacts'))return Response.json([{id:'33333333-3333-4333-8333-333333333333',company:'Fixture Co'}]);
-  if(p.endsWith('/spry_orders')){orderReads++;if(order==='down')return new Response('down',{status:503});return Response.json([{blueprint_test_promotion_id:order==='test100'?'promo_Fixture1':null}]);}throw Error('Unexpected '+p);};
- const legal=async()=>{const r=await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/export?'+new URLSearchParams({client,format:'blueprint-pdf'}),{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment','export']}});assert.equal(r.status,200);const text=flat(shownText(env.BLUEPRINT_RENDER.html)),at=text.lastIndexOf('Important notices');assert.ok(at>0,'the notices section prints');return text.slice(at);};
+  if(p.endsWith('/spry_orders')){orderReads++;assert.match(new URL(url).searchParams.get('select'),/(^|,)amount(,|$)/,'the order read asks what was paid');if(order==='down')return new Response('down',{status:503});return Response.json([{blueprint_test_promotion_id:order==='test100'?'promo_Fixture1':null,amount:order==='test100'?0:amount}]);}throw Error('Unexpected '+p);};
+ let whole="";const legal=async()=>{const r=await onRequest({request:new Request('https://wekeepyouspry.com/api/funnel/assessment/export?'+new URLSearchParams({client,format:'blueprint-pdf'}),{headers:{Authorization:'Bearer mock.jwt.value'}}),env,params:{path:['assessment','export']}});assert.equal(r.status,200);const text=flat(shownText(env.BLUEPRINT_RENDER.html)),at=text.lastIndexOf('Important notices');assert.ok(at>0,"the notices section prints");whole=text;return text.slice(at);};
  try{
   const paid=await legal();assert.ok(orderReads>0,'the route reads the order');assert.ok(paid.includes(notice11)&&paid.includes('Fixture Co'),'paid: the notices print, filled');assert.ok(!paid.includes('TEST100'),'paid order: no TEST100 on the notices pages');
-  order='test100';const comp=await legal();assert.ok(comp.includes(test100),'TEST100 order: the TEST100 line prints');
-  order='down';const unknown=await legal();assert.ok(unknown.includes(test100),'failed order read: the TEST100 line is kept');
+  // The closing page names the $1,500 credit only to an order that paid the full price (blueprint-html.mjs).
+  const left='leaves $8,500 to pay';assert.ok(whole.includes(left),'full price: the credit and what is left');
+  amount=135000;await legal();assert.ok(whole.includes('what you paid for this Blueprint can count toward it')&&!whole.includes(left),'discounted order: no amount');amount=150000;
+  order='test100';const comp=await legal();assert.ok(whole.includes('SPRY AI Transformation')&&!whole.includes(left)&&!whole.includes('paid for this Blueprint'),'TEST100: the offer, no credit claim');assert.ok(comp.includes(test100),'TEST100 order: the TEST100 line prints');
+  order='down';const unknown=await legal();assert.ok(whole.includes('SPRY AI Transformation')&&!whole.includes(left)&&!whole.includes('paid for this Blueprint'),'failed order read: the offer, no credit claim');assert.ok(unknown.includes(test100),'failed order read: the TEST100 line is kept');
  }finally{globalThis.fetch=originalFetch;}
  console.log('Notices: printed and filled on the real export route; TEST100 only on a TEST100 order or an unread order.');}
 

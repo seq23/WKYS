@@ -57,7 +57,10 @@ export function lintBlueprintText(pdf,handoff,{expectNamedCover=true,family=null
 
  // 6. Family-specific P2 checks
  if(resolvedFamily==='personal'){
-  if(/\$10,000|30-day installation/i.test(pdf))errs.push('Personal PDF pitches $10,000 / 30-day installation');
+  // Her ruling 27 Dec 2026 ("no everyone sees it you never know who needs it"): the household sees the one offer too, once,
+  // in plain words. It is never left out, never repeated, and never worded as a business "installation".
+  if((pdf.match(/\$10,000/g)||[]).length!==1)errs.push('Personal PDF must carry the $10,000 build-it-with-you offer exactly once');
+  if(/30-day installation/i.test(pdf))errs.push('Personal PDF says "30-day installation"');
   if(/\b(?:KPIs?|SLAs?|stakeholders?|vendor management|EBITDA|headcount|staff time|hourly wage)\b/i.test(pdf))errs.push('Personal PDF contains corporate jargon');
   if(/What those hours are worth|At your hourly value|To cover the \$1,500 Blueprint fee/i.test(pdf)||/\bPAYBACK\b/.test(pdf))errs.push('Personal PDF monetizes personal hours or shows Payback');
   if(/outside your organization/i.test(pdf))errs.push('Personal PDF cover says "outside your organization" instead of "outside your household"');

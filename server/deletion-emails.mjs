@@ -4,6 +4,7 @@
 // confirmation stays in server/files-deleted-email.mjs. Dates print in Central time, as the portal does.
 import {plainDate,daysUntil} from '../assets/blueprint-view.js';
 import {line} from './line-sets.mjs';
+import {IMPLEMENTATION_TOTAL_CENTS,usd} from './prices.mjs';
 
 const DAY=86400000;
 const ISO=/^\d{4}-\d{2}-\d{2}[T ][\d:.]+(?:Z|[+-]\d{2}(?::?\d{2})?)$/;
@@ -35,6 +36,9 @@ const DRIP_OPENING={
 // The days left each email is true for (Central calendar days); a job that runs on another day, or for an older delivery that a
 // revised one has replaced, is stale and never sent (the sender skips it).
 const DRIP_DAYS_LEFT={delivery_drip_days_left_3:[3,3],delivery_drip_days_left_2:[2,2],delivery_drip_last_day:[1,1]};
+// The one post-delivery email that names the optional next step (her ruling 27 Dec 2026), after the file notice, once: a
+// free or comped Blueprint has no eligible payment, so no amount of credit is ever promised here.
+const DRIP_OFFER=`Rather have it built with you? Our team can do it with you on a 30-day schedule for ${usd(IMPLEMENTATION_TOTAL_CENTS)}, and an eligible Blueprint payment counts toward it. See “Your next step” at the end of your Blueprint.`;
 // latestDeliveredAt: the latest delivery (its own 14-day window). lastEditAt: the intake's last saved change.
 // link: the private-workspace link the pinned reminder line names (PD66).
 export function deletionEmail(kind,{latestDeliveredAt,lastEditAt,deletedAt,link,now=Date.now(),downloaded=false}={}){
@@ -47,7 +51,8 @@ export function deletionEmail(kind,{latestDeliveredAt,lastEditAt,deletedAt,link,
   const d=day(goes);
   return {subject:DELETION_EMAIL_SUBJECTS[kind],text:['Hello,','',DRIP_OPENING[kind](d),
    downloaded?`You have already downloaded your files, so there is nothing more to do. They are deleted on ${d}.`:line('files_reminder_daily').replace('{date}',d).replace('{link}',link),
-   'After that date, the copy you saved is the only copy we can give you, and we can’t resend it.'].join('\n')};
+   'After that date, the copy you saved is the only copy we can give you, and we can’t resend it.',
+   ...(kind==='delivery_drip_day8'?['',DRIP_OFFER]:[])].join('\n')};
  }
  if(kind==='files_reminder_daily'){
   const goes=at(latestDeliveredAt)+14*DAY;

@@ -133,21 +133,60 @@ console.log('blueprint-render-test: ok');
  assert.equal(d('https://evil.example/x.png'),'abort','a network request is refused');
  assert.equal(d('data:font/ttf;base64,AAAA'),'continue','inline fonts load');}
 
-// R11 and the settled installation offer (coordinator decision, P6): the Blueprint ends with one closing line, before the
-// notices. A paid order reads the $1,500 credit toward the $10,000 30-day installation and the free 45-minute call within
-// 30 days of delivery; TEST100 or an unread order gets no credit claim; an individual gets the call only, no business offer.
-{const {shownText}=await import('../server/render-records.mjs');const {line}=await import('../server/line-sets.mjs');
- const vol=(a,complimentary)=>{const v=blueprintVolumes(data,{answers:a,complimentary});return shownText(v.blueprint.html);};
+// R11 and the settled installation offer, her ruling 27 Dec 2026 ("no everyone sees it you never know who needs it"): every
+// buyer type ends on the one offer, in words that fit them, and reads one line about it under the first five weeks. The
+// $1,500 credit is only ever named to a paid order that paid the full price (contract-library: one verified $1,500 credit,
+// $8,500 to pay, "if eligible"); a discounted order is told no amount, and a free or unread order is told of no credit.
+{const {shownText}=await import('../server/render-records.mjs');
+ const {legacyProjection}=await import('../assets/intake-v2.js');
+ const {BUYERS}=await import('./replay/saved-drafts.mjs');
+// The fixture's growth moves belong to its own buyer's pack, so they are left out when other buyers read this data.
+ const {GROWTH}=await import('../server/growth-parts.mjs');const noGrowth={...data,growth_frames:undefined,sections:{...data.sections,[GROWTH]:[]}};
+ const read=(a,opts={})=>{const v=blueprintVolumes(noGrowth,{answers:a,...opts});return {v,t:shownText(v.blueprint.html),w:shownText(v.workbook.html)};};
  const end=t=>t.slice(t.lastIndexOf('Your next step'),t.indexOf('Important notices',t.lastIndexOf('Your next step')));
- const paid=end(vol(answers,false)),test100=end(vol(answers,true)),unread=end(vol(answers,null)),ind=end(vol({...answers,automation_scope:'personal',buyer_family:'individual'},false));
- assert.ok(paid.length>40,'the closing line sits just before the notices');
- assert.match(paid,/\$1,500 you paid for this Blueprint can count toward the \$10,000 30-day installation for eligible customers/);
- for(const t of [paid,test100,unread,ind])assert.match(t,/45-minute call[^.]*within 30 days of delivery/,'every Blueprint names the 30-day call');
- for(const t of [test100,unread])assert.doesNotMatch(t,/you paid|\$1,500/,'no credit claim without a paid order');
- assert.doesNotMatch(ind,/installation|\$10,000|\$1,500/,'an individual gets no business offer');
- const b=blueprintVolumes(data,{answers,complimentary:false});assert.equal(b.blueprint.outline.filter(e=>e.title==='Your next step').length,1,'one closing line per Blueprint');
- assert.equal(b.workbook.outline.some(e=>e.title==='Your next step'),false,'the Workbook carries no closing line');}
-console.log('blueprint-render-test: closing line ok');
+ const times=(t,s)=>t.split(s).length-1;
+ const WEEKS_LINE='See “Your next step” at the end of this Blueprint.';
+ // Which wording each of the 11 buyer types reads.
+ const FIT={solo:/without spending your evenings building it\. We train you to run it, and you own every file and account\./,
+  owner:/Your team learns to run it in two recorded training sessions, and your business owns every file and account\./,
+  inside:/your company owns every file and account\. Need a yes from someone else\? Forward them this page/,pe:/The price covers this one company; each other company is scoped and priced on its own/,
+  household:/Know someone who runs a business\? Pass this page on to them\./};
+ const KIND={'buyer-solo':'solo','buyer-owner':'owner','buyer-multi-venture':'owner','buyer-functional':'inside','buyer-ai-leader':'inside',
+  'buyer-pe':'pe','buyer-champion':'inside','buyer-individual':'household','buyer-combined':'owner','buyer-division':'inside','buyer-technology':'inside'};
+ assert.deepEqual(Object.keys(KIND).sort(),[...BUYERS].sort(),'every buyer type has an expected wording');
+ for(const b of BUYERS){
+  const {v2}=JSON.parse(readFileSync(new URL(`./fixtures/intake-v2/${b}-v2.json`,import.meta.url)));
+  const {v,t,w}=read({...legacyProjection(v2),v2},{complimentary:false,paidCents:150000}),e=end(t),home=KIND[b]==='household';
+  assert.match(e,/Rather have it built with you\? The SPRY AI Transformation: our team [^.]*on a 30-day schedule\./,b+': the offer closes the Blueprint');
+  assert.match(e,/Price: \$10,000\. If you are eligible, the \$1,500 (?:you )?paid for this Blueprint counts toward it, which leaves \$8,500 to pay\./,b+': price, credit, what is left');
+  assert.match(e,/To say yes, email hello@wekeepyouspry\.com with the subject “Build it with me”/,b+': how to say yes');
+  assert.match(e,/nothing is binding until you sign a separate agreement/,b);
+  assert.match(e,/45-minute call[^.]*within 30 days of delivery/,b+': the 30-day call');
+  for(const [kind,re] of Object.entries(FIT))assert.equal(re.test(e),kind===KIND[b],`${b}: ${kind} wording`);
+  if(home)assert.doesNotMatch(e,/your team|kickoff|acceptance tests|with this company/i,b+': no business jargon');
+  const weeks=t.slice(t.indexOf('You can do every step above yourself.'));
+  assert.ok(weeks.startsWith(`You can do every step above yourself. Rather have our team ${home?'set it up':'build it'} with you? ${WEEKS_LINE}`),b+': the line under the first five weeks');
+  assert.equal(times(t,WEEKS_LINE),1,b+': said once there');
+  assert.equal(times(t,'SPRY AI Transformation'),1,b+': the offer is named once');
+  assert.doesNotMatch(e,/installation/i,b+': one name for one thing');
+  assert.equal(v.blueprint.outline.filter(x=>x.title==='Your next step').length,1,b+': one closing page');
+  assert.doesNotMatch(w,/Rather have|SPRY AI Transformation|\$10,000 30-day/,b+': the Workbook carries no offer');}
+ // Credit branches. The words around the price are the whole claim.
+ const price=a=>{const e=end(read(answers,a).t);assert.match(e,/SPRY AI Transformation/,'the offer shows whatever the order says');return e.slice(e.indexOf('Price:'),e.indexOf('To say yes'));};
+ assert.match(price({complimentary:false,paidCents:150000}),/\$1,500 you paid for this Blueprint counts toward it, which leaves \$8,500 to pay\./);
+ for(const paidCents of [140000,135000,null]){const p=price({complimentary:false,paidCents});
+  assert.match(p,/^Price: \$10,000\. If you are eligible, what you paid for this Blueprint can count toward it\.\s*$/,'discounted ('+paidCents+'): no amount promised');}
+ for(const o of [{complimentary:true,paidCents:150000},{complimentary:true},{complimentary:null,paidCents:150000},{}])
+  assert.match(price(o),/^Price: \$10,000\.\s*$/,'free or unread order: no credit claim '+JSON.stringify(o));
+ // The buyer quotes a Blueprint ID only when there is one: an older order or a preview is never asked for it.
+ const say=d=>{const e=end(shownText(blueprintVolumes(d,{answers,complimentary:false,paidCents:150000}).blueprint.html));return e.slice(e.indexOf('To say yes'),e.indexOf('We confirm'));};
+ assert.match(say({...noGrowth,blueprint_id:'BP-2222-2222-2222'}),/“Build it with me” and your Blueprint ID, BP-2222-2222-2222\.\s*$/);
+ for(const d of [{...noGrowth,blueprint_id:undefined},{...noGrowth,preview:true}])assert.match(say(d),/“Build it with me”\.\s*$/,'no ID, none asked for');
+ // A publication saved with no cards and no first five weeks still prints, with the offer and no empty list or heading.
+ const bare={...noGrowth,sections:{...noGrowth.sections,[CARD]:[],'First five weeks':[]}};
+ const old=shownText(blueprintVolumes(bare,{answers,complimentary:false,paidCents:150000}).blueprint.html);
+ assert.match(end(old),/SPRY AI Transformation/);assert.doesNotMatch(old,/starting from:|You can do every step above yourself/);}
+console.log('blueprint-render-test: every buyer offer and credit branches ok');
 // Public WKYS copy never says how a Blueprint is made (carried over from the deleted old-PDF test, #152). The pinned
 // never-relax line "no AI writes that change" is a safety rule for the buyer's own tools and must still print.
 {const {shownText}=await import('../server/render-records.mjs');

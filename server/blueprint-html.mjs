@@ -23,7 +23,7 @@ import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-p
 import {notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
-import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,usd as usdCents} from './prices.mjs';
+import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,UPGRADE_BALANCE_CENTS,usd as usdCents} from './prices.mjs';
 import {line,pinnedSetsFor} from './line-sets.mjs';
 import {PACKS} from './packs.mjs';
 import {REPLY_TO} from './contact.mjs';
@@ -204,13 +204,42 @@ export const AI_HANDOFF_LINES=Object.freeze([
  'It sets up the AI you choose, whether ChatGPT, Claude, Gemini, Codex or Cursor, on the web, the desktop app or the terminal, so it already knows your business, your rules, your prompts and the checks in this plan.',
  'Prefer one file? The AI implementation handoff text file holds the same setup in one piece, ready to add to a ChatGPT Project, a Claude Project or a Gemini Gem.']);
 const aiHandoffHtml=()=>`<div class="callout"><p class="callout-label">${AI_HANDOFF_TITLE}</p>${AI_HANDOFF_LINES.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`;
-export function closingLine({household=false,paid=false}={}){
- const call=`request one free 45-minute call with our team about this Blueprint within 30 days of delivery, subject to availability. Write to ${REPLY_TO} to ask.`;
- if(household)return `Start with card 1 this week. If you want help, you can ${call}`;
- const install=paid?`the ${usdCents(ASSESSMENT_CREDIT_CENTS)} you paid for this Blueprint can count toward the ${usdCents(IMPLEMENTATION_TOTAL_CENTS)} 30-day installation for eligible customers, under the installation agreement`
-  :`ask us about the ${usdCents(IMPLEMENTATION_TOTAL_CENTS)} 30-day installation, which runs under the installation agreement`;
- return `Start with card 1 this week. If you want our team to build this plan with you, ${install}. You can also ${call}`;
+// The one optional next step (her ruling 27 Dec 2026: "no everyone sees it you never know who needs it"): every buyer type
+// gets the same $10,000 offer, worded to fit them; the plan above stands complete without it. The terms here mirror the
+// installation proposal and agreement: a 30-day schedule with dates set at kickoff, defects against the acceptance tests
+// fixed for 30 days after acceptance, nothing binding before a separate signed agreement.
+// The credit prints only on an order read as paid (complimentary === false); the two figures only when that order paid the
+// full price. A discounted order is never shown an amount; a free or unread order is never told of a credit.
+function creditSentence({complimentary,paidCents,inside}){
+ if(complimentary!==false)return '';
+ const who=inside?'paid':'you paid';
+ if(paidCents===ASSESSMENT_CREDIT_CENTS)return `If you are eligible, the ${usdCents(ASSESSMENT_CREDIT_CENTS)} ${who} for this Blueprint counts toward it, which leaves ${usdCents(UPGRADE_BALANCE_CENTS)} to pay.`;
+ return `If you are eligible, what ${inside?'was paid':'you paid'} for this Blueprint can count toward it.`;
 }
+const offerKind=(family,c1)=>family==='personal'?'household':family==='pe'?'pe':INSIDE_COMPANY_TYPES.includes(family)||INSIDE_COMPANY_TYPES.includes(c1)?'inside':family==='solo'?'solo':'owner';
+const OFFER_LEAD={
+ solo:'our team builds this plan with you',owner:'our team builds this plan with you and your team',inside:'our team builds this plan with your team',
+ pe:'our team builds this plan with this company',household:'our team sets this plan up with you'};
+const OFFER_FIT={
+ solo:'Choose it when you want the plan running without spending your evenings building it. We train you to run it, and you own every file and account.',
+ owner:'Your team learns to run it in two recorded training sessions, and your business owns every file and account.',
+ inside:'Your team learns to run it in two recorded training sessions, and your company owns every file and account. Need a yes from someone else? Forward them this page: it says what we build, what it costs and how to start.',
+ pe:'The price covers this one company; each other company is scoped and priced on its own. Its team learns to run it in two recorded training sessions, and the company owns every file and account.',
+ household:'We show you how to run it, and every file and account stays yours. Know someone who runs a business? Pass this page on to them.'};
+export function nextStepHtml({family='owner',c1='',plans=[],complimentary=null,paidCents=null,blueprintId=''}={}){
+ const kind=offerKind(family,c1),home=kind==='household';
+ const price=`Price: ${usdCents(IMPLEMENTATION_TOTAL_CENTS)}.`,credit=creditSentence({complimentary,paidCents,inside:kind==='inside'});
+ const list=plans.length?`<p>${home?'We agree with you what to set up first, starting from:':'We agree the scope with you first, starting from:'}</p><ul>${plans.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:'';
+ const weeks=home?'Week 1: we get your accounts and settings ready. Weeks 2 and 3: we set up and try out each plan with you. Week 4: we check it all works, show you how to run it and hand it over.'
+  :'Week 1: kickoff and the account settings each plan needs. Weeks 2 and 3: we build and test them with you, in AI tools you already use or choose. Week 4: acceptance tests with you, training and handover.';
+ const fix=home?'Anything that does not pass those checks is fixed free for 30 days after you accept it.':'Anything that fails the agreed acceptance tests is fixed at no extra charge for 30 days after you accept it.';
+ return `<p class="intro">Start with card 1 this week. Everything you need to set it up yourself is in this Blueprint and your Workbook.</p>${aiHandoffHtml()}`
+  +`<div class="offer"><p class="offer-title display">Rather have it built with you?</p><p>The SPRY AI Transformation: ${OFFER_LEAD[kind]}, on a 30-day schedule.</p>${list}<p>${weeks}</p><p>${fix}</p><p>${OFFER_FIT[kind]}</p>`
+  +`<p class="offer-price"><strong>${price}</strong>${credit?' '+esc(credit):''}</p>`
+  +`<p>To say yes, email ${esc(REPLY_TO)} with the subject “Build it with me”${blueprintId?` and your Blueprint ID, ${esc(blueprintId)}`:''}. We confirm the scope with you, and nothing is binding until you sign a separate agreement.</p></div>`
+  +`<p>Want to talk first? You can request one free 45-minute call with our team about this Blueprint within 30 days of delivery, subject to availability. Write to ${esc(REPLY_TO)} to ask.</p>`;
+}
+const weeksOfferLine=household=>`<p class="notice">You can do every step above yourself. Rather have our team ${household?'set it up':'build it'} with you? See “${CLOSING_TITLE}” at the end of this Blueprint.</p>`;
 // sections: the volume's own verified sections; figure A comes from their priced, cited monthly costs (all in this lane).
 export function moneyFor(answers={},lane,now,sections={}){
  const a=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
@@ -340,6 +369,7 @@ table.fields td{vertical-align:top;padding:4pt 0;border-top:1px solid #e3e0d4}.s
 table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12pt;margin-top:3pt}table.options th,table.options td{text-align:left;vertical-align:top;padding:3pt 4pt;border-top:1px solid #e3e0d4}table.options thead th{font-weight:600;color:${PALETTE.forest};border-top:none}table.options tr.chosen{background:#f3f1e8}.pick{font-size:7.5pt;font-weight:600;text-transform:uppercase;letter-spacing:.04em}.options-head{font-weight:600;color:${PALETTE.forest};font-size:9.5pt;margin:6pt 0 0}
 .callout{border-left:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 10pt;margin:0 0 9pt;break-inside:avoid}.callout p:last-child{margin-bottom:0}
 .callout-label{font:600 7.5pt/1.3 "Inter";letter-spacing:.12em;text-transform:uppercase;color:${PALETTE.forest};margin-bottom:4pt}
+.offer{border:1px solid ${PALETTE.forest};border-top:4pt solid ${PALETTE.forest};padding:9pt 11pt;margin:0 0 9pt;break-inside:avoid}.offer .offer-title{font-size:15pt;line-height:18pt;margin:0 0 5pt}.offer ul{margin:0 0 6pt}.offer-price{font-size:11.5pt;color:${PALETTE.forest}}
 .callout.approval{border-left-color:${PALETTE.forest}}.callout.lens{border-left-color:${PALETTE.lime};background:#f3fbe6}.callout.r4b{border-left-color:${PALETTE.ink};background:#fff;border:1px solid ${PALETTE.ink};font-size:9pt}
 .k{font:600 8pt/1.3 "Inter";letter-spacing:.1em;text-transform:uppercase;color:${PALETTE.sage};margin:10pt 0 3pt}
 .summary{break-inside:avoid;min-height:2.95in;border-top:2pt solid ${PALETTE.forest};padding-top:8pt;margin-bottom:.12in;font-size:9.5pt;line-height:13pt}
@@ -395,7 +425,7 @@ function figuresHtml(figures,id){
  return `<section class="section reference" id="${id}"><h1>${FIGURES_TITLE}</h1><ul>${figures.map(f=>`<li>“${esc(f.quote)}”<br><a href="${esc(f.source_url)}">${esc(sourceLinkLabel(f.source_url))}</a>, ${esc(monthYear(f.as_of))}</li>`).join('')}</ul></section>`;
 }
 
-export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=null,lane=''}={}){
+export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=null,paidCents=null,lane=''}={}){
  // Combined buyers (PD87): the Workbook is printed per lane; the personal lane is the separate Personal Workbook.
  const allAnswers=answers;
  if(lane){data=laneData(data,lane);answers=laneAnswers(answers,lane);}
@@ -426,7 +456,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
   bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
  addB('Executive summary',`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
- addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm));
+ addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm)+weeksOfferLine(household));
  if(figures.length){bOut.push({kind:'section',title:FIGURES_TITLE,id:'blueprint-figures'});bBody.push(figuresHtml(figures,'blueprint-figures'));}
  const finished=arr(data.sections['Finished work']);
  if(finished.length){bOut.push({kind:'section',title:'Finished work',id:'blueprint-finished-work'});
@@ -449,11 +479,9 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // The founder's own note from her review (owner_notes), printed as she wrote it, before the notices.
  const note=str(data.owner_notes).trim();
  if(note){bOut.push({kind:'section',title:'A note from our team',id:'blueprint-owner-note'});bBody.push(`<section class="section" id="blueprint-owner-note"><h1>A note from our team</h1>${note.split(/\n+/).map(p=>`<p>${esc(p)}</p>`).join('')}</section>`);}
- // R11 and the settled installation offer: one closing line per Blueprint, before the notices. The credit prints only on
- // an order read as paid (complimentary === false; TEST100 and an unread order carry no credit claim); an individual
- // gets the call only, never a business offer.
- const closing=closingLine({household,paid:complimentary===false});
- bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1><p class="intro">${esc(closing)}</p>${aiHandoffHtml()}</section>`);
+ // The one closing offer and the free call (nextStepHtml), before the notices.
+ const closing=nextStepHtml({family,c1:allAnswers?.v2?.c1,plans:cards.slice(0,3).map((c,i)=>cardTitle(c,i,nm)),complimentary,paidCents,blueprintId:id===data.blueprint_id?id:''});
+ bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1>${closing}</section>`);
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}<br>Blueprint ID ${esc(id)}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
