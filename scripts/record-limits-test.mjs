@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseStructure,rowRange,rowAccept,LONG_LISTS,ROADMAP} from '../server/assessment-structure.mjs';
 import {structureFixtureV3,multiAnswersFixture as answers} from './assessment-structure-fixture.mjs';
+import {checkFinish,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 
 const base=structureFixtureV3(answers,{n:4});
 const parse=doc=>parseStructure(JSON.stringify(doc),answers,{version:5});
@@ -33,4 +34,10 @@ for(const f of ['assets/intake-v2.js','assets/intake-coach.js','server/intake-co
 const {answerContext}=await import('../assets/intake-v2.js');
 const long=answerContext({c1:'solo',c1b:'x',c4_line:'y'.repeat(2000),c4_goals:['grow'],biz_customers:'z'.repeat(900)});
 assert.ok(long.length>1500,'the long answers reach the coach ('+long.length+')');
+// The writer's own finishing-section check takes the same ceiling: one over is kept, twice the range and one more is refused.
+{const SKIP='What we would skip',ids=base.sections['Workflow inventory'].map(r=>r.workflow_id);
+ const finish=count=>{const rows=grown(SKIP,count).sections[SKIP];return JSON.stringify({version:5,sections:{...Object.fromEntries(FINISH_SECTIONS.map(h=>[h,structuredClone(base.sections[h])])),[SKIP]:rows}});};
+ const [,asked]=rowRange(SKIP,ids.length),[,top]=rowAccept(SKIP,ids.length),check=n=>checkFinish(finish(n),ids,answers,base.sections['Prioritized opportunities']);
+ assert.equal(check(asked+1).sections[SKIP].length,asked+1,'the writer keeps a skip list one over');
+ assert.throws(()=>check(top+1),/Depth floor: What we would skip needs/,'the writer refuses a runaway skip list');}
 console.log('record-limits test: PASS');

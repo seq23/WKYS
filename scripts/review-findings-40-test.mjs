@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {HttpError} from '../server/funnel.mjs';
 import {FULL,OLD,fitFindings,fitReview,fitVerdict,jsonbText} from '../server/review-storage.mjs';
-import {REVIEW_FINDINGS_MAX} from '../server/assessment-review.mjs';
+import {REVIEW_FINDINGS_MAX,parseReview} from '../server/assessment-review.mjs';
 import {AssessmentJobError,executeAssessmentJob} from '../server/assessment-jobs.mjs';
 import {withStructure} from '../server/blueprint-buyer-read.mjs';
 import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
@@ -14,6 +14,10 @@ const many=Array.from({length:40},(_,i)=>({section:'Section '+(i+1),issue:'Findi
 assert.equal(REVIEW_FINDINGS_MAX,FULL.max,'storage holds as many as the review allows');
 assert.equal(fitFindings(many).length,40);assert.deepEqual(fitFindings(many),many,'nothing is cut under the new limits');
 assert.equal(withStructure({version:1,verdict:'fail',findings:many.slice(0,30)},{findings:many.slice(30)}).findings.length,40,'code findings are not dropped when merged');
+// Every flag and cleanup note the checker sends reaches the stored review: more than the old 12 of each.
+{const notes=(cls,n)=>Array.from({length:n},(_,i)=>({section:'Global',class:cls,issue:'The '+cls+' note number '+(i+1)+' stands as written.'}));
+ const v=parseReview(JSON.stringify({version:1,verdict:'pass',findings:[...notes('flag',20),...notes('cleanup',18)]}));
+ assert.equal(v.flagged.length,20,'every flag is kept');assert.equal(v.cleanup.length,18,'every cleanup note is kept');}
 const review=JSON.stringify({version:1,verdict:'fail',findings:many,repairs:3});
 assert.ok(review.length>OLD.chars);assert.equal(fitReview(review),review,'the review text is kept whole');
 {const huge=many.map(f=>({...f,issue:f.issue.repeat(30)}));const f=fitFindings(huge);assert.equal(f.length,40);assert.ok(bytes(f)<=FULL.bytes,'even over the new limit every finding is kept, shortened');
