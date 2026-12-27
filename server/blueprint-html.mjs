@@ -331,8 +331,22 @@ table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12
 function contents(entries){
  return `<nav class="contents" aria-label="Contents"><p class="display">Contents</p><ol>${entries.map(e=>`<li class="${e.kind==='card'?'c':'s'}"><a href="#${e.id}">${esc(e.title)}</a></li>`).join('')}</ol></nav>`;
 }
+// A long run with no space (a formula, a saved-prompt line, a web address) would run off the page: give it places to
+// wrap. <wbr> adds no character, so a copy of the text stays exact. It goes after , ; ( / + = | ? _ and & where there is
+// one, and every 24 characters where there is none. Only in the words on the page, never inside a tag or an &entity;.
+const WRAP_AFTER=new Set([',',';','(','/','+','=','|','?','_','&amp;']);
+export function breakable(html){
+ return String(html).replace(/(<[^>]*>)|([^<]+)/g,(all,tag,text)=>tag||text.replace(/\S{29,}/g,run=>{
+  const units=run.match(/&#?\w+;|./gsu);let out='',length=0;
+  units.forEach((unit,i)=>{
+   out+=unit;length++;
+   if(i<units.length-1&&(length>=24||(length>=4&&WRAP_AFTER.has(unit)))){out+='<wbr>';length=0;}
+  });
+  return out;
+ }));
+}
 function doc(title,body,lang='en-US'){
- return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>${body}</body></html>`;
+ return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>${breakable(body)}</body></html>`;
 }
 
 // Both volumes for one publication. data: publicationExport() output (structured). Returns, per volume, the HTML and the

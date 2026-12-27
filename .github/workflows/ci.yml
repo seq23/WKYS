@@ -54,6 +54,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Intake accessibility in Chromium (320 and 390 px)
         run: node scripts/intake-a11y-browser-test.mjs
+      - name: Nothing runs past the page width in either Blueprint volume, every buyer type, in Chromium
+        run: node scripts/blueprint-page-fit-browser-test.mjs
       - name: Founder fulfillment panel draws in Chromium (sign-in never ends on a side panel)
         run: node scripts/founder-fulfillment-browser-test.mjs
       - name: Founder approval screen in plain words in Chromium (320 and 390 px, light and dark)

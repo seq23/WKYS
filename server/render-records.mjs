@@ -29,7 +29,7 @@ const v2=answers=>answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
 const key=f=>str(f?.section)+'\u0000'+str(f?.issue);
 const decode=s=>s.replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
 // The text a reader sees in one rendered volume: tags out, entities decoded, layout whitespace kept as spaces.
-export const shownText=html=>decode(String(html||'').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ');
+export const shownText=html=>decode(String(html||'').replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<wbr>/g,'').replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ');
 
 // Every leaf of the buyer's answers as [path, number] for the figure sources (the same walk the digest makes).
 function answerNumbers(value,path='',out=[],depth=0){
