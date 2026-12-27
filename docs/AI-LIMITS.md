@@ -1473,6 +1473,7 @@ why: two buyers' reads of real drafts (26 Dec) found steps that could not be bui
 - Never call a price unverified, unknown or not priced for a tool the price list or evidence prices.
 - An approval names a backup and when it happens; a turnaround in hours says what happens over a weekend or holiday; a day or date count used as a reason matches the plan's own dates, counted from day 1, the first Monday (a 30-60 day wait ends by day 60, so it is never the reason for going live past day 90).
 - Where a law or trade rule may apply to the work (claims, refunds, records, consent, licensing), the plan asks one question for their own counsel, never advice.
+- A pass bar is the buyer's stated goal, never only that rows or fields are filled in, and the baseline and the live number are timed from the same start event to the same end event.
 
 ### `server/build-walk.mjs` · BUILD_WALK
 why: the checker walks the same requirements; "report only a gap you can point to" stops invented gaps from using up the repair tries | decided: 2026-12-27 | verdict: keep
