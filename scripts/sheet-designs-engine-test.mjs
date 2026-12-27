@@ -13,7 +13,7 @@ import {designFor,designProblem,sheetsOf,sheetName,colLetter,DESIGN_USES,DESIGN_
 import {sheetXlsx,sheetFiles} from '../server/sheet-xlsx.mjs';
 
 // Functions documented by both Excel (support.microsoft.com) and Google Sheets (support.google.com/docs/table/25273).
-const BOTH=new Set(['ABS','AND','COUNT','COUNTA','COUNTIF','COUNTIFS','EDATE','EOMONTH','IF','INT','ISNUMBER','LARGE','LEFT','MAX','MEDIAN','MIN','MOD','NETWORKDAYS.INTL','NOT','NOW','OR','ROUND','SUMIFS','SUMPRODUCT','TEXT','TIME','TODAY','WORKDAY.INTL']);
+const BOTH=new Set(['ABS','AND','COUNT','COUNTA','COUNTIF','COUNTIFS','EDATE','EOMONTH','IF','INT','ISNUMBER','LARGE','LEFT','MAX','MEDIAN','MIN','MOD','NETWORKDAYS.INTL','NOT','NOW','OR','ROUND','SUMIFS','SUMPRODUCT','TEXT','TIME','TODAY','WEEKDAY','WORKDAY.INTL']);
 const day=iso=>Date.parse(iso+'T00:00:00Z')/86400000+25569;
 const at=iso=>{const [d,t]=iso.split(' '),[h,m]=t.split(':').map(Number);return day(d)+(h*60+m)/1440;};
 
@@ -75,6 +75,8 @@ const report=(name,asOf,typed={},data=weeks)=>book(name,pack,{Data:data,Report:{
 report('pack-week1','2027-01-11');
 report('pack-week2','2027-01-18',{G8:2010});
 report('pack-week14','2027-04-12',{G8:14000});
+// Week 14 saved again the next day: it counts once, and "last week" stays week 13, not yesterday's save.
+report('pack-twice','2027-04-12',{G8:14010},[...weeks,...weeks.slice(-2).map(r=>({...r,file_date:r.file_date+1}))]);
 report('pack-missing','2027-04-19');
 report('pack-none','2027-01-01');
 report('pack-stale','',{},[{file_date:day('2020-01-03'),c0:'North',c1:1,c2:1}]);
@@ -208,6 +210,7 @@ cellsAre(R('pack-week2'),{B5:'OK',B8:'2010',C8:'1010',D8:'1000',E8:'4100',F8:'Mi
 near_(R('pack-week2'),'B9',2010/15);
 cellsAre(R('pack-week1'),{B5:'OK',B8:'1010',C8:'',D8:'',H8:'Not checked',B4:''});
 cellsAre(R('pack-week14'),{B5:'OK',B8:'14010',C8:'13010',H8:'DOES NOT TIE',B10:'14',F10:'Missed'});
+cellsAre(R('pack-twice'),{B5:'OK',B8:'14010',C8:'13010',H8:'Ties'});
 assert.match(cell(R('pack-missing'),'B5'),/^NO CURRENT FILE: the newest is 2027-04-09$/);
 cellsAre(R('pack-missing'),{B8:'',C8:'',D8:'',E8:'',F8:'',H8:'',B11:''});
 cellsAre(R('pack-none'),{B5:'NO FILE',B3:'',B8:''});
