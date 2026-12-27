@@ -143,7 +143,7 @@ for(const [buyer,before,line,read,byModel,byWords] of BUYERS){
 // An answer that pitches what the visitor just turned down, in words no list knows, is asked again.
 {const line='Our nephew already wrote us a plan, so we are set on that';
  const read={declined:[['blueprint','already wrote us a plan']]};
- const c=chat(['Our Blueprint would help you next.\nREAD: '+JSON.stringify({declined:[],reopened:[],...read}),meant(read)]);
+ const c=chat(['Our Blueprint would help you next.\nREAD: '+JSON.stringify({declined:[],reopened:[],...read}),SAID]);
  const r=await c.say(line);assert.equal(r.ok,true);assert.equal(r.answer,SAID);assert.equal(c.seen.length,2);assert.match(c.seen[1],/declined offer: blueprint/);
  assert.ok(!c.seen[1].includes(READ_ASK),'the retry asks for no second reading; the first one is kept');assert.deepEqual(c.policy.preferences().rejected,['blueprint']);
  for(const sys of c.seen)assert.ok(new TextEncoder().encode(sys+line).length+1<=MAX_INPUT_BYTES,'every call fits, the retry included');}
