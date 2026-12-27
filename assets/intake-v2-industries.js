@@ -177,6 +177,11 @@ export const INDUSTRIES=Object.freeze([
    q('st_reqs','Open reqs per recruiter','number'),
    q('st_commission','Are recruiters paid commission?','pick',{opts:YN}),
    count('st_placements','About how many placements do you make in a month?',VOLUME_WHY)]},
+ // Fitness has no coded pack yet: the trade step treats it as an unpacked trade (model questions and the volume count).
+ {id:'fitness',label:'Fitness, coaching or wellness',
+  subs:o(['fit_trainer','Solo trainer or coach'],['fit_studio','Gym or studio'],['fit_online','Online coaching']),
+  tools:['Trainerize','TrueCoach','Everfit','Mindbody','Glofox','Calendly','Acuity Scheduling','Stripe','Square','Zoom','Google Business Profile','Instagram'],
+  questions:[]},
  {id:'other',label:'Other',tools:[],questions:[]}
 ].map(x=>Object.freeze({subs:[],counterparties:null,tools:[],questions:[],safety:false,pro:false,...x})));
 export const INDUSTRY_BY_ID=new Map(INDUSTRIES.map(x=>[x.id,x]));

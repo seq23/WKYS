@@ -1,6 +1,5 @@
 // The "$0 a month" question pages (her blitz ask, 26 December 2026). They name the ingredients and what
-// they cost, never the recipe: scripts/public-method-test.mjs refuses steps, commands, settings and
-// free-plan limits. Every "$0" sits beside the yearly domain cost and "your AI subscription is separate".
+// they cost, never how WKYS makes a Blueprint: scripts/public-method-test.mjs checks that. Every "$0" sits beside the yearly domain cost and "your AI subscription is separate".
 // Third-party prices were read on 26 December 2026 from the pages linked beside them.
 const D = '2026-12-26';
 // Legal floor: the pages that send a business to the $0 plan name what that plan is for and the paid tiers.

@@ -1,5 +1,5 @@
 {
-  "_read_me": "The must-have list of wekeepyouspry.com, walked in a real browser (Chromium and WebKit, with the scroll check) by .github/workflows/journeys.yml. It reads the live site and never presses pay or send: the checkout journey ends at stop_before. One journey per page type (home, question page, directory, workflow page, industry page, sample, scenario, pricing, legal) so the scroll check sees each one.",
+  "_read_me": "The must-have list of wekeepyouspry.com, walked in a real browser (Chromium and WebKit, with the scroll check) by .github/workflows/journeys.yml. It reads the live site and never presses pay or send: the checkout journey ends at stop_before. One journey per page type (home, question page, directory, workflow page, industry page, sample, scenario, pricing, legal) so the scroll check sees each one, plus one journey per audience of the search question pages, opening every one and ending on the Blueprint.",
   "sites": { "wkys": "https://wekeepyouspry.com" },
   "allow_errors": [{ "name": "Refused to apply a stylesheet because its hash", "reason": "WebKit phone scroll run only: the scroll check tool's own screenshot/style is refused by this site's style-src self; no such error in Chromium or in the walked journeys (seq-bin #429 comment 8004488623); remove once the tool stops injecting it" }],
   "buy_paths": ["/blueprint", "/pricing"],
@@ -136,6 +136,118 @@
         { "see": "Privacy notice" },
         { "go": "/refund-policy" },
         { "see": "Refund" }
+      ]
+    },
+    {
+      "id": "medical-office-manager-to-blueprint",
+      "site": "wkys",
+      "who": "A medical office manager who googled \"AI for medical practice front desk\", lands on the industry page and presses the Blueprint button",
+      "must": true,
+      "steps": [
+        { "go": "/ai-for-medical-practices" },
+        { "see": "Set up your medical office’s front desk to run itself" },
+        { "tap": "Start your Blueprint" },
+        { "see": "Everything included for $1,500" }
+      ]
+    },
+    {
+      "id": "squarespace-owner-to-blueprint",
+      "site": "wkys",
+      "who": "An owner paying Squarespace every month who searches what it costs to leave and opens each answer from Google",
+      "must": true,
+      "steps": [
+        { "go": "/cheapest-squarespace-alternative" },
+        { "see": "The cheapest Squarespace alternative is one you own" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/is-squarespace-worth-it-for-a-small-business" },
+        { "see": "Is Squarespace still worth it for a small business in 2027?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/before-you-cancel-squarespace" },
+        { "see": "Before you cancel Squarespace: what to move first" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/move-your-squarespace-domain-to-cloudflare" },
+        { "see": "Moving your domain off Squarespace: what to protect first" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/host-a-business-website-for-0-a-month" },
+        { "see": "Can a business website cost $0 a month to host?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/can-i-host-my-business-website-on-github-pages" },
+        { "see": "Can you host a business website on GitHub Pages?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" }
+      ]
+    },
+    {
+      "id": "ai-website-owner-to-blueprint",
+      "site": "wkys",
+      "who": "An owner asking whether AI can build or edit the business website",
+      "must": true,
+      "steps": [
+        { "go": "/can-ai-build-my-website" },
+        { "see": "Can AI build your business website for you?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/build-a-business-website-with-claude" },
+        { "see": "Build a business website with Claude, host it for $0 a month" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/build-a-website-with-ai-for-0-a-month" },
+        { "see": "Building a website with AI for $0 a month: what really is $0" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/can-claude-edit-my-website" },
+        { "see": "Can Claude edit your Squarespace, Wix or WordPress site?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" }
+      ]
+    },
+    {
+      "id": "claude-code-owner-to-blueprint",
+      "site": "wkys",
+      "who": "An owner who has heard of Claude Code and is not a developer",
+      "must": true,
+      "steps": [
+        { "go": "/claude-code-for-non-programmers" },
+        { "see": "Do you need to be a developer to use Claude Code?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/claude-code-for-small-business" },
+        { "see": "What can Claude Code do for a small business?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" }
+      ]
+    },
+    {
+      "id": "ai-agent-owner-to-blueprint",
+      "site": "wkys",
+      "who": "An owner pricing AI agents that work while the office is closed",
+      "must": true,
+      "steps": [
+        { "go": "/cost-to-run-an-ai-agent-around-the-clock" },
+        { "see": "What does it cost to run an AI agent around the clock?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/can-claude-work-around-the-clock" },
+        { "see": "Can Claude work for your business around the clock?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/run-ai-agents-on-a-mac-for-your-business" },
+        { "see": "Running AI agents on a Mac mini: cost and what to give it" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/run-ai-agents-for-0-a-month" },
+        { "see": "Can you run AI agents for $0 a month?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "go": "/claude-pro-vs-max-for-a-small-business" },
+        { "see": "Claude Pro or Max for a small business running AI agents?" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" }
       ]
     }
   ]

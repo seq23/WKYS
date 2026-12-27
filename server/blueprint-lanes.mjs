@@ -34,6 +34,19 @@ export function laneData(data,lane){
  if(data?.module_frames)out.module_frames=lane==='personal'?{...data.module_frames,website:null,modules:null}:{...data.module_frames,individual:null};
  return out;
 }
+// The business lane's answers: the household keys, the personal side's own answers and every personal-lane row are taken
+// out of the v2 intake, and the text summary is written again from what is left, so no personal workflow, bill or "parts
+// of life" answer reaches a business file (your-answers.json included). i2_phone and i2_computer are device facts.
+const personalKey=k=>(/_personal$/.test(k)||PERSONAL_ANSWER.test(k)||/^personal(_|$)/.test(k))&&!/^i2_/.test(k);
+const notPersonal=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!personalKey(k)));
+function businessSide(v2){
+ const b=notPersonal(v2);
+ for(const [k,x] of Object.entries(b))if(Array.isArray(x))b[k]=x.filter(row=>row?.lane!=='personal'&&!(k==='suggested'&&personalKey(String(row))));
+ const ids=new Set(arr(b.wf).map(w=>w.id));
+ if(Array.isArray(b.order))b.order=b.order.filter(id=>ids.has(id));
+ if(b.star&&!ids.has(b.star))delete b.star;
+ return b;
+}
 export function laneAnswers(answers={},lane){
  const a=answers&&typeof answers==='object'?answers:{};
  if(lane==='personal'){
@@ -42,7 +55,9 @@ export function laneAnswers(answers={},lane){
   if(a.v2&&typeof a.v2==='object'){const p=personalProjection(a.v2);return {...legacyProjection(p),intake_version:a.intake_version??2,v2:p,buyer_family:'individual',automation_scope:'personal'};}
   return {...a,buyer_family:'individual',automation_scope:'personal'};
  }
- return Object.fromEntries(Object.entries(a).filter(([k])=>!PERSONAL_ANSWER.test(k)));
+ if(!a.v2||typeof a.v2!=='object')return notPersonal(a);
+ const b=businessSide(a.v2);
+ return notPersonal({...a,...legacyProjection(b),intake_version:a.intake_version??2,v2:b});
 }
 // Hard check (PD87, PD88): no personal-lane workflow id, personal answer key or household bill in any business file.
 export function businessLeaks(files,{data,answers={}}){
