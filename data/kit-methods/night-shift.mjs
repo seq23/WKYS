@@ -18,7 +18,7 @@ const sources=keys=>`Checked against these pages on ${CHECKED}:\n${keys.map(k=>`
 const ALL_MODES=['web','desktop','terminal'];
 const TITLE={web:'Web',desktop:'Desktop app',terminal:'Terminal (optional)'};
 
-const web=src=>['## Web: scheduled tasks in your AI chat app',
+const web=src=>['### Web: scheduled tasks in your AI chat app',
  ['1. Make a project in your AI chat app called "Night shift". Add your task sheets and this file to it.',
   '2. In a chat in that project, say: turn on night shift. Answer its three questions (your morning time, the most steps it may take in one night, which sheets it may work).',
   '3. Ask your chat app for a task that runs every night at a time you pick, a little before your morning time, with this text: "Read the night-shift skill in this project. Work only the sheets marked Waits: none, up to my step limit. Write the morning report. Stop at my morning time or after 2 failures in a row."',
@@ -27,14 +27,14 @@ const web=src=>['## Web: scheduled tasks in your AI chat app',
  'What to know first: ChatGPT limits how many scheduled tasks can be active at once by plan (3 on Free and Go, 5 on Plus, 10 on Business and Edu, 15 on Pro and Enterprise) and starts a task within a few minutes of its time. Claude\'s cloud scheduled tasks run even when your computer is off, at most once an hour, and a repeating task expires after 30 days (7 on older versions), so renew it each month.',
  src(['chatgpt_tasks','claude_scheduled'])].join('\n\n');
 
-const desktop=src=>['## Desktop app: scheduled tasks on your computer',
+const desktop=src=>['### Desktop app: scheduled tasks on your computer',
  ['1. Open the Claude desktop app, create a new scheduled task, and point it at your night-shift folder.',
   '2. Give it the same text as step 3 under Web mode, and choose how often it runs and at what time.',
   '3. Pre-approve only reading and editing inside that folder. Anything it needs that you have not pre-approved will stop the task, which is what you want overnight.',
   '4. Your computer must be on, awake and the app open when it runs; a task that is missed waits for you. Run it once now and read the report.'].join('\n'),
  src(['claude_desktop','claude_scheduled'])].join('\n\n');
 
-const terminal=src=>['## Terminal (optional): one short script and an allowlist file',
+const terminal=src=>['### Terminal (optional): one short script and an allowlist file',
  'Only if you already work in a terminal. Put both files in your night-shift folder and start the script from there, by hand or from your computer\'s own scheduler.',
  '1. The allowlist file, saved as .claude/settings.json in that folder. It lets the AI read and edit files there and nothing else; the deny list adds a second wall:',
  '```json\n{\n  "permissions": {\n    "allow": ["Read", "Edit", "Write"],\n    "deny": ["Bash(curl *)", "Bash(wget *)", "Bash(ssh *)", "Bash(git push *)", "WebFetch"]\n  }\n}\n```',
