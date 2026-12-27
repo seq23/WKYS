@@ -194,4 +194,9 @@ assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),
  assert.deepEqual(businessLeaks(book('<c r="W2" s="0"><f>W2+1</f></c>'),ctx),[]);
  assert.equal(businessLeaks(book('<c r="A1" t="inlineStr"><is><t xml:space="preserve">see W2</t></is></c>'),ctx).length,1);}
 
+// The first column of a table is drawn bold, so it breaks where the bold header over it would break.
+{const words='Month-end close checklist and missing items request for each client in both books'.split(' ');
+ for(let n=2;n<=words.length;n++)for(const width of [1.6,2,2.4,2.8,3.2]){const t=words.slice(0,n).join(' ');
+  const row=leadershipSlides({slides:[{title:'T',blocks:[{table:{head:[t,'What'],widths:[width,8],rows:[[t,'x']]}}]}]})[0].items.find(i=>i.kind==='row');
+  assert.deepEqual(row.row.cells[0],row.head.cells[0],`column one is measured bold: ${t} at ${width}`);}}
 console.log('RIGHT_SIZE_TEST_PASS');

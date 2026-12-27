@@ -51,7 +51,9 @@ function table(id,yy,widths,head,rows,size){
 // ---- layout: every block becomes pieces with a height; a page takes pieces until the next one would pass the foot ----
 const room=BOTTOM-TOP;
 function measureRow(cells,widths,size,bold=false){
- const wrapped=cells.map((c,i)=>wrap(c,fit(widths[i]-0.2,size)*(bold?0.92:1)));
+ // Column 0 of a table is drawn bold (table()), so it is measured bold: otherwise the viewer breaks a word the measure
+ // thought fitted ("month-" / "end close checklist").
+ const wrapped=cells.map((c,i)=>wrap(c,fit(widths[i]-0.2,size)*(bold||(i===0&&widths.length>1)?0.92:1)));
  return {cells:wrapped,h:tall(Math.max(...wrapped.map(l=>l.length)),size)+0.14};
 }
 // A row taller than a slide continues in the next row, broken between the lines of its cells.
