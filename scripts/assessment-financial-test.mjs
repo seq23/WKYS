@@ -56,7 +56,9 @@ assert.equal(profitable.cash_payback_months_hundredths,480);
 const draft=sections.map(s=>s+'\n'+(s==='Costs and capacity'?FINANCIAL_PLACEHOLDER:'Sample qualitative recommendation.')).join('\n');
 const full=attachFinancialModel(draft,assumptions,{draft:true});
 // A new order prints wording 4 (frozen v7 design): costs and capacity, never a payback, ROI or scenario case.
-assert.match(full,/worth \$4,333\.00 a month of capacity/);assert.doesNotMatch(full,/payback|\bROI\b|months at steady state|pays? for itself|fee covered/i);assert.doesNotMatch(full,/\n(?:CONSERVATIVE|BASE|OPTIMISTIC) \(/);assert(!full.includes(FINANCIAL_PLACEHOLDER));
+assert.match(full,/worth \$4,333\.33 a month of capacity/);assert.doesNotMatch(full,/payback|\bROI\b|months at steady state|pays? for itself|fee covered/i);assert.doesNotMatch(full,/\n(?:CONSERVATIVE|BASE|OPTIMISTIC) \(/);assert(!full.includes(FINANCIAL_PLACEHOLDER));
+// A stored wording 6 block still renders as it was printed, so it keeps verifying.
+assert.match(renderFinancialModel(assumptions,{wording:6}),/worth \$4,333\.00 a month of capacity/);
 // The legacy wording still renders its figures, so a stored published block keeps verifying.
 {const old=renderFinancialModel(assumptions,{wording:3});assert.match(old,/\$52,000\.00 \(not cash\)/);assert.match(old,/-25\.00%/);assert.match(old,/20\.00 months/);}
 assert.equal(attachFinancialModel(full,assumptions),full,'canonical section is idempotent');
