@@ -87,11 +87,15 @@ for(const [buyer,amend] of [['buyer-owner',a=>a],['buyer-solo',a=>({...a,buyer_f
  const pages=leadershipSlides({slides:[{title:'Long',blocks:[{bullets:lines}]}]}),held=pages.map(p=>p.items.map(i=>i.lines.join(' ')));
  assert.ok(pages.length>1);assert.deepEqual(held.flat(),lines,'every bullet is on a slide, whole and in order');
  const sizes=held.map(h=>h.length);assert.ok(Math.max(...sizes)-Math.min(...sizes)<=1,`no slide holds a stray remainder: ${sizes}`);
- // Just over one slide at the larger type: the smaller type saves the slide.
- const two=Array.from({length:7},(_,i)=>`Sentence number ${i+1} runs on past the end of the first line of the slide, so that it takes a second line, as most real points do.`);
- assert.equal(leadershipSlides({slides:[{title:'Just over',blocks:[{bullets:two}]}]}).length,1);
- // Ten short points fit one slide by height and still read as a wall of text: two slides, shared evenly.
- assert.deepEqual(leadershipSlides({slides:[{title:'Ten points',blocks:[{bullets:lines.slice(0,10)}]}]}).map(s=>s.items.length),[5,5]);
+ // The type takes the largest size that costs no extra slide, and never goes under 18 pt.
+ const deck=bullets=>leadershipSlides({slides:[{title:'Sizes',blocks:[{bullets}]}]});
+ const long=n=>Array.from({length:n},(_,i)=>`Sentence number ${i+1} runs on past the end of the first line of the slide, so that it takes a second line, as most real points do.`);
+ assert.deepEqual(deck(lines.slice(0,3)).map(s=>s.items[0].size),[24],'three short points print large');
+ assert.deepEqual(deck(long(6)).map(s=>s.items[0].size),[20],'the size steps back down only when the slide needs it');
+ assert.ok(deck(long(12)).every(s=>s.items.every(i=>i.size>=18)),'never under 18 pt');
+ // Eleven short points that fit at 18 pt stay on one slide; thirteen read as a wall of text: two slides, shared evenly.
+ assert.equal(deck(lines.slice(0,11)).length,1);
+ assert.deepEqual(deck(lines.slice(0,13)).map(s=>s.items.length),[7,6]);
  assert.equal(leadershipSlides({slides:[{title:'Seven points',blocks:[{bullets:lines.slice(0,7)}]}]}).length,1);
  // A title too long for one line prints smaller, clear of the body under it.
  const heading=title=>unzip(leadershipDeck({header:'SPRY',slides:[{title,blocks:[{bullets:lines.slice(0,3)}]}]},storedZip))['ppt/slides/slide1.xml'].split('name="Title"')[1].split('</p:sp>')[0].match(/sz="(\d+)"/)[1];

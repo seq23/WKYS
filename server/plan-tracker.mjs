@@ -14,6 +14,10 @@ import {offerCopy} from './blueprint-html.mjs';
 import {IMPLEMENTATION_TOTAL_CENTS,usd as usdCents} from './prices.mjs';
 import {citeIds} from '../assets/blueprint-view.js';
 import {need} from './funnel.mjs';
+import {oneCheckRows,planDates} from './plan-facts.mjs';
+import {pageOneFor,pageOneTiles} from './blueprint-plan.mjs';
+import {enteredName} from './assessment-financial.mjs';
+import {plainDate} from '../assets/blueprint-view.js';
 const arr=v=>Array.isArray(v)?v:[];
 const str=v=>String(v??'').replace(/\s+/g,' ').trim();
 // PD87: no scenarios, payback, ROI or financial model in either file. A TEST reads both against this list.
@@ -87,7 +91,8 @@ export function splitCalendar(action){
 }
 export function slideGroups(data,answers={}){
  const s=data.sections||{},solo=soloBuyer(answers),alone=oneOwner(data,answers),names=new Map(arr(s['Workflow inventory']).map(r=>[r.workflow_id,str(r.name)]));
- const nm=id=>`${id} — ${names.get(id)||id}`,exec=arr(s['Executive summary'])[0]||{};
+ // A slide names a workflow by its plain name; the code is for the spreadsheets.
+ const nm=id=>names.get(id)||id,exec=arr(s['Executive summary'])[0]||{};
  const opp=arr(s['Prioritized opportunities']),road=arr(s['30/60/90 roadmap']);
  const frames=new Map((arr(data.card_frames).length?data.card_frames:cardFrames(s,answers,buyerFamily(answers))).map(f=>[f.workflow_id,f]));
  const cards=new Map(arr(s['Workflow card']).map(c=>[c.workflow_id,c]));
@@ -132,7 +137,11 @@ export function slideGroups(data,answers={}){
   if(!date||!cells.every(c=>c.startsWith(first)&&c.length>first.length))return {head:`By day ${w}`,cells,note:''};
   const long=date[1].length>40;
   return {head:long?`By day ${w}`:`By day ${w} (checked ${date[1]})`,cells:cells.map(c=>c.slice(first.length).trim()),note:long?`Day ${w}: checked ${date[1]}.`:''};};
- if(later.length){const sixty=column('60'),ninety=column('90');
+ const together=oneCheckRows(road).filter(r=>str(r.window)==='60 and 90');
+ if(later.length&&later.every(id=>together.some(r=>r.workflow_id===id))){
+  const cells=later.map(id=>together.filter(r=>r.workflow_id===id).map(r=>str(r.exit_gate)||str(r.action)).join(' ')),first=sentences(cells[0])[0];
+  add('Done by day 60 and day 90',[{callout:{label:'When this is checked',text:first}},columns(['Workflow','What must be true'],[2.6,9.4],later.map((id,i)=>[nm(id),cells[i].replace(first,'').trim()]))]);
+ }else if(later.length){const sixty=column('60'),ninety=column('90');
   const when=[sixty.note,ninety.note].filter(Boolean);
   add('Done by day 60 and day 90',[...(when.length?[{callout:{label:'When these are checked',text:when}}]:[]),columns(['Workflow',sixty.head,ninety.head],[2.6,4.7,4.7],later.map((id,i)=>[nm(id),sixty.cells[i],ninety.cells[i]]))]);}
  const moves=arr(s['Growth moves']);
@@ -143,14 +152,29 @@ export function slideGroups(data,answers={}){
  add(offer.title,[{bullets:[offer.lead,offer.weeks,offer.fix,offer.fit]},
   {callout:{label:offer.price,text:offer.yes(data.preview===true?'':str(data.blueprint_id))}},{note:line('r4b_cover_line')}]);
  // No evidence code on a slide: it has no source list to point into (spreadsheet cells stay).
- const clean=v=>typeof v==='string'?citeIds(v,new Map()):Array.isArray(v)?v.map(clean):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,k==='widths'?x:clean(x)])):v;
+ const coded=[...names].filter(([id,name])=>/^W\d+$/.test(String(id))&&name);
+ const plain=v=>coded.reduce((text,[id,name])=>text.replaceAll(`${id} — ${name}`,()=>name).replaceAll(`${name} (${id})`,()=>name).replace(new RegExp(`(?<![\\w-])${id}(?![\\w-])`,'g'),()=>name),v);
+ const clean=v=>typeof v==='string'?plain(citeIds(v,new Map())):Array.isArray(v)?v.map(clean):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,k==='widths'?x:clean(x)])):v;
  const empty=b=>Array.isArray(b.bullets)&&!b.bullets.length||b.table&&!b.table.rows.length||b.cards&&!b.cards.length;
  return clean(groups.map(g=>({...g,blocks:g.blocks.filter(b=>!empty(b))})).filter(g=>g.blocks.length));
 }
-export function leadershipSlidesFile(data,answers={}){
+// The cover's facts, each one already in the report: the name the buyer gave, the months the 90 days run, the date it was
+// published and the first figure of page one. Nothing is summed or worked out here.
+function coverFacts(data,answers,preparedFor){
+ const published=data.published_at||'',day=planDates(published.slice(0,10));
+ const month=t=>new Date(t).toLocaleDateString('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
+ const from=day&&month(day.day(1)),to=day&&month(day.day(90));
+ const figure=pageOneTiles(pageOneFor(answers,data.sections,{now:Date.parse(published)}))[0];
+ return {name:str(preparedFor).trim()||str(data.prepared_for).trim()||enteredName(answers),
+  period:!day?'AI plan':from===to?`AI plan: ${from}`:`AI plan: ${from} to ${to}`,
+  published:plainDate(published)?`Published ${plainDate(published)}`:'',
+  id:data.preview!==true&&data.blueprint_id?`Blueprint ID ${data.blueprint_id}`:'',
+  figure:figure?`${figure.label}: ${figure.text}`:''};
+}
+export function leadershipSlidesFile(data,answers={},{preparedFor=''}={}){
  need(buyerFamily(answers)!=='personal',409,'Leadership slides are for business buyers.');
  const l=isCombined(answers)?laneOf(data,answers,'business'):{data,answers};
  // A business of one is briefing nobody: its slides are its plan.
  const header=soloBuyer(l.answers)?'SPRY  /  YOUR PLAN':'SPRY  /  PRIVATE DECISION BRIEF';
- return leadershipDeck({slides:slideGroups(l.data,l.answers),header},storedZip);
+ return leadershipDeck({slides:slideGroups(l.data,l.answers),header,cover:coverFacts(l.data,l.answers,preparedFor)},storedZip);
 }

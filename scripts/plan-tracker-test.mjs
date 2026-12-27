@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import {exportResponse} from '../server/assessment-exports.mjs';
 import {TRACKER_BANS,trackerRows,slideGroups} from '../server/plan-tracker.mjs';
+import {TOGETHER} from '../server/plan-facts.mjs';
 import {businessLeaks} from '../server/blueprint-lanes.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
@@ -41,7 +42,16 @@ assert.ok(slides.length>=sections.length,'every section has a slide');
 const titles=slides.map(n=>[...p[n].matchAll(/name="Title"[\s\S]*?<\/p:sp>/g)][0][0].match(/<a:t>([^<]*)<\/a:t>/g).join(' '));
 assert.equal(new Set(titles).size,titles.length,'unique slide titles');
 for(const n of slides)assert.doesNotMatch(p[n],TRACKER_BANS,'money model word on a slide');
-assert.ok(slides.some(n=>p[n].includes(opp[0].workflow_id)),'the slides carry the plan');
+const named=doc.sections['Workflow inventory'].find(r=>r.workflow_id===opp[0].workflow_id).name,words=slides.flatMap(n=>[...p[n].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(m=>m[1])).join(' ');
+assert.ok(words.includes(named.split(/[&<>"']/)[0]),'the slides carry the plan by its plain names');
+assert.doesNotMatch(words,/(?<![\w-])W\d(?![\w-])/,'no workflow code on a slide');
+// The cover: the name, the months, the date it was published and page one's first figure, on the dark ground.
+{const first=p['ppt/slides/slide1.xml'];
+ assert.match(first,/<p:bg><p:bgPr><a:solidFill><a:srgbClr val="18302F"\/>/);
+ for(const part of ['name="Prepared for"','name="Title"','name="Period"','name="Date"',`1/${slides.length}`])assert.ok(first.includes(part),'cover '+part);
+ assert.match(first,/AI plan: [A-Z][a-z]+ \d{4}/);assert.match(first,/Published [A-Z][a-z]+ \d{1,2}, \d{4}/);
+ assert.match(first,/name="Figure"[\s\S]*?Hours back: /);
+ assert.equal(first.includes('Blueprint ID'),!!data.blueprint_id&&data.preview!==true,'no Blueprint ID line without one');}
 await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'leadership-slides',{}),e=>e.status===404,'an individual is never offered or served the slides');
 // A sponsor edition leads the slides with the sponsor's metric.
 {const g=slideGroups({...data,sections:{...data.sections,'Sponsor memo':[{memo:'Memo text for the sponsor.',metric_case:'Days to close the month drop from 9 to 5.'}]}},answers);assert.equal(g[0].title,'The metric this plan moves');}
@@ -60,4 +70,12 @@ await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'
  assert.deepEqual(pc.map(v=>v.split(' ')[0]),[pid],'personal tracker holds only the personal workflow');
  assert.ok(cells(text(await (await exportResponse(c.pub,cA,'plan-tracker-personal',{})).arrayBuffer())['xl/worksheets/sheet1.xml']).includes('Check before it acts'),'personal tracker speaks to a household');
  await assert.rejects(exportResponse(pub,answers,'plan-tracker-personal',{}),e=>e.status===404,'a business-only buyer gets no personal tracker');}
+// Day 60 and day 90 held on one date are one slide with one column of what must be true, never two dated columns.
+{const one=`${TOGETHER}Monday 19 April 2027, after tax season.`,d=structuredClone(data);
+ for(const r of d.sections['30/60/90 roadmap'])if(String(r.window)!=='30')r.exit_gate=`${one} The day ${r.window} count holds.`;
+ const g=slideGroups(d,answers).find(x=>x.title==='Done by day 60 and day 90'),all=JSON.stringify(g);
+ assert.deepEqual(g.blocks.find(b=>b.table).table.head,['Workflow','What must be true'],all);
+ assert.equal(g.blocks[0].callout.label,'When this is checked',all);
+ assert.equal(all.split('Monday 19 April 2027').length-1,1,'the date prints once: '+all);
+ assert.match(all,/The day 60 count holds\. The day 90 count holds\./,all);}
 console.log('plan-tracker-test: ok');

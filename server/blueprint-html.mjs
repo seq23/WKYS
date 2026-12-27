@@ -12,6 +12,7 @@
 //  - Only the two embedded families (Inter, Instrument Serif) are named in the CSS; the fonts arrive as data at
 //    render time (fontFaces), so Chromium never reaches for a system font.
 import {laneData,laneAnswers} from './blueprint-lanes.mjs';
+import {oneCheckRows} from './plan-facts.mjs';
 import {unsurePick,UNSURE_DASH_LINES,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 import {understandBusiness,SUGGESTED_MARK} from './understand-business.mjs';
 import {moneyKeep,moneySourceLabel} from './money-keep.mjs';
@@ -512,7 +513,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const full=cards.map((c,i)=>{wOut.push({kind:'card',title:cardTitle(c,i,nm),id:slug('workbook','card',c.workflow_id)});return fullCard(c,frames[i],i,nm);}).join('');
   wBody.push(`<section class="section plan" id="workbook-cards"><h1>Your workflow plans</h1><p>Each card opens with its number and the expert whose view it is written from.</p>${basis}</section><div class="plan">${full}</div>`);}
  if(growth){wOut.push({kind:'section',title:GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).workbook,id:'workbook-growth-moves'});growth.rows.forEach((m,i)=>wOut.push({kind:'move',title:moveTitle(growth.full[i],i),id:'workbook-move-'+(i+1)}));wBody.push(`<section class="section plan" id="workbook-growth-moves"><h1>${GROWTH_TITLE(household,INSIDE_COMPANY_TYPES.includes(allAnswers?.v2?.c1)).workbook}</h1>${growth.rows.map((m,i)=>growthCard(m,growth.full[i],i,household?'How to put it to your household':soloBuyer(answers)?'How to explain it':'How to put it to your team')).join('')}</section>`);}
- const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,(h===SUGGESTED?basis:'')+recordTable(h,arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
+ const addW=(h,cls)=>{if(!hasRows(data,h))return;wOut.push({kind:'section',title:TITLE[h]||h,id:slug('workbook',h)});wBody.push(section(h,(h===SUGGESTED?basis:'')+recordTable(h,h==='30/60/90 roadmap'?oneCheckRows(data.sections[h]):arr(data.sections[h]),nm),{volume:'workbook'}).replace('class="section"',`class="section ${cls}"`));};
  addW('Finished work','plan');
  for(const h of MODULE_SECTIONS)addW(h,'modules');
  if(money){wOut.push({kind:'section',title:MONEY_TITLE+', in full',id:'workbook-money-you-can-keep'});wBody.push(`<section class="section modules" id="workbook-money-you-can-keep"><h1>${MONEY_TITLE}, in full</h1>${moneyHtml(money,{full:true})}</section>`);}
