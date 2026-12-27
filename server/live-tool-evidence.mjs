@@ -66,6 +66,12 @@ export async function liveToolRows(items,now=Date.now()){
 // The rows the research already holds, plus one per confirmed outside pick, within the fifteen an order stores.
 export async function withLiveTools(rows,items,now=Date.now()){
  const held=new Set(rows.map(r=>r.product.toLowerCase()));
- const outside=(await liveToolRows(items||[],now)).filter(r=>!held.has(r.product.toLowerCase()));
+ // A stored snapshot holds one record per vendor site (our own price-list rows aside); a second one would stop the Blueprint publishing.
+ const sites=new Set(rows.filter(r=>r.provenance?.source_type!=='dated_price_list').map(r=>new URL(r.source_url).origin));
+ const outside=[];
+ for(const r of await liveToolRows(items||[],now)){
+  if(held.has(r.product.toLowerCase())||sites.has(r.provenance.origin))continue;
+  sites.add(r.provenance.origin);outside.push(r);
+ }
  return outside.length?[...rows.slice(0,ROWS_MAX-outside.length),...outside]:rows;
 }

@@ -1,0 +1,104 @@
+// Behaviour of a tool we have no record of (her ask 26 Dec 2026: the AI may suggest something better within the
+// guardrails). Only a pick the live search confirmed on the vendor's own page becomes a record the writer can cite and
+// the totals can count. Gemini is mocked; nothing here spends.
+import assert from 'node:assert/strict';
+import {liveToolResearch} from '../server/live-tool-research.mjs';
+import {liveToolRows,withLiveTools} from '../server/live-tool-evidence.mjs';
+import {liveToolRules,analysisNote} from '../server/automation.mjs';
+import {parseReview,reviewRules,TOOL_CHECK,REVIEW_VERSION,REVIEW_FINDINGS_MAX} from '../server/assessment-review.mjs';
+import {keyFingerprint} from '../server/client-text-lanes.mjs';
+
+const NOW=Date.parse('2026-12-06T18:00:00.000Z');
+const TEST_KEY='AIzaSyTestPaidKeyForUnitTestsOnly123456';
+const PAID={GEMINI_API_KEY:TEST_KEY,SPRY_GEMINI_PAID_KEY_SHA256:await keyFingerprint(TEST_KEY),AI:{run:async()=>({response:'[]'})}};
+const ANSWERS={tools:'Google Calendar',workflows:'Booking sessions and reminding clients'};
+const realFetch=globalThis.fetch;
+
+const outside={job:'booking',pick:'Fitbooker',why:'built for coaches',price:'USD 29 a month',source_url:'https://fitbooker.com/pricing?utm=x#plans',
+ status:'live',phone_app:true,business_data_controls:'',does:['online booking for sessions','text reminders to clients'],
+ price_usd:29,price_unit:'month',per_seat:false,plan:'Pro',closest_listed:'Calendly',beats_listed:'it charges per coach rather than per booking page',
+ is_estimate:false,privacy_default:'Check terms',compared:[]};
+// One live lookup: `reply` is the model's JSON, `grounded` the sites its search really opened.
+async function research(reply,grounded=['fitbooker.com']){
+ const body=(text,chunks)=>new Response(JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text}]},...(chunks?{groundingMetadata:{groundingChunks:chunks}}:{})}]}),{status:200,headers:{'Content-Type':'application/json'}});
+ globalThis.fetch=async(url,init)=>JSON.parse(init.body).tools
+  ?body(JSON.stringify(reply),grounded.map(title=>({web:{title,uri:'https://'+title}})))
+  :body(JSON.stringify([{job:'booking',category:'booking software',need:'take bookings and remind clients',candidates:[]}]));
+ try{return await liveToolResearch(PAID,ANSWERS,NOW);}finally{globalThis.fetch=realFetch;}
+}
+const rowsFor=async(over={},grounded)=>liveToolRows((await research({...outside,...over},grounded)).items,NOW);
+
+// 1. A confirmed outside pick becomes a record with today's price, the vendor's page and the date checked.
+const [row,...more]=await rowsFor();
+assert.ok(row,'a pick confirmed on the vendor page must become a record');
+assert.equal(more.length,0);
+assert.equal(row.product,'Fitbooker');
+assert.equal(row.source_url,'https://fitbooker.com/pricing','tracking text is dropped from the source link');
+assert.equal(row.checked_at,new Date(NOW).toISOString());
+assert.equal(row.provenance.version,5);
+assert.match(row.evidence,/checked live on 2026-12-06 on the vendor's page: https:\/\/fitbooker\.com\/pricing/);
+assert.match(row.evidence,/Fitbooker Pro plan: USD 29 per month/);
+assert.match(row.evidence,/vendor page says it offers online booking/,'what it does is stated only as the vendor page states it');
+assert.match(row.evidence,/Fitbooker has a phone app\./);
+assert.match(row.evidence,/synthetic data until the vendor's data settings page is checked/,'no confirmed data controls means synthetic data');
+
+// 2. Anything short of a live product on the vendor's own page gets no record.
+for(const [why,over,grounded] of [
+ ['no source link',{source_url:''}],
+ ['a review site is not the vendor',{source_url:'https://g2.com/products/fitbooker'},['g2.com']],
+ ['the search never opened the vendor page',{},['example.com']],
+ ['a waitlist',{status:'waitlist'}],
+ ['a beta',{status:'beta'}],
+ ['no reason it beats the closest listed option',{beats_listed:''}],
+])assert.deepEqual(await rowsFor(over,grounded),[],why);
+
+// 3. Data controls and phone app are only what the live check found.
+const [controlled]=await rowsFor({business_data_controls:'Business plan has a data processing agreement and no training on client records',phone_app:false});
+assert.match(controlled.evidence,/business plan with data controls, as the vendor page states: Business plan has a data processing agreement/);
+assert.doesNotMatch(controlled.evidence,/synthetic data/);
+assert.match(controlled.evidence,/No phone app was confirmed for Fitbooker\./);
+const [quoted]=await rowsFor({is_estimate:true,price:'about USD 29',price_usd:29});
+assert.doesNotMatch(quoted.evidence,/USD/,'an estimate never becomes a countable price');
+
+// 4. The record joins the research within the fifteen an order stores, one record per vendor site.
+const items=(await research(outside)).items;
+const listed=(n,type='dated_price_list',host=i=>`vendor${i}.com`)=>Array.from({length:n},(_,i)=>({product:'Vendor'+i,source_url:`https://${host(i)}/pricing`,provenance:{version:2,source_type:type}}));
+const full=await withLiveTools(listed(15),items,NOW);
+assert.equal(full.length,15);
+assert.ok(full.some(r=>r.product==='Fitbooker'),'the outside pick is kept when the list is full');
+assert.equal((await withLiveTools([{...listed(1)[0],product:'fitbooker'}],items,NOW)).length,1,'a tool already researched is not recorded twice');
+const sameSite=type=>[{product:'Fit Suite',source_url:'https://fitbooker.com/suite',provenance:{version:2,source_type:type}}];
+assert.deepEqual((await withLiveTools(sameSite('official_page'),items,NOW)).map(r=>r.product),['Fit Suite'],'a second record for one vendor site would stop publishing');
+assert.equal((await withLiveTools(sameSite('dated_price_list'),items,NOW)).length,2,'our own price-list record does not block it');
+const twin=[...items,{...items[0],pick:'Fitbooker Teams',source_url:'https://fitbooker.com/teams'}];
+assert.equal((await withLiveTools([],twin,NOW)).length,1,'two outside picks from one vendor site give one record');
+
+// 5. The writer and the checker are told the rules for an outside tool only when there is one.
+assert.match(liveToolRules([row],[],''),/only equal/,'a tie goes to the listed tool');
+assert.match(liveToolRules([row],[],''),/Beats/);
+assert.doesNotMatch(liveToolRules([{provenance:{version:2}}],[],''),/Live-checked records/);
+assert.ok(reviewRules(ANSWERS,'2026-12-06').includes(TOOL_CHECK));
+assert.match(TOOL_CHECK,/checked live on the vendor/,'the checker accepts a live-checked record with its source');
+
+// 6. The earlier analysis pass is ideas only: nothing in it can be cited or added up.
+const note=analysisNote('Try Fitbooker (E3) at USD 29 or $348 a year, about 30 dollars.');
+assert.match(note,/^Unverified, not a source:/);
+assert.doesNotMatch(note,/E3|USD|\$|29|348|30/);
+assert.equal(analysisNote('   '),'');
+
+// 7. A review with more than twelve findings is read, not refused, and the checker's own findings come first.
+const findings=n=>Array.from({length:n},(_,i)=>({section:'Global',issue:`Problem number ${i+1} in the report body.`}));
+const review=(list,extra={})=>JSON.stringify({version:REVIEW_VERSION,verdict:'fail',findings:list,...extra});
+assert.equal(parseReview(review(findings(20))).findings.length,20);
+assert.equal(parseReview(review(findings(REVIEW_FINDINGS_MAX))).findings.length,REVIEW_FINDINGS_MAX);
+assert.throws(()=>parseReview(review(findings(REVIEW_FINDINGS_MAX+1))),/Invalid assessment review contract/);
+const uses=[{id:'u1',amount:'USD 500',places:[{section:'Cost assumptions',workflow_id:'W1',field:'recurring_cost'}],sources:[{field:'budget',quote:'no more than 500'}]}];
+const mixed=parseReview(review(findings(3),{money_uses:[{id:'u1',use:'other'}]}),{uses}).findings;
+assert.equal(mixed.length,4);
+assert.match(mixed[0].issue,/Problem number 1/);
+assert.match(mixed[3].issue,/Money source check/);
+const crowded=parseReview(review(findings(REVIEW_FINDINGS_MAX),{money_uses:[{id:'u1',use:'other'}]}),{uses}).findings;
+assert.equal(crowded.length,REVIEW_FINDINGS_MAX);
+assert.match(crowded.at(-1).issue,/Money source check/,'money that is actually wrong is never cut to make room');
+
+console.log('Live tool evidence tests passed.');
