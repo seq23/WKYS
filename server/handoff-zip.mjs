@@ -15,6 +15,7 @@ import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness,PERSONAL_ANSW
 import {dashboardPage} from './module-frames.mjs';
 import {listItems} from './card-parts.mjs';
 import {kitUpgrades,kitMethods} from './kit-upgrades.mjs';
+import {teamMessage,TEAM_FILE,TEAM_LINE} from './team-message.mjs';
 
 // Every click path and command in your-ai-system/ was read on these vendor pages on this date (brief rule: never invent a menu
 // name; a step no official page confirmed is written generically and listed in the PR's ## Not built).
@@ -457,6 +458,8 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
   const doc=p.wfFile(s.workflow_id),file=s.name.slice('workflows/'.length);
   if(!files[doc].includes(file))files[doc]+=`\n## Your sheet\n\nOpen ${file}, already built, in this folder.\n`;
  }
+ const team=teamMessage({p,answers,family,lane});
+ if(team)files[TEAM_FILE]=team.file;
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
  if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec,kitMethods(answers,false).some(m=>m.id==='night-shift'));
  Object.assign(files,dashboardFiles(rec,answers,lane));
@@ -465,7 +468,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard,ctx:{family,lane,modes:modeOrder(rec).filter(m=>rec.allowed.has(m)),inside:!!rec.inside}});Object.assign(files,upgrades.files);
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,interviewParts(setup),
   '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
-  rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.'].join('\n\n')+'\n';
+  rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.',...(team?[team.interview.trim()]:[])].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)})});
@@ -496,7 +499,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
    '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"'+(onPhone(answers)?'':' (your coach asks as step A ends, if a computer stays on)')+'; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
-   ...(ready.length||rec.inside?['- ready-to-send/ — notes and requests, ready to send.']:[]),
+   ...(ready.length||rec.inside||team?['- ready-to-send/ — notes and requests, ready to send.']:[]),...(team?[`- ${TEAM_LINE}`]:[]),
    '- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.',
    '- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
   `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
