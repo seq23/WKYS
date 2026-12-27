@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {checkFigures,publishedFigures,figureRow} from '../server/benchmarks.mjs';
 import {tradePreStep} from '../server/automation.mjs';
-import {blueprintVolumes} from '../server/blueprint-html.mjs';
+import {blueprintVolumes,tradeoffRows} from '../server/blueprint-html.mjs';
 import {publicationExport} from '../server/assessment-exports.mjs';
 import {laneData} from '../server/blueprint-lanes.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
@@ -107,5 +107,17 @@ assert.equal(figureRow({kind:'kpi',claim:'Missed visits per week'}),false);
  const stored=await publicationExport({...pub,export_json:{...pub.export_json,benchmarks:[figure,{quote:'<b>',source_url:URL1}]}},answers);
  assert.deepEqual(stored.benchmarks,[figure]);
  assert.deepEqual(laneData({...data,benchmarks:[figure]},'personal').benchmarks,[]);
+}
+// Decision criteria: the writer's own three to five print as the columns; a tradeoff stored with the fixed six still reads
+// (scripts/paid-batch-b4cdbc9-test.mjs); anything else keeps the plain row, never a half table.
+{const part=(a,b,c)=>`Time to go live: ${a}; Data sensitivity: ${b}; Who keeps it running: ${c}.`;
+ const own=`BUY: ${part('days','depends on the vendor terms','the vendor')} CONFIGURE: ${part('a week','stays in your account; nothing new leaves','your lead')} BUILD: ${part('six weeks','you control it','your developer')} HYBRID: ${part('two weeks','stays in your account','shared')}`;
+ const t=tradeoffRows(own,'BUY: a. CONFIGURE: b. BUILD: c. HYBRID: d. RECOMMENDED: CONFIGURE');
+ assert.deepEqual(t.criteria.map(c=>c.label),['Time to go live','Data sensitivity','Who keeps it running']);
+ assert.equal(t.rows[1].cells['data sensitivity'],'Stays in your account; Nothing new leaves','a second clause stays with its criterion');
+ assert.equal(t.rows[2].cells['time to go live'],'Six weeks');
+ assert.deepEqual(t.rows.map(r=>r.chosen),[false,true,false,false]);
+ const two='BUY: Speed: days; Data: theirs. CONFIGURE: Speed: a week; Data: yours. BUILD: Speed: weeks; Data: yours. HYBRID: Speed: weeks; Data: yours.';
+ assert.equal(tradeoffRows(two),null,'two criteria do not make a comparison table');
 }
 console.log('Published figures: only what the page states reaches the writer or the Blueprint.');

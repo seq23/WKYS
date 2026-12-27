@@ -112,20 +112,27 @@ export function readableField(k,v,report=null){
 // Buyer read of the p4 PDF on b4cdbc9 (11 Dec 2026, page 20; carried from the retired PDF into the volumes, P6): the TRADEOFF cell printed Buy, Configure, Build and Hybrid
 // as one paragraph. A tradeoff written as options ("BUY: cost is ...; maintenance ...; ... CONFIGURE: ...") prints as one
 // table row per option and one short column per criterion the writer weighed, with the chosen option (the record's
-// RECOMMENDED pick) marked. A clause that names no criterion stays with the one before it, so no words are dropped; any
-// other shape keeps the plain labelled row.
+// RECOMMENDED pick) marked. The writer names its own criteria ("Name: judgement; ..."); CRITERIA reads only the fixed
+// six of a tradeoff stored before that. A clause that names no criterion stays with the one before it, so no words are
+// dropped; any other shape keeps the plain labelled row.
 const CRITERIA=[['cost','Cost',/^cost\b/i],['upkeep','Upkeep',/^(?:maintenance|upkeep)\b/i],['privacy','Privacy',/^(?:privacy|security)\b/i],['fit','Fit',/^fit\b/i],['lockin','Lock-in',/^lock[- ]?in\b/i],['effort','Effort',/^effort\b/i]];
 const CRITERION_LEAD=/^(?:cost|maintenance|upkeep|privacy and security|privacy|security|fit with (?:the )?existing systems|fit|lock[- ]?in|effort)\s+(?:(?:is|are|stays?)\s+)?/i;
+const NAMED=/^([A-Za-z][A-Za-z ,&/'-]{1,40}):\s+(\S.*)$/;
+const capital=t=>t.charAt(0).toUpperCase()+t.slice(1);
+// One clause's criterion: the name the writer gave it, or (stored text) one of the fixed six.
+const named=clause=>{const m=NAMED.exec(clause);return m?{key:m[1].trim().toLowerCase(),label:capital(m[1].trim()),text:m[2]}:null;};
+const fixed=clause=>{const c=CRITERIA.find(([,,re])=>re.test(clause));return c?{key:c[0],label:c[1],text:clause.replace(CRITERION_LEAD,'')||clause}:null;};
 export function tradeoffRows(value,approach=''){
  const opts=splitApproach(String(value||''));if(!opts)return null;const pick=(splitApproach(String(approach||''))||[]).find(o=>o.recommended)?.label;
- const rows=[];
- for(const o of opts){const cells={};let last=null;
-  for(const raw of o.text.split(/;\s+/)){const clause=raw.trim();if(!clause)continue;const c=CRITERIA.find(([,,re])=>re.test(clause)),key=c?c[0]:last;if(!key)return null;
-   const short=c?clause.replace(CRITERION_LEAD,''):clause,text=(short||clause).charAt(0).toUpperCase()+(short||clause).slice(1);
-   cells[key]=cells[key]?cells[key]+'; '+text:text;last=key;}
+ const parts=opts.map(o=>o.text.split(/;\s+/).map(c=>c.trim()).filter(Boolean));
+ const own=parts.every(p=>p.length&&named(p[0])),read=own?named:fixed,labels=new Map(),rows=[];
+ for(const [i,o] of opts.entries()){const cells={};let last=null;
+  for(const clause of parts[i]){const c=read(clause),key=c?c.key:last;if(!key)return null;
+   if(c&&!labels.has(key))labels.set(key,c.label);
+   const text=capital(c?c.text:clause);cells[key]=cells[key]?cells[key]+'; '+text:text;last=key;}
   rows.push({label:o.label,chosen:o.recommended||o.label===pick,cells});}
- const used=CRITERIA.filter(([k])=>rows.some(r=>r.cells[k]));
- return used.length>=3?{rows,criteria:used.map(([k,label])=>({k,label}))}:null;
+ const keys=own?[...labels.keys()]:CRITERIA.map(([k])=>k).filter(k=>labels.has(k));
+ return keys.length>=3&&keys.length<=6?{rows,criteria:keys.map(k=>({k,label:labels.get(k)}))}:null;
 }
 function optionsTable(t){
  const head=`<tr><th scope="col">Option</th>${t.criteria.map(c=>`<th scope="col">${esc(c.label)}</th>`).join('')}</tr>`;
