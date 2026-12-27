@@ -106,7 +106,11 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  for(const t of ['owner','solo','individual','ai_leader','technology','multi_venture','combined'])assert.equal(hasSponsor(v2({c1:t})),false,t);
  const ch=v2({c1:'champion',ch3:'VP Operations',ch4:'Fewer late invoices'});assert.equal(hasSponsor(ch),true);
  assert.deepEqual(sponsorContext(ch),{type:'champion',role:'VP Operations',metric:'Fewer late invoices'});
- assert.equal(sponsorContext(v2({c1:'functional',f2:'COO',f3:['cost','speed']})).metric,'cost, speed');
+ assert.equal(sponsorContext(v2({c1:'functional',f2:'COO',f3:['cost','speed']})).metric,'Cost, Speed');
+ // The sponsor page names the approver in the words picked, never the id, and "Nobody else" is no person.
+ assert.equal(sponsorFrame(v2({c1:'pe',p3:'coo'})).one_yes,'The one yes you need, and from whom: COO');
+ assert.equal(sponsorFrame(v2({c1:'functional',f2:['boss','it_security']})).one_yes,'The one yes you need, and from whom: My boss, IT or security');
+ assert.equal(sponsorFrame(v2({c1:'functional',f2:['nobody']})).one_yes,'The one yes you need, and from whom: your sponsor');
  assert.equal(sponsorContext(v2()),null);
  const input={answers:{goals:'Reduce invoice preparation delays. With 10 hours a week back they would: Family and life, Rest (more evenings at home)',time_back:'Family and life',time_back_line:'more evenings at home',team:'Owner'}};
  assert.equal(sponsorInput({answers:{goals:'Grow. With 10 hours a week back they would: Rest (sleep in. see the kids)'}}).answers.goals,'Grow','a time-back line with a full stop inside is cut whole');
