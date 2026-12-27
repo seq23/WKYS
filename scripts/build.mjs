@@ -17,6 +17,7 @@ import { trustBlock, trustFaq } from '../site/trust-blocks.mjs';
 import { ENTRIES as DIRECTORY } from '../site/directory-data.mjs';
 import { industryBlock, hubBody, entryBody, startBody, startJsonld, START_PATH, entryPath, entryImage, entryTitle, entryDescription, entryJsonld, hubJsonld, fitTitle, fitDescription } from '../site/directory.mjs';
 import { flagOn } from '../site/flags.mjs';
+import { homeAgencyGrid } from '../site/comparison-grid.mjs';
 import { fillLineMarkers } from '../server/line-sets.mjs';
 
 await rm('public', { recursive: true, force: true });
@@ -30,6 +31,7 @@ const fill = (html, hasForm) => fillLineMarkers(html)
   .replace('<!--@footer-->', foot)
   .replace('<!--@offers-->', homeOffers())
   .replace('<!--@market-compare-->', homeCompareTable())
+  .replace('<!--@agency-grid-->', homeAgencyGrid())
   .replace('<!--@inquiry-->', inquiry())
   .replace('<!--@scope-cards-->', scopeCards())
   .replace('<!--@buyer-cards-->', buyerCards())
@@ -69,7 +71,7 @@ for (const page of LANDING) {
   if ((page.slug === 'pricing' || page.slug === 'ai-assessment') && !body.includes('id="trust-company"')) throw Error(`${page.slug}: trust blocks not placed`);
   const { faq } = rendered;
   const path = '/' + page.slug;
-  const ld = jsonld({ path, title: page.title, description: page.description, faq, offers: page.kind === 'offer', article: page.kind !== 'offer', published: page.published, updated: page.updated, crumb: page.h1, speakable: true });
+  const ld = jsonld({ path, title: page.title, description: page.description, faq, offers: page.kind === 'offer', article: page.kind !== 'offer', published: page.published, updated: page.updated, crumb: page.h1, crumbName: page.crumb, speakable: true });
   const html = `<!doctype html><html lang="en"><head>${head({ title: page.title, description: page.description, path, clarity: true, jsonld: ld, type: page.kind === 'offer' ? 'website' : 'article' })}</head><body>${header({ hasForm: true })}${flagOn('directoryPublic') ? body.replace(/<\/article>(?![\s\S]*<\/article>)/, industryBlock(page.slug) + '</article>') : body}${foot}</body></html>`;
   await writeFile(`public/${page.slug}.html`, html);
   sitemap.push({ loc: abs(path), lastmod: page.updated });

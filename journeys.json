@@ -1,6 +1,6 @@
 {
-  "_read_me": "The must-have list of wekeepyouspry.com, walked in a real browser (Chromium and WebKit, with the scroll check) by .github/workflows/journeys.yml. It reads the live site and never presses pay or send: the checkout journey ends at stop_before. One journey per page type (home, question page, directory, workflow page, industry page, sample, scenario, pricing, legal) so the scroll check sees each one, plus one journey per audience of the search question pages, opening every one and ending on the Blueprint.",
-  "sites": { "wkys": "https://wekeepyouspry.com" },
+  "_read_me": "The must-have list of wekeepyouspry.com, walked in a real browser (Chromium and WebKit, with the scroll check) by .github/workflows/journeys.yml. It reads the live site and never presses pay or send: the checkout journey ends at stop_before. The site \"wkys-pr\" is the live site too, except on a pull request, where journeys.yml serves that build (scripts/journey-server.mjs), so a page that is not live yet is walked before it lands. One journey per page type (home, question page, directory, workflow page, industry page, sample, scenario, pricing, legal) so the scroll check sees each one, plus one journey per audience of the search question pages, opening every one and ending on the Blueprint.",
+  "sites": { "wkys": "https://wekeepyouspry.com", "wkys-pr": "https://wekeepyouspry.com" },
   "allow_errors": [{ "name": "Refused to apply a stylesheet because its hash", "reason": "WebKit phone scroll run only: the scroll check tool's own screenshot/style is refused by this site's style-src self; no such error in Chromium or in the walked journeys (seq-bin #429 comment 8004488623); remove once the tool stops injecting it" }],
   "buy_paths": ["/blueprint", "/pricing"],
   "journeys": [
@@ -248,6 +248,29 @@
         { "see": "Claude Pro or Max for a small business running AI agents?" },
         { "tap": "Start the $1,500 Blueprint" },
         { "see": "Everything included for $1,500" }
+      ]
+    },
+    {
+      "id": "agency-quote-holder-to-checkout",
+      "site": "wkys-pr",
+      "who": "Owner of a 40-person HVAC company with an agency assessment quote open in another tab, on a phone, reading what each side hands over and going to checkout.",
+      "must": true,
+      "steps": [
+        { "go": "/agency-ai-assessment-vs-ai-blueprint" },
+        { "see": "We hand you the plan and the tools to build it" },
+        { "see": "What each one hands you" },
+        { "see": "Who each option suits" },
+        { "tap": "Start the $1,500 Blueprint" },
+        { "see": "Everything included for $1,500" },
+        { "fill": { "Your full name": "TEST Walker" } },
+        { "fill": { "you@company.com": "test-walk@example.com" } },
+        { "tap": "Continue to Step 2" },
+        { "see": "Ready for" },
+        { "tap": "Continue to secure checkout" },
+        { "see": "Purchase your standalone SPRY AI Blueprint" },
+        { "tap": "radio=United States" },
+        { "tap": "checkbox=I have read and accept the displayed Blueprint agreement" },
+        { "stop_before": "Continue to secure payment" }
       ]
     }
   ]

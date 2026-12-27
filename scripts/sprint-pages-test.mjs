@@ -1,18 +1,20 @@
-// The readiness pages (11 Dec 2026): the price guide and the three setup questions are live; the two
-// readiness-sprint pages sit behind ONE switch (site/flags.mjs sprintPages). Proves, on real builds:
-// off = the sprint pages are not built and appear in no sitemap, llms.txt, /resources or link anywhere;
-// on = both are built with canonical, title, meta and FAQPage JSON-LD, listed in sitemap and llms.txt.
-// Also pins counsel's safety lines (legal text is pinned word for word by rule): no "same as"/"equivalent
-// to" a sprint, the Blueprint's missing interviews and workshops stated, and no page saying how a Blueprint
-// is made. Leaves public/ as the committed build (site/flags.mjs as it stands).
+// The readiness pages (11 Dec 2026, landing page 27 Dec 2026): the price guide, the three setup questions
+// and the agency-assessment-vs-Blueprint landing page are live; the readiness-sprint page sits behind ONE
+// switch (site/flags.mjs sprintPages). Proves, on real builds: off = the sprint page is not built and appears
+// in no sitemap, llms.txt, /resources or link anywhere; on = it is built with canonical, title, meta and
+// FAQPage JSON-LD, listed in sitemap and llms.txt. Also pins counsel's safety lines (legal text is pinned
+// word for word by rule): no "same as"/"equivalent to", the Blueprint's missing interviews and workshops
+// stated, and no page saying how a Blueprint is made. The grid's rows are proven in comparison-grid-test.mjs.
+// Leaves public/ as the committed build (site/flags.mjs as it stands).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { FLAGS } from '../site/flags.mjs';
 
-const SPRINT = ['ai-readiness-sprint-vs-ai-blueprint', 'what-does-an-ai-readiness-sprint-include'];
-const LIVE = ['ai-readiness-assessment-cost', 'how-to-set-up-chatgpt-or-claude-for-an-insurance-agency', 'ai-acceptable-use-policy-template-for-a-small-business', 'how-to-set-up-chatgpt-for-an-accounting-firm'];
+const SPRINT = ['what-does-an-ai-readiness-sprint-include'];
+const GRID = 'agency-ai-assessment-vs-ai-blueprint';
+const LIVE = ['ai-readiness-assessment-cost', GRID, 'how-to-set-up-chatgpt-or-claude-for-an-insurance-agency', 'ai-acceptable-use-policy-template-for-a-small-business', 'how-to-set-up-chatgpt-for-an-accounting-firm'];
 const URL = 'https://wekeepyouspry.com/';
 
 const build = flag => execFileSync(process.execPath, ['scripts/build.mjs'], { env: { ...process.env, WKYS_FLAG_SPRINT_PAGES: flag }, stdio: 'pipe' });
@@ -41,7 +43,7 @@ const HOW_MADE = /Blueprints?\b[^.]{0,80}\b(written|generated|drafted|produced|m
 const text = html => html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
 try {
-  // ---- ON: both sprint pages exist, indexable, listed and linked from the price guide.
+  // ---- ON: the sprint page exists, indexable, listed and linked from the price guide.
   build('on');
   const sitemapOn = read('sitemap.xml'), llmsOn = read('llms.txt');
   for (const slug of SPRINT) {
@@ -50,18 +52,13 @@ try {
     assert.ok(llmsOn.includes(`(${URL}${slug})`), `on: ${slug} in llms.txt`);
     assert.ok(read('ai-readiness-assessment-cost.html').includes(`href="/${slug}"`), `on: price guide links ${slug}`);
   }
-  // Counsel's lines on the comparison (pinned: legal text).
-  const vs = text(read('ai-readiness-sprint-vs-ai-blueprint.html'));
+  // Counsel's lines on the sprint page (pinned: legal text).
   const inc = text(read('what-does-an-ai-readiness-sprint-include.html'));
-  for (const [slug, t] of [['vs', vs], ['include', inc]]) {
-    assert.match(t, /covers the same eight deliverables/, `${slug}: uses counsel's wording`);
-    assert.match(t, /no live interviews or workshops/, `${slug}: says plainly the Blueprint has no live interviews or workshops`);
-  }
-  for (const t of [vs, inc]) assert.doesNotMatch(t, HOW_MADE, 'sprint pages never say how a Blueprint is made');
-  assert.doesNotMatch(vs + inc, /same as|equivalent to/i, 'sprint pages never say same as or equivalent to');
-  assert.match(vs, /\$10,000–\$50,000/, 'vs: sprint price on the first screen');
-  assert.match(vs, /read 11 December 2026/, 'vs: sprint price is sourced and dated');
-  for (const n of ['Current-state read', 'Ranked use cases', 'Data and tool readiness', 'Risk and an AI use policy', 'Owners and adoption', '30/60/90-day roadmap', 'Business case per workflow', 'Tool picks with setup']) assert.ok(vs.includes(n) && inc.includes(n), `both pages list the deliverable ${n}`);
+  assert.match(inc, /covers the same eight deliverables/, "include: uses counsel's wording");
+  assert.match(inc, /no live interviews or workshops/, 'include: says plainly the Blueprint has no live interviews or workshops');
+  assert.doesNotMatch(inc, HOW_MADE, 'the sprint page never says how a Blueprint is made');
+  assert.doesNotMatch(inc, /same as|equivalent to/i, 'the sprint page never says same as or equivalent to');
+  for (const n of ['Current-state read', 'Ranked use cases', 'Data and tool readiness', 'Risk and an AI use policy', 'Owners and adoption', '30/60/90-day roadmap', 'Business case per workflow', 'Tool picks with setup']) assert.ok(inc.includes(n), `the sprint page lists the deliverable ${n}`);
   // ---- OFF: the switch forced off, whatever site/flags.mjs says.
   build('off');
 
@@ -82,6 +79,18 @@ for (const slug of LIVE) {
   // No sprint-equivalence claim on a live page (counsel: only after the paid TEST batch, on the switched-off pages).
   assert.doesNotMatch(t, /same (eight|8) deliverables|same as (a|an) (ai )?(readiness )?sprint|equivalent to/i, `${slug}: no sprint-equivalence claim`);
 }
+// Counsel's lines on the live landing page (pinned: legal text): what the agency has that the Blueprint does
+// not, the agency figures sourced and dated, and our time promise kept as an aim.
+const vs = text(read(`${GRID}.html`));
+assert.match(vs, /An agency assessment suits you if you want consultants to interview your staff/, 'landing: says who an agency suits');
+assert.doesNotMatch(vs, /Blueprint does none of that/, 'landing: volunteers nothing unfavourable about the Blueprint');
+assert.match(vs, /Consultant-led AI assessments are published at \$10,000–\$35,000/, 'landing: the agency price range');
+assert.match(vs, /read 27 December 2026/, 'landing: the agency figures are dated');
+assert.match(vs, /our aim is to deliver it within 72 hours/i, 'landing: the time line stays an aim');
+assert.doesNotMatch(vs, /same as|equivalent to|same eight deliverables/i, 'landing: no equivalence claim');
+assert.ok((read(`${GRID}.html`).match(/<a href="https:\/\/[^"]*(advisorlabs|leanware|threeventures|copilot-experts)[^"]*"/g) || []).length >= 4, 'landing: the agency figures link their sources');
+assert.ok(read('ai-readiness-assessment-cost.html').includes(`href="/${GRID}"`), 'the price guide links the landing page');
+
 for (const f of ['faq.html', 'blueprint.html']) assert.ok(read(f).includes('href="/ai-readiness-assessment-cost"'), `${f} links the price guide`);
 
 // Every price row on the guide names its public source; the read date is on the page.
@@ -98,4 +107,4 @@ for (const slug of LIVE) assert.doesNotMatch(text(read(`${slug}.html`)), HOW_MAD
 } finally {
   build(''); // leave public/ as the shipped build (site/flags.mjs as committed)
 }
-console.log(`sprint pages test passed (committed switch: ${FLAGS.sprintPages ? 'ON' : 'off'}): switch off hides ${SPRINT.length} pages everywhere; on builds them with schema; ${LIVE.length} live pages indexed and linked`);
+console.log(`sprint pages test passed (committed switch: ${FLAGS.sprintPages ? 'ON' : 'off'}): switch off hides ${SPRINT.length} page everywhere; on builds it with schema; ${LIVE.length} live pages indexed and linked`);
