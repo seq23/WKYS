@@ -1,0 +1,22 @@
+name: Meaning mutation proof (throwaway branch, never merged)
+on:
+  push:
+    branches: [feat/wkys-meaning-part2-mutation]
+permissions:
+  contents: read
+jobs:
+  case:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npm run build
+      - run: python3 scripts/mutation/meaning-mutate.py ${{ matrix.index }}
