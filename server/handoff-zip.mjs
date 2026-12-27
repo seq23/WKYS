@@ -446,7 +446,11 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  // governance/: the rules the AI works under, per workflow, and what not to do yet.
  const sec=approved.sections?.['Security and permissions']||[],gate=approved.sections?.['Automation inventory']||[];
  files['governance/rules.md']=['# Rules your AI works under','Every workflow keeps a person at its approval point. Nothing is sent, bought, deleted or changed on an account without a yes.',
-  ...p.order.map(id=>{const s=sec.find(r=>r.workflow_id===id),g=gate.find(r=>r.workflow_id===id);return `## ${id} — ${p.names[id]}\n\n- Who says yes: ${p.acceptance[id].owner}${g?`\n- Human gate: ${g.human_gate}`:''}${s?`\n- Data: ${s.data_classification}\n- Permission: ${s.permission}\n- Kept for: ${s.retention}\n- Tool data rules: ${s.tool_data_rules||'as in your Blueprint'}`:''}`;}),
+  ...p.order.map(id=>{const s=sec.find(r=>r.workflow_id===id),g=gate.find(r=>r.workflow_id===id);// Who says yes is the approver the plan decided (the same one the slides and cards print), never the person who
+// runs the work: the kit named the Finance analyst where the CFO signs (buyer read, 27 Dec 2026). With none decided,
+// the line says who owns it and claims no approval.
+const yes=(decisions?.workflows||[]).find(w=>w?.workflow_id===id)?.approver||decisions?.c5_approver;
+return `## ${id} — ${p.names[id]}\n\n- ${yes?`Who says yes: ${yes}`:`Owner: ${p.acceptance[id].owner}`}${g?`\n- Human gate: ${g.human_gate}`:''}${s?`\n- Data: ${s.data_classification}\n- Permission: ${s.permission}\n- Kept for: ${s.retention}\n- Tool data rules: ${s.tool_data_rules||'as in your Blueprint'}`:''}`;}),
   ...(p.skips.length?['## What not to do yet',p.skips.join('\n')]:[])].join('\n\n')+'\n';
  // grow/: the growth moves, when the Blueprint has them (business buyers).
  const moves=approved.sections?.['Growth moves']||[];

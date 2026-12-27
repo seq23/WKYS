@@ -141,6 +141,12 @@ for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-s
 // a terminal command in a non-technology buyer's recommended mode, a coach step naming a file not in the tree, an
 // affiliate link (notice 2).
 const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answers,{preparedFor:'Brightline Studio'});
+// One source for approvers: the kit's "Who says yes" is the approver the plan decided, never the person who runs the work.
+{const id=data.sections['Workflow inventory'][0].workflow_id;
+ const rules=decisions=>handoffZipFiles(data,answers,{decisions}).files['governance/rules.md'].split('\n## ')[1];
+ assert.match(rules({workflows:[{workflow_id:id,approver:'Portco CFO'}],c5_approver:'You'}),/- Who says yes: Portco CFO\n/);
+ assert.match(rules({workflows:[],c5_approver:'You'}),/- Who says yes: You\n/);
+ assert.match(rules(undefined),/- Owner: /);assert.doesNotMatch(rules(undefined),/Who says yes/,'no decided approver: nobody is named as the yes');}
 const opts={rec:built.rec,technical:built.technical};
 // The plan's evidence codes never reach the buyer bare: the sign-up table shows the Blueprint's source numbers (solo read 9).
 {const d=structuredClone(data);d.sections['Cost assumptions'][0].verification='E2 lists this seat at USD 7';
