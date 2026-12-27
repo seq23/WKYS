@@ -19,7 +19,7 @@ export const PRODUCTS=Object.freeze({
   links:['https://help.openai.com/en/articles/20001530-getting-started-with-your-dot','https://learn.chatgpt.com/docs/dots/controls'],
   who:'For people 18 and over in supported regions. On Plus it is still rolling out. On Business and Enterprise your workspace settings decide.',
   setup:['Open chatgpt.com/dots in a desktop browser, the ChatGPT desktop app, or the Dot tab of the phone app.',
-   'Paste the job card below into Custom Instructions, and attach the workflow file with +. Instructions do not give it access: you connect that yourself.',
+   'Paste the job card from this file into Custom Instructions, and attach the workflow file with +. Instructions do not give it access: you connect that yourself.',
    'In Settings, then Personalization, set Custom rules so it asks before taking action.'],
   stop:'Open ••• on its profile and choose Pause. Then open Scheduled and delete its recurring tasks. Pausing does not stop work it already handed to Work or Codex tasks: stop those too.'},
  duet:{name:'Claude Duet',
@@ -116,13 +116,13 @@ function choiceBlock(pick){
  const listed=pick.agents.length?`The agents you listed:\n\n${pick.agents.map(agentLine).join('\n')}`:'';
  switch(pick.choice){
   case 'keep':return ['## You are keeping the agent you have',listed,
-   `Load your Blueprint’s workflow into ${name}, then add the limits, the stop and the test below.`,
+   `Load your Blueprint’s workflow into ${name}, then add the job card, the limits, the stop and the test in this file.`,
    `${mine?.nick||'Your agent'} may not be able to store these files. Paste the job card at the start of the task instead. If it still cannot follow the limits, keep using it for other things and run this workflow yourself.`,
    'If it is one of these, this is what it can take:',
    bul(Object.values(PRODUCTS).map(p=>`${p.name}: ${p.setup[1]} (Checked ${CHECKED}: ${p.links[0]})`)),NOT_AFFILIATED].filter(Boolean).join('\n\n');
   case 'custom':return ['## You are replacing the agent you have for this job',listed,
    `Custom means the job, rules, limits and test written for ${pick.home?'your household':'your business'}. It runs on a ready-made product unless you have a developer. We do not build or host it.`,
-   num(['Set up the new agent with the job card below.',`Run it beside ${name} for one week, on drafts only.`,`Then switch ${name} off for this job: turn off its scheduled tasks and disconnect this mailbox from it.`])].filter(Boolean).join('\n\n');
+   num(['Set up the new agent with the job card in this file.',`Run it beside ${name} for one week, on drafts only.`,`Then switch ${name} off for this job: turn off its scheduled tasks and disconnect this mailbox from it.`])].filter(Boolean).join('\n\n');
   case 'both':return ['## You are keeping yours and adding one',listed,
    'SPLIT.md in this folder says which agent owns which job. No email, file or task belongs to two agents.',
    'Check this before you pay for anything: an OpenAI Business Standard, Enterprise, Edu or Healthcare member can create one personal dot. We have not confirmed that any plan allows a second agent of the same kind, so the second may need a different product, scheduled runs or a developer.'].filter(Boolean).join('\n\n');
