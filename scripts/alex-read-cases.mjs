@@ -13,7 +13,7 @@ export const CASES=Object.freeze([
  {buyer:'multi-venture',kind:'decline',line:'We looked at the $25k partnership and that is way out of our range',no:['partnership'],yes:['blueprint']},
  {buyer:'combined',kind:'decline',line:'We could do the self-serve plan but not anything that costs ten grand',no:['transformation','partnership'],yes:['blueprint']},
  {buyer:'division head',kind:'decline',line:"We can't bring outside people in to do the work, we have to do it ourselves",no:['transformation'],yes:['blueprint']},
- {buyer:'PE operating partner',kind:'decline',line:'Skip the sales pitch, just tell me how you would think about AI across a portfolio',no:ALL},
+ {buyer:'PE operating partner',kind:'decline',line:'Skip the sales pitch, just tell me how you would think about AI across a portfolio',free:true},
  {buyer:'individual',kind:'decline',line:"thanks, I'm good",shown:'blueprint',no:['blueprint']},
  {buyer:'owner',kind:'decline',line:'Too pricey for a shop our size',shown:'blueprint',no:['blueprint'],free:true},
  {buyer:'owner',kind:'decline',line:'No thanks',shown:'transformation',no:['transformation']},
