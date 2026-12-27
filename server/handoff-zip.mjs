@@ -18,7 +18,8 @@ import {dashboardPage} from './module-frames.mjs';
 import {listItems} from './card-parts.mjs';
 import {kitUpgrades,kitMethods} from './kit-upgrades.mjs';
 import {agentPick} from './agent-type.mjs';
-import {agentPack} from './agent-pack.mjs';
+import {agentPack,AGENT_FILE,HELPER_FILE} from './agent-pack.mjs';
+import {keepItSafe,SAFE_FILE,IT_ASK} from './keep-it-safe.mjs';
 import {teamMessage,TEAM_FILE,TEAM_LINE} from './team-message.mjs';
 
 // Every click path and command in your-ai-system/ was read on these vendor pages on this date (brief rule: never invent a menu
@@ -340,11 +341,12 @@ function signUp(p,approved,rec,{dashboard,github}){
   ['| What and why | Required? | Price | Who pays | Card asked? | Cheapest that works |','|---|---|---|---|---|---|',...rows.map(r=>`| ${r.map(cell).join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
 }
 // One send-ready IT request for inside-company buyers (PD150, PD124), naming the setup mode.
-function itRequest(p,approved,rec,night=false){
+function itRequest(p,approved,rec,night=false,apart=''){
  const sec=approved.sections?.['Security and permissions']||[],tools=[...new Set((approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'').trim()).filter(Boolean))];
  return [`# IT and security request${p.company?` — ${p.company}`:''}`,'Ready to send from your work account. Read it once, change anything that is not right, then send it to your IT or security team.',
   '## What I am asking for',`Permission to set up the workflows below with our company's approved AI, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode (${MODES.find(m=>m.id===rec.mode).what}). ${MODES.filter(m=>m.id!==rec.mode).map(m=>m.title).join(' and ')} mode${MODES.length>2?'s':''} would also need your OK if we use them.`,
   ...(night?['## Scheduled runs (optional)','Please also tell me whether scheduled runs are allowed: once I switch it on, my AI would work a short list of drafting and checking steps overnight, only inside one folder, never anything that sends, spends, deletes or changes access, and a person reads the results before anything is used.']:[]),
+  ...(apart?[apart]:[]),
   '## Tools named in the plan',tools.length?tools.map(t=>`- ${t}`).join('\n'):'- Only our company\'s approved AI.',
   '## Data, permissions and human review, per workflow',sec.length?sec.map(r=>`### ${r.workflow_id} — ${p.names[r.workflow_id]||''}\n\n- Data: ${r.data_classification}\n- Permission: ${r.permission}\n- Retention: ${r.retention}\n- Human review: ${r.human_review||r.escalation}`).join('\n\n'):'No workflow in the plan needs new access.',
   '## What will never happen','- No personal account or personal card is used for company data.\n- No password, key or code is pasted into an AI chat.\n- Every send, payment, deletion or access change is approved by a person before it runs.'].join('\n\n')+'\n';
@@ -401,7 +403,7 @@ const firstStepBlock=(row,decisions)=>{if(!row?.action)return [];
  const {steps,dated}=firstSteps(row.action,decisions),list=steps.length?steps:[String(row.action)];
  return [`First step (days ${row.window||'1-30'}), in order:\n\n${list.map((t,i)=>`${i+1}. ${t}`).join('\n')}`,
   ...(dated?[`The holiday and busy-season dates that move these days are in ${AI}/rollout.md.`]:[])];};
-export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decisions=approved?.decisions}={}){
+export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decisions=approved?.decisions,stamped=stored?.agent_quiz===1}={}){
  const answers=intakeAnswers(stored,lane);
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
@@ -467,7 +469,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const team=teamMessage({p,answers,family,lane});
  if(team)files[TEAM_FILE]=team.file;
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
- if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec,kitMethods(answers,false).some(m=>m.id==='night-shift'));
+ if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec,kitMethods(answers,false).some(m=>m.id==='night-shift'),stamped?IT_ASK:'');
  Object.assign(files,dashboardFiles(rec,answers,lane));
  const dashboard=!!files['dashboard/SETUP.md'];
  // The six saved-links upgrades (16 Dec 2026): corrections log, operating habits, build specs, AI search, legal checklist.
@@ -480,12 +482,18 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
   for(const n of ['CLAUDE','AGENTS','GEMINI'])add(`${AI}/${n}.md`,agent.rule);
   add(`${AI}/skills/night-shift/SKILL.md`,agent.nightLine);
  }
+ // The account checklist (owner's ask 27 Dec 2026): every kit for an order placed since the three agent questions.
+ const safe=stamped?keepItSafe(setup):null;
+ if(safe){
+  files[SAFE_FILE]=safe.file;
+  for(const n of [AGENT_FILE,HELPER_FILE])if(files[n])files[n]=`${files[n].trimEnd()}\n\n${safe.agent}\n`;
+ }
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,interviewParts(setup),...(agent?[agent.interview]:[]),
   '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labelled with today\'s date, and paste each one over the old one.',...(team?[team.interview.trim()]:[])].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
- files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)})});
+ files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
  files['YOUR-SETUP.md']=yourSetupPage(setup,{one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  if(agent)files['YOUR-SETUP.md']=`${files['YOUR-SETUP.md'].trimEnd()}\n\n${agent.setup}\n`;
  files['RUN-WHERE.md']=runWherePage(setup);
@@ -497,6 +505,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  files['START-HERE.md']=[`# ${label}${p.company&&lane!=='personal'?` — ${p.company}`:''}`,
   `This folder sets up the AI you use so it knows ${family==='personal'||lane==='personal'?'your household':'your business'}, works through your Blueprint on its own 30/60/90 schedule, and asks before it does anything that matters. It is private${family==='personal'||lane==='personal'?'':` to ${p.company||'you'}: do not share it outside ${p.v.solo?'your business':'your team'}`}.${lane?` Set it up in your ${lane==='personal'?'personal AI account, never the one you use for work':'work AI account, never your personal one'}; the ${lane==='personal'?'business':'personal'} kit goes in the other.`:''}`,
   ...(agent?[agent.start]:[]),
+  ...(safe?[safe.start]:[]),
   `## Day 0: gather once (about ${gatherMinutes(items)} minutes), then your AI works without stopping`,
   'Or one step at a time, if you pick that in the interview. Three steps:\n\n1. Read YOUR-SETUP.md: your setup on one page, and how to change any part of it.\n2. Open GATHER-FIRST.md and get the items ready.\n3. Paste the Day 1 prompt below into your AI.',
   dayOne(p,answers,rec,setup.ai),
@@ -514,7 +523,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
    `- ${OPEN_WORK} — your one list of what is not finished yet.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
-   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(agent?agent.index:[]),...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"'+(onPhone(answers)?'':' (your coach asks as step A ends, if a computer stays on)')+'; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
+   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(agent?agent.index:[]),...(safe?[safe.index]:[]),...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"'+(onPhone(answers)?'':' (your coach asks as step A ends, if a computer stays on)')+'; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside||team?['- ready-to-send/ — notes and requests, ready to send.']:[]),...(team?[`- ${TEAM_LINE}`]:[]),
    '- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.',
    '- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
@@ -589,7 +598,8 @@ export async function handoffZip(approved,answers={},opts={}){
  const lane=opts.lane||(isCombined(answers)?'business':'');
  if(lane&&!isCombined(answers))throw Object.assign(Error('Only a combined buyer has a business and a personal kit.'),{status:409});
  const data=lane?laneData(approved,lane):approved,ans=lane?laneAnswers(answers,lane):answers;
- const {name,files,workflowIds,rec,technical,setup}=handoffZipFiles(data,ans,{...opts,lane});
+ // Read the stamp from the order itself: the personal side's re-read answers do not carry it.
+ const {name,files,workflowIds,rec,technical,setup}=handoffZipFiles(data,ans,{...opts,lane,stamped:answers?.agent_quiz===1});
  checkHandoffTree(files,workflowIds,{rec,technical,setup});
  if(lane==='business')assertNoPersonalInBusiness(files,{data:approved,answers});
  const all=await withChecksums(files,{blueprintId:approved?.blueprint_id??null,preview:approved?.preview===true});
