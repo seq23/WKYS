@@ -186,9 +186,10 @@ for(const [line,words,open] of [['Actually, tell me about that plan after all','
  const r=await c.ask(["Honestly we can't swing another purchase right now"]);
  assert.equal(r.answer,good);assert.equal(c.answered().length,2,'asked again first, then the price sentence is dropped');
  assert.match(c.prompt(0),/money is the reason/);assert.match(c.prompt(0),/\/free-ai-tools/);assert.doesNotMatch(c.prompt(0),/\$\d/,'no price is told to the model');
- // Money hesitation with one offer turned down: the others may be named, but not priced.
- const one=chat({readings:[meant({turns_down:[{offer:'blueprint',words:'too pricey'}],money_is_why:true})],answers:[good+' We also run a Transformation at $10,000.',good]});
- assert.equal((await one.ask(['That plan is too pricey for us'])).answer,good);assert.equal(one.answered().length,2);}
+ // Money is why and a dearer offer is turned down: the cheaper one may be named, but not priced.
+ const one=chat({readings:[meant({turns_down:[{offer:'transformation',words:'anything done for us'}],money_is_why:true})],answers:[good+' The Blueprint is $1,500.',good]});
+ const some=await one.ask(["We can't afford anything done for us"]);
+ assert.deepEqual(some.read.declined,['transformation','partnership']);assert.equal(some.answer,good);assert.equal(one.answered().length,2);}
 
 // A sensitive line: a person looks first.
 {const c=chat({readings:[meant({sensitive:true})]});const r=await c.ask(['Can it sort our patient intake notes?']);
@@ -233,4 +234,25 @@ for(const [how,reading] of [['prose',"Sure! They seem interested."],['cut off','
 // A link to a page that does not exist is refused and asked again.
 {const c=chat({readings:[meant()],answers:['Read more at /our-website-nope today.',SAID]});
  assert.equal((await c.ask(['hi'])).answer,SAID);assert.equal(c.answered().length,2);}
+// A price they ASK for is answered, even after they turned everything down and the reading misses that they are asking again.
+{const ALL=['blueprint','transformation','partnership'],priced='The Blueprint is $1,500, a one-time payment.';
+ const good='That is completely fine. Try our free AI tools at /free-ai-tools, no credit card needed.';
+ const after=async(line,reading,answers)=>{const c=chat({readings:[reading],answers});const r=await c.ask([line],{before:ALL,rejected:ALL});return {c,r};};
+ for(const [line,reading] of [['ok, how much is the Blueprint?',meant()],['so what does it cost?',meant()],['so what does it cost?',null],['where do I pay for the plan',meant({ready:true})],['money is tight, so how much is the Blueprint?',meant({money_is_why:true})]]){
+  const how=line+(reading?'':' (no reading)'),{c,r}=await after(line,reading,[priced]);
+  assert.equal(r.answer,priced,how);assert.equal(c.answered().length,1,how);
+  assert.match(c.prompt(0),/\$1,500/,how+': the price is in the facts');assert.match(c.prompt(0),/asking what it costs now/,how);
+  assert.doesNotMatch(c.prompt(0),/They are not buying|\$10,000/,how);
+  if(reading){assert.deepEqual(r.read.declined,['transformation','partnership'],how);assert.deepEqual(r.read.reopened,['blueprint'],how);}}
+ // A named offer is the one reopened.
+ {const {r}=await after('how much is the transformation?',meant(),['It is $10,000, done for you.']);assert.deepEqual(r.read.declined,['blueprint','partnership']);}
+ // On the page too: the price they asked for stays on screen.
+ {const c=chat({readings:[meant()],answers:[priced]});c.policy.recommend('earlier',{declined:ALL,reopened:[]});
+  await c.say('so what does it cost?');assert.deepEqual(c.policy.preferences().rejected,['transformation','partnership']);}
+ // A refusal that sounds like a price line stays a refusal: by the words, by the reading, and "ready" from someone hesitating over money.
+ for(const [line,reading] of [['too expensive, what a price',meant()],['too expensive, what a price',meant({ready:true})],
+  ['no way, how much?!',meant({turns_down:[{offer:'all',words:'no way'}]})],['money is gone, where do I even begin',meant({ready:true,money_is_why:true})]]){
+  const {c,r}=await after(line,reading,[good+' '+priced,good]);
+  assert.equal(r.answer,good,line);assert.deepEqual(r.read.declined,ALL,line);assert.doesNotMatch(c.prompt(0),/\$\d/,line);}
+}
 console.log('Alex reads what a visitor meant; a no the words caught is always kept.');

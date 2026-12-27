@@ -31,8 +31,7 @@ turns_down: each offer this line refuses, puts off or says they do not need, wit
 asks_again: only an offer in "Already declined" that this line now wants or asks about again, with their exact words. Else [].
 money_is_why: true only if cost or budget is why they refuse or hesitate.
 delivery: done_for_you = they want someone else to do or build it ("can you just do it for me", "we need hands, not a plan"); custom = work across several teams or companies; self_service = they say they will do it themselves; if the line does not say, unknown.
-When they want someone to build it instead of another plan or document, turns_down also has "blueprint".
-scope: who it is for, only if the line says (combined = their business AND their own home life); else unknown.
+scope: who it is for, only if the line says; else unknown.
 sensitive: true if it involves patient, medical, legal, hiring, credit or regulated personal data.
 ready: true if they ask the price, what to buy, or how to start.`;
 

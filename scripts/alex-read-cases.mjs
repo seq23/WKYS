@@ -1,6 +1,6 @@
 // Real phrasings from the 11 buyer types, for scripts/alex-read-check.mjs. Each says what a visitor MEANT:
 // `no` offers must be declined afterwards, `yes` offers must still be open, `free` needs a free next step and no price,
-// `prior` / `shown` are what the page already held before this line.
+// `prior` / `shown` are what the page already held before this line; `priced` = they asked for the price, so the answer must give it.
 const ALL=['blueprint','transformation','partnership'];
 export const CASES=Object.freeze([
  {buyer:'owner',kind:'decline',line:"Honestly we can't swing another purchase right now",no:ALL,free:true},
@@ -17,6 +17,9 @@ export const CASES=Object.freeze([
  {buyer:'individual',kind:'decline',line:"thanks, I'm good",shown:'blueprint',no:['blueprint']},
  {buyer:'owner',kind:'decline',line:'Too pricey for a shop our size',shown:'blueprint',no:['blueprint'],free:true},
  {buyer:'owner',kind:'decline',line:'No thanks',shown:'transformation',no:['transformation']},
+ {buyer:'owner',kind:'price',line:'ok, how much is the Blueprint?',prior:ALL,yes:['blueprint'],priced:true},
+ {buyer:'solo',kind:'price',line:'so what does it cost?',prior:ALL,yes:['blueprint'],priced:true},
+ {buyer:'owner',kind:'decline',line:'too expensive, what a price',prior:ALL,no:ALL,free:true},
  {buyer:'internal champion',kind:'reopen',line:'Good news, my director said yes, we do want the Blueprint after all',prior:['blueprint'],yes:['blueprint']},
  {buyer:'owner',kind:'reopen',line:'We changed our minds about the done-for-you option, tell me more about it',prior:['transformation'],yes:['transformation'],delivery:'done_for_you'},
  {buyer:'solo',kind:'done',line:"Can you just do it for me? I don't have time to learn all this",yes:['transformation'],delivery:'done_for_you'},
