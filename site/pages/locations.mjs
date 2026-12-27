@@ -14,7 +14,7 @@ function metroPage({
     published: D,
     updated: D,
     title: `AI Implementation in ${city} | We Keep You Spry`,
-    description: `National, remote-first AI implementation serving ${city}, ${state} businesses: fixed-price $1,500 AI Blueprint (aim: 72 hours) or eligible $10,000 30-day build.`,
+    description: `Remote-first AI implementation for ${city}, ${state} businesses: fixed-price $1,500 AI Blueprint (aim: 72 hours) or eligible $10,000 30-day build.`,
     eyebrow: `CITIES WE SERVE / ${city.toUpperCase()}, ${state}`,
     h1: `Fixed-price AI implementation for ${city} businesses`,
     answer: `We Keep You Spry is a national, remote-first AI implementation firm serving ${city}, ${state} operators across ${industriesSummary}. Instead of open-ended local retainers, start with a standalone SPRY AI Blueprint, which we aim to deliver within 72 hours of your intake answers, or inquire directly about an eligible 30-day Transformation—built in your accounts and handed over with keys included.`,
