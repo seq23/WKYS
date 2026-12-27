@@ -202,11 +202,11 @@ export function gatherItems(f,{dashboard=false,costRows=[]}={}){
 }
 export const gatherMinutes=items=>items.filter(i=>i.required).reduce((n,i)=>n+i.minutes,0);
 
-export function gatherFirstPage(f,items,{onlyYou='',costTable=''}={}){
+export function gatherFirstPage(f,items,{onlyYou='',costTable='',first=''}={}){
  const block=(i,n)=>[`### ${n}. ${i.what}${i.required?'':' (only when you need it)'}`,
   [`- Why: ${i.why}`,...(i.rule?[`- ${i.rule}`]:[]),`- Who holds it: ${i.holder}. Account: ${i.side}. Permission: ${i.permission}.`,i.page?`- Page: ${i.page}`:'- Page: ask your IT team.',`- Time and price: ${i.minutes?`about ${i.minutes} minutes`:'when you start that workflow'}; ${i.price}`].join('\n')].join('\n\n');
  const own=items.filter(i=>!i.key.startsWith('cost-'));
- return ['# Gather first',`Do this once, in this order (about ${gatherMinutes(items)} minutes). Connect or grant access on the vendor's own page and keep every secret in your password manager. Never paste a password, code, card number or key into a chat.`,
+ return ['# Gather first',first,`Do this once, in this order (about ${gatherMinutes(items)} minutes). Connect or grant access on the vendor's own page and keep every secret in your password manager. Never paste a password, code, card number or key into a chat.`,
   ...own.map((i,n)=>block(i,n+1)),...(f.regulated?[clientData(f)]:[]),
   onlyYou.replace(/^# /,'## '),costTable.replace(/^# /,'## '),
   'All gathered? Tell your AI: start the plan.'].filter(Boolean).join('\n\n')+'\n';
