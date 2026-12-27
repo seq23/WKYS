@@ -199,4 +199,15 @@ assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),
  for(let n=2;n<=words.length;n++)for(const width of [1.6,2,2.4,2.8,3.2]){const t=words.slice(0,n).join(' ');
   const row=leadershipSlides({slides:[{title:'T',blocks:[{table:{head:[t,'What'],widths:[width,8],rows:[[t,'x']]}}]}]})[0].items.find(i=>i.kind==='row');
   assert.deepEqual(row.row.cells[0],row.head.cells[0],`column one is measured bold: ${t} at ${width}`);}}
+// No column is narrower than its longest word, so no word breaks mid-way; the room comes from the other columns.
+{const head=['Workflow','Owner','Hours a week','Goes live','Number to watch'],widths=[3.0,1.7,0.9,2.4,4.0];
+ const [slide]=leadershipSlides({slides:[{title:'Plan at a glance',blocks:[{table:{head,widths,rows:[['Month-end close','Bookkeeper','8','Week 3','Share ready by Monday']]}}]}]});
+ const [first]=slide.items;
+ assert.deepEqual(first.head.cells.map(l=>l.join(' ')),head,'every header prints its words whole');
+ assert.ok(first.head.cells[2].length<=2,'the hours column is wide enough for its longest word');
+ assert.ok(Math.abs(first.widths.reduce((a,w)=>a+w,0)-12)<1e-9,'the table keeps its width');}
+// A word that fills its line exactly stays on it, and the next line starts with no space.
+{const head=['Workflow','approx Hours','a week Hours'];
+ const [slide]=leadershipSlides({slides:[{title:'Exact',blocks:[{table:{head,widths:[10,1,1],rows:[['Close','8','8']]}}]}]});
+ assert.deepEqual(slide.items[0].head.cells,[['Workflow'],['approx','Hours'],['a week','Hours']]);}
 console.log('RIGHT_SIZE_TEST_PASS');

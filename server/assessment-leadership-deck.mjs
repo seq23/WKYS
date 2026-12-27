@@ -19,7 +19,8 @@ const INK='233C3A',DARK='18302F',BRAND='185B55',SOFT='EEF4F1',MUTED='4B716E',GOL
 // The breaks are written into the file, so a viewer never shrinks the type to make a long line fit.
 const ARIAL=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 const NARROW={'\u2013':556,'\u2018':222,'\u2019':222,'\u201c':333,'\u201d':333,'\u2022':350,'\u00b7':278};
-function wrap(s,limit){const chars=[...String(s)],out=[];const width=c=>ARIAL[c.charCodeAt(0)-32]??NARROW[c]??(/[\u00c0-\u024f]/.test(c)?722:1000);let start=0;while(start<chars.length){let end=start,lastSpace=-1,w=0;while(end<chars.length&&w+width(chars[end])<=limit){w+=width(chars[end]);if(chars[end]===' '||chars[end]==='-')lastSpace=end;end++;}if(end<chars.length&&lastSpace>start)end=lastSpace+1;out.push(chars.slice(start,end).join('').trimEnd());start=end;}return out.length?out:[''];}
+const glyph=c=>ARIAL[c.charCodeAt(0)-32]??NARROW[c]??(/[\u00c0-\u024f]/.test(c)?722:1000);
+function wrap(s,limit){const chars=[...String(s)],out=[];let start=0;while(start<chars.length){let end=start,lastSpace=-1,w=0;while(end<chars.length&&w+glyph(chars[end])<=limit){w+=glyph(chars[end]);if(chars[end]===' '||chars[end]==='-')lastSpace=end;end++;}if(end<chars.length&&chars[end]!==' '&&lastSpace>start)end=lastSpace+1;out.push(chars.slice(start,end).join('').trimEnd());start=end;while(chars[start]===' ')start++;}return out.length?out:[''];}
 const segmenter=new Intl.Segmenter('en',{granularity:'sentence'});
 export const sentences=s=>[...segmenter.segment(String(s))].map(v=>v.segment.trim()).filter(Boolean);
 // The width of a line of this many inches at this size, in the same thousandths (4% spare for a viewer's substitute font),
@@ -61,6 +62,15 @@ function splitRow(row,max,size){
  const per=Math.max(1,Math.floor((max-0.14)*72/(size+5))),n=Math.ceil(Math.max(...row.cells.map(c=>c.length))/per);
  return Array.from({length:n},(_,k)=>{const cells=row.cells.map(c=>c.slice(k*per,(k+1)*per));return {cells:cells.map(c=>c.length?c:['']),h:tall(Math.max(...cells.map(c=>c.length)),size)+0.14};});
 }
+// A column is never narrower than its longest word, or than its header set on two lines; the room comes from the
+// columns that have it to spare ("Hours a week" printed as "Hour / s a / week" in a 0.9 inch column).
+function unbroken(head,rows,widths,size){
+ const long=s=>[...s].reduce((a,c)=>a+glyph(c),0),word=s=>Math.max(...String(s).split(/\s+|(?<=-)/).map(long));
+ const two=s=>{const w=String(s).split(' ');return Math.min(...w.map((_,i)=>Math.max(long(w.slice(0,i+1).join(' ')),long(w.slice(i+1).join(' ')))));};
+ const need=widths.map((_,i)=>Math.max(two(head[i])/0.92,...rows.map(r=>word(r[i])/(i===0&&widths.length>1?0.92:1)))*size/(72*960)+0.21);
+ const short=widths.reduce((a,w,i)=>a+Math.max(0,need[i]-w),0),spare=widths.reduce((a,w,i)=>a+Math.max(0,w-need[i]),0);
+ return !short||short>spare?widths:widths.map((w,i)=>w<need[i]?need[i]:w-(w-need[i])*short/spare);
+}
 function pieces(block,sizes){
  if(block.bullets||block.note){
   const bullet=!!block.bullets,size=bullet?sizes.bullet:sizes.note;
@@ -84,7 +94,7 @@ function pieces(block,sizes){
   for(let i=0;i<lines.length;i+=per)parts.push(lines.slice(i,i+per));
   return parts.map(l=>({kind:'callout',size,label,lines:l,h:tall(1,14)+tall(l.length,size)+0.24+GAP}));
  }
- const {head,widths,rows}=block.table,size=sizes.cell,top=measureRow(head,widths,size,true);
+ const {head,rows}=block.table,size=sizes.cell,widths=unbroken(head,rows,block.table.widths,size),top=measureRow(head,widths,size,true);
  return rows.flatMap(r=>splitRow(measureRow(r,widths,size),room-top.h,size)).map(row=>({kind:'row',size,widths,head:top,row,h:row.h}));
 }
 // `slides` shares a list of points evenly over that many slides instead of filling each to the brim.
