@@ -10,6 +10,7 @@ import {soloBuyer} from './buyer-voice.mjs';
 import {liveToolResearch} from './live-tool-research.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
 import {readPrices,readPriceLines,isReadPriceLine} from './price-reader.mjs';
+import {readToolNames} from './tool-name-reader.mjs';
 import {parseCostField,pricedItems} from './assessment-financial.mjs';
 // vendors: every tool the plan needs gets a priced row (several priced tools are fine, her ruling); the ceiling is one per
 // workflow (WORKFLOW_MAX). live: the paid page reads per order stay at three; the rest come from the dated price list.
@@ -32,14 +33,15 @@ const intents=[
  {rx:/\b(automation|workflow|integration|process)\b/i,query:'business workflow automation integration official pricing',vendors:['Zapier','Make','n8n','Microsoft Power Automate']}
 ];
 const factsText=answers=>{const f=intakeFacts(answers);return [f.tools,f.workflows,f.goals,f.friction,f.constraints].filter(Boolean).join('\n');};
-export function selectedVendors(answers){const f=intakeFacts(answers);const text=[f.tools,f.workflows,f.constraints].filter(Boolean).join('\n');const personal=answers?.automation_scope==='personal';return planTier(answers,Object.keys(aliases).filter(k=>{if(personal&&k==='Google Workspace')return /\bgoogle\s+workspace\b/i.test(text);return aliases[k].test(text);})).slice(0,limits.vendors);}
+// read: the buyer's tools as a model read them (server/tool-name-reader.mjs). The word patterns are the fallback only.
+export function selectedVendors(answers,read=null){const f=intakeFacts(answers),said=new Set((read||[]).map(r=>r.name));const text=[f.tools,f.workflows,f.constraints].filter(Boolean).join('\n');const personal=answers?.automation_scope==='personal';return planTier(answers,Object.keys(aliases).filter(k=>{if(read)return said.has(k);if(personal&&k==='Google Workspace')return /\bgoogle\s+workspace\b/i.test(text);return aliases[k].test(text);}),read).slice(0,limits.vendors);}
 // A solo or individual buyer gets the one-person plan, never a team seat (both are on the dated price list). A team plan
 // the buyer names by its own name is what they already pay for, so it stays.
 const PERSONAL_PLAN={'ChatGPT Business':['ChatGPT Plus',/\bchatgpt\s+(?:business|team|enterprise)\b/i],'Claude Team':['Claude Pro',/\bclaude\s+(?:team|enterprise)\b/i]};
-function planTier(answers,names){
+function planTier(answers,names,read=null){
  if(!soloBuyer(answers))return names;
- const text=factsText(answers);
- return [...new Set(names.map(n=>{const s=PERSONAL_PLAN[n];return s&&!s[1].test(text)?s[0]:n;}))];
+ const text=factsText(answers),theirPlan=(n,rx)=>read?read.some(r=>r.name===n&&r.plan_named):rx.test(text);
+ return [...new Set(names.map(n=>{const s=PERSONAL_PLAN[n];return s&&!theirPlan(n,s[1])?s[0]:n;}))];
 }
 // A priced tool no rule above can look up (Calendly, Wave, Trainerize) reaches the pool only by name: named by the
 // research model for one of the buyer's jobs, or listed by the buyer as a tool they use.
@@ -69,29 +71,29 @@ export const LEFT_OUT_RULES=Object.freeze({
   const theirs=assistants.filter(n=>mine.has(n)),kept=theirs.length?theirs:assistants.slice(0,1);
   return [...ASSISTANTS.filter(n=>!kept.includes(n)),'Jasper','Grammarly','Superhuman'];
  },
- 'A separate AI note-taker when your meeting tool already summarises':answers=>/\b(?:zoom|google\s+meet|microsoft\s+teams)\b/i.test(String(intakeFacts(answers).tools||''))?['Otter.ai','tl;dv','Read.ai','Fathom','Fireflies.ai']:[],
+ 'A separate AI note-taker when your meeting tool already summarises':(answers,list,mine,read)=>(read?read.some(r=>['Zoom','Google Meet','Microsoft Teams'].includes(r.name)):/\b(?:zoom|google\s+meet|microsoft\s+teams)\b/i.test(String(intakeFacts(answers).tools||'')))?['Otter.ai','tl;dv','Read.ai','Fathom','Fireflies.ai']:[],
 });
 // The other verdicts name kinds of product the price list holds no row for, so there is nothing to exclude.
 export const LEFT_OUT_NOT_PRICED=Object.freeze(['Prompt packs and prompt marketplaces','Chatbot resellers that wrap a general model','Paid AI business-name and domain generators','Lifetime-deal AI apps with a single one-time payment','Paid AI news digests','Tools that sell automated engagement or bulk unsolicited messages']);
-function withoutLeftOut(answers,list,mine){
- const out=new Set(LEFT_OUT.flatMap(v=>LEFT_OUT_RULES[v.product]?.(answers,list,mine)||[]));
+function withoutLeftOut(answers,list,mine,read){
+ const out=new Set(LEFT_OUT.flatMap(v=>LEFT_OUT_RULES[v.product]?.(answers,list,mine,read)||[]));
  return list.filter(n=>mine.has(productOf(n))||!out.has(productOf(n)));
 }
-export function discoveryPlan(answers,named=[]){
- const text=factsText(answers),explicit=selectedVendors(answers),matched=intents.filter(x=>x.rx.test(text));
+export function discoveryPlan(answers,named=[],read=null){
+ const text=factsText(answers),explicit=selectedVendors(answers,read),matched=intents.filter(x=>x.rx.test(text));
  const aiExplicit=explicit.filter(v=>AI_SEAT_VENDORS.has(v)),aiMatched=matched.filter(x=>x===intents[0]).flatMap(x=>x.vendors).filter(v=>AI_SEAT_VENDORS.has(v));
  // A general assistant seat, or the model platform the buyer builds on, leads the list; a help desk or document add-on the
  // buyer also named follows it.
  const lead=[...aiExplicit,...aiMatched].filter(v=>ASSISTANTS.includes(v)||v==='AWS Bedrock');
- const first=planTier(answers,[...new Set([...lead,...aiExplicit,...aiMatched,...explicit])]),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])]);
+ const first=planTier(answers,[...new Set([...lead,...aiExplicit,...aiMatched,...explicit])],read),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])],read);
  // Every tool the buyer names that the price list holds gets a place, researched catalog or not. A name a model read out
  // of their words is added only when the researched catalog does not already cover it.
  const held=new Set(explicit.map(productOf));
- const theirs=planTier(answers,buyerListed(answers).filter(p=>!held.has(p)));
+ const theirs=planTier(answers,(read?read.map(r=>listedTool(r.name)).filter(Boolean):buyerListed(answers)).filter(p=>!held.has(p)),read);
  const byName=named.map(listedTool).filter(p=>p&&!RESEARCHED.has(p));
  const mine=new Set([...explicit,...theirs].map(productOf));
  const seen=new Set();
- const pool=withoutLeftOut(answers,[...first,...theirs,...byName,...own].filter(n=>{const p=productOf(n);return !seen.has(p)&&seen.add(p);}),mine);
+ const pool=withoutLeftOut(answers,[...first,...theirs,...byName,...own].filter(n=>{const p=productOf(n);return !seen.has(p)&&seen.add(p);}),mine,read);
  const inPool=new Set(pool.map(productOf));
  return {explicit,query:matched[0]?.query||null,queries:[...new Set(matched.map(x=>x.query))],candidates:own.filter(n=>inPool.has(productOf(n))).slice(0,limits.vendors),pool};
 }
@@ -263,7 +265,8 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
   const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:saved.rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');
   return {id:snapshot,evidence:project(saved.rows),candidates:saved.candidates,live_tool_notes:saved.live_tool_notes,rows:saved.rows};
  }
- const plan=discoveryPlan(a.answers);let selected=plan.candidates;let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
+ const read=await buyerToolNames(env,call,a);
+ const plan=discoveryPlan(a.answers,[],read);let selected=plan.candidates;let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
  if(settings?.research_enabled&&env.SPRY_BRAVE_KEY&&plan.query){try{const {data}=await meteredRemote(call,{provider:'brave',purpose:'assessment_research',job},'https://api.search.brave.com/res/v1/web/search?'+new URLSearchParams({q:plan.query,count:'10',safesearch:'moderate'}),{headers:{'X-Subscription-Token':env.SPRY_BRAVE_KEY,Accept:'application/json'}});need(Array.isArray(data?.web?.results),502,'Research discovery unavailable.');discoveredResults=data.web.results;discoveredHints=discoveryHints(discoveredResults);const discovered=discoveredHints.map(x=>x.product).filter(Boolean);selected=[...new Set([...plan.explicit,...discovered.filter(p=>plan.pool.includes(p)),...plan.candidates])].slice(0,limits.vendors);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;/* Optional discovery fails closed to approved candidates. */}}
  let rows=env.SPRY_COMMERCIAL_ENABLED==='true'?await readCache(call,selected,now):[];
  // Reuse the existing three-call budget. At most one noncatalog observation
@@ -289,15 +292,22 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
  }
  const live=await buyerToolResearch(env,call,a,now);
  rows=await readPrices(env,rows);
- rows=await withPriceList(rows,discoveryPlan(a.answers,live.named).pool,now);
+ rows=await withPriceList(rows,discoveryPlan(a.answers,live.named,read).pool,now);
  const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
  const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:live.notes,rows};
+}
+const buyerContactNames=async(call,a)=>((await rest(call,'spry_contacts',{client_id:'eq.'+a.client_id,select:'name',limit:'1'}))||[]).map(c=>c.name).filter(Boolean);
+// The buyer's tools as a model reads them, each under the name the catalog and price list know; null means word match.
+async function buyerToolNames(env,call,a){
+ const known=Object.keys(aliases),products=[...new Set([...known,...VENDOR_PRICES.map(e=>e.product),'Google Meet','Microsoft Teams'])];
+ const read=await readToolNames(env,a.answers,{products,contactNames:()=>buyerContactNames(call,a)});
+ return read&&read.map(r=>({...r,name:known.includes(r.product)?r.product:known.find(k=>productOf(k)===productOf(r.product))||r.product}));
 }
 // The buyer's name is removed from the intake before it reaches the research model. If the name cannot be read, no
 // research is sent at all: the Blueprint is written from the price list alone.
 async function buyerToolResearch(env,call,a,now){
  let buyerNames;
- try{buyerNames=((await rest(call,'spry_contacts',{client_id:'eq.'+a.client_id,select:'name',limit:'1'}))||[]).map(c=>c.name).filter(Boolean);}
+ try{buyerNames=await buyerContactNames(call,a);}
  catch(e){console.warn('live-tool-research: skipped, buyer record unreadable',e.status||e.message);return {notes:[]};}
  return liveToolResearch(env,a.answers,now,{buyerNames,onRunaway:n=>alertResearchRunaway(env,n,{now:new Date(now)})});
 }
