@@ -202,7 +202,7 @@ for(const a of ['Our prices are public on /solutions.','There are no hidden fees
  const r=await c.ask(["Honestly we can't swing another purchase right now"]);
  assert.equal(r.answer,good);assert.equal(c.answered().length,2);
  assert.match(c.prompt(0),/Leave price figures out of this reply; they are all public on \/solutions\./);
- assert.match(c.prompt(0),/Asked about our location, office, team, size or ways of working beyond the facts, say you do not have that detail/);}
+ assert.match(c.prompt(0),/Our location, weather, office, team, size, work habits: not given/);}
 
 // The longest plain question the route accepts (500 characters) still fits beside the prompt.
 {const c=chat({});const r=await c.ask(['how could AI help the office '.repeat(20).slice(0,500)]);assert.equal(r.ok,true,JSON.stringify(r));}
