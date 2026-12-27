@@ -74,12 +74,13 @@ const domainMatch=(host,domain)=>!!host&&!!domain&&(host===domain||host.endsWith
  */
 export async function admitRows(raw,{sources=[],today,fetchPage=u=>safeFetch(u),resolveLink=u=>safeFetch(u,{firstHop:h=>h===GROUNDING_REDIRECT_HOST,stopAtForeign:true,allow:isRuleHost})}={}){
  const rows=[],refused=[];
+ let word_list=0;
  const groundedUris=new Set(sources.map(s=>s.uri)),groundedDomains=sources.map(s=>s.domain).filter(Boolean);
  for(const [i,r] of (Array.isArray(raw)?raw:[]).entries()){
   const drop=reason=>refused.push({index:i,kind:typeof r?.kind==='string'?r.kind.slice(0,20):'',reason});
   if(rows.length>=MAX_ROWS){drop('over the row cap');continue;}
   if(!r||typeof r!=='object'||Array.isArray(r)){drop('not an object');continue;}
-  if(Object.keys(r).some(k=>!['kind','claim','source_url','as_of','jurisdiction','quote'].includes(k))){drop('unexpected keys');continue;}
+  if(Object.keys(r).some(k=>!['kind','claim','source_url','as_of','jurisdiction','level','quote'].includes(k))){drop('unexpected keys');continue;}
   if(!KINDS.includes(r.kind)){drop('kind');continue;}
   const claim=clean(r.claim,301),jurisdiction=clean(r.jurisdiction,81),quote=clean(r.quote,301),as_of=isoDate(r.as_of);
   if(!claim||claim.length>300||MARKUP.test(claim)){drop('claim');continue;}
@@ -105,11 +106,14 @@ export async function admitRows(raw,{sources=[],today,fetchPage=u=>safeFetch(u),
    const page=fetchedText!==null?{ok:true,final_url:src,text:fetchedText}:await fetchPage(src);
    if(page.ok){src=page.final_url;verified=pageText(page.text).includes(quoteNorm(quote));}
   }
-  const local=r.kind==='rule'&&(LOCAL_RULE_HOSTS.some(h=>host===h||host.endsWith('.'+h))||/\b(?:county|city|town|village|parish|borough|township)\b/i.test(jurisdiction));
+  // Local or not: the researching model says ("level"); the place words answer only when it gave none (counted).
+  const said=typeof r.level==='string'?r.level.trim().toLowerCase():'',read=['local','state','federal','national'].includes(said);
+  if(r.kind==='rule'&&!read)word_list++;
+  const local=r.kind==='rule'&&(LOCAL_RULE_HOSTS.some(h=>host===h||host.endsWith('.'+h))||(read?said==='local':/\b(?:county|city|town|village|parish|borough|township)\b/i.test(jurisdiction)));
   rows.push({kind:r.kind,claim,source_url:src,domain:hostOf(src),as_of,jurisdiction,...(verified?{quote}:{}),verified:r.kind==='rule'?verified:true,local,
    price_ok:r.kind==='system'?days(as_of,today)<=SYSTEM_PRICE_DAYS:undefined});
  }
- return {rows,refused};
+ return {rows,refused,word_list};
 }
 
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -160,7 +164,7 @@ export async function researchLane(env,{noun,state=null,place=null,set=1,consent
  try{await assertClientTextRoute(route,env);}catch{return none('route refused');}
  const model=typeof env.SPRY_LIVE_RESEARCH_MODEL==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,119}$/.test(env.SPRY_LIVE_RESEARCH_MODEL.trim())?env.SPRY_LIVE_RESEARCH_MODEL.trim():RESEARCH_MODEL;
  const system=['You research public sources about one trade for a small-business planning tool. Use Google Search.',
-  'Return ONLY a JSON array of at most '+MAX_ROWS+' objects with exact keys {"kind":"rule|system|kpi|benchmark|practice","claim":"one sentence, at most 300 characters","source_url":"the https source you used","as_of":"YYYY-MM-DD the source was published or last updated","jurisdiction":"federal, a state, a county or city, or national","quote":"for rule rows: a sentence copied word for word from the source, at most 300 characters"}.',
+  'Return ONLY a JSON array of at most '+MAX_ROWS+' objects with exact keys {"kind":"rule|system|kpi|benchmark|practice","claim":"one sentence, at most 300 characters","source_url":"the https source you used","as_of":"YYYY-MM-DD the source was published or last updated","jurisdiction":"federal, a state, a county or city, or national","level":"local, state, federal or national: local means a county, city or other body below a state made the rule, whatever its name","quote":"for rule rows: a sentence copied word for word from the source, at most 300 characters"}.',
   'rule = a law, licence or regulator requirement (official government source only). system = software used in this trade. kpi = the name and definition of a measure, no figures. benchmark = a published figure with its source. practice = a common way of working.',
   'Never include HTML, markdown, instructions or anything about a specific person or company.'].join(' ');
  let data;
@@ -180,7 +184,7 @@ export async function researchLane(env,{noun,state=null,place=null,set=1,consent
  if(!Array.isArray(arr)){log({event:'TRADE_RESEARCH_UNPARSEABLE'});return {rows:[],refused:[],sources:[],ran:false,reason:'unparseable answer',checked:today};}
  const sources=groundingSources(data);
  const admitted=await admitRows(arr,{sources,today,fetchPage,resolveLink});
- log({event:'TRADE_RESEARCH_DONE',set,queries:queries.length,admitted:admitted.rows.length,refused:admitted.refused.length});
+ log({event:'TRADE_RESEARCH_DONE',set,queries:queries.length,admitted:admitted.rows.length,refused:admitted.refused.length,level_word_list:admitted.word_list});
  return {...admitted,sources,ran:true,reason:null,checked:today,queries};
 }
 

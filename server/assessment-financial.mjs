@@ -386,40 +386,17 @@ export function financialVerdict(answers={}){
 //   new_cost_month_usd: the plan's new running cost a month (0 when nothing new is bought). No payback or fee-covered
 //   figure (frozen v7 design: banned on every surface).
 // business: the intake's business_name answer; else the company named at checkout (preparedFor, the name the export
-// already prints on the cover); else the first clause of the business_scope answer before ':' (Name: what it does).
-// business_source says which, so page 1 never presents a guess as the buyer's name.
-const ORG_SCOPE_KEYS=['business_scope','department_scope','division_scope','initiative_scope','portfolio_scope','venture_1','profile'];
-const AT_ORG=/\bat\s+([A-Z][A-Za-z0-9&'’.-]*(?:\s+(?:[A-Z][A-Za-z0-9&'’.-]*|of|and|for|the|&)){0,7})(?=\s*(?:[,;:(\u2014\u2013—–]|$))/;
-function extractOrg(raw,allowColon=true){
- if(typeof raw!=='string')return '';
- const s=raw.trim();if(!s)return '';
- const atMatch=AT_ORG.exec(s);
- if(atMatch){const name=atMatch[1].replace(/\s+(?:of|and|for|the)$/i,'').trim();if(name&&name.length<=80)return name;}
- if(allowColon){const at=s.indexOf(':'),clause=at>0?s.slice(0,at).trim():'';if(clause&&clause.length<=80)return clause;}
- return '';
-}
+// already prints on the cover); else none. A name is never guessed out of free text.
 // Her ruling 20 Dec 2026: "the Prepared for shouldnt be complicated nor somethign that has room to fail. whatever they enter is
 // the name used for that". The intake asks "The name to print on your plan" (v2 field c2): that answer wins everywhere.
 export function enteredName(answers={}){for(const v of [answers?.v2?.c2,answers?.business_name]){const s=typeof v==='string'?v.trim():'';if(s)return s.slice(0,120);}return '';}
 export function pageOneBusiness(answers={},preparedFor=''){
  const named=enteredName(answers);if(named)return {business:named.slice(0,120),business_source:'business_name answer'};
  const company=typeof preparedFor==='string'?preparedFor.trim():'';if(company)return {business:company.slice(0,120),business_source:'checkout company'};
- if(answers.automation_scope==='multi_venture'||answers.buyer_family==='multi_venture'){
-  const v1=extractOrg(answers.venture_1),v2=extractOrg(answers.venture_2);
-  if(v1&&v2&&v1.toLowerCase()!==v2.toLowerCase()){
-   const combined=`${v1} & ${v2}`;
-   if(combined.length<=120)return {business:combined,business_source:'venture_1 & venture_2 answers'};
-  }
- }
- for(const k of ORG_SCOPE_KEYS){
-  const name=extractOrg(answers[k],k!=='profile');
-  if(name)return {business:name,business_source:`${k} answer`};
- }
  return {business:null,business_source:null};
 }
 // The name on a cover, a file and the setup kit: the intake's business_name answer first, then the company typed at checkout
-// ("TEST" on a founder's test order must not beat the name the buyer gave in the intake). Never the guessed names
-// pageOneBusiness reads out of free text, and '' when neither was given (a household buyer's cover says "you").
+// ("TEST" on a founder's test order must not beat the name the buyer gave in the intake). '' when neither was given (a household buyer's cover says "you").
 export function coverName(answers,company=''){const b=pageOneBusiness(answers||{},company);return b.business&&(b.business_source==='business_name answer'||b.business_source==='checkout company')?b.business:'';}
 export function pageOneFigures(answers,sections,{preparedFor=''}={}){
  const a=withPlanFromSections(answers,sections),m=calculateFinancialModel(a);

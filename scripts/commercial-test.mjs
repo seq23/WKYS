@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {nextPaymentReconciliation,adminCommercial,publishableAgreement,latestAgreement,hash,verifyResend,publicCommercial,researchOne,reconcileOne,marketingTick,acceptAgreement,priceEvidence,prospectResearch} from '../server/commercial.mjs';
+import {nextPaymentReconciliation,adminCommercial,publishableAgreement,latestAgreement,hash,verifyResend,publicCommercial,researchOne,reconcileOne,marketingTick,acceptAgreement,prospectResearch} from '../server/commercial.mjs';
 import {onRequest} from '../functions/api/funnel/[[path]].js';
 const uuid='11111111-1111-4111-8111-111111111111',origin='https://wekeepyouspry.com';
 const event={type:'email.complained',data:{email_id:'mail-1',from:'SPRY Concierge <concierge@wekeepyouspry.com>',to:['EXAMPLE@example.com']}};
@@ -49,7 +49,6 @@ await assert.rejects(acceptAgreement(agreementCall,order,{email:'example@example
 await acceptAgreement(agreementCall,order,{email:'example@example.com',name:'Example'},{terms_id:uuid,terms_accept:true},null);
 console.log('Commercial mock checks passed: signed email events, unsubscribe, origin, source evidence, live-only reconciliation, sandbox rejection, campaign receipt and agreement gate.');
 
-assert.deepEqual(priceEvidence('Plan $20 per month\nUnclear $30\n$5 per 1M tokens'),['Plan $20 per month','$5 per 1M tokens']);
 let candidates=[];globalThis.fetch=async(url,opts)=>{assert.match(url,/api.search.brave.com/);assert.equal(opts.headers['X-Subscription-Token'],'mock');return Response.json({web:{results:[{url:'https://example.org/business',title:'Business directory',description:'Public source'},{url:'http://insecure.example',title:'Skip',description:'Skip'}]}});};const pr=await prospectResearch({SPRY_BRAVE_KEY:'mock'},async(p,m,b)=>{if(p.endsWith('spry_reserve_assessment_provider'))return uuid;if(p.endsWith('spry_record_assessment_usage'))return true;if(m==='GET')return [];candidates.push({p,m,b});return [b];},'public business operations directory');assert.equal(pr.candidates,1);assert.equal(candidates[0].b.source_url,'https://example.org/business');await assert.rejects(prospectResearch({SPRY_BRAVE_KEY:'mock'},call,'person@example.com'),/public-business research query/);console.log('Public prospect evidence and pricing fragment checks passed.');
 
 const completeTerms='Counsel reviewed terms for a defined service and agreed payment schedule.';

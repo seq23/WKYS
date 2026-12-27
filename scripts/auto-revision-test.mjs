@@ -166,6 +166,13 @@ assert.match(requestsText([{created_at:'2026-12-20T01:00:00Z',message:'a\u0000b 
  assert.ok(!html.includes('<script>')&&!html.includes('<img'),'every value is escaped');
 }
 
+// 6b. Every finding and every flag is shown: a list cut at 12 hid the rest from her (26 Dec 2026).
+for(const [state,key] of [['held','findings'],['ready','flagged']]){
+ const items=Array.from({length:15},(_,i)=>({issue:'item number '+(i+1)+'.'})),out=autorevEmail({job_id:jobId,client_id:client,state,customer,requests:[],qa:{verdict:state==='held'?'fail':'pass',[key]:items}});
+ for(const part of [out.text,out.html])assert.match(part,/item number 15\./,state);
+}
+
+
 // 7. Mail: nothing is marked announced without a receipt; a missing sender or recipient is loud; a send failure turns the lane red.
 {const w=world(),d=deps(w,{mailFail:true});
  const out=await autorevTick(env,w.call,d);

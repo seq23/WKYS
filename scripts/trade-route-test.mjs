@@ -70,6 +70,10 @@ const logs=[];const log=e=>logs.push(e);
  const sent=p.requests.map(x=>x.body).join('\n');
  for(const secret of ['SECRET-WORKFLOW-TEXT','SECRET-NOTE-TEXT','SECRET-DOES-TEXT'])assert.ok(!sent.includes(secret),'workflow text and notes never leave: '+secret);
  assert.ok(sent.includes('bail bonds')&&sent.includes('Texas'),'the industry words and the state are what is sent');
+ // The question writer is shown what is asked after it, so it can say what a question repeats; unread ones are logged.
+ const ask=JSON.parse(p.requests[1].body);
+ assert.match(ask.system,/"repeats"/);assert.ok(JSON.parse(ask.messages[0].content).asked_next.includes('The software that runs your day'));
+ assert.ok(logs.some(e=>e.event==='TRADE_REPEATS_WORD_LIST'&&e.questions>0),'questions the model did not read are counted in the log');
  // PD45: the stored set is what answers are checked against; a forged set id is a 400.
  const sets=await loadTradeSets(s.call,CLIENT,log);
  assert.deepEqual(Object.keys(sets),[r.set_id]);

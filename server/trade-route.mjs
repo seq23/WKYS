@@ -77,9 +77,10 @@ const QUESTION_SYSTEM=(mode,inputs)=>[
  inputs.inside_company?'The buyer works inside a larger company (see role and role_words): ask what a veteran of this business would ask someone in that role: the numbers they are judged on, their volumes and seasons, the systems and approvals they work within. Never ask owner questions (how customers pay, licences held, insurance, the company website) unless the role runs that area.':'Ask what a veteran of this business would ask its owner.',
  ['accounting','law_pi','law_other','wealth','insurance'].includes(inputs.industry)?'Ask about process only, never about advice given to a client.':'',
  inputs.industry==='msp'?'Ask about the verticals served, never one client.':'',
- 'Do not repeat anything in already_asked.',
+ 'Do not repeat anything in already_asked or asked_next (asked_next is asked after your questions).',
+ 'Every question has "repeats": "" when neither list already asks the same thing; else the one label it asks again, copied exactly. Sharing a word (a system, a season, a licence) is not asking the same thing.',
  'Also return 8 to 12 starter workflow names (up to 60 characters each) and up to 8 KPI names (a measure\'s name, no figures) for this trade.',
- 'Return ONLY JSON: {"questions":[{"label":"","format":"pick","options":["",""],"why":""}],"starters":[""],"kpis":[""]}',
+ 'Return ONLY JSON: {"questions":[{"label":"","format":"pick","options":["",""],"why":"","repeats":""}],"starters":[""],"kpis":[""]}',
 ].filter(Boolean).join('\n');
 
 export function parseObject(raw){
@@ -192,8 +193,9 @@ export async function runTradeStep({env,request=null,call,clientId,assessment,bo
  const n=await callJson(routes,env,NORMALISER_SYSTEM(),inputs,fetcher,log);
  const norm=validateNormaliser(n?n.obj:null);
  const mode=block.mode==='gap'&&norm.fits_pack==='no'?'full':block.mode;
- const qr=await callJson(routes,env,QUESTION_SYSTEM(mode,inputs),{...inputs,trade:norm.trade_noun||TRADE_COPY.fallback_noun,max_questions:questionCap(mode)},fetcher,log);
+ const qr=await callJson(routes,env,QUESTION_SYSTEM(mode,inputs),{...inputs,trade:norm.trade_noun||TRADE_COPY.fallback_noun,max_questions:questionCap(mode),asked_next:fixedQuestionsFor(v,{...block,mode}).map(q=>q.label)},fetcher,log);
  const qs=validateQuestions(qr?.obj?.questions,{mode,asked:askedLabels()});
+ if(qs.word_list)log({event:'TRADE_REPEATS_WORD_LIST',questions:qs.word_list});
  const starters=validateNames(qr?.obj?.starters,{min:8,max:12});
  const kpis=validateNames(qr?.obj?.kpis,{max:8});
  const written=!!qr&&!qs.fallback;

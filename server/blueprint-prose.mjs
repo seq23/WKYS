@@ -137,7 +137,7 @@ export function wordCheck(ask){
   restore(saved){for(const e of arr(saved))if(Array.isArray(e)&&typeof e[0]==='string'&&typeof e[1]==='boolean')keep(e[0],e[1]);},
   async confirm(sections,ctx={}){
    const fresh=new Map();
-   for(const h of [...productHits(sections,ctx),...ownerHits(sections,ctx)])if(!answered.has(h.key)&&!tried.has(h.key))fresh.set(h.key,h);
+   for(const h of [...productHits(sections,ctx),...ownerHits(sections,ctx),...internalHits(sections),...emergencyHits(sections).filter(h=>!h.hard)])if(!answered.has(h.key)&&!tried.has(h.key))fresh.set(h.key,h);
    const hits=[...fresh.values()];
    if(!hits.length||!ask)return false;
    for(const h of hits)tried.add(h.key);
@@ -153,31 +153,42 @@ export function wordCheck(ask){
 const INTERNAL=[/(?:^|[.;]\s*)CHECK:/,/\bFacts used\b/i];
 const BUYER_TEXT=new Set(['prompt','example_input','expected_output','deliverable','input_boundary','output_format']);
 const EVIDENCE_TAG=/(?<![\w=(,:;+*\/&<>^-])[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/; // a formula's argument is no tag (decided-facts.mjs)
-export function internalFindings(sections){
+function internalHits(sections){
  const out=[];
  // A CHECK: line in sample text is the buyer's own marker, never internal (decided-facts.mjs cleanText, 18 Dec 2026).
- for(const {section,row,field,text:t} of fields(sections))if((BUYER_TEXT.has(field)?INTERNAL.slice(1):INTERNAL).some(r=>r.test(t))||!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.test(t))
-  out.push({section,issue:`${where(row,field)} carries an internal line (CHECK:, Facts used or a bracketed evidence tag) a buyer must never see.`});
+ for(const {section,row,field,text:t} of fields(sections)){
+  const found=(BUYER_TEXT.has(field)?INTERNAL.slice(1):INTERNAL).map(r=>r.exec(t)?.[0]).find(Boolean)||(!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.exec(t)?.[0]);
+  if(found)out.push({kind:'internal',section,row,field,word:found.trim(),text:t,key:hitKey('internal',found.trim(),t)});}
  return out;
 }
+export const internalFindings=(sections,ctx={})=>open(internalHits(sections),ctx).map(({section,row,field})=>({section,issue:`${where(row,field)} carries an internal line (CHECK:, Facts used or a bracketed evidence tag) a buyer must never see.`}));
 
 // ---- the emergency reply ----
 // A reply that carries the fixed emergency line is a safety reply only (coordinator's call, 11 Dec 2026, from the HVAC
 // owner's saved night reply): someone who smells gas is told to leave and call 911, never offered a booking slot, an
 // appointment time, a booking link or a call-back, which would invite them to wait. Read with the fixed line removed.
+// [what, pattern, hard]. A hard one (a clock time, a link, a phone number) is an offer whatever the sentence says, so
+// no model is asked about it. The other words are also how a safety reply refuses ("do not book, get out"), so a model
+// reads that sentence (26 Dec 2026); with no answer the pattern stands.
 const EMERGENCY_OFFERS=[
- ['an appointment time',/\b\d{1,2}(?::\d{2})?\s*(?:[-–]|to)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)?\b|\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)|\b\d{1,2}:\d{2}\b/i],
+ ['an appointment time',/\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)|\b\d{1,2}:\d{2}\b/i,true],
+ ['an appointment time',/\b\d{1,2}\s*(?:[-–]|to)\s*\d{1,2}\b/i],
  ['a booking slot',/\b(?:slots?|appointments?|book(?:ed|ing)?|schedul\w*|reschedul\w*|reserve|technician out|confirm (?:your|the) visit)\b/i],
- ['a booking link',/https?:\/\/|\bwww\.|\blink\b|calendly/i],
- ['a call-back or voicemail',/voice ?mail|call(?:s|ing)? (?:you|them) back|call-?backs?\b|leave a message|call us (?:at|on)|\[(?:main|phone|office|our) (?:phone )?number\]|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/i],
+ ['a booking link',/https?:\/\/|\bwww\.|calendly/i,true],
+ ['a booking link',/\blink\b/i],
+ ['a call-back or voicemail',/call us (?:at|on)|\[(?:main|phone|office|our) (?:phone )?number\]|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/i,true],
+ ['a call-back or voicemail',/voice ?mail|call(?:s|ing)? (?:you|them) back|call-?backs?\b|leave a message/i],
 ];
-export function emergencyReplyFindings(sections){
+function emergencyHits(sections){
  const out=[];
  for(const {section,row,field,text:t} of fields(sections)){if(!t.includes(EMERGENCY_LINE))continue;const rest=t.replace(EMERGENCY_LINE,' ');
-  const offers=EMERGENCY_OFFERS.filter(([,re])=>re.test(rest)).map(([what])=>what);
-  if(offers.length)out.push({section,issue:`${where(row,field)} carries the emergency line but also offers ${offers.join(', ')}: a reply with the emergency line is safety only, with no appointment time or slot, booking link, call-back or voicemail; put booking in a separate non-emergency reply.`});}
+  const found=EMERGENCY_OFFERS.filter(([,re])=>re.test(rest));
+  if(!found.length)continue;
+  const offers=[...new Set(found.map(([what])=>what))],word=offers.join(', ');
+  out.push({kind:'emergency',section,row,field,offers,hard:found.some(([,,hard])=>hard),word,text:rest.trim(),key:hitKey('emergency',word,rest.trim())});}
  return out;
 }
+export const emergencyReplyFindings=(sections,ctx={})=>emergencyHits(sections).filter(h=>h.hard||!ctx.cleared?.has(h.key)).map(({section,row,field,offers})=>({section,issue:`${where(row,field)} carries the emergency line but also offers ${offers.join(', ')}: a reply with the emergency line is safety only, with no appointment time or slot, booking link, call-back or voicemail; put booking in a separate non-emergency reply.`}));
 
 // ---- the calendar every writer call carries ----
 export function calendarNote(answers={},today=undefined){
@@ -196,7 +207,7 @@ export function summarySymbolFindings(sections){
 }
 // Each prose slip on its own ({section,issue}); proseFindings groups them by section for the checker, and the editor
 // compares them before and after an edit (blueprint-editor.mjs applyEdits).
-export const proseIssues=(sections={},ctx={})=>[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections),...emergencyReplyFindings(sections)];
+export const proseIssues=(sections={},ctx={})=>[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections,ctx),...emergencyReplyFindings(sections,ctx)];
 // The headings a later call wrote are checked against the writer's facts and the other sections.
 // The split the checker uses, as [the checked sections, their ctx]; names is the run's wordCheck, when there is one.
 export const splitCtx=(sections={},{facts=[],checked=[],names=null}={})=>{const c=new Set(checked),part=own=>Object.fromEntries(Object.entries(sections||{}).filter(([h])=>c.has(h)===own));return [part(true),{facts,shared:part(false),cleared:names?.cleared}];};

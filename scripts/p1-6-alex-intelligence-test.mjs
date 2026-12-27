@@ -31,6 +31,11 @@ assert.equal(e.route,'partnership_review');assert.equal(e.eligibilityConfirmed,f
 const regulated=createAlexDiscovery();regulated.update('We need patient records for an autonomous credit decision');
 const r=regulated.update('Build this for us');assert.equal(r.route,'human_review');assert.equal(r.offer,null);
 const unknown=createAlexDiscovery().update('Hi!');assert.equal(unknown.offer,null);
+// A model reading of the line drives the fit; a sensitive-decision word still stops at a person.
+{const line='Could someone just set all of this up for our office?';
+ assert.equal(createAlexDiscovery().update(line,{delivery:'done_for_you'}).route,'transformation_review');
+ assert.equal(createAlexDiscovery().update(line).route,'undetermined','the words alone miss it');
+ assert.equal(createAlexDiscovery().update('We need patient records for an autonomous credit decision',{delivery:'custom'}).route,'human_review');}
 assert.ok(unknown.question);
 assert.equal(identifyAlexSignals("I don't want done-for-you").delivery,null);
 assert.equal(identifyAlexSignals('I am the decision maker').authority,'self_reported_sponsor');
@@ -44,18 +49,21 @@ assert.equal(sales.recommend('No thanks, not interested in Partnership'),null);
 assert.equal(allowsAdvice('Try Partnership',{rejected:['partnership']}),false);
 // Isolate customer test scenarios.
 sales.reset();
-const {presalesQuestion}=await import('../assets/concierge-sales.js');
-assert.match(presalesQuestion('How much is Partnership?'),/25,000/);
-assert.match(presalesQuestion('What does Transformation cost?'),/10,000/);
-const policy=createSalesPolicy();const session=createAdvisorConversation(policy,async()=>{throw Error('provider should not be required to recommend');});
-const turn=session.start('I run one business and want SPRY to build it for us');
+const {presalesAnswer}=await import('../assets/concierge-sales.js');
+assert.match(presalesAnswer('partnership'),/25,000/);
+assert.match(presalesAnswer('transformation'),/10,000/);
+// With no model to read the line, the words decide: the offer and the fit still arrive.
+const down=async()=>{throw Error('provider down');};
+const policy=createSalesPolicy();const session=createAdvisorConversation(policy,down);
+const turn=await session.start('I run one business and want SPRY to build it for us').remote(true);
+assert.equal(turn.error,'network');
 assert.equal(turn.insight.route,'transformation_review');assert.equal(turn.offer,'transformation');
 assert.match(turn.insight.explanation,/eligibility|scope|feasibility/i);
-assert.equal(session.start('patient records').offer,null);
-session.reset();assert.equal(session.start('Just a question').insight.summary,'Scope and delivery preference not established');
-const declined=createSalesPolicy();const declinedSession=createAdvisorConversation(declined);
-declinedSession.start('No sales pitches');assert.equal(declinedSession.start('I want a custom Partnership').offer,null);
-const afterDecline=declinedSession.start('For our department');assert.equal(afterDecline.offer,null);assert.equal(afterDecline.text,undefined);
+assert.equal((await session.start('patient records').remote(true)).offer,null);
+session.reset();assert.equal((await session.start('Just a question').remote(true)).insight.summary,'Scope and delivery preference not established');
+const declined=createSalesPolicy();const declinedSession=createAdvisorConversation(declined,down);
+await declinedSession.start('No sales pitches').remote(true);assert.equal((await declinedSession.start('I want a custom Partnership').remote(true)).offer,null);
+const afterDecline=await declinedSession.start('For our department').remote(true);assert.equal(afterDecline.offer,null);assert.equal(afterDecline.answer,undefined);
 assert.equal(declinedSession.start('email me at a@example.com').blocked,true);
 const req=(questions,rejected=[])=>new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({consent:true,questions,rejected})});
 let system='';const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(_m,{messages})=>{system=messages[0].content;return {response:'Review workflow scope and human approvals before implementation.'};}}};
