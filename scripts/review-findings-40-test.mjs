@@ -1,0 +1,54 @@
+// The stored review keeps every finding the review allows (40), on a database with supabase/review-findings-40.sql and on
+// one without it; the migration is additive and pinned by its schema_version row.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {HttpError} from '../server/funnel.mjs';
+import {FULL,OLD,fitFindings,fitReview,fitVerdict,jsonbText} from '../server/review-storage.mjs';
+import {REVIEW_FINDINGS_MAX} from '../server/assessment-review.mjs';
+import {AssessmentJobError,executeAssessmentJob} from '../server/assessment-jobs.mjs';
+import {withStructure} from '../server/blueprint-buyer-read.mjs';
+import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
+
+const bytes=v=>new TextEncoder().encode(jsonbText(v)).length;
+const many=Array.from({length:40},(_,i)=>({section:'Section '+(i+1),issue:'Finding '+(i+1)+': '+'the section states a pass bar the plan rules do not hold. '.repeat(12)}));
+assert.equal(REVIEW_FINDINGS_MAX,FULL.max,'storage holds as many as the review allows');
+assert.equal(fitFindings(many).length,40);assert.deepEqual(fitFindings(many),many,'nothing is cut under the new limits');
+assert.equal(withStructure({version:1,verdict:'fail',findings:many.slice(0,30)},{findings:many.slice(30)}).findings.length,40,'code findings are not dropped when merged');
+const review=JSON.stringify({version:1,verdict:'fail',findings:many,repairs:3});
+assert.ok(review.length>OLD.chars);assert.equal(fitReview(review),review,'the review text is kept whole');
+{const huge=many.map(f=>({...f,issue:f.issue.repeat(30)}));const f=fitFindings(huge);assert.equal(f.length,40);assert.ok(bytes(f)<=FULL.bytes,'even over the new limit every finding is kept, shortened');
+ const t=fitReview(JSON.stringify({verdict:'fail',findings:huge}));assert.ok(t.length<=FULL.chars&&JSON.parse(t).findings.length===40);
+ const v=fitVerdict({version:1,verdict:'fail',findings:many,money_flagged:[{section:'A',issue:'x'.repeat(20000)}]},OLD);assert.ok(v.findings.length===12&&bytes(v)<=OLD.bytes&&v.verdict==='fail');}
+
+// The held draft's finish: a database without the migration answers 400 and gets the cut copy; with it, one call, whole.
+const job={id:'11111111-1111-4111-8111-111111111111',lease_id:'22222222-2222-4222-8222-222222222222'};
+const report='Synthetic Blueprint report line for the storage test. '.repeat(4);
+async function finish(migrated,{findings=many,text=review,fail=null}={}){
+ const sent=[];
+ const call=async(path,method,body)=>{
+  if(path.endsWith('/spry_begin_assessment_job'))return {answers:{}};
+  if(path.endsWith('/spry_finish_assessment_job')){sent.push(body);
+   if(fail)throw new HttpError(502,fail);
+   if(!migrated&&(body.p_findings.length>12||bytes(body.p_findings)>16000||body.p_review.length>16000))throw new HttpError(502,'Provider request failed (400).');
+   return 'failed';}
+  throw Error('unexpected '+path);
+ };
+ const result=await executeAssessmentJob({},call,job,async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','Founder resolution required.',{findings,report,review:text,structured:{sections:{}}});});
+ return {sent,result};
+}
+{const {sent}=await finish(true);assert.equal(sent.length,1);assert.equal(sent[0].p_findings.length,40);assert.equal(JSON.parse(sent[0].p_review).findings.length,40,'the founder sees every flag');}
+{const {sent,result}=await finish(false);assert.equal(result.state,'failed');assert.equal(sent.length,2,'refused once, then sent cut');
+ assert.equal(sent[1].p_findings.length,12);assert.ok(bytes(sent[1].p_findings)<=16000&&sent[1].p_review.length<=16000);assert.equal(sent[1].p_report,report,'the draft is still saved');assert.equal(sent[1].p_code,'REVIEW_UNRESOLVED');}
+// A failure that is not the database's refusal is never answered by cutting findings; nor is a refusal within the old limits.
+await assert.rejects(finish(true,{fail:'Provider request failed (503).'}),/503/);
+{let n=0;await assert.rejects(executeAssessmentJob({},async path=>{if(path.endsWith('/spry_begin_assessment_job'))return {answers:{}};n++;throw new HttpError(502,'Provider request failed (400).');},job,async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','x',{findings:many.slice(0,2),report,review:'{"verdict":"fail"}',structured:{sections:{}}});}),/400/);assert.equal(n,1,'no second send when nothing was over the old limits');}
+
+const sql=readFileSync(new URL('../supabase/review-findings-40.sql',import.meta.url),'utf8'),code=sql.replace(/--[^\n]*/g,'');
+assert.match(code,/^\s*begin;/,'one transaction');assert.match(code,/commit;\s*$/);
+assert.match(code,/insert into public\.spry_schema_version\(migration\) values\('review-findings-40'\) on conflict do nothing;/,'schema_version row');
+assert.doesNotMatch(code,/\bdrop\s+(?:table|column|function|index|policy|trigger)\b|\btruncate\b|\brename\b|\bdelete\s+from\b|\bupdate\s+public\./i,'no data or object removed');
+assert.deepEqual([...code.matchAll(/drop constraint if exists (\w+)/g)].map(m=>m[1]),['spry_assessment_reviews_verdict_check'],'the only drop is the check it replaces');
+assert.match(code,new RegExp(`octet_length\\(verdict::text\\)<=${FULL.bytes}\\)`));
+for(const n of [`>${FULL.max}`,`>${FULL.bytes}`,`>${FULL.chars}`,`between 2 and ${FULL.chars}`])assert.ok(code.includes(n),'database limit '+n+' matches server/review-storage.mjs');
+assert.ok(additiveMigrations.at(-1)[1]==='review-findings-40.sql'&&smokeFixtures.includes('review-findings-40-smoke.sql')&&schemaProbeSQL.includes(' as review_findings_40'),'registered for CI and activation');
+console.log('Review storage: 40 findings kept with the migration, cut to the old limits only when the database refuses, migration additive and pinned');

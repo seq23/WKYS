@@ -4,6 +4,7 @@
 // (REVIEW_UNRESOLVED), never sent. The price is settled and is never judged here: the gate judges the deliverable only.
 // Two layers: code checks structure (structureFindings), and the independent check reads meaning (buyerReadPrompt,
 // appended to the checker's system prompt so it rides the same route, model order and private-data rules as the review).
+import {FULL} from './review-storage.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pageOneFigures,personalHours,planHoursFromSections} from './assessment-financial.mjs';
@@ -86,11 +87,11 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  if(report)findings.push(...renderedFindings(report));
  return {findings,warnings};
 }
-// Merge the code findings into one checker verdict: any finding fails it; at most 12 (the review contract), checker first.
+// Merge the code findings into one checker verdict: any finding fails it; at most the review contract's count, checker first.
 export function withStructure(verdict,structure){
  if(!structure?.findings?.length)return verdict;
  const seen=new Set(verdict.findings.map(f=>f.section+'\u0000'+f.issue)),add=structure.findings.filter(f=>!seen.has(f.section+'\u0000'+f.issue));
- return {...verdict,verdict:'fail',findings:[...verdict.findings,...add].slice(0,12)};
+ return {...verdict,verdict:'fail',findings:[...verdict.findings,...add].slice(0,FULL.max)};
 }
 
 // Layer (a) on what the buyer reads (her bar, 10 Dec 2026: "judge the presentation as well"): the Blueprint as the web view

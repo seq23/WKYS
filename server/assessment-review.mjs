@@ -1,4 +1,5 @@
 import {scopePolicy,BOUNDARY_RULE} from './assessment-scope.mjs';
+import {FULL,OLD,fitVerdict,verdictPastOld,refusedByDatabase} from './review-storage.mjs';
 import {HttpError,need,rpc,uuid} from './funnel.mjs';
 import {assessmentModel} from './assessment-metering.mjs';
 import {hash} from './commercial.mjs';
@@ -70,7 +71,7 @@ function withMoneyUses(v,uses,answers){
 }
 // A sanity bound, not a budget: a Blueprint with more workflows has more to find, and the repair is given every finding.
 // It was 12, which refused a whole 13-finding review (26 Dec 2026). Only the stored founder copy is cut to 12.
-export const REVIEW_FINDINGS_MAX=40;
+export const REVIEW_FINDINGS_MAX=FULL.max;
 // Flags and cleanup notes hold nothing back; each keeps its old 12.
 const LIGHT_MAX=12;
 export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
@@ -236,7 +237,11 @@ export async function durableReview(env,call,answers,report,evidence,context,pro
   verdict=await review(messages=>ask([...messages,{role:'system',content:'Your previous reply was '+(e.message.startsWith('Assessment review')?'not the JSON verdict':'cut off before the verdict')+'. Keep your reasoning short and return only the JSON object {"version":1,"verdict":"pass" or "fail","findings":[...]}, with money_uses in it when it was asked for, and nothing before or after it.'}]));}
  // Cleanup findings (T5) go back to the caller for the editor; the recorded verdict holds only what holds.
  const cleanup=verdict.cleanup||[],flagged=verdict.flagged||[];delete verdict.cleanup;delete verdict.flagged;
- const receipt=await rpc(call,publication?'spry_record_bound_publication_review':'spry_record_assessment_review',{p_id:reservation.id,p_report_sha256:reportHash,p_proposal_sha256:proposalHash,p_approved:approved,p_verdict:verdict,...(publication?{p_snapshot:publication.snapshot_id,p_export:publication.export}: {})});
+ const record=held=>rpc(call,publication?'spry_record_bound_publication_review':'spry_record_assessment_review',{p_id:reservation.id,p_report_sha256:reportHash,p_proposal_sha256:proposalHash,p_approved:approved,p_verdict:held,...(publication?{p_snapshot:publication.snapshot_id,p_export:publication.export}: {})});
+ // A database without supabase/review-findings-40.sql refuses more than 12 findings (null, or a 400 on publication): the
+ // receipt is recorded cut to fit, with no second paid call, and the caller still gets every finding.
+ let receipt;try{receipt=await record(verdict);}catch(e){if(!refusedByDatabase(e)||!verdictPastOld(verdict))throw e;receipt=null;}
+ if(receipt===null&&verdictPastOld(verdict))receipt=await record(fitVerdict(verdict,OLD));
  need(receipt===reservation.id&&uuid.test(receipt||''),502,'Independent review receipt could not be recorded.');
  return {verdict,receipt,...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{})};
 }
