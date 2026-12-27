@@ -20,8 +20,10 @@ const printed=async(p,format='blueprint-pdf')=>{const r=captureRender();await ex
  assert.equal((await publicationExport({...pub,blueprint_id:id},answers)).blueprint_id,id,'the export data carries the ID (json, kit)');}
 // A stored value that is not a PD142 ID is never printed; the order reads as one without an ID.
 for(const bad of ['BP-0000-OOOO-1111','<b>BP</b>','',42]){const d=await publicationExport({...pub,blueprint_id:bad},answers);assert.equal(d.blueprint_id,undefined,'malformed ID dropped: '+bad);}
-// An order published before IDs existed says so.
-assert.match(await printed(pub),/Blueprint ID: none \(this order predates Blueprint IDs\)/);
+// An order with no stored ID never prints "none": the cover and page one leave the line out, notice 11 says none is assigned.
+for(const format of ['blueprint-pdf','workbook-pdf']){const t=await printed(pub,format);
+ assert.doesNotMatch(t,/Blueprint ID:? none|predates Blueprint IDs|Blueprint ID:/,format+': no ID never prints as none');
+ assert.deepEqual(t.match(/Blueprint ID(?! and contact)[^.]*\./g),['Blueprint ID not assigned to this order.'],format+': outside notice 11 the ID is not mentioned');}
 // A caller cannot mark a published download as a preview through the export.
 assert.equal((await publicationExport({...pub},answers)).preview,undefined);
 
@@ -36,4 +38,4 @@ assert.equal((await publicationExport({...pub},answers)).preview,undefined);
  assert.match(sql,/spry_schema_version\(migration\) values\('blueprint-id-v7'\)/);
  assert.doesNotMatch(readFileSync('scripts/activation/acceptance-inventory.mjs','utf8'),/blueprint-id-v7/,'the migration stays unapplied');
  const ci=readFileSync('.github/workflows/ci.yml','utf8');assert.match(ci,/unapplied\/blueprint-id-v7\.sql/);assert.match(ci,/unapplied\/blueprint-id-v7-smoke\.sql/,'CI runs the database fixture');}
-console.log('BLUEPRINT_ID_TEST_PASS: a published order prints its stored random ID on page 1 and in notice 11 (never "none"); malformed IDs dropped; pre-ID orders say so; the migration mints on insert, keeps on update and feeds the proof record');
+console.log('BLUEPRINT_ID_TEST_PASS: a published order prints its stored random ID on page 1 and in notice 11 (never "none"); malformed IDs dropped; an order with no ID prints none on its cover or page one; the migration mints on insert, keeps on update and feeds the proof record');

@@ -130,7 +130,7 @@ assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
 // C4 in the real volume: page 1 ("Your plan on one page") prints the three tiles from the order's own answers: hours back
 // toward time_back, the cost the buyer would otherwise spend, and card 1's tracked number; never a banned money phrase.
 {const {pub,answers}=await fixturePublication(),v=await volumeText(pub,answers),p=pageOneFor(answers,pub.export_json.sections);
- const start=v.blueprint.indexOf('Blueprint ID:'),page1=v.blueprint.slice(start,v.blueprint.indexOf('First five weeks',start));
+ const start=v.blueprint.indexOf('This plan begins with what you already have'),page1=v.blueprint.slice(start,v.blueprint.indexOf('First five weeks',start));
  assert.ok(start>=0&&page1.length>0,'page 1 found');
  assert.ok(page1.includes(`${p.tiles.hours_week} h a week back`)&&page1.includes('put toward growing the business'),'tile 1: hours back toward time_back');
  assert.equal(p.tiles.tile2.kind,'hard_lever');assert.ok(page1.includes('$'+p.tiles.tile2.usd_year.toLocaleString('en-US')+' a year you would otherwise spend'),'tile 2: the hard lever in dollars a year');
@@ -142,7 +142,11 @@ assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
  for(const name of BUYER_FIXTURES){const k=await fixtureKits(name,{n:4});
   const html=blueprintVolumes(k.approved,{answers:k.answers,preparedFor:'Fixture (TEST)'}).blueprint.html;
   const first=html.match(/<h1>Your plan on one page<\/h1>\s*<p[^>]*>([\s\S]*?)<\/p>/)?.[1].replaceAll('&#39;',"'");
-  assert.equal(first,want,`${name}: page 1 does not open on the ready line`);}}
+  assert.equal(first,want,`${name}: page 1 does not open on the ready line`);
+  // The closing notice stays with page 1: after a long table it can print on a sheet of its own.
+  const exec=html.slice(html.indexOf('<h1>Your plan on one page</h1>'),html.indexOf('</section>',html.indexOf('<h1>Your plan on one page</h1>')));
+  const notice=exec.indexOf('class="callout r4b"'),table=exec.indexOf('<table class="fields"');
+  assert.ok(notice>0&&table>0&&notice<table,`${name}: the AI notice prints after the long table`);}}
 // Each tile 2 case reads as what it is: no rate gives no dollars; time value says "not cash".
 {const base={...fixtureAnswers.v2};
  const t2=v2=>pageOneTiles(pageOneFor({v2},{}))[1].text;
@@ -152,7 +156,7 @@ assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
 // C4's other lines in the real volume, in order: options, money (with the new spend beside it), setup time and the one
 // call, each a code fact from the order; dollars only from the buyer's own figures.
 {const {pub,answers}=await fixturePublication(),v=await volumeText(pub,answers),p=pageOneFor(answers,pub.export_json.sections);
- const start=v.blueprint.indexOf('Blueprint ID:'),page1=v.blueprint.slice(start,v.blueprint.indexOf('First five weeks',start));
+ const start=v.blueprint.indexOf('This plan begins with what you already have'),page1=v.blueprint.slice(start,v.blueprint.indexOf('First five weeks',start));
  const lines=pageOneLines(p);assert.deepEqual(lines.map(l=>l.label),['Options','Money','Setup time','The one call']);
  let at=0;for(const l of lines){const i=page1.indexOf(l.text,at);assert.ok(i>=at,`page 1 prints the ${l.label} line in order: ${l.text}`);at=i;}
  assert.equal(p.setup_line,setupFor(answers.v2,p.cards.length).line,'the setup line is the order\'s own computed setup time');

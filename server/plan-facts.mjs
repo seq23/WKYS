@@ -101,19 +101,59 @@ export function planBlackouts(today,decisions,names=new Map()){
   return [{name:clause(b.name),from_week,to_week,first_day:a,last_day:z,end_day:dayOf(t),holds:held,waits,sentence,windows:[[30,1,30],[60,31,60],[90,61,lastDay]].filter(([,lo,hi])=>a<=hi&&z>=lo).map(([w])=>w)}];});
 }
 const joinAnd=xs=>xs.length<2?xs.join(''):xs.slice(0,-1).join(', ')+' and '+xs.at(-1);
-// Day 60 and day 90 move to the first day after a busy period that holds them (§C3: "both dates print").
+// A check never falls on a weekend or a US public holiday; day 60 and day 90 also move past a busy period that holds
+// them (§C3: for a busy period both dates print).
+const offDay=t=>[0,6].includes(new Date(t).getUTCDay())||HOLIDAYS.some(h=>h.on(new Date(t).getUTCFullYear())===t);
 export function checkDay(n,dates,blackouts=[]){
- if(n!==60&&n!==90)return {t:dates.day(n),moved:null};
- const b=arr(blackouts).find(x=>x.first_day<=n&&n<=x.last_day);
+ if(n!==30&&n!==60&&n!==90)return {t:dates.day(n),moved:null};
+ const b=n===30?null:arr(blackouts).find(x=>x.first_day<=n&&n<=x.last_day);
  // The Monday after the busy period's real last day, even past the plan's 13 weeks: a period that outlasts the plan
  // moved the check to the week after the plan, still inside it (solo free run, 16 Dec 2026: tax season to 15 April).
- return b?{t:dates.week(Math.ceil((b.end_day??b.last_day)/7)+1),moved:{from:dates.day(n),name:b.name}}:{t:dates.day(n),moved:null};
+ let t=b?dates.week(Math.ceil((b.end_day??b.last_day)/7)+1):dates.day(n);
+ while(offDay(t))t+=DAY;
+ return {t,moved:t===dates.day(n)?null:{from:dates.day(n),name:b?.name||null}};
 }
+// When a move puts day 60 and day 90 on one date they are one check: this opens its sentence.
+export const TOGETHER='Day 60 and day 90 together: ';
+// Each workflow's two rows for that one check print as one, in every file that prints the roadmap. Keyed on the code
+// sentence, so a report written before it prints as it did.
+export function oneCheckRows(rows){
+ const out=[],joint=r=>str(r?.exit_gate).startsWith(TOGETHER);
+ const parts=v=>str(v).split(/(?<=[.!?])\s+/).filter(Boolean);
+ for(const r of arr(rows)){
+  const i=str(r?.window)==='90'&&joint(r)?out.findIndex(x=>str(x?.window)==='60'&&x.workflow_id===r.workflow_id&&joint(x)):-1;
+  if(i<0){out.push(r);continue;}
+  const a=out[i],both={...a,window:'60 and 90'};
+  for(const k of Object.keys(r))if(!['window','workflow_id'].includes(k)&&str(a[k])!==str(r[k]))both[k]=[...new Set([...parts(a[k]),...parts(r[k])])].join(' ');
+  out[i]=both;
+ }
+ return out;
+}
+// A date the writer put on a check that code has moved (a weekend, a holiday, a busy period) prints as the check's date.
+export function moveCheckDates(sections,dates,blackouts=[]){
+ const moves=[30,60,90].map(n=>({n,...checkDay(n,dates,blackouts)})).filter(x=>x.moved);
+ if(!moves.length)return sections;
+ const bare=v=>v.replace(/ \d{4}$/,'');
+ const move=s=>moves.reduce((text,x)=>{
+  const from=longDate(x.moved.from),to=longDate(x.t),[,day,month]=bare(from).split(' ');
+  // With its weekday the date is unmistakable; without it, only a date written right beside its day number moves.
+  return text.replaceAll(from,to).replaceAll(bare(from),bare(to))
+   .replace(new RegExp(`(\\b[Dd]ay ${x.n}\\b[\\s,(:–—-]{0,4})${day} ${month}(?: \\d{4})?`,'g'),(_,lead)=>lead+bare(to))
+   .replace(new RegExp(`(?<![\\w-])${day} ${month}(?: \\d{4})?(?=\\s*\\([Dd]ay ${x.n}\\))`,'g'),bare(to));
+ },s);
+ // In place: a caller that holds a row keeps reading the row it holds.
+ const walk=v=>{if(typeof v==='string')return move(v);if(v&&typeof v==='object')for(const k of Object.keys(v))if(!['fact_key','fact_quote','workflow_id'].includes(k))v[k]=walk(v[k]);return v;};
+ for(const [k,v] of Object.entries(sections))sections[k]=walk(v);
+ return sections;
+}
+// The checks that fall on a weekend or holiday, with the working day each one is held.
+const checkLine=today=>{const p=planDates(today),moved=p?[30,60,90].map(n=>[n,checkDay(n,p)]).filter(([,x])=>x.moved):[];
+ return moved.length?` No check falls on a weekend or holiday: ${moved.map(([n,x])=>'the day '+n+' check is held on '+longDate(x.t)).join('; ')}.`:'';};
 // One line for every prompt (writer, repair and check): the dates are computed here, never by the model.
 export function calendarLine(today=isoToday()){
  const c=calendarFacts(today);if(!c)return '';
  const h=planHolidays(today);
- return ` PLAN DATES (computed by the server; use these and no other): ${PLAN_DAYS.map(n=>'day '+n+' = '+c['day_'+n]).join('; ')}; any other day N is day 1 plus N-1 days. Weeks start on Mondays: ${c.weeks.join('; ')}. Never pair a day number, week number or weekday with a date that differs from these.`+(h.length?` US public holidays inside the plan: ${h.map(x=>x.name+' (id '+x.id+') on '+x.date+' (week '+x.week+')').join('; ')}. How the plan handles each is decided once in decisions.holidays (its id, what moves, what still runs), and code prints the one sentence that names it in its week row and its 30/60/90 row: never name a holiday in your own words anywhere else.`:'');
+ return ` PLAN DATES (computed by the server; use these and no other): ${PLAN_DAYS.map(n=>'day '+n+' = '+c['day_'+n]).join('; ')}; any other day N is day 1 plus N-1 days. Weeks start on Mondays: ${c.weeks.join('; ')}. Never pair a day number, week number or weekday with a date that differs from these.`+checkLine(today)+(h.length?` US public holidays inside the plan: ${h.map(x=>x.name+' (id '+x.id+') on '+x.date+' (week '+x.week+')').join('; ')}. How the plan handles each is decided once in decisions.holidays (its id, what moves, what still runs), and code prints the one sentence that names it in its week row and its 30/60/90 row: never name a holiday in your own words anywhere else.`:'');
 }
 
 // PD142: page 1 carries a Blueprint ID: random and order-specific, never derived from content (the PDF's fingerprint
@@ -167,10 +207,15 @@ export function dateFindings(sections={},today=isoToday()){
  const dateThenDay=new RegExp(`${DATE}\\s*\\((?:[Dd]ay) (\\d{1,3})\\)`,'g');
  const weekThenDate=new RegExp(`\\b[Ww]eek (\\d{1,2})\\b[\\s,(:–—-]{0,4}(?:of |starting |beginning |from )?${DATE}`,'g');
  const any=new RegExp(DATE,'g');
+ // The day a check is held counts as its day: the working day after a weekend or holiday, and the date code's own
+ // sentence gives for a busy period.
+ const held=new Map([30,60,90].map(n=>[n,new Set([checkDay(n,p).t])])),text=Object.values(sections).flatMap(strings).map(x=>x[2]).join('\n');
+ for(const m of text.matchAll(new RegExp(`Checked on ${DATE}, moved from ${DATE} \\(day (\\d+)\\)`,'g')))held.get(Number(m.at(-1)))?.add(resolve(dateAt(m,1),p.start));
+ for(const m of text.matchAll(new RegExp(`${TOGETHER}${DATE}`,'g')))for(const n of [60,90])held.get(n).add(resolve(dateAt(m,1),p.start));
  for(const [section,rows] of Object.entries(sections))for(const [id,field,s] of strings(rows)){
   const where=`${id?id+' ':''}${field}`;
   for(const m of s.matchAll(any)){const d=dateAt(m,1),t=resolve(d,p.start);if(t!=null&&d.weekday&&WEEKDAYS[new Date(t).getUTCDay()]!==d.weekday)add(section,`${where} says "${m[0]}", but ${longDate(t).replace(/ \d{4}$/,'')} is a ${WEEKDAYS[new Date(t).getUTCDay()]}: use the plan dates.`);}
-  const dayCheck=(n,d,shown)=>{const t=resolve(d,p.start);if(t==null||n<1||n>100)return;if(t!==p.day(n))add(section,`${where} puts day ${n} on ${shown.trim()}, but day ${n} is ${longDate(p.day(n))} (day 1 is ${longDate(p.start)}): use the plan dates.`);};
+  const dayCheck=(n,d,shown)=>{const t=resolve(d,p.start);if(t==null||n<1||n>100)return;if(t!==p.day(n)&&!held.get(n)?.has(t))add(section,`${where} puts day ${n} on ${shown.trim()}, but day ${n} is ${longDate(p.day(n))} (day 1 is ${longDate(p.start)}): use the plan dates.`);};
   for(const m of s.matchAll(dayThenDate))dayCheck(Number(m[1]),dateAt(m,3),m[0].slice(m[0].indexOf(m[2])+m[2].length));
   for(const m of s.matchAll(dateThenDay))dayCheck(Number(m[7]),dateAt(m,1),m[0]);
   for(const m of s.matchAll(weekThenDate)){const k=Number(m[1]),t=resolve(dateAt(m,2),p.start);if(t==null||k<1||k>PLAN_WEEKS)continue;if(t<p.week(k)||t>p.week(k)+6*DAY)add(section,`${where} puts week ${k} at ${m[0].replace(/^\S+ \d+\W*/,'')}, but week ${k} runs from ${longDate(p.week(k))}: use the plan dates.`);}

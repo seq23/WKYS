@@ -4,6 +4,7 @@
 // Built only from the verified publication and the buyer's intake, through renderLLMHandoff's own parts: no model call,
 // no second wording of the plan. Customer-private: served only by the signed-in export route.
 import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
+import {oneCheckRows} from './plan-facts.mjs';
 import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits,COMPACT_MAX} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
 import {sheetFiles} from './sheet-xlsx.mjs';
@@ -451,7 +452,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
   const a=p.acceptance[id],rows=p.roadmapRows.filter(r=>r.workflow_id===id),pick=picks.find(r=>r.id===id);
   files[p.wfFile(id)]=[`# ${id} — ${p.names[id]}`,`Owner: ${a.owner}.${p.v.solo?'':' Hand this file to them.'} It is everything this workflow needs, and works on its own.`,
    '## Done-test',`- Test: ${a.test}\n- Expected: ${a.expected}\n- If it fails: ${a.failure}\n- Rollback: ${a.rollback}`,
-   ...(rows.length?['## When',rows.map(r=>`- Days ${r.window||'?'}: ${r.action} (exit gate: ${r.exit_gate})`).join('\n')]:[]),
+   ...(rows.length?['## When',oneCheckRows(rows).map(r=>`- Days ${r.window||'?'}: ${r.action} (exit gate: ${r.exit_gate})`).join('\n')]:[]),
    ...(pick?[pickSection(pick,setup)]:[]),
    '## Steps, settings and prompts',paras(p.plannedById[id])].join('\n\n')+'\n';
  }

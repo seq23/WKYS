@@ -251,7 +251,7 @@ const day=iso=>iso.slice(0,10);
 export function priceListEvidence(e){
  if(e.quote_only===true)return [`${e.product}, from our tool index (checked late 2026, ${day(e.checked_at)}) on the vendor's public page: ${e.source_url}`,
   `${e.product} shows no price on that page: it is quoted on request. Give no figure, band or range for it.`,`The page's own words: ${e.page_words.join(' | ')}`,'Ask the vendor for a written quote before buying.'].join('\n');
- return [`${e.product} prices, from our ${e.checked_by==='WKYS tool index'?'tool index':'quarterly price list'} (checked late 2026, ${day(e.checked_at)}) on the vendor's public pricing page: ${e.source_url}`,
+ return [`${e.product} prices, from our ${e.checked_by==='WKYS tool index'?'tool index':'quarterly price list'} (checked late 2026, ${day(e.checked_at)}) on the vendor's public page: ${e.source_url}`,
   ...e.price_lines,`The page's own words: ${e.page_words.join(' | ')}`,...(e.evidence||[]).map(x=>`Also on ${x.url}: ${x.page_words.join(' | ')}`),...(e.note?[e.note]:[]),'Prices exclude tax. Confirm the plan and seat count with the vendor before buying.'].join('\n');
 }
 // Pack names for the same product (data/packs/*.json software lists) -> the library's product name.

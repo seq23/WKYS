@@ -263,7 +263,7 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
 {const {newBlueprintId}=await import('../server/plan-facts.mjs');const id=newBlueprintId();
  const head=async p=>{const r=await exportResponse(p,answers,'handoff-zip',{preparedFor:'Brightline Studio'});return Buffer.from(readStoredZip(new Uint8Array(await r.arrayBuffer())).get('CHECKSUMS.txt')).toString('utf8').split('\n')[0];};
  const withId=await head({...pub,blueprint_id:id});assert.ok(withId.startsWith('#')&&withId.includes(id),'the ID heads CHECKSUMS.txt: '+withId);
- const none=await head(pub);assert.ok(none.startsWith('#')&&/predates Blueprint IDs/.test(none),'no ID: said plainly: '+none);}
+ const none=await head(pub);assert.ok(none.startsWith('#')&&/not assigned to this order/.test(none),'no ID: said plainly: '+none);}
 // The writer's " ¶ " marks reach the buyer as line breaks, never as the mark itself; a list item's next line stays inside it.
 {const d=structuredClone(data);d.sections['For your situation'].push({...d.sections['For your situation'][0],kind:'approval_request',title:'Access request',body:'To: IT security ¶ Subject: Access for the invoice tool ¶ Please approve it this week.'});
  d.sections['First five weeks'][0].actions='Week 1: send the note below. ¶ Subject: Access for the invoice tool';

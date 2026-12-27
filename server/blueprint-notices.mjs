@@ -19,9 +19,10 @@ const fill=(text,map)=>Object.entries(map).reduce((t,[k,v])=>t.split('{'+k+'}').
 // The notices for one Blueprint, in order, each {id, lead, body, text}. customer: the name on the cover; releaseDate:
 // the published date as words; version: the report version; blueprintId: the PD142 ID (an older order with none says so);
 // contact: the reply-to address. household: the buyer is an individual (family 'personal').
+export const NO_BLUEPRINT_ID='not assigned to this order';
 // PD142: the ID printed on page 1 and in notice 11. A published order prints its stored ID; the founder's unpublished
-// preview says the ID comes at publication; only an order published before IDs existed says it has none.
-export const blueprintIdText=(id,{preview=false}={})=>typeof id==='string'&&BLUEPRINT_ID_RE.test(id)?id:preview?'assigned at publication':'none (this order predates Blueprint IDs)';
+// preview says the ID comes at publication; an order with no stored ID says none is assigned, and its cover and page one leave the line out.
+export const blueprintIdText=(id,{preview=false}={})=>typeof id==='string'&&BLUEPRINT_ID_RE.test(id)?id:preview?'assigned at publication':NO_BLUEPRINT_ID;
 export function notices({customer,releaseDate,version,blueprintId=null,contact,household=false,preview=false}){
  for(const [k,v] of Object.entries({customer,releaseDate,version,contact}))if(typeof v!=='string'&&typeof v!=='number'||!String(v).trim())throw new TypeError('NOTICE_FIELD_MISSING '+k);
  const id=blueprintIdText(blueprintId,{preview});

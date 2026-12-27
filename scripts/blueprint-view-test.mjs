@@ -22,7 +22,7 @@ const ready={...answersFixture,finance_total_hours_week:'100',finance_eligible_h
 const doc=structureFixture(ready);
 // Version 2 Blueprints state the four approaches in one field (server/blueprint-founder.mjs checks 'BUY:' and 'HYBRID:').
 for(const r of doc.sections['Implementation options'])r.approach='BUY: No product evaluated; CONFIGURE: Filter view in existing Sheets; BUILD: A scheduled script; HYBRID: Configure now, script after the 90-day gate. RECOMMENDED: CONFIGURE';
-const evidence=[{id:'E1',product:'Example Sheets add-on',source_url:'https://example.com/pricing',checked_at:'2026-12-01T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['$12 per user per month'],capability_lines:['Creates Gmail drafts']}];
+const evidence=[{id:'E1',product:'Example Sheets add-on',source_url:'https://example.com/pricing',checked_at:'2026-12-01T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:['$12 per user per month','Example Sheets add-on Pro seat: USD 14 per user per month'],capability_lines:['Creates Gmail drafts']}];
 const variants={
  ready:attachFinancialModel(renderStructure(doc),ready,{draft:true}),
  missing:attachFinancialModel(renderStructure(structureFixture()),answersFixture,{draft:true}),
@@ -58,7 +58,7 @@ for(const [name,text] of Object.entries(variants)){
  assert.ok(!/\bE\d+\b/.test(shown),'an evidence ID is shown: '+(shown.match(/.{0,40}\bE\d+\b.{0,40}/)||[''])[0]);
  for(const w of [/cached public vendor/i,/capability fragments/i,/research evidence/i,/pricing fragments/i])assert.ok(!w.test(shown),'internal wording shown: '+w);
  assert.ok(shown.includes('Sources we checked')&&shown.indexOf('1. Example Forms tool')>=0&&shown.indexOf('2. Example Sheets add-on')>shown.indexOf('1. Example Forms tool'),'sources numbered in first-citation order');
- assert.ok(shown.includes('$40 one-time setup (Example Forms tool public pricing page, source 1)')&&shown.includes('Example Sheets add-on lists “Creates Gmail drafts” on its public page (source 2).'),'citations use the source numbers');
+ assert.ok(shown.includes('$40 one-time setup (Example Forms tool public page, source 1)')&&shown.includes('Example Sheets add-on lists “Creates Gmail drafts” on its public page (source 2).'),'citations use the source numbers');
  assert.ok(shown.includes('Cheaper than the form seat priced in source 1 and the add-on (sources 1 and 2)'),'an ID inside a sentence reads as its source number in the web view (10 Dec 2026)');
  assert.ok(shown.includes('December 1, 2026')&&!/Not listed/i.test(shown)&&shown.split('Price on the page').length===2,'date checked in words; only the page that showed a price has a price row (never "Not listed")');
  assert.equal(text,before,'display changed the stored text');
@@ -131,3 +131,9 @@ console.log('Files-deleted notice: date, only-copy line and content-free record.
  assert.equal(last.heading,'Tools to check');assert.equal(last.suggestions.length,1);assert.deepEqual(after.sections.slice(0,-1),before.sections);
  const view=renderBlueprint(variants.research+block);assert.match(view.textContent,/Example Tool \(suggestion\)/);assert.ok(view.all(n=>n.className==="bp-source-link").some(n=>n.href==="https://example.com/pricing"),"the vendor page is a link");
  console.log('a sourced suggestion shows on the Blueprint page');}
+// A price line has the same "Words: rest" shape as a labelled field; the source card must still print every price.
+{const cited=structuredClone(doc);cited.sections["Technology alternatives"][0].alternative="Keep the sheet (E1)";
+ const text=attachFinancialModel(renderStructure(cited),ready,{draft:true})+researchAppendix(evidence,cited.sections);
+ const src=parseBlueprint(text).sections.find(s=>s.appendix).appendix[0];
+ assert.equal(src.pairs.find(p=>p.label==="Price on the page")?.text,"$12 per user per month; Example Sheets add-on Pro seat: USD 14 per user per month");
+ console.log("a source card prints every price the page showed");}

@@ -53,7 +53,7 @@ const owner={...answersFixture,automation_scope:'department'};
 // 4. A missing order field is refused, never printed as a blank; an invalid Blueprint ID is never printed as an ID.
 assert.throws(()=>notices({customer:'',releaseDate:'x',version:'1',contact:'c'}),/NOTICE_FIELD_MISSING customer/);
 assert.throws(()=>notices({customer:'A',releaseDate:'x',version:'1'}),/NOTICE_FIELD_MISSING contact/);
-assert.match(notices({customer:'A',releaseDate:'x',version:'1',contact:'c',blueprintId:'BP-<script>'})[10].text,/Blueprint ID none \(this order predates Blueprint IDs\)/);
+assert.match(notices({customer:'A',releaseDate:'x',version:'1',contact:'c',blueprintId:'BP-<script>'})[10].text,/Blueprint ID not assigned to this order\./);
 
 // 5. A Blueprint with no security records still prints the access-codes line (its own never-relax page).
 {const {data}=await render(owner),vols=blueprintVolumes({...data,sections:{...data.sections,'Security and permissions':[]}},{answers:owner,preparedFor:'Fixture Holdings LLC'}),text=shownText(vols.blueprint.html)+' '+shownText(vols.workbook.html);

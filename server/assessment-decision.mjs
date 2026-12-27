@@ -3,6 +3,7 @@
 import {need} from './funnel.mjs';
 import {implementationProposal} from './implementation-proposal.mjs';
 import {financialBlockOf} from './assessment-financial.mjs';
+import {oneCheckRows} from './plan-facts.mjs';
 const scopeNames=Object.freeze({personal:'Personal automation',business:'One-business / solopreneur automation',multi_venture:'Multi-venture automation',combined:'Combined personal and business automation',department:'Department transformation',division:'Division transformation',initiative:'AI initiative',portfolio_company:'Portfolio-company transformation'});
 const gates=Object.freeze({personal:'Account owner: confirm permissions, personal costs and approval for external actions.',business:'Business owner: confirm workflow ownership, spending limits and customer-facing approvals.',multi_venture:'Confirm each venture separately: owner, account, budget, data, deployment and rollback. Do not pool estimates or permissions.',combined:'Confirm separate personal and business owners, permissions and costs. Cross-sharing requires explicit authorization.',department:'Confirm department sponsor, workflow owner, finance, IT/security and procurement as applicable.',division:'Confirm division sponsor and budget owner; obtain upstream/downstream interface approvals.',initiative:'Confirm mandate sponsor, pilot owner, acceptance and stop criteria, IT/security and funding approvals.',portfolio_company:'Confirm the individual portfolio-company sponsor, company management, technology and funding approvals; no cross-company sharing.'});
 const label=k=>k.replaceAll('_',' ');
@@ -13,7 +14,7 @@ function select(data,section,fields){return data.sections[section].map((r,i)=>({
 const get=(d,s,...fields)=>select(d,s,fields);
 // A v3 roadmap row belongs to one workflow: its record names it (ID and name from the Workflow inventory).
 function roadmapGroups(d,fields){const names=Object.fromEntries((d.sections['Workflow inventory']||[]).map(w=>[w.workflow_id,w.name]));
- return d.sections['30/60/90 roadmap'].map((r,i)=>({title:heading('30/60/90 roadmap',i),lines:[...(r.workflow_id?[`Workflow: ${r.workflow_id} — ${names[r.workflow_id]??'not in the inventory'}`]:[]),...fields.map(k=>`${label(k)}: ${r[k]}`),`Unknowns / assumptions: ${r.unknowns_or_assumptions}`]}));}
+ return oneCheckRows(d.sections['30/60/90 roadmap']).map((r,i)=>({title:heading('30/60/90 roadmap',i),lines:[...(r.workflow_id?[`Workflow: ${r.workflow_id} — ${names[r.workflow_id]??'not in the inventory'}`]:[]),...fields.map(k=>`${label(k)}: ${r[k]}`),`Unknowns / assumptions: ${r.unknowns_or_assumptions}`]}));}
 // The optional lists (suggested next workflows under 3 listed; workflows ranked but not planned past 15) when present.
 const optional=(d,s,...fields)=>d.sections[s]?select(d,s,fields):[];
 const flatten=groups=>groups.flat();

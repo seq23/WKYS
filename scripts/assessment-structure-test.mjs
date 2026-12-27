@@ -180,7 +180,7 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
  // Coordinator read of the redesigned sample PDF (5 Dec 2026): "AI tools receive synthetic summaries only" is jargon to an owner, and the strategy paragraph was a dense run-on.
  assert.match(p,/The Executive summary is for the owner, in plain words: it never uses the words synthetic or de-identified \(say made-up practice examples, never your real records/,'writer: plain words in the Executive summary');
  // Buyer read of the on-cb5a8e3 p1 writer output: "no captured plan price", "a dated public observation", "not stated in the intake" (about ten times) and "1 of 1" read as process talk.
- assert.match(p,/Every field is written to the owner, never about how this plan was assembled: call the intake your answers \(never the intake, scoped hours or 1 of 1\), call a vendor page the vendor's public pricing page checked on its date \(never a captured price or an observation\)/,'writer: owner words, not process words');
+ assert.match(p,/Every field is written to the owner, never about how this plan was assembled: call the intake your answers \(never the intake, scoped hours or 1 of 1\), call a vendor page the vendor's public page checked on its date \(never a captured price or an observation\)/,'writer: owner words, not process words');
  assert.match(p,/its strategy opens with the plain outcome for the owner \(what changes for whom each week\), then says how in short sentences of at most 25 words/,'writer: strategy opens with the outcome, short sentences');
  const review=(await import('node:fs')).readFileSync(new URL('../server/assessment-review.mjs',import.meta.url),'utf8');
  assert.match(review,/Flag as a finding any record that calls data synthetic when it is made from real records/,'review flags real-derived data called synthetic');
@@ -189,3 +189,11 @@ assert.equal(longField('Executive summary','outcome'),false,'other summary field
  assert.match(readableField('setup_cost','Unknown'),/costs and capacity figures use the budget you entered/,'an unquoted cost says where the modeled cost comes from');
  }
 console.log('ddf341c batch-read rules: PASS');
+// The writer is told to weigh the trade's own products and to hand the trade's named law to counsel (PE buyer read, 27 Dec 2026).
+{const p=(await import('../server/assessment-structure.mjs')).structurePrompt();
+ assert.match(p,/software made for it/,'trade products are weighed');
+ assert.match(p,/as a question for their counsel/,'the trade law goes to counsel');}
+// A PE buyer read found the COO holding Full control from the start and being granted it again in weeks 10 to 13,
+// and left out of week 1's access steps though they need the file in week 4: the writer is told one access story.
+assert.match(structurePrompt(),/before the week they need it/,'access is granted before it is needed');
+assert.match(structurePrompt(),/never grants access an earlier step already gave/,'access is granted once');
