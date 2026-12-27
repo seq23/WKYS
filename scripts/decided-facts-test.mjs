@@ -538,5 +538,9 @@ console.log('7 sheet design hook passed.');
   await assert.rejects(writeBlueprint(async m=>{told.push(m.filter(x=>x.role==='system').map(x=>x.content).join('\n'));return bad;},' RULES',JSON.stringify({answers:inp.answers,decided_facts:inp.decided_facts,public_vendor_evidence:inp.public_vendor_evidence}),{left:4},{today:inp.today}),/columns must name what is pasted/);
   assert.equal(told.length,3,'a first write and two rewrites');
   for(const sys of told.slice(1))assert.match(sys,/columns must name what is pasted into the AI when by is "ai" \(columns may be \[\] only when by is "sheet"\)\. This is rewrite/);}
+ // A slip still there after the last rewrite does not stop the writer: it goes on to the next part.
+ {const bad=broken((d,w)=>{w[0].cutoff='';}),asked=[];
+  await writeBlueprint(async m=>{asked.push(m.filter(x=>x.role==='system').map(x=>x.content).join('\n'));return bad;},' RULES',JSON.stringify({answers:inp.answers,decided_facts:inp.decided_facts,public_vendor_evidence:inp.public_vendor_evidence}),{left:4},{today:inp.today}).catch(()=>{});
+  assert.ok(asked.length>3&&!/SPLIT WRITING, SHARED PART/.test(asked[3]),'the fourth call writes the next part');}
 }
 console.log('held solo sample: saved replies pass, slips ship flagged, unsafe replies stop.');
