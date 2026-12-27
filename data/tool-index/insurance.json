@@ -1,0 +1,14 @@
+{
+ "rows": [
+  {"product":"AgencyBloc","category":"insurance agency management","sells":["services"],"source_url":"https://www.agencybloc.com/pricing/","checked_on":"2026-12-26","page_words":["ment integrations Starting at $109/mo. Contact Sales Accele"],"price_lines":["AgencyBloc on monthly billing, entry price: USD 109 per month"],"worth_buying":true,"hard_to_rebuild":"commission processing and policy records for life and health agencies","lock_in":"commission history is hard to move","free_tier":"no free plan shown on the price page we read","buy_when":"you run a life or health agency and reconcile carrier commissions monthly","instead_when":"you are a solo agent with a short book: a CRM and a spreadsheet will do"}
+ ],
+ "verdicts": {
+
+ },
+ "data_handling": {
+  "AgencyBloc": {"checked_on":"2026-12-26","read":["https://www.agencybloc.com/about-us/security/","https://www.agencybloc.com/agency-management-system/data-and-security/","https://www.agencybloc.com/about-us/privacy-policy/"],"residency":null,"training":null,"export":{"says":"You can export your data to Excel or CSV at any time.","page_words":"We also do not hold your data hostage - you own it and can pull various forms of Excel/CSV exports at any time.","source_url":"https://www.agencybloc.com/about-us/security/"},"sso":null}
+ },
+ "left_out": [
+
+ ]
+}

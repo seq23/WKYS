@@ -1,0 +1,14 @@
+{
+ "rows": [
+  {"product":"Truckstop load board","category":"freight load board","sells":["services"],"source_url":"https://truckstop.com/product/load-board/","checked_on":"2026-12-26","page_words":["Basic Advanced Pro Monthly Pricing $42 * $135 * $159 * Load"],"price_lines":["Truckstop load board Basic plan: USD 42 per user per month"],"worth_buying":true,"hard_to_rebuild":"a network of brokers and loads that cannot be built","lock_in":"no data lock-in; you leave when you cancel","free_tier":"no free plan shown on the price page we read","buy_when":"you are an owner-operator or small fleet hunting spot loads","instead_when":"your trucks run on contract freight with steady shippers"}
+ ],
+ "verdicts": {
+
+ },
+ "data_handling": {
+  "Truckstop load board": {"checked_on":"2026-12-26","read":["https://truckstop.com/privacy-policy/"],"residency":{"says":"Truckstop may process and store personal data in the United States, Canada and other countries.","page_words":"INTERNATIONAL DATA TRANSFERS We may process and store your personal data in the United States, Canada, other countries which may have less-protective data protection laws than the region in which you are","source_url":"https://truckstop.com/privacy-policy/"},"training":{"says":"Truckstop may use your personal data, including what you do with its AI features, to train its AI.","page_words":"We may use personal data, including data collected through your interactions with AI-powered features and through browser extensions and other software we provide, to train, evaluate, test, and improve our AI Functions and Services","source_url":"https://truckstop.com/privacy-policy/"},"export":null,"sso":null}
+ },
+ "left_out": [
+
+ ]
+}

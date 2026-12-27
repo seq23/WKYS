@@ -1,0 +1,18 @@
+{
+ "rows": [
+  {"product":"Fieldwire","category":"construction management","sells":["services"],"source_url":"https://www.fieldwire.com/pricing/","checked_on":"2026-12-26","page_words":["Pro $39 per user / month bill","Business $64 per user / month bill"],"price_lines":["Fieldwire Pro plan on annual plan: USD 39 per user per month","Fieldwire Business plan on annual plan: USD 64 per user per month"],"worth_buying":true,"hard_to_rebuild":"offline plan viewing and markups for crews on site","lock_in":"tasks and markups export as reports, not a live project","free_tier":"free Basic plan at $0 per user","buy_when":"crews need current drawings and a punch list on their phones","instead_when":"the free Basic plan is enough for a small team on a few small projects"},
+  {"product":"Bluebeam","category":"construction documents","sells":["services"],"source_url":"https://www.bluebeam.com/pricing/","checked_on":"2026-12-26","page_words":["Get Basics for $260 per user /per year"],"price_lines":["Bluebeam Bluebeam Basics: USD 260 per user per year, billed annually"],"worth_buying":true,"hard_to_rebuild":"measurement and markup tools estimators already standardise on","lock_in":"markup tool sets and habits are the lock-in","free_tier":"free trial offered","buy_when":"you do takeoffs or exchange marked-up drawings with other firms","instead_when":"you only read and comment on PDFs: a free reader does that"},
+  {"product":"JobTread","category":"construction management","sells":["services","bookings"],"source_url":"https://www.jobtread.com/pricing","checked_on":"2026-12-26","page_words":["$199 per month + $20/month per internal user","$199 per month + $20/month per internal user"],"price_lines":["JobTread JobTread base: USD 199 per month","JobTread JobTread additional internal user: USD 20 per month per internal user"],"worth_buying":true,"hard_to_rebuild":"estimating, budgets, job costing and client portal tied together","lock_in":"cost codes and job history must be rebuilt","free_tier":"a free trial is described on the price page","buy_when":"you run several jobs at once and lose money you cannot see until the end","instead_when":"you run one job at a time: an estimate template and your books are enough"}
+ ],
+ "verdicts": {
+
+ },
+ "data_handling": {
+  "Bluebeam": {"checked_on":"2026-12-26","read":["https://www.bluebeam.com/product/security/","https://www.bluebeam.com/legal/privacy-policy/","https://www.bluebeam.com/security"],"residency":null,"training":null,"export":null,"sso":{"says":"Single sign-on is supported in Revu and Bluebeam on web and mobile","page_words":"Single Sign-On (SSO) is supported across Revu and Bluebeam on web and mobile","source_url":"https://www.bluebeam.com/product/security/"}},
+  "Fieldwire": {"checked_on":"2026-12-26","read":["https://www.fieldwire.com/trust-and-security/"],"residency":null,"training":null,"export":null,"sso":null},
+  "JobTread": {"checked_on":"2026-12-26","read":["https://www.jobtread.com/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null}
+ },
+ "left_out": [
+
+ ]
+}

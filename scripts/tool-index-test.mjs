@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {addRows,readIndex,writeIndex,staleRows,staleWarnings,refresh,runRefresh} from './tool-index.mjs';
+import {addRows,readIndex,writeIndex,staleRows,staleWarnings,refresh,runRefresh,readShards,mergeShards,indexText,INDEX_FILE} from './tool-index.mjs';
+import {merge} from './tool-index-merge.mjs';
 import {VENDOR_LIBRARY,VENDOR_PRICES,priceSourced,priceListEntry,priceListEvidence,verdictOf,dataHandlingOf,HANDLING} from '../server/vendor-prices.mjs';
 import {projectEvidence} from '../server/assessment-research.mjs';
 
@@ -181,6 +182,32 @@ assert.equal(readIndex(file).rows[0].checked_on,'2027-03-20','the new date was n
 assert.match(fs.readFileSync(report,'utf8'),/2 rows re-confirmed, 2 changed, 3 not read/);
 assert.ok(said.includes('::warning::tool-index: moved price row was last confirmed 2027-01-01, more than 45 days ago or with no usable date'),'an old row left by the run did not warn');
 assert.ok(said.some(x=>/moved price: .* no longer shows the quoted words/.test(x)),'a changed page did not warn at once');
+
+// Builders edit the shards; the Worker imports the joined file. The two must be the same words.
+const committed=fs.readFileSync(INDEX_FILE,'utf8');
+assert.equal(committed,indexText(mergeShards(readShards())),'data/tool-index.json does not match the shards: run node scripts/tool-index-merge.mjs');
+const one=(product,extra={})=>({rows:[{product,checked_on:old,source_url:'https://same.example/',page_words:['Plan $5']}],verdicts:{},left_out:[],data_handling:{},...extra});
+const parts=fs.mkdtempSync(path.join(os.tmpdir(),'tool-shards-')),joined=path.join(parts,'..',path.basename(parts)+'.json');
+writeIndex(one('Acme'),path.join(parts,'a.json'));writeIndex(one('Bolt'),path.join(parts,'b.json'));
+said.length=0;
+assert.equal(merge({dir:parts,file:joined,log:x=>said.push(x)}),0);
+assert.deepEqual(readIndex(joined).rows.map(r=>r.product),['Acme','Bolt'],'the merge lost or reordered a shard');
+assert.equal(merge({dir:parts,file:joined,check:true,log:x=>said.push(x)}),0);
+writeIndex(one('Core'),path.join(parts,'c.json'));
+assert.equal(merge({dir:parts,file:joined,check:true,log:x=>said.push(x)}),1,'a stale joined file passed');
+assert.match(said.join('\n'),/NAMED STOP \[INDEX_STALE\]/);
+assert.deepEqual(readIndex(joined).rows.length,2,'--check wrote the file');
+// One product, one shard: two builders filling two groups cannot both claim it.
+for(const [kind,extra] of [['row',{}],['verdict',{verdicts:{acme:{}}}],['data entry',{data_handling:{acme:{}}}],['left-out entry',{left_out:[{product:'ACME',reason:'x'}]}]]){
+ const a=one('Acme',kind==='row'?{}:extra),b=kind==='row'?one('ACME'):one('Bolt',extra);
+ assert.throws(()=>mergeShards([{group:'a',index:a},{group:'b',index:b}]),new RegExp(`SHARDS_CONFLICT.*${kind} in both a and b`),`a ${kind} in two shards merged`);
+}
+assert.throws(()=>mergeShards([]),/SHARDS_CONFLICT.*no rows/,'no shards merged into an empty index');
+// The monthly re-check over shards writes the new date to the shard and to the joined file.
+fs.rmSync(path.join(parts,'c.json'));
+assert.equal(await runRefresh({file:joined,dir:parts,today:'2027-03-20',load:fake,log:()=>{}}),0);
+assert.equal(readIndex(path.join(parts,'b.json')).rows[0].checked_on,'2027-03-20','the shard kept the old date');
+assert.equal(merge({dir:parts,file:joined,check:true,log:()=>{}}),0,'the re-check left the joined file and the shards apart');
 
 // The real index: old rows warn on every build.
 for(const w of staleWarnings(index))console.log(w);

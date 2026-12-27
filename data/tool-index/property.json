@@ -1,0 +1,18 @@
+{
+ "rows": [
+  {"product":"Rentec Direct","category":"property management","sells":["services"],"source_url":"https://www.rentecdirect.com/pricing","checked_on":"2026-12-26","page_words":["Starter $25 /mo Flat monthly rate","Pro $50 /mo Save $60 , billed","PM $50 /mo Save $60 , billed"],"price_lines":["Rentec Direct Starter plan on monthly billing: USD 25 per month","Rentec Direct Pro plan on monthly billing: USD 50 per month","Rentec Direct PM plan on monthly billing: USD 50 per month"],"worth_buying":true,"hard_to_rebuild":"tenant screening, bank rent collection and trust-style ledgers","lock_in":"ledger history must be exported and rebuilt","free_tier":"free trial offered","buy_when":"you are a small landlord or manager who wants a flat monthly fee","instead_when":"you have one or two units and collect rent by bank transfer already"},
+  {"product":"TurboTenant","category":"property management","sells":["services"],"source_url":"https://www.turbotenant.com/pricing/","checked_on":"2026-12-26","page_words":["Essentials Scale as your needs grow Starting at $12.42 per month Sign up for","Pro Run your rentals like a business Starting at $16.58 per month Sign up for"],"price_lines":["TurboTenant Essentials plan, entry price: USD 12.42 per month","TurboTenant Pro plan, entry price: USD 16.58 per month"],"worth_buying":true,"hard_to_rebuild":"listing syndication, screening and state lease forms","lock_in":"leases and payment history stay with them","free_tier":"free plan at $0 per month","buy_when":"you self-manage and want leases and rent collection in one place","instead_when":"the free plan covers listing and applications: pay only when you need the paid forms"},
+  {"product":"TenantCloud","category":"property management","sells":["services"],"source_url":"https://www.tenantcloud.com/pricing","checked_on":"2026-12-26","page_words":["Essentials $12.42 /month Sign Up for Es","Pro $16.58 /month Sign Up for Pr"],"price_lines":["TenantCloud Essentials plan, entry price: USD 12.42 per month","TenantCloud Pro plan, entry price: USD 16.58 per month"],"worth_buying":true,"hard_to_rebuild":"online rent, maintenance requests and accounting in one","lock_in":"tenant and payment history must be re-entered elsewhere","free_tier":"free plan at $0 per month","buy_when":"you want accounting and tenant messaging beyond a listing tool","instead_when":"you have one unit and no need for online rent collection"}
+ ],
+ "verdicts": {
+
+ },
+ "data_handling": {
+  "Rentec Direct": {"checked_on":"2026-12-26","read":["https://help.rentecdirect.com/article/744-download-to-excel-csv-data-export","https://www.rentecdirect.com/privacy-policy"],"residency":null,"training":null,"export":{"says":"Most Rentec Direct downloads are available as CSV files.","page_words":"Most downloads are available as CSV files, which you can open in spreadsheet programs like Microsoft Excel.","source_url":"https://help.rentecdirect.com/article/744-download-to-excel-csv-data-export"},"sso":null},
+  "TenantCloud": {"checked_on":"2026-12-26","read":["https://www.tenantcloud.com/privacy"],"residency":{"says":"TenantCloud says it processes and stores all information in the United States.","page_words":"If you are located outside of the United States, please be advised that we process and store all information in the United States.","source_url":"https://www.tenantcloud.com/privacy"},"training":null,"export":null,"sso":null},
+  "TurboTenant": {"checked_on":"2026-12-26","read":["https://www.turbotenant.com/security/","https://www.turbotenant.com/privacy-policy/"],"residency":null,"training":null,"export":null,"sso":null}
+ },
+ "left_out": [
+
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "rows": [
+  {"product":"Service Fusion","category":"field service","sells":["services","bookings"],"source_url":"https://www.servicefusion.com/pricing","checked_on":"2026-12-26","page_words":["Starter $220 Per Month (billed ann","Plus $339 Per Month (billed ann","Pro $552 Per Month (billed ann"],"price_lines":["Service Fusion Starter plan on annual plan: USD 220 per month","Service Fusion Plus plan on annual plan: USD 339 per month","Service Fusion Pro plan on annual plan: USD 552 per month"],"worth_buying":true,"hard_to_rebuild":"dispatch, invoicing and payments with unlimited users","lock_in":"customer and job history must be migrated","free_tier":"no free plan shown on the price page we read","buy_when":"you have enough techs that per-user pricing elsewhere costs more","instead_when":"you are one or two trucks: a smaller field service tool costs far less"},
+  {"product":"GorillaDesk","category":"field service","sells":["services","bookings"],"source_url":"https://gorilladesk.com/pricing/","checked_on":"2026-12-26","page_words":["Basic $49 / mo Paid Monthly (US","Pro $99 / mo Paid Monthly (US","Growth $149 / mo Paid Monthly (US"],"price_lines":["GorillaDesk Basic plan on monthly billing: USD 49 per month","GorillaDesk Pro plan on monthly billing: USD 99 per month","GorillaDesk Growth plan on monthly billing: USD 149 per month"],"worth_buying":true,"hard_to_rebuild":"route scheduling and recurring billing for pest, lawn and cleaning","lock_in":"recurring schedules and route history are rebuilt","free_tier":"14-day free trial","buy_when":"you run recurring routes and bill the same customers on a cycle","instead_when":"your jobs are one-off and few: a calendar and invoices will do"},
+  {"product":"Kickserv","category":"field service","sells":["services","bookings"],"source_url":"https://www.kickserv.com/pricing/","checked_on":"2026-12-26","page_words":["Start 5 users $60 /mo Save 20% with ann","Run 10 users $119 /mo Save 20% with ann","Scale 20 users $199 /mo Save 20% with ann"],"price_lines":["Kickserv Start plan: USD 60 per month","Kickserv Run plan: USD 119 per month","Kickserv Scale plan: USD 199 per month"],"worth_buying":true,"hard_to_rebuild":"scheduling, estimates and accounting sync for service crews","lock_in":"job history export is basic","free_tier":"30-day free trial","buy_when":"a small crew needs estimates that turn into jobs and invoices","instead_when":"you work alone: your invoicing app already sends estimates"}
+ ],
+ "verdicts": {
+
+ },
+ "data_handling": {
+  "Service Fusion": {"checked_on":"2026-12-26","read":["https://www.servicefusion.com/privacy-policy"],"residency":{"says":"Information from outside the United States is transferred to the United States and processed there","page_words":"we transfer the information, including Personal Information, to United States and process it there","source_url":"https://www.servicefusion.com/privacy-policy"},"training":null,"export":null,"sso":null},
+  "GorillaDesk": {"checked_on":"2026-12-26","read":["https://gorilladesk.com/privacy/"],"residency":{"says":"GorillaDesk says information from outside the United States is transferred to the United States.","page_words":"If you are located in the European Union or elsewhere outside of the United States, please be aware that any information you provide to us will be transferred to the United States.","source_url":"https://gorilladesk.com/privacy/"},"training":null,"export":null,"sso":null},
+  "Kickserv": {"checked_on":"2026-12-26","read":["https://www.kickserv.com/security","https://www.kickserv.com/privacy"],"residency":null,"training":null,"export":null,"sso":null}
+ },
+ "left_out": [
+
+ ]
+}
