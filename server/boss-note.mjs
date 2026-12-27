@@ -33,9 +33,15 @@ function planNote(sections,{order,names,acceptance,start}){
  const money=v=>str(v).replace(/^None:\s*(.)/,(m,c)=>'None. '+c.toUpperCase());
  const costs=id=>[['One-time cost',money(cost(id).setup_cost)],['Running cost',money(cost(id).recurring_cost)]];
  const piece=(id,i,fields)=>`### ${i}. ${names[id]}\n\n${list([['Owner',acceptance[id].owner],...fields,...costs(id)])}`;
+ // One page, whatever the size of the plan: up to two later pieces keep their human check and costs; a longer plan lists
+ // each later piece by name and owner, and counts those past the sixth.
+ const later=rest.length<=2?rest.map((id,i)=>piece(id,i+2,[['What a person still decides',gate(id).human_gate]]))
+  :['### Then, in this order',
+   [...rest.slice(0,6).map((id,i)=>`- ${i+2}. ${names[id]} (owner: ${str(acceptance[id].owner)})`),...(rest.length>6?[`- And ${rest.length-6} more.`]:[])].join('\n'),
+   'The Blueprint shows the costs, and what a person still decides.'];
  return [...HEAD,`**The yes I am asking for:** your approval to start the first piece of work below${rest.length?'. The others follow in the order shown':''}. The lines come from the plan written for me, so "you" in them means me.`,
   piece(first,1,[['What comes out',flow(first).outputs],['What a person still decides',gate(first).human_gate],['How we judge it',pick(first).acceptance],['If it does not work',pick(first).fallback]]),
-  ...rest.map((id,i)=>piece(id,i+2,[['What a person still decides',gate(id).human_gate]]))];
+  ...later];
 }
 
 /** The note's markdown, or null when this buyer gets none. `plan` is the kit's own order, names, owners and start. */

@@ -54,4 +54,10 @@ assert.ok(!nil.includes('The others follow'),'one piece of work has no others');
 // The stored memo marks its paragraphs with ¶.
 const memo=bossNote(functional,{'Sponsor memo':[{memo:'The first paragraph. ¶ The second.'}]},none);
 assert.ok(memo.includes('The first paragraph.\n\nThe second.')&&memo.includes('your approval to start this plan for Test Co.'),'the memo is not laid out');
+// The page promises one page: a plan of twelve pieces shows the first whole, names six more and counts the other five.
+const ids=Array.from({length:12},(_,i)=>'W'+(i+1));
+const long=bossNote(technology,{'Automation inventory':ids.map(id=>({workflow_id:id,human_gate:`Check of ${id}.`}))},
+ {...none,order:ids,names:Object.fromEntries(ids.map(id=>[id,`Piece ${id}`])),acceptance:Object.fromEntries(ids.map(id=>[id,{owner:'Sam'}])),start:'W1'});
+assert.ok(long.includes('- 7. Piece W7 (owner: Sam)')&&!long.includes('Piece W8')&&long.includes('- And 5 more.'),'a long plan is not cut to one page');
+assert.ok(long.includes('Check of W1.')&&!long.includes('Check of W2.'),'only the first piece of a long plan is shown whole');
 console.log('boss note: ok');
