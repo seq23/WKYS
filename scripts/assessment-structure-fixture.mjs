@@ -19,7 +19,7 @@ export function structureFixtureV3(answers=answersFixture,{n=1,listed=n,version=
  const base=structureFixture(answers),ids=Array.from({length:n},(_,i)=>'W'+(i+1)),sections={};
  const quoteFor=i=>n===1?answers.workflows.slice(0,26):i<8?WORKFLOW_QUOTES[i]:answers.workflows.split('; ')[i];
  const make=(s,row,i,id)=>{const r={...row};if(fieldsFor(s,version).includes('workflow_id'))r.workflow_id=id;for(const k of fieldsFor(s,version))if(typeof r[k]!=='string')r[k]=base.sections['Executive summary'][0].outcome;
-  for(const k of Object.keys(r))if(!['fact_key','fact_quote','workflow_id','window','owner','supervisor','setup_cost','recurring_cost','frequency','dependency'].includes(k)&&!(s.heading==='Technology alternatives'&&k==='verification')){const tag=i?` Record ${i+1}.`:'';r[k]=pad(r[k]+tag,(DEPTH[s.heading]||{})[k]||0);}
+  for(const k of Object.keys(r))if(!['fact_key','fact_quote','workflow_id','window','owner','supervisor','setup_cost','recurring_cost','frequency','dependency'].includes(k)&&!(s.heading==='Technology alternatives'&&k==='verification')){const tag=i?` Record ${i+1}.`:'',numbered=s.heading==='Build specifications'&&k==='steps'?'Step 1: ':'';r[k]=pad(numbered+r[k]+tag,(DEPTH[s.heading]||{})[k]||0);}
   return r;};
  for(const s of writtenSections(version,n,listed>n).filter(s=>s.since<4)){const [min]=rowRange(s.heading,n),proto=(base.sections[s.heading]||base.sections['Executive summary'])[0];
   if(s.heading===SUGGESTED){sections[s.heading]=Array.from({length:min},(_,i)=>({fact_key:'friction',fact_quote:answers.friction,unknowns_or_assumptions:'Drawn from the friction answer; the owner confirms it is worth a plan.',rank:`Suggested from your answers, rank ${n+i+1}`,name:'Project row reconciliation check',outcome:pad('Fewer copy errors between project rows and invoices.',80),why:pad('The friction answer names manual copy and reconciliation of project rows.',80),first_step:pad('Time one reconciliation pass and note each mismatch found.',80),effort:pad('About two hours to set up.',40)}));continue;}
@@ -104,7 +104,7 @@ export function elevate(sections,answers,ids){
  // A combined buyer's skips each name the planned workflow they are about (trial 15 Dec 2026, K7).
  if(buyerFamily(answers)==='combined')sections[SKIP].forEach((r,i)=>{r.workflow_id=top[i%top.length];});
  const owner=sections['Prioritized opportunities'][0].owner;
- sections[FIRST_WEEKS]=[1,2,3,4,5].map(w=>({week:String(w),actions:pad_(`Week ${w}: run the ${top[(w-1)%top.length]} prompt on the completed rows and check each total.`,FIRST_WEEKS,'actions'),hours:'2',owner,...ev(answers)}));
+ sections[FIRST_WEEKS]=[1,2,3,4,5].map(w=>({week:String(w),actions:pad_(`Week ${w}: run the ${top[(w-1)%top.length]} prompt on the completed rows and check each total. Step 1, last: log the result.`,FIRST_WEEKS,'actions'),hours:'2',owner,...ev(answers)}));
  const family=buyerFamily(answers),rows=[];
  for(const [kind,count] of Object.entries(SITUATION_KINDS[family])){
   if(count==='top'){for(const id of top)rows.push({kind,title:`${id}: ${kind}`,body:pad_(kind==='eval'?Array.from({length:10},(_,i)=>`Case ${i+1}: a completed row ${i+1} for ${id} and the total it must show.`).join(' ')+' Pass bar: 9 of 10 cases match. Failure modes: a missed row, a wrong total.':`Completed rows for ${id} -> AI drafts the summary -> the studio owner checks totals -> invoice draft saved in the review tab`,SITUATION,'body')});continue;}

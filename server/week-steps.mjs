@@ -19,9 +19,9 @@ export function sentences(text){
  return out;
 }
 
-// Where numbered steps start: "Step 1:" / "Step 1, Monday:" (two or more), or "1 check…; 2 create…" (three or more), at the
-// start or after a sentence, colon or semicolon, and counting up from 1. Anything else ("4 pm", "3.5 hours") is prose.
-const MARKERS=[[/(?<=^|[.:;]\s)Step (\d{1,2})(?=[,:])/g,2],[/(?<=^|[.:;]\s)(\d{1,2})[.)]? (?=[A-Za-z])/g,3]];
+// Where numbered steps start: "Step 1:" / "Step 1, Monday:", or "1 check…; 2 create…" (three or more), at the start of the
+// text or of a line, or after a sentence, colon or semicolon, and counting up from 1. Anything else ("4 pm", "3.5 hours") is prose.
+const MARKERS=[[/(?<=^|[.:;]\s|\n)Step (\d{1,2})(?=[,:])/g,1],[/(?<=^|[.:;]\s|\n)(\d{1,2})[.)]? (?=[A-Za-z])/g,3]];
 function stepStarts(text){
  for(const [pattern,least] of MARKERS){
   const at=[];
@@ -33,6 +33,15 @@ function stepStarts(text){
 
 const DONE=/^(?:(?:this week|the week) is |you are )?done (?:when|means)\b/i;
 
+// The last step. Written one to a line (the shape the writer is asked for), it is its line and the formula lines under it;
+// in a paragraph it ends with its first sentence. What follows belongs to the week, not to that step.
+function lastStep(text,ownLine){
+ if(!ownLine){const [first,...rest]=sentences(text);return [first,rest];}
+ const [first,...after]=text.split('\n');
+ const plain=after.findIndex(x=>!x.startsWith('=')),formulas=plain<0?after.length:plain;
+ return [[first,...after.slice(0,formulas)].join('\n'),after.slice(formulas).flatMap(sentences)];
+}
+
 // {lead, steps, rest, done}: lead and rest are plain lines, steps are the writer's numbered steps, done is the closing
 // "Done when…" sentence when the week has one. Read in that order, they are the whole text.
 export function weekParts(text){
@@ -40,11 +49,10 @@ export function weekParts(text){
  const last=lines.length?sentences(lines.at(-1)):[];
  const done=last.length&&DONE.test(last.at(-1))?last.pop():'';
  if(done){if(last.length)lines[lines.length-1]=lines.at(-1).slice(0,lines.at(-1).lastIndexOf(done)).trim();else lines.pop();}
- const body=lines.join(' ');
+ const body=lines.join('\n');
  const starts=stepStarts(body);
  if(!starts.length)return {lead:lines.flatMap(sentences),steps:[],rest:[],done};
  const steps=starts.map((from,i)=>body.slice(from,starts[i+1]).trim().replace(/;$/,''));
- // The last step ends with its first sentence; what follows belongs to the week, not to that step.
- const [final,...rest]=sentences(steps.pop());
+ const [final,rest]=lastStep(steps.pop(),body[starts.at(-1)-1]==='\n'||(starts.at(-1)===0&&body.includes('\n')));
  return {lead:sentences(body.slice(0,starts[0])),steps:[...steps,final],rest,done};
 }
