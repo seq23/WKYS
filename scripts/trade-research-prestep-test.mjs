@@ -89,7 +89,7 @@ const J={id:'j1',lease_id:'l1'};
  assert.ok(Date.now()-t0<1000,'no waiting inside a run');
  assert.deepEqual(db.pauses,['RESEARCH_RETRY']);assert.equal(db.steps.trade_research.doc.retry_due,true,'the state is saved before the pause');
  await assert.rejects(tradePreStep({},call,a,J,steps,'sha',lane),e=>e.code==='RESEARCH_PAUSED');
- const r=await tradePreStep({},call,a,J,steps,'sha',lane);
+ const r=await tradePreStep({},call,a,J,steps,'sha',lane,async x=>x); // the figure check has its own test (benchmarks-test.mjs)
  assert.equal(db.pauses.length,2,'two retries, no third pause');assert.equal(r.research.ran,true);assert.equal(r.research.rows.length,2);
  assert.deepEqual(r.answers.v2.trade.capacity_roles,['field'],'the normaliser is merged for the writer');
  const again=await tradePreStep({},call,a,J,steps,'sha',()=>{throw new Error('must not run');});

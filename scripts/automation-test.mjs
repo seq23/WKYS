@@ -19,7 +19,9 @@ assert.equal(finished.p_outcome,'failed');assert.equal(finished.p_code,'REVIEW_U
 const exampleAnswers={goals:'Example',workflows:'Example weekly invoice workflow from rows',friction:'Example friction in approvals'},exampleDoc=structureFixtureV3(exampleAnswers);
 // The live path (scripts/blueprint-job-harness.mjs): a durable job, Claude Opus writes, Gemini Pro checks; no other vendor is ever called.
 {const realFetch=globalThis.fetch,jenv=await jobEnv(env);try{const h=await blueprintJob(jenv,messages=>writerReply(exampleDoc,messages)??'{"version":1,"verdict":"pass","findings":[]}');
- const result=await advancedDraft(jenv,{answers:exampleAnswers},[],h.call,h.job);assert(validateReport(result.report,exampleAnswers));assert.match(result.report,/costs and capacity figures unavailable/);assert(!result.report.includes(FINANCIAL_PLACEHOLDER));assert.equal(JSON.parse(result.review).verdict,'pass');
+ // A published figure the page bore out (benchmarks.mjs) is stored with the publication the volumes print from.
+ const figure={quote:'Clinics cut missed visits by 38%',source_url:'https://clinic-board.example.org/r',domain:'clinic-board.example.org',as_of:'2025-03'};
+ const result=await advancedDraft(jenv,{answers:exampleAnswers,trade_research:{rows:[{kind:'benchmark',claim:'Missed visits fall 38%',verified:true,jurisdiction:'US',...figure}]}},[],h.call,h.job);assert.deepEqual(result.publication.export.benchmarks,[figure]);assert(validateReport(result.report,exampleAnswers));assert.match(result.report,/costs and capacity figures unavailable/);assert(!result.report.includes(FINANCIAL_PLACEHOLDER));assert.equal(JSON.parse(result.review).verdict,'pass');
  // shared, one part, growth (v7 PD21 step 3), finish, three desk readers (no fault found, so no edit), then the check.
  assert.deepEqual(h.vendors,['anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','anthropic','gemini']);assert.equal(h.reservations.length,8);}finally{globalThis.fetch=realFetch;}}
 console.log('Automation mock tests passed: authorization, report completeness, two-pass review, leased job completion/failure. Live SQL/provider behavior unproven.');

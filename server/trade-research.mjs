@@ -55,9 +55,10 @@ const MARKUP=/[<>]|\]\(|javascript:/i;
 const hostOf=u=>{try{return new URL(u).hostname.toLowerCase();}catch{return '';}};
 const isoDate=s=>typeof s==='string'&&/^\d{4}-\d{2}(-\d{2})?$/.test(s)?s:null;
 const days=(a,b)=>(Date.parse(b)-Date.parse(a.length===7?a+'-01':a))/86400000;
-const pageText=html=>String(html||'').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ')
- .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&rsquo;|&lsquo;/g,"'").replace(/&ldquo;|&rdquo;/g,'"').replace(/&sect;/g,'§')
- .replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').toLowerCase();
+export const readableText=html=>String(html||'').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ').replace(/<[^>]+>/g,' ')
+ .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&rsquo;|&lsquo;/g,"'").replace(/&ldquo;|&rdquo;/g,'"').replace(/&sect;/g,'§').replace(/&#(\d{2,6});/g,(m,n)=>String.fromCodePoint(Math.min(Number(n),0x10FFFF)))
+ .replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ');
+const pageText=html=>readableText(html).toLowerCase();
 const quoteNorm=q=>q.replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').trim().toLowerCase();
 
 /** The grounding sources Gemini actually used: [{uri, domain}] from groundingMetadata.groundingChunks[].web. */
@@ -112,7 +113,7 @@ export async function admitRows(raw,{sources=[],today,fetchPage=u=>safeFetch(u),
 }
 
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const monthYear=d=>MONTHS[Number(d.slice(5,7))-1]+' '+d.slice(0,4);
+export const monthYear=d=>MONTHS[Number(d.slice(5,7))-1]+' '+d.slice(0,4);
 /**
  * The printed form of a rule row (PD43, PD83): a verified rule prints as a dated third-party fact with its source; a
  * Cornell LII copy names itself; a local rule adds the federal line. An unverified rule never prints as a fact: it is

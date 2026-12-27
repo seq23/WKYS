@@ -26,6 +26,7 @@ import {confirmWords} from './tool-name-reader.mjs';
 import {renderRecords} from './render-records.mjs';
 import {moduleFrames} from './module-frames.mjs';
 import {researchLane,researchPass,orderResearch,normsFromSets,withNormaliser,writerBlock,RESEARCH_RETRY} from './trade-research.mjs';
+import {checkFigures,publishedFigures} from './benchmarks.mjs';
 import {CURRENT_VERSION,buyerFamily,schema,sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
 const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
 // A refused editor edit as a finding for the next round: its section, the field and the check that refused it.
@@ -92,7 +93,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // One check of one report: its verdict, publication snapshot and receipt travel together, so a draft filed for the founder
  // always carries the verdict of that exact draft (never the repaired text under the previous draft's verdict).
  const prose=()=>({facts:[input],checked:[...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS],names});
- const checkOnce=async(report,purpose)=>{const slips=[],verified=underWaiver(()=>publicationDetails(report,a.answers,evidence,{soft:slips}));need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,...(Array.isArray(verified.structured.sections[CARD])?{card_frames:cardFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[GROWTH])?{growth_frames:growthFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[SPONSOR])?{sponsor_frame:sponsorFrame(a.answers,a.answers?.v2?.c2)}:{}),module_frames:moduleFrames(a.answers),...(enteredName(a.answers)?{prepared_for:enteredName(a.answers)}:{}),financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence,...(written?.decided?.decisions?{decisions:written.decided.decisions}:{})}};
+ const checkOnce=async(report,purpose)=>{const slips=[],verified=underWaiver(()=>publicationDetails(report,a.answers,evidence,{soft:slips}));need(verified.report===report,502,'Noncanonical draft');const pub={snapshot_id:snapshotId,export:{version:1,report_sha256:await hash(report),sections:verified.structured.sections,benchmarks:publishedFigures(a.trade_research),...(Array.isArray(verified.structured.sections[CARD])?{card_frames:cardFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[GROWTH])?{growth_frames:growthFrames(verified.structured.sections,a.answers,buyerFamily(a.answers),written?.decided?.decisions)}:{}),...(Array.isArray(verified.structured.sections[SPONSOR])?{sponsor_frame:sponsorFrame(a.answers,a.answers?.v2?.c2)}:{}),module_frames:moduleFrames(a.answers),...(enteredName(a.answers)?{prepared_for:enteredName(a.answers)}:{}),financial_model:calculateFinancialModel(withPlanFromSections(a.answers,verified.structured.sections)),financial_inputs:financialInputSnapshot(withPlanFromSections(a.answers,verified.structured.sections)),evidence:verified.evidence,...(written?.decided?.decisions?{decisions:written.decided.decisions}:{})}};
  // The internal gate's code layer (server/blueprint-buyer-read.mjs): a structural gap joins the checker's verdict as a
  // finding, so it is rewritten within the same bounded rounds and, still open after them, held for the founder.
  await names.confirm(...splitCtx(verified.structured.sections,prose()));
@@ -261,7 +262,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
 // 15 minutes later, at most twice (supabase/trade-research-retry-v7.sql), never by sleeping in a run; the state is saved
 // as a writer step first, so a retry never repeats a lane that ran. It never fails or blocks the job: if the retry cannot
 // be queued, the draft goes on without the missing rows and render_records flags it for the founder.
-export async function tradePreStep(env,call,a,j,steps,intake,runLane=o=>researchLane(env,o)){
+export async function tradePreStep(env,call,a,j,steps,intake,runLane=o=>researchLane(env,o),check=r=>checkFigures(env,r)){
  let rows=[];
  try{rows=await rest(call,'spry_trade_sets',{client_id:'eq.'+a.client_id,state:'eq.ready',select:'block,attempt,state,normaliser'});}
  catch(e){console.warn('TRADE_SETS_UNREAD',/\(404\)/.test(String(e?.message||''))?'absent':'error');}
@@ -276,7 +277,10 @@ export async function tradePreStep(env,call,a,j,steps,intake,runLane=o=>research
   }
   st={...st,retry_due:false};await steps.put('trade_research',intake,st);
  }
- return {answers,research:orderResearch(st)};
+ // Saved once, so a resumed attempt writes from the same figures.
+ let research=steps.get('trade_figures',intake);
+ if(!research){research=await check(orderResearch(st));await steps.put('trade_figures',intake,research);}
+ return {answers,research};
 }
 const generateJobDraft=async(env,call,a,j)=>{
  // Writer resume (supabase/blueprint-writer-resume.sql): research, the analysis and the plan date are saved too, so a

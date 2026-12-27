@@ -16,9 +16,9 @@ amount: a number; for a range, the low end with floor true. currency: the ISO co
 free: each free plan the page offers (not a free trial), with its stated limit or "" and the quote. A page with no price has "prices":[].`;
 
 const MARKS={USD:/(?<![A-Za-z])(?:US)?\$|\bUSD\b|\bdollars?\b/i,EUR:/€|\bEUR\b|\beuros?\b/i,GBP:/£|\bGBP\b|\bpounds?\b/i,CAD:/\bC(?:A)?\$|\bCAD\b/i,AUD:/\bA(?:U)?\$|\bAUD\b/i,NZD:/\bNZ\$|\bNZD\b/i,INR:/₹|\bINR\b/i,JPY:/¥|\bJPY\b/i,CHF:/\bCHF\b/i};
-const flat=s=>String(s??'').replace(/[*_`]+/g,'').replace(/\s+/g,' ').trim().toLowerCase();
+export const flat=s=>String(s??'').replace(/[*_`]+/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 // Every number written in a passage, read both ways round: "1,200.50" and "1.200,50".
-function numbers(text){
+export function numbers(text){
  const out=[];for(const [token,k] of String(text).matchAll(/\d(?:[\d.,'\u00a0\u202f]*\d)?(\s?k\b)?/gi)){
   const t=token.slice(0,token.length-(k?.length||0)).replace(/['\u00a0\u202f]/g,''),times=k?1000:1;
   out.push(Number(t.replaceAll(',',''))*times);
