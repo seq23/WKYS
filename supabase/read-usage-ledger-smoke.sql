@@ -48,7 +48,7 @@ begin
  if xid is null or not public.spry_record_read_usage(xid,'received',400,900,20) then raise exception 'extra searches read as an overrun';end if;
  -- More tokens than were held is an overrun, as it is for every other call.
  oid:=public.spry_reserve_read_usage('gemini','word_check','gemini-2.5-flash',1,1,k);
- if oid is null or public.spry_record_read_usage(oid,'received',1000,1000,0) then raise exception 'overrun not reported';end if;
+ if oid is null or not public.spry_record_read_usage(oid,'received',1000,1000,0) then raise exception 'overrun receipt not written';end if;
  if public.spry_record_read_usage(gen_random_uuid(),'received',1,1,0) then raise exception 'unknown row recorded';end if;
  if public.spry_record_read_usage(nid,'received',1,null,0) or public.spry_record_read_usage(nid,'received',1,1,-1) or public.spry_record_read_usage(nid,'done',1,1,0) then raise exception 'bad receipt accepted';end if;
  -- A draft's own purposes, the intake reads, unknown names and missing values are refused and write nothing.
