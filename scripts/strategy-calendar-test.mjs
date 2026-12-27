@@ -22,3 +22,8 @@ assert.equal((await calEvent(req(),calEnv)).p_kind,'kickoff');
 assert.equal(await calEvent(req(),{...calEnv,SPRY_CAL_KICKOFF_ENABLED:'false'}),null);
 await assert.rejects(()=>calEvent(req('0'.repeat(64)),calEnv));
 await assert.rejects(()=>calEvent(req(),{...calEnv,SPRY_CAL_KICKOFF_SLUG:'strategy'}));
+// A booking with a guest is still taken, for the booker; two people with no guest named are refused.
+const signed=payload=>{const body=JSON.stringify({triggerEvent:'BOOKING_CREATED',createdAt:new Date().toISOString(),payload});return new Request('https://example.invalid',{method:'POST',body,headers:{'X-Cal-Signature-256':createHmac('sha256',calEnv.SPRY_CAL_WEBHOOK_SECRET).update(body).digest('hex')}});};
+const two={type:'strategy',uid:'guest_fixture',status:'ACCEPTED',startTime:'2027-01-03T15:00:00Z',endTime:'2027-01-03T16:00:00Z',attendees:[{email:'guest@example.invalid'},{email:'booker@example.invalid'}]};
+assert.equal((await calEvent(signed({...two,responses:{guests:{value:['Guest@example.invalid']}}}),calEnv)).p_email,'booker@example.invalid');
+await assert.rejects(()=>calEvent(signed(two),calEnv),/Single booker/);

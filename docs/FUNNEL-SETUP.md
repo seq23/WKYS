@@ -42,3 +42,9 @@ Founder dashboard: select person, check events/payment status, edit CRM stage an
 - No live scheduling calendar, reminder delivery, contract e-signature, full PDF generation, self-service deletion, founder MFA enforcement, full immutable audit trail or full CRM-wide server search. Dashboard searches the displayed page and paginates; historical contacts require import. Email login, invitation, founder and webhook paths need live verification. The service role is an elevated backend credential; review its scope and storage. Do not expose it to browser assets. All internal operational/financial planning remains in the private brain.
 
 The later automation extension adds an optional separately gated durable processing queue, two-pass assessment review, paid-service reminders, global CRM search and payment exception review. See `docs/AUTOMATION-SETUP.md` for exact boundaries and live gates.
+
+## Cal.com booking records
+
+- The Cal.com webhook URL is `https://<host>/api/scheduling` (triggers BOOKING_CREATED, BOOKING_RESCHEDULED, BOOKING_CANCELLED), signed with `SPRY_CAL_WEBHOOK_SECRET`.
+- Both the strategy and presales event types need their `_EVENT_ID` and `_SLUG` variables, or every booking event is refused.
+- `SPRY_CAL_RECONCILE_ENABLED=true` reads bookings back from Cal.com as a second path for a missed webhook. It writes booking records only and sends nothing.

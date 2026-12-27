@@ -85,7 +85,7 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
  // A Blueprint revision request already sends its own founder email that names the customer and quotes what they wrote
  // (blueprint-urgent.mjs, revisionRequestEmail); the bare "support request" alert for the same row was a second, emptier email.
  if(job.category==='support_request'&&uuid.test(job.target||'')){const req=(await rest(call,'spry_portal_requests',{id:eq(job.target),select:'subject',limit:'1'}).catch(()=>null))?.[0];if(req?.subject===REVISION_SUBJECT)return finish('suppressed');}
- if(job.category==='service_delivery_exception'){const source=String(job.event_key||'').startsWith('service-invitation:')?'invitation':'lifecycle';const current=(await rest(call,'spry_service_delivery_overview',{source:eq(source),record_id:eq(job.target),select:'needs_review',limit:'1'}))?.[0];if(!current?.needs_review)return finish('suppressed');}
+ if(job.category==='service_delivery_exception'){const source=String(job.event_key||'').startsWith('service-invitation:')?'invitation':'lifecycle';const current=(await rest(call,'spry_service_delivery_overview',{source:eq(source),record_id:eq(job.target),select:'needs_review,contact_id',limit:'1'}))?.[0];if(!current?.needs_review)return finish('suppressed');const who=(await rest(call,'spry_contacts',{id:eq(current.contact_id),select:'email',limit:'1'}))?.[0];if(/@example\.invalid$/i.test(who?.email||''))return finish('suppressed');}
  try{
   const cfg=(await rest(call,'spry_wl_notify_settings',{id:'eq.true'}))?.[0];
   if(!cfg?.enabled||!cfg.recipients?.length||(!cfg.categories.includes('*')&&!cfg.categories.includes(job.category))){

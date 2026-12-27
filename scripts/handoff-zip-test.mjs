@@ -131,6 +131,10 @@ assert.match(get('GATHER-FIRST.md'),/\| What and why \| Required\? \| Price \| W
 assert.match(get('GATHER-FIRST.md'),/\n## What only you can do\n\n\S[\s\S]*\n## What you'll sign up for, and what may cost money\n\n\S/);
 for(const n of ['ONLY-YOU-CAN-DO.md','SIGN-UP-AND-BUY.md'])assert.ok(!entries.has(n),n+' held only a pointer');
 assert.match(get('RUN-LEAN.md'),/Use your plan for the work you do yourself/);
+// Every file the brief sends the AI to is really in the kit (27 Dec 2026: it named numbered files the kit has never had).
+for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md']){const line=get(n).split('\n').find(l=>l.includes('split by part there'));assert.ok(line,n+' says where the parts are');
+ const named=line.split('split by part there')[1].match(/[\w.-]+(?:\/[\w.-]*)*(?:\.md|\/)/g)??[];assert.equal(named.length,4,n+': '+named);
+ for(const f of named)assert.ok([...entries.keys()].some(e=>f.endsWith('/')?e.startsWith(f):e===f),n+' names a file the kit does not hold: '+f);}
 for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'])assert.match(get(n),/## Run lean/,n+' carries the lean efficiency rules');
 
 // Z8 every refusal (fails closed, 500): a missing file, a guide missing a setup mode, a terminal guide missing a safety line,
