@@ -57,6 +57,7 @@ function financialLine(line){
  return {kind:'text',text:clean};
 }
 
+const APPENDIX_LABEL=/^(Source|Retrieved|Source type|Approval|Corroboration|Corroborated)$/;
 export function parseBlueprint(text,{firstStepEarly=false}={}){
  if(typeof text!=='string'||!text.trim())return null;
  const all=text.replace(/\r\n/g,'\n'),mark='\n\n'+OUTSIDE_HEADING+'\n'+OUTSIDE_NOTE+'\n',outside=all.lastIndexOf(mark);
@@ -64,8 +65,10 @@ export function parseBlueprint(text,{firstStepEarly=false}={}){
  const sections=[];let section=null,record=null,financial=null,appendix=null;
  for(let i=0;i<lines.length;i++){
   const line=lines[i].trim();
+  // Only the labels the appendix itself writes are fields: a price line ("Microsoft Power BI Pro seat: USD 14 ...") has
+  // the same "Words: rest" shape, and read as a field it never reached the price on the source card.
   // Research appendix: entries split by blank lines; first line names the source, then labelled lines and notes.
-  if(appendix){if(!line){appendix=null;continue;}const entry=section.appendix[section.appendix.length-1];const pair=line.match(/^([A-Z][A-Za-z0-9 -]{1,30}): (.+)$/);if(pair&&/SHA-256$/.test(pair[1]))continue;if(pair)entry.pairs.push({label:pair[1],text:pair[2]});else entry.lines.push(line);continue;}
+  if(appendix){if(!line){appendix=null;continue;}const entry=section.appendix[section.appendix.length-1];const pair=line.match(/^([A-Z][A-Za-z0-9 -]{1,30}): (.+)$/);if(pair&&/SHA-256$/.test(pair[1]))continue;if(pair&&APPENDIX_LABEL.test(pair[1]))entry.pairs.push({label:pair[1],text:pair[2]});else entry.lines.push(line);continue;}
   if(section?.appendix&&line){appendix=true;section.appendix.push({title:line,pairs:[],lines:[]});continue;}
   if(financial){if(FIN_END.test(line)){financial=null;continue;}if(line)section.financial.push(financialLine(line));else section.financial.push({kind:'gap'});continue;}
   if(!line){record=null;continue;}
