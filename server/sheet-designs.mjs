@@ -1,0 +1,287 @@
+// Tested spreadsheet designs. The writer says which design a workflow's sheet is and gives the buyer's own names, columns
+// and dates; code writes the columns and the exact formulas, so no formula is invented per Blueprint. Every formula here
+// is RUN on edge rows in a real spreadsheet engine by scripts/sheet-designs-engine-test.mjs.
+//
+// Rules every design keeps:
+//  - the same formula works in Excel and Google Sheets (no LET, FILTER, TEXTJOIN, spill or newer-than-2010 function);
+//  - no "$": fixed inputs are written into the formula or read from a whole column;
+//  - blank stays blank (never 0), and a date typed as text is flagged, never counted;
+//  - nothing is cleared to make room for the next period: history is kept and the current figures are picked by date.
+
+export const DESIGN_USES=Object.freeze(['periodic-report','clock-log','follow-up','checklist','reminder-log','time-log']);
+// The longest code-written sheet text. assessment-structure adds it to the Build steps ceiling, so it never takes the
+// writer's own room; a design whose text is longer is not used, and the sheet stays the writer's.
+export const DESIGN_TEXT_MAX=5200;
+// Formulas are filled to FILL_ROWS in the supplied file; summaries read to LAST_ROW and count any row typed past the
+// formulas, so a log that outgrows them says so instead of dropping rows from its figures.
+const FILL_ROWS=500,LAST_ROW=5000;
+
+const str=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/gu,' ').trim():'';
+const arr=v=>Array.isArray(v)?v:[];
+const names=v=>arr(v).map(str).filter(Boolean);
+const need=(ok,why)=>{if(!ok)throw new Error(why);};
+export const colLetter=i=>{let s='';for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;};
+const q=v=>'"'+str(v).replace(/"/g,'""')+'"';
+// A space after each comma (outside quotes) so a long formula wraps in print instead of running off the page.
+const spaced=f=>f.replace(/("(?:[^"]|"")*")|,/g,(m,quoted)=>quoted||', ');
+const serial=iso=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(str(iso));need(m,'a date must be written yyyy-mm-dd');const t=Date.UTC(+m[1],+m[2]-1,+m[3]);need(new Date(t).toISOString().startsWith(m[0]),'no such date');return t/86400000+25569;};
+const clock=(v,fallback)=>{const m=/^(\d{1,2}):(\d\d)$/.exec(str(v)||fallback);need(m&&+m[1]<=24&&+m[2]<60&&(+m[1]<24||+m[2]===0),'a time must be written hh:mm');return +m[1]*60+ +m[2];};
+const dayPart=min=>min===1440?'1':`TIME(${Math.floor(min/60)},${min%60},0)`;
+const weekendOf=v=>{const w=str(v)||'0000011';need(/^[01]{7}$/.test(w)&&w!=='1111111','weekend is seven characters, Monday first, 1 = closed');return w;};
+const whole=(v,fallback,min,max)=>{const n=v===undefined||v===null||v===''?fallback:Number(v);need(Number.isInteger(n)&&n>=min&&n<=max,'a whole number is needed');return n;};
+const HOL='Holidays!A:A';
+// The one "now" every open row is measured against: blank Settings column B means the real time.
+const NOW='IF(COUNT(Settings!B:B)=0,NOW(),MAX(Settings!B:B))';
+const settingsTab=()=>({name:'Settings',note:'As of date and time in B1: leave it blank to use now.',cells:[{ref:'A1',v:'As of (blank = now)'}]});
+const holidaysTab=list=>({name:'Holidays',note:'Holiday dates in column A from row 1, no heading.',cells:arr(list).map((d,i)=>({ref:'A'+(i+1),v:serial(d),fmt:'date'}))});
+
+// Columns by key, in order. col(key) is the column letter; typed columns take the buyer's own name (labels) and filler.
+function table(spec,defs){
+ const labels=spec.labels||{},who=spec.who||{};
+ const columns=defs.map(([key,name,fmt,extra={}])=>({key,name:str(labels[key])||name,who:extra.f?'formula':str(who[key])||'typed',fmt,...extra}));
+ need(new Set(columns.map(c=>c.name.toLowerCase())).size===columns.length,'two columns share a name');
+ const at=key=>colLetter(columns.findIndex(c=>c.key===key));
+ return {columns,at};
+}
+const moreCols=spec=>names(spec.more).map((n,i)=>['more'+i,n,'text']);
+const logTab=(name,columns)=>({name,columns,fill:FILL_ROWS});
+const summaryTab=rows=>({name:'Summary',cells:rows.flatMap(([label,f,fmt],i)=>[{ref:'A'+(i+1),v:label},{ref:'B'+(i+1),f,fmt:fmt||'number'}])});
+const range=(tab,letter)=>`${tab}!${letter}2:${letter}${LAST_ROW+1}`;
+const PAST='Rows with no formulas yet (fill row 2 down to them)';
+const past=(tab,typed,worked)=>`SUMPRODUCT((${range(tab,typed)}<>"")*(${range(tab,worked)}=""))`;
+const countIs=(r,word)=>`SUMPRODUCT((${r}=${q(word)})*1)`;
+
+// ---- (b) work log with a clock in working hours -------------------------------------------------------------------
+function clockLog(spec){
+ const start=clock(spec.day_start,'09:00'),end=clock(spec.day_end,'17:00'),wk=weekendOf(spec.weekend),target=Number(spec.target_hours);
+ need(end>start,'day_end must be after day_start');need(Number.isFinite(target)&&target>0&&target<=2000,'target_hours is needed');
+ const stop=str(spec.stops_at)||'drafted';need(['drafted','reviewed','sent'].includes(stop),'stops_at is drafted, reviewed or sent');
+ const S=dayPart(start),E=dayPart(end),W=`${q(wk)},${HOL}`,L=end-start;
+ const net=(a,b)=>`NETWORKDAYS.INTL(${a},${b},${W})`;
+ // Working hours from a to b: whole working days between them, plus the part of the last day, less the part of the first.
+ const hours=(a,b)=>`24*((${net(a,b)}-1)*(${E}-${S})+IF(${net(b,b)},MEDIAN(MOD(${b},1),${E},${S}),${E})-MEDIAN(${net(a,a)}*MOD(${a},1),${E},${S}))`;
+ const item=str(spec.item)||'Item';
+ let t;const c=(key,r)=>t.at(key)+r;
+ const blank=r=>`${c('logged',r)}=""`,times=['logged','drafted','reviewed','yes_at','sent'];
+ const list=r=>times.map(k=>c(k,r)).join(',');
+ t=table(spec,[
+  ['item',item,'text'],...moreCols(spec),
+  ['logged','Logged at','datetime'],['drafted','Drafted at','datetime'],['reviewed','Reviewed at','datetime'],
+  ['yes','Yes?','text',{choices:['Yes','No']}],['yes_at','Yes at','datetime'],['sent','Sent at','datetime'],
+  ['check','Check','text',{f:r=>`IF(${blank(r)},IF(COUNTA(${list(r)})+COUNTA(${c('item',r)})>0,"Add the logged time",""),IF(COUNTA(${list(r)})>COUNT(${list(r)}),"Fix a time typed as text",IF(MIN(${list(r)})<${c('logged',r)},"A time is earlier than the logged time","")))`}],
+  ['starts','Clock starts','datetime',{f:r=>{const a=c('logged',r);return `IF(OR(${blank(r)},NOT(ISNUMBER(${a}))),"",IF(AND(${net(a,a)}=1,MOD(${a},1)<${E}),INT(${a})+MAX(MOD(${a},1),${S}),WORKDAY.INTL(INT(${a}),1,${W})+${S}))`;}}],
+  ['due','Due by','datetime',{f:r=>{const a=c('starts',r),m=`(ROUND((MOD(${a},1)-${S})*1440,0)+${Math.round(target*60)})`;return `IF(${a}="","",WORKDAY.INTL(INT(${a}),INT((${m}-1)/${L}),${W})+${S}+(${m}-INT((${m}-1)/${L})*${L})/1440)`;}}],
+  ['hours','Working hours used','number',{f:r=>{const stopAt=c(stop,r);return `IF(OR(${blank(r)},${c('check',r)}<>""),"",ROUND(${hours(c('logged',r),`IF(${stopAt}="",${NOW},${stopAt})`)},2))`;}}],
+  ['ontime','On time','text',{f:r=>`IF(${c('hours',r)}="","",IF(${c(stop,r)}<>"",IF(${c('hours',r)}<=${target},"Yes","No"),IF(${c('hours',r)}>${target},"No","Open")))`}],
+  ['status','Status','text',{f:r=>`IF(${c('check',r)}<>"",${c('check',r)},IF(${blank(r)},"",IF(${c('sent',r)}<>"",IF(${c('yes',r)}<>"Yes","SENT WITHOUT A YES",IF(${c('yes_at',r)}="","Sent: add the time of the yes",IF(${c('sent',r)}<${c('yes_at',r)},"SENT BEFORE THE YES","Sent"))),IF(${c('yes',r)}="No","Refused: redraft",IF(${c('yes',r)}="Yes",IF(${c('yes_at',r)}="","Add the time of the yes","Ready to send"),IF(${c('reviewed',r)}<>"","Waiting for the yes",IF(${c('drafted',r)}<>"","Waiting for review","Waiting for a draft")))))))`}]
+ ]);
+ const on=range('Log',t.at('ontime')),st=range('Log',t.at('status'));
+ return {tabs:[logTab('Log',t.columns),settingsTab(),holidaysTab(spec.holidays),summaryTab([
+   ['Rows logged',`SUMPRODUCT((${range('Log',t.at('logged'))}<>"")*1)`],
+   ['On time',countIs(on,'Yes')],['Late',countIs(on,'No')],['Open, still inside the time',countIs(on,'Open')],
+   // Every logged row counts except one that is open and not yet due: a row that needs fixing counts against the share.
+   ['On-time share of rows that are finished or overdue',`IF(B1-B4=0,"",B2/(B1-B4))`,'percent'],
+   ['Sent without a yes, or before it',`${countIs(st,'SENT WITHOUT A YES')}+${countIs(st,'SENT BEFORE THE YES')}`],
+   ['Rows to fix',`SUMPRODUCT((${range('Log',t.at('check'))}<>"")*1)`],
+   [PAST,past('Log',t.at('logged'),t.at('status'))]])],
+  kept:'every row stays in Log; nothing is moved or cleared',
+  pass:`Summary B5, the share logged-to-${stop} within ${target} working hours; B6 and B8 must be 0`};
+}
+
+// ---- (c) follow-up tracker ----------------------------------------------------------------------------------------
+function followUp(spec){
+ const soon=whole(spec.soon_days,7,0,365),stale=whole(spec.stale_days,7,1,365),item=str(spec.item)||'Action';
+ let t;const c=(key,r)=>t.at(key)+r;
+ t=table(spec,[
+  ['item',item,'text'],...moreCols(spec),['owner','Owner','text'],['due','Due date','date'],
+  ['status','Status','text',{choices:['Open','Blocked','Done']}],['latest','Latest update','text'],['blocker','Blocker','text'],['updated','Updated on','date'],
+  ['flag','Flag','text',{f:r=>{const today=`INT(${NOW})`,d=c('due',r),u=c('updated',r);return `IF(${c('item',r)}="","",IF(${c('status',r)}="Done","Done",IF(${c('status',r)}="Blocked","Needs a decision",IF(${c('owner',r)}="","No owner",IF(${d}="","No due date",IF(NOT(ISNUMBER(${d})),"Fix the due date",IF(${today}>${d},"Overdue",IF(${d}-${today}<=${soon},"Due soon",IF(ISNUMBER(${u}),IF(${today}-${u}>${stale},"Not updated","On track"),"Not updated")))))))))`;}}],
+  // One line per row for the meeting brief or a prompt: a blank reads as words, never as 0.
+  ['brief','Brief line','text',{f:r=>`IF(${c('item',r)}="","",${c('item',r)}&" | owner "&IF(${c('owner',r)}="","not set",${c('owner',r)})&" | due "&IF(${c('due',r)}="","not set",TEXT(${c('due',r)},"yyyy-mm-dd"))&" | "&${c('flag',r)}&" | latest: "&IF(${c('latest',r)}="","not updated",${c('latest',r)})&" | blocker: "&IF(${c('blocker',r)}="","none entered",${c('blocker',r)}))`}]
+ ]);
+ const f=range('Tracker',t.at('flag'));
+ return {tabs:[logTab('Tracker',t.columns),settingsTab(),summaryTab([...['Needs a decision','Overdue','Due soon','No owner','No due date','Not updated','On track','Done'].map(w=>[w,countIs(f,w)]),
+   [PAST,past('Tracker',t.at('item'),t.at('flag'))]])],
+  kept:'done rows stay, marked Done',
+  pass:'Summary B1, B2, B4 and B5: what still needs a decision, a date or an owner'};
+}
+
+// ---- (d) month-end or per-client checklist ------------------------------------------------------------------------
+function checklist(spec){
+ const steps=names(spec.steps);need(steps.length>=1,'a checklist needs its steps');
+ const day=whole(spec.due_day,null,1,23),wk=weekendOf(spec.weekend),money=spec.money_check===true,item=str(spec.item)||'Client';
+ let t;const c=(key,r)=>t.at(key)+r;
+ const stepRange=r=>`${c('step0',r)}:${c('step'+(steps.length-1),r)}`;
+ const complete=r=>[`COUNTIF(${stepRange(r)},"Yes")=${steps.length}`,...(money?[`${c('open',r)}<>""`,`${c('difference',r)}<>""`,`${c('difference',r)}=0`]:[])].join(',');
+ t=table(spec,[
+  ['item',item,'text'],['month','Month (any date in it)','date'],...steps.map((s,i)=>['step'+i,s,'text']),
+  ...(money?[['open','Open items left','number'],['difference','Difference','number']]:[]),['closed','Closed date','date'],
+  ['monthend','Month end','date',{f:r=>`IF(ISNUMBER(${c('month',r)}),EOMONTH(${c('month',r)},0),"")`}],
+  ['due','Due by','date',{f:r=>`IF(${c('monthend',r)}="","",WORKDAY.INTL(${c('monthend',r)},${day},${q(wk)},${HOL}))`}],
+  ['status','Status','text',{f:r=>`IF(OR(${c('item',r)}="",${c('month',r)}=""),"",IF(NOT(ISNUMBER(${c('month',r)})),"Fix the month",IF(${c('closed',r)}<>"",IF(AND(${complete(r)}),"Closed","Marked closed, not complete"),IF(INT(${NOW})>${c('due',r)},"Overdue",IF(COUNTA(${stepRange(r)})>COUNTIF(${stepRange(r)},"Yes"),"Held: see the reason","Open")))))`}],
+  ['ontime','Closed on time','text',{f:r=>`IF(${c('status',r)}="","",IF(${c('status',r)}="Closed",IF(${c('closed',r)}<=${c('due',r)},"Yes","No"),IF(INT(${NOW})>${c('due',r)},"No","Open")))`}]
+ ]);
+ const me=range('Checklist',t.at('monthend')),on=range('Checklist',t.at('ontime'));
+ const inMonth=word=>`SUMPRODUCT((${me}=B2)*(${on}=${q(word)}))`;
+ return {tabs:[logTab('Checklist',t.columns),settingsTab(),holidaysTab(spec.holidays),
+   {name:'Summary',cells:[{ref:'A1',v:'Month to report (any date in it)'},{ref:'A2',v:'Its month end'},{ref:'B2',f:`IF(ISNUMBER(B1),EOMONTH(B1,0),"")`,fmt:'date'},
+    ...[['Rows for the month',`IF(B2="","",SUMPRODUCT((${me}=B2)*1))`],['Closed on time',`IF(B2="","",${inMonth('Yes')})`],['Late or overdue',`IF(B2="","",${inMonth('No')})`],['Share of all rows closed on time',`IF(B2="","",IF(B3=0,"",B4/B3))`,'percent'],[PAST,past('Checklist',t.at('item'),t.at('status'))+`-SUMPRODUCT((${range('Checklist',t.at('item'))}<>"")*(${range('Checklist',t.at('month'))}="")*(${range('Checklist',t.at('status'))}=""))`]]
+     .flatMap(([label,f,fmt],i)=>[{ref:'A'+(i+3),v:label},{ref:'B'+(i+3),f,fmt:fmt||'number'}])]}],
+  kept:'every month stays in Checklist; each new month is new rows underneath',
+  pass:`Summary B6: the share of all rows Closed by working day ${day}; a written reason holds a row, it never closes it`};
+}
+
+// ---- (e) reminder log (days overdue, the next reminder, settled stops it); also renewals and repeats ---------------
+function reminderLog(spec){
+ const offsets=arr(spec.offsets).map(Number);need(offsets.length>=1&&offsets.every((o,i)=>Number.isInteger(o)&&Math.abs(o)<=400&&(!i||o>offsets[i-1])),'offsets are whole days from the date, rising');
+ const wk=weekendOf(spec.weekend),item=str(spec.item)||'Invoice';
+ let t;const c=(key,r)=>t.at(key)+r;
+ const sent=offsets.map((_,i)=>'sent'+i),sentList=r=>sent.map(k=>c(k,r)).join(',');
+ // A reminder that falls on a closed day goes out the next working day.
+ const open=x=>`WORKDAY.INTL(${x}-1,1,${q(wk)},${HOL})`;
+ const next=r=>{let f='""';for(let i=offsets.length-1;i>=0;i--){const at=`${c('date',r)}${offsets[i]<0?offsets[i]:'+'+offsets[i]}`;f=`IF(${c(sent[i],r)}="",${open(i?`MAX(${at},${c(sent[i-1],r)}+1)`:at)},${f})`;}return f;};
+ t=table(spec,[
+  ['item',item,'text'],...moreCols(spec),['date','Due date','date'],['settled','Settled on','date'],
+  ...offsets.map((o,i)=>[sent[i],`Reminder ${i+1} sent on (${o<0?-o+' days before':o?o+' days after':'on the date'})`,'date']),
+  ['past','Days past the date','number',{f:r=>`IF(OR(${c('item',r)}="",${c('settled',r)}<>"",NOT(ISNUMBER(${c('date',r)}))),"",MAX(0,INT(${NOW})-${c('date',r)}))`}],
+  ['next','Next reminder due','date',{f:r=>`IF(OR(${c('item',r)}="",${c('settled',r)}<>"",NOT(ISNUMBER(${c('date',r)})),COUNTA(${sentList(r)})>COUNT(${sentList(r)})),"",${next(r)})`}],
+  ['action','What to do','text',{f:r=>`IF(${c('item',r)}="","",IF(${c('settled',r)}<>"","Settled: send nothing",IF(${c('date',r)}="","Add the date",IF(NOT(ISNUMBER(${c('date',r)})),"Fix the date",IF(COUNTA(${sentList(r)})>COUNT(${sentList(r)}),"Fix a sent date",IF(${c('next',r)}="","All reminders sent: decide the next step",IF(INT(${NOW})>=${c('next',r)},"Send reminder "&(COUNT(${sentList(r)})+1)&" now","Reminder "&(COUNT(${sentList(r)})+1)&" on "&TEXT(${c('next',r)},"yyyy-mm-dd"))))))))`}]
+ ]);
+ const a=range('Reminders',t.at('action'));
+ return {tabs:[logTab('Reminders',t.columns),settingsTab(),holidaysTab(spec.holidays),summaryTab([
+   ['Reminders to send now',`SUMPRODUCT((LEFT(${a},5)="Send ")*1)`],
+   ['All reminders sent, still not settled',countIs(a,'All reminders sent: decide the next step')],
+   ['Rows with no date or a date to fix',`${countIs(a,'Add the date')}+${countIs(a,'Fix the date')}+${countIs(a,'Fix a sent date')}`],
+   [PAST,past('Reminders',t.at('item'),t.at('action'))]])],
+  kept:'settled rows stay with their settled date',
+  pass:'Summary B1 is zero at the end of each working day'};
+}
+
+// ---- (a) periodic report from exports -----------------------------------------------------------------------------
+function periodicReport(spec){
+ const period=str(spec.period)||'week';need(['week','month'].includes(period),'period is week or month');
+ const cols=names(spec.columns),measures=arr(spec.measures);need(cols.length>=1&&measures.length>=1,'a report needs export columns and measures');
+ const t=table(spec,[['file_date','File date','date'],...cols.map((n,i)=>['c'+i,n,'text'])]);
+ const letter=name=>{const i=cols.findIndex(n=>n.toLowerCase()===str(name).toLowerCase());need(i>=0,'a measure names a column the export does not have: '+str(name));return t.at('c'+i);};
+ const whereOf=m=>m.where?`,Data!${letter(m.where.column)}:${letter(m.where.column)},${q(m.where.value)}`:'';
+ // A figure for one file date: blank when that file holds nothing to add up, never 0.
+ const total=(col,date,m)=>`IF(COUNTIFS(Data!A:A,${date},Data!${col}:${col},"<>"${whereOf(m)})=0,"",SUMIFS(Data!${col}:${col},Data!A:A,${date}${whereOf(m)}))`;
+ const value=(m,date)=>{
+  if(m.count===true)return `IF(COUNTIF(Data!A:A,${date})=0,"",COUNTIFS(Data!A:A,${date}${whereOf(m)}))`;
+  const top=total(letter(m.sum),date,m);if(!str(m.per))return top;
+  const under=total(letter(m.per),date,m);
+  return `IF(${top}="","",IF(${under}="","",IF(${under}=0,"",${top}/${under})))`;
+ };
+ const stale=period==='week'?'B2>=B3+7':'B2>=EDATE(B3,1)';
+ const cells=[
+  {ref:'A1',v:'Report date (blank = today)'},{ref:'A2',v:'Reporting as of'},{ref:'B2',f:'IF(B1="",TODAY(),B1)',fmt:'date'},
+  {ref:'A3',v:'This file is dated'},{ref:'B3',f:'IF(COUNTIF(Data!A:A,">"&B2)>=COUNT(Data!A:A),"",LARGE(Data!A:A,COUNTIF(Data!A:A,">"&B2)+1))',fmt:'date'},
+  {ref:'A4',v:'Last file is dated'},{ref:'B4',f:'IF(B3="","",IF(COUNTIF(Data!A:A,">="&B3)>=COUNT(Data!A:A),"",LARGE(Data!A:A,COUNTIF(Data!A:A,">="&B3)+1)))',fmt:'date'},
+  // COUNTA counts the heading; COUNT does not.
+  {ref:'A5',v:'File check'},{ref:'B5',f:`IF(COUNTA(Data!A:A)-1>COUNT(Data!A:A),"FIX: a file date is typed as text",IF(B3="","NO FILE",IF(${stale},"NO CURRENT FILE: the newest is "&TEXT(B3,"yyyy-mm-dd"),"OK")))`},
+  ...['Measure','This '+period,'Last '+period,'Change','Target','Against target','Source total (type it from the system)','Tie-out'].map((v,i)=>({ref:colLetter(i)+'7',v}))];
+ measures.forEach((m,i)=>{
+  need(m&&str(m.name),'a measure needs a name');need(m.count===true||str(m.sum),'a measure counts rows or sums a column');
+  const r=8+i,fmt=str(m.per)?'ratio':'number';
+  const target=str(m.target_column)?total(letter(m.target_column),'B3',m):(m.target===undefined||m.target===null||m.target===''?null:Number(m.target));
+  need(target===null||typeof target==='string'||Number.isFinite(target),'a target is a number or a column');
+  cells.push({ref:'A'+r,v:str(m.name)},
+   {ref:'B'+r,f:`IF(B5<>"OK","",${value(m,'B3')})`,fmt},
+   {ref:'C'+r,f:`IF(OR(B5<>"OK",B4=""),"",${value(m,'B4')})`,fmt},
+   {ref:'D'+r,f:`IF(OR(B${r}="",C${r}=""),"",B${r}-C${r})`,fmt},
+   typeof target==='number'?{ref:'E'+r,v:target,fmt}:target?{ref:'E'+r,f:`IF(B5<>"OK","",${target})`,fmt}:{ref:'E'+r,v:''},
+   {ref:'F'+r,f:`IF(OR(B${r}="",E${r}=""),"",IF(B${r}${m.lower_is_better===true?'<=':'>='}E${r},"Met","Missed"))`},
+   {ref:'H'+r,f:`IF(B${r}="","",IF(G${r}="","Not checked",IF(ABS(B${r}-G${r})<0.005,"Ties","DOES NOT TIE")))`});
+ });
+ const dataTab={name:'Data',columns:t.columns,fill:0,note:`Each export goes underneath the last one with its date in ${t.columns[0].name} (a folder query takes the date from the file name). Rows are never removed.`};
+ return {tabs:[dataTab,{name:'Report',cells}],
+  kept:'every export stays in Data, so any past report returns by typing its date in Report B1',
+  pass:'Report B5 reads OK and column H reads Ties before the report is sent'};
+}
+
+// ---- (f) time log: the same thing measured the same way before and after ------------------------------------------
+function timeLog(spec){
+ const flows=names(spec.workflows);need(flows.length>=1,'a time log needs its workflows');
+ const span=v=>{const [a,b]=arr(v);need(a&&b,'before and after are each [from, to]');const s=[serial(a),serial(b)];need(s[1]>=s[0],'a span ends after it starts');return s;};
+ const before=span(spec.before),after=span(spec.after);need(after[0]>before[1],'after starts when before has ended');
+ let t;const c=(key,r)=>t.at(key)+r;
+ t=table(spec,[
+  ['date','Date','date'],['who','Who','text'],['workflow','Workflow','text',{choices:flows}],['items','Items done','number'],['minutes','Minutes','number'],
+  ['span','Before or after','text',{f:r=>`IF(${c('date',r)}="","",IF(NOT(ISNUMBER(${c('date',r)})),"Fix the date",IF(AND(${c('date',r)}>=${before[0]},${c('date',r)}<=${before[1]}),"Before",IF(AND(${c('date',r)}>=${after[0]},${c('date',r)}<=${after[1]}),"After","Outside both"))))`}],
+  ['check','Check','text',{f:r=>`IF(${c('date',r)}&${c('workflow',r)}&${c('minutes',r)}="","",IF(NOT(ISNUMBER(${c('minutes',r)})),"Add the minutes",IF(NOT(ISNUMBER(${c('items',r)})),"Add the items done",IF(${c('workflow',r)}="","Add the workflow",""))))`}]
+ ]);
+ const col=k=>range('Time',t.at(k));
+ const sum=(k,row,word)=>`SUMPRODUCT((${col('workflow')}=A${row})*(${col('span')}=${q(word)})*(${col('check')}=""),${col(k)})`;
+ const rows=(row,word)=>`SUMPRODUCT((${col('workflow')}=A${row})*(${col('span')}=${q(word)})*(${col('check')}=""))`;
+ const days={Before:before[1]-before[0]+1,After:after[1]-after[0]+1};
+ const cells=['Workflow','Rows before','Rows after','Minutes per item before','Minutes per item after','Minutes per week before','Minutes per week after'].map((v,i)=>({ref:colLetter(i)+'1',v}));
+ flows.forEach((name,i)=>{const r=i+2;cells.push({ref:'A'+r,v:name},
+  {ref:'B'+r,f:rows(r,'Before'),fmt:'number'},{ref:'C'+r,f:rows(r,'After'),fmt:'number'},
+  ...[['D','B','Before'],['E','C','After']].map(([x,n,word])=>({ref:x+r,f:`IF(OR(${n}${r}=0,${sum('items',r,word)}=0),"",${sum('minutes',r,word)}/${sum('items',r,word)})`,fmt:'ratio'})),
+  ...[['F','B','Before'],['G','C','After']].map(([x,n,word])=>({ref:x+r,f:`IF(${n}${r}=0,"",${sum('minutes',r,word)}*7/${days[word]})`,fmt:'ratio'})));});
+ cells.push({ref:'A'+(flows.length+3),v:`Before is ${days.Before} days and after is ${days.After} days: compare per item and per week, both already worked to the same basis.`},
+  {ref:'A'+(flows.length+4),v:PAST},{ref:'B'+(flows.length+4),f:past('Time',t.at('date'),t.at('span')),fmt:'number'});
+ return {tabs:[logTab('Time',t.columns),{name:'Summary',cells}],
+  kept:'before and after rows stay in the one tab',
+  pass:'Summary columns D to G, the same workflow before and after; a row with a Check is left out until fixed'};
+}
+
+const BUILDERS=Object.freeze({'periodic-report':periodicReport,'clock-log':clockLog,'follow-up':followUp,checklist,'reminder-log':reminderLog,'time-log':timeLog});
+
+// Every formula as it is printed and as it is run: the text and the file never differ.
+const printed=tab=>({...tab,...(tab.columns?{columns:tab.columns.map(c=>c.f?{...c,f:r=>'='+spaced(c.f(r))}:c)}:{}),...(tab.cells?{cells:tab.cells.map(c=>c.f?{...c,f:'='+spaced(c.f)}:c)}:{})});
+
+function build(spec){
+ need(spec&&typeof spec==='object'&&DESIGN_USES.includes(spec.use),'no such design');
+ const made=BUILDERS[spec.use](spec);
+ return {use:spec.use,...made,tabs:made.tabs.map(printed)};
+}
+
+// The text for Build specifications: tabs, columns, who fills each, and the formulas, in one paragraph.
+function words(file,made){
+ const out=[`Build ${file} with the tabs ${made.tabs.map(t=>t.name).join(', ')}. The formulas are the same in Excel and Google Sheets.`];
+ for(const tab of made.tabs){
+  if(tab.columns){
+   out.push(`${tab.name} tab, row 1 headings: ${tab.columns.map((c,i)=>`${colLetter(i)} ${c.name}${c.f||c.who==='typed'?'':' ('+c.who+' fills it)'}${c.choices?' ('+c.choices.join(' or ')+')':''}`).join('; ')}.`);
+   const formulas=tab.columns.map((c,i)=>c.f?`${colLetter(i)}2 ${c.f(2)}`:'').filter(Boolean);
+   if(formulas.length)out.push(`Every other column is typed. Put these in ${tab.name} row 2 and fill them down: ${formulas.join(' | ')}`);
+   if(tab.note)out.push(tab.note);
+  }else{
+   const cells=tab.cells.filter(c=>c.f||(c.v!==''&&c.v!==undefined));
+   if(tab.name==='Settings'||tab.name==='Holidays')out.push(tab.note+(tab.name==='Holidays'&&cells.length?` Start with ${cells.map(c=>new Date((c.v-25569)*86400000).toISOString().slice(0,10)).join(', ')}.`:''));
+   else out.push(`${tab.name} tab: ${cells.map(c=>`${c.ref} ${c.f||c.v}`).join(' | ')}`);
+  }
+ }
+ out.push(`Kept: ${made.kept}. Pass bar: ${made.pass}.`);
+ return out.join(' ');
+}
+
+// The one entry point. A sheet with no design, an unknown one or wrong inputs is NOT an error: the sheet stays the
+// writer's own (marked for the review call), and nothing is ever held for it.
+export function designFor(sheet){
+ const spec=sheet?.design;if(!spec)return null;
+ try{
+  const made=build(spec),file=str(sheet.file)||'the sheet',text=words(file,made);
+  if(text.length>DESIGN_TEXT_MAX)return null;
+  return {file,...made,text};
+ }catch{return null;}
+}
+export function designProblem(spec){
+ try{const text=words('x',build(spec));return text.length>DESIGN_TEXT_MAX?'too long to print':null;}catch(e){return e.message;}
+}
+
+// What the shared call is asked for, inside each workflow's sheet record. A design that cannot be built is simply not
+// used (never a refusal): that sheet stays the writer's to design, because it carries no code-stamped columns.
+export const DESIGN_ASK='"design":<the tested design that fits this sheet, or null when none does; never force one. {"use":"<'+DESIGN_USES.join('|')+'>","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer\'s own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<number>,"stops_at":"drafted|reviewed|sent" (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>. checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>';
+export const SHEET_DESIGN_RULE=' SHEET DESIGN RULE: a sheet in decisions that carries columns is written by code: its tabs, headings and exact formulas are printed in that workflow\'s Build specifications steps, so never write a formula, column list or tab layout for it, and use those headings wherever a column is named. A sheet without columns has no tested design: write its columns and every formula in full, each one right on a blank row, a weekend and a second period.';
+// Which sheets code built, stamped on the decisions every later call reads. Anything a model typed there is dropped.
+export function stampSheets(workflows){
+ return arr(workflows).map(w=>{if(!w?.sheet||typeof w.sheet!=='object')return w;
+  const {columns,...sheet}=w.sheet,d=designFor(sheet);
+  return {...w,sheet:d?{...sheet,columns:Object.fromEntries(d.tabs.filter(t=>t.columns).map(t=>[t.name,t.columns.map(c=>c.name)]))}:sheet};});
+}
+
+// Ready for the kit builder: one entry per workflow that has a design. `name` is the file name, `tabs` the data.
+export function sheetsOf(decisions){
+ return arr(decisions?.workflows).flatMap(w=>{const d=designFor(w?.sheet);return d?[{workflow_id:w.workflow_id,...d}]:[];});
+}
