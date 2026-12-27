@@ -159,7 +159,8 @@ assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),
  assert.ok(!Buffer.from(kit.get(other)).toString('utf8').includes('already built'));
  const {designFor}=await import('../server/sheet-designs.mjs');
  assert.ok(designFor(sheet).text.startsWith('Open Claims log.xlsx, already built, in the workflows folder of your setup kit. In Google Sheets, upload it'),'the plan step says open it first');
- assert.ok(designFor(sheet).text.includes('To build it by hand instead: Build Claims log with the tabs'),'the typed steps stay underneath');}
+ // The file ships built, so the plan prints no second build to type in: two builds of one sheet disagreed.
+ assert.doesNotMatch(designFor(sheet).text,/build it by hand|Build Claims log with|(^|¶ )=[A-Z]+\(/,'no typed build beside the ready-made file');}
 // 7b. Two workflows with one sheet name: two files, and the plan, the workflow file and the kit name the same one.
 {const p=await publication('buyer-owner');
  const [w1,w2]=p.data.sections['Workflow inventory'].map(r=>r.workflow_id);

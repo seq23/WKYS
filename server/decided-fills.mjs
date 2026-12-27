@@ -62,7 +62,8 @@ export function fillContext(decided){
 const kindsLine=w=>arr(w.tool_data).filter(x=>str(x?.tool)).map(x=>{const k=arr(x.classes).map(c=>str(c).toLowerCase()).filter(Boolean);
  return k.length?` ${str(x.tool)} receives only these kinds of information from your data rules: ${list(k)}.`:` ${str(x.tool)} receives none of the kinds of information your data rules list.`;}).join('');
 const personalLine=w=>{const tools=[...new Set([w.client_text_tool,...arr(w.other_ai_tools)].map(str).filter(t=>t&&!none(t)))];return tools.length?`${list(tools)} ${tools.length>1?'get':'gets'} only text you have cleaned first, and never anything on your keep-out list.${kindsLine(w)}`:'Nothing from this work goes into any AI tool.';};
-const toolLine=w=>{if(w.personal)return personalLine(w);const other=arr(w.other_ai_tools).map(str).filter(t=>t&&!none(t)),client=none(w.client_text_tool)?null:str(w.client_text_tool);
+const toolLine=w=>w.rows&&w.rows.by!=='ai'?`${notAllowed(str(w.rows.what))} ${aiLine(w)}`:aiLine(w);
+const aiLine=w=>{if(w.personal)return personalLine(w);const other=arr(w.other_ai_tools).map(str).filter(t=>t&&!none(t)),client=none(w.client_text_tool)?null:str(w.client_text_tool);
  return (client?`Customer text goes into ${client} and no other AI tool.`:'No customer text goes into any AI tool.')+(other.length?` ${list(other)} ${other.length>1?'work':'works'} on non-customer text only.`:'')+(w.consumer_barred?' A personal (consumer) AI plan gets none of it.':'')+kindsLine(w);};
 const sumOf=(c,personal,key)=>round2([...c.ws.values()].filter(w=>w.personal===personal).reduce((a,w)=>a+num(w[key]),0));
 const poolWords=(c,personal)=>{const p=personal?c.pool?.personal:c.pool?.business;return p>0?`the ${hrs(p)} a week you entered`:null;};
@@ -70,10 +71,18 @@ const poolWords=(c,personal)=>{const p=personal?c.pool?.personal:c.pool?.busines
 // never as a result, so no writer or editor can turn them into a promise (OUTCOME_RULE judges the writers' own words).
 const measured=w=>{const bw=num(w.baseline_week);return Number.isInteger(bw)&&bw>0?`, measured against the before-count taken in week ${bw}`:'';};
 // v8 D-N2: the plan's two named rules, defined once by code under the names every section uses (NAMES RULE).
-const rulesLine=d=>{const t=[['Paste rule',d?.redaction_rule],['Folder access rule',d?.folder_access_rule]].filter(([,v])=>str(v)&&!none(v)).map(([k,v])=>`${k}: ${bare(v)}.`).join(' ');return t||null;};
+// C1 and C6 (panel wkys-safe-to-paste): the data rule sentence is code's, from each workflow's decided rows.
+const notAllowed=what=>`Do not paste ${what} into an AI, even with the names out. This workflow uses the sheet instead.`;
+const pasteRule=d=>{const rows=arr(d?.workflows).filter(w=>w?.rows);if(!rows.length)return d?.redaction_rule;
+ const tools=new Map();for(const w of rows)if(w.rows.by==='ai')tools.set(str(w.client_text_tool),[...new Set([...(tools.get(str(w.client_text_tool))||[]),...arr(w.rows.columns).map(str).filter(Boolean)])]);
+ return [...[...tools].map(([tool,cols])=>`Client names may go into ${tool}. Paste only ${cols.join(', ')}. Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.`),
+  ...new Set(rows.filter(w=>w.rows.by!=='ai').map(w=>notAllowed(str(w.rows.what))))].join(' ');};
+const rulesLine=d=>{const t=[['Paste rule',pasteRule(d)],['Folder access rule',d?.folder_access_rule]].filter(([,v])=>str(v)&&!none(v)).map(([k,v])=>`${k}: ${bare(v)}.`).join(' ');return t||null;};
 // v8 D-N1: a sheet's five edge-row rules, decided once, as the first sentence of its build steps.
 const bare=t=>str(t).replace(/[.;\s]+$/,'');
 const sheetLine=sh=>`Sheet rules: in ${bare(sh.file)}, a row with no date: ${bare(sh.no_date)}; a blank count: ${bare(sh.no_count)}; recurring items: ${bare(sh.recurring)}; delivered or closed rows: ${bare(sh.closed)}; empty rows: ${bare(sh.empty_rows)}.`;
+// Buyer read, 27 Dec 2026: a workflow whose sheet code built gets ONE build, the file of code. Code removes nothing the
+// writer wrote: what looks like a second build is a finding the writer repairs in context (sheet-designs designFindings).
 function hoursLine(c,w){
  const pool=poolWords(c,w.personal),now=hrs(num(w.hours_now)),freed=round2(num(w.hours_freed));
  return pool?`Hours: this work takes ${now} of ${pool}; the plan aims to free ${freed} of them${measured(w)}.`:`Hours: this work takes about ${now} a week, a planning figure the week 1 log replaces; the plan aims to free ${freed} of them${measured(w)}.`;
@@ -201,7 +210,7 @@ export const FILLS=Object.freeze([
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
  // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
- {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet?sheetLine(w.sheet):'',designFor(w.sheet,w.sheet_name)?.text||''].filter(Boolean).join(' ');return t||null;}},
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name),t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
