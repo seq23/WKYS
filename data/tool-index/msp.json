@@ -60,7 +60,9 @@
   "Domotz": {"checked_on":"2026-12-27","read":["https://www.domotz.com/privacy-policy.php"],"residency":null,"training":null,"export":null,"sso":null},
   "Auvik": {"checked_on":"2026-12-27","read":["https://www.auvik.com/security/"],"residency":{"says":"Hosted in Amazon Web Services data centres.","page_words":"Auvik servers are hosted in AWS","source_url":"https://www.auvik.com/security/"},"training":null,"export":null,"sso":{"says":"Single sign-on with SAML or OAuth.","page_words":"Centralized authentication to Auvik leverages SSO capabilities adhering to the SAML","source_url":"https://www.auvik.com/security/"}},
   "Addigy": {"checked_on":"2026-12-27","read":["https://addigy.com/security/"],"residency":{"says":"Hosted on Amazon Web Services and Google Cloud.","page_words":"Addigy is built and hosted on Amazon Web Services","source_url":"https://addigy.com/security/"},"training":null,"export":null,"sso":{"says":"SAML sign-on is supported.","page_words":"Methods, SAML 2.0 Support","source_url":"https://addigy.com/security/"}},
-  "IT Glue": {"checked_on":"2026-12-27","read":["https://www.kaseya.com/legal/kaseya-privacy-statement/"],"residency":null,"training":null,"export":null,"sso":null}
+  "IT Glue": {"checked_on":"2026-12-27","read":["https://www.kaseya.com/legal/kaseya-privacy-statement/"],"residency":null,"training":null,"export":null,"sso":null},
+  "DNSFilter": {"checked_on":"2026-12-27","read":["https://www.dnsfilter.com/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
+  "MSPbots": {"checked_on":"2026-12-27","read":["https://www.mspbots.ai/privacy"],"residency":null,"training":null,"export":null,"sso":null}
  },
  "left_out": [
 

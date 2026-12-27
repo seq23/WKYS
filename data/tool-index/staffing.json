@@ -39,7 +39,16 @@
   "Greenhouse": {"checked_on":"2026-12-27","read":["https://www.greenhouse.com/security"],"residency":null,"training":null,"export":null,"sso":{"says":"Greenhouse lists single sign-on and user provisioning among its security features.","page_words":"Single sign-on, SCIM user provisioning, audit log API","source_url":"https://www.greenhouse.com/security"}},
   "Crelate": {"checked_on":"2026-12-27","read":["https://www.crelate.com/security"],"residency":null,"training":null,"export":null,"sso":{"says":"Crelate lists single sign-on support.","page_words":"IP restrictions, and single sign on","source_url":"https://www.crelate.com/security"}},
   "Loxo": {"checked_on":"2026-12-27","read":["https://www.loxo.co/privacy-policy"],"residency":null,"training":{"says":"Loxo's privacy policy says information may be used to train AI and language models, as the law allows.","page_words":"which may involve the use or training of artificial intelligence and large language model processing technologies","source_url":"https://www.loxo.co/privacy-policy"},"export":null,"sso":null},
-  "Metaview": {"checked_on":"2026-12-27","read":["https://www.metaview.ai/security"],"residency":{"says":"Metaview stores recordings and transcripts on Amazon Web Services in the United Kingdom.","page_words":"Metaview's AWS UK environment","source_url":"https://www.metaview.ai/security"},"training":null,"export":null,"sso":null}
+  "Metaview": {"checked_on":"2026-12-27","read":["https://www.metaview.ai/security"],"residency":{"says":"Metaview stores recordings and transcripts on Amazon Web Services in the United Kingdom.","page_words":"Metaview's AWS UK environment","source_url":"https://www.metaview.ai/security"},"training":null,"export":null,"sso":null},
+  "Avionté": {"checked_on":"2026-12-27","read":["https://www.avionte.com/security/"],"residency":null,"training":null,"export":null,"sso":null},
+  "Breezy HR": {"checked_on":"2026-12-27","read":["https://breezy.hr/privacy","https://breezy.hr/security"],"residency":{"says":"Lists Amazon Web Services among its providers.","page_words":"Breezy HR Amazon Web Services (AWS), CloudFront","source_url":"https://breezy.hr/privacy"},"training":null,"export":null,"sso":null},
+  "Bullhorn": {"checked_on":"2026-12-27","read":["https://www.bullhorn.com/privacy/"],"residency":null,"training":null,"export":null,"sso":null},
+  "JobDiva": {"checked_on":"2026-12-27","read":["https://www.jobdiva.com/privacy-policy/"],"residency":null,"training":null,"export":null,"sso":null},
+  "Paradox": {"checked_on":"2026-12-27","read":["https://www.paradox.ai/security","https://www.paradox.ai/legal/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
+  "Recruiterflow": {"checked_on":"2026-12-27","read":["https://recruiterflow.com/security"],"residency":null,"training":null,"export":null,"sso":null},
+  "TempWorks": {"checked_on":"2026-12-27","read":["https://www.tempworks.com/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
+  "TextUs": {"checked_on":"2026-12-27","read":["https://textus.com/privacy-policy"],"residency":null,"training":null,"export":null,"sso":null},
+  "Zoho Recruit": {"checked_on":"2026-12-27","read":["https://www.zoho.com/security.html"],"residency":null,"training":null,"export":null,"sso":{"says":"Single sign-on is offered.","page_words":"Zoho offers single sign-on (SSO)","source_url":"https://www.zoho.com/security.html"}}
  },
  "left_out": [
 
