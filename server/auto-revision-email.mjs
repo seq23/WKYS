@@ -27,7 +27,7 @@ export function autorevEmail(job){
  const subject=lead+': '+who+(email?' ('+email+')':'')+' · '+(job?.window_label==='inside'?'inside the free window':'the free revision is used or its 7 days are over — your call');
  const intro={
   ready:'A client asked for a fix. The AI wrote a draft and it passed the quality check. Nothing has gone to the client: it waits for your approval.',
-  held:'A client asked for a fix. The AI wrote a draft, but the quality check found something only you can decide. Nothing has gone to the client.',
+  held:'A client asked for a fix. The AI wrote a draft, but something in it is for you to decide. Nothing has gone to the client.',
   sent:'A client asked for a fix. The AI wrote a draft, it passed every check, and your automatic-send switch was on, so the client already has the new version.',
   failed:'A client asked for a fix and the AI could not finish the draft. Nothing has changed for the client. The manual revision assistant still works for this client.'
  }[kind];
@@ -37,7 +37,8 @@ export function autorevEmail(job){
  const findings=(Array.isArray(qa?.findings)?qa.findings:[]).slice(0,12).map(f=>typeof f==='string'?f:one(f?.issue||f?.message||f?.text||JSON.stringify(f),400));
  const flagged=(Array.isArray(qa?.flagged)?qa.flagged:[]).slice(0,12).map(f=>typeof f==='string'?f:one(f?.issue||f?.message||f?.text||JSON.stringify(f),400));
  const qaLine=kind==='failed'?null
-  :kind==='held'?'Quality check: did not pass. '+(findings.length?'It found:':'It gave no detail; open the draft.')
+  // A hold after a passing check (an edit not applied, a suggestion with no source) never claims the check failed.
+  :kind==='held'?(qa?.verdict==='pass'?'Held for you. ':'Quality check: did not pass. ')+(findings.length?'It found:':'It gave no detail; open the draft.')
   :'Quality check: passed (two independent reviews)'+(flagged.length?', with '+flagged.length+' item'+(flagged.length===1?'':'s')+' flagged for you:':(qa?.one_click===false?', but the digest has flags you must clear before approving:':'.'));
  const qaItems=kind==='held'?findings:flagged;
  const failure=kind==='failed'?one(job?.failure,400)||'No reason was recorded.':null;

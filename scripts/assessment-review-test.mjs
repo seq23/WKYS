@@ -221,3 +221,11 @@ assert.equal(repairTargets([]),null);
    return JSON.stringify(pass);},answersFixture,'Exact report',[],{body:'',approved:false,client_corrections:said},focus);}
  await reviewReport(async messages=>{assert.ok(!('client_corrections_after_intake' in JSON.parse(messages[1].content)));assert.doesNotMatch(messages[0].content,/newer fact/);return JSON.stringify(pass);},answersFixture,'Exact report',[],{body:'',approved:false},'report');
  console.log('client corrections reach the review beside the intake, and only when there are some');}
+
+// Suggestions the code adds under 'Tools to check' carry their own rule to the reviewer; a report without them does not.
+{const {outsideBlock}=await import('../server/outside-suggestion.mjs'),{OUTSIDE_RULE}=await import('../server/assessment-review.mjs'),seen=[];
+ const run=async messages=>{seen.push(messages[0].content);return JSON.stringify({version:1,verdict:'pass',findings:[]});};
+ const block=outsideBlock([{product:'Example Tool',url:'https://example.com/pricing',checked:'2026-12-01',price_lines:['$5 per month'],says:[]}]);assert.ok(block);
+ await reviewReport(run,answersFixture,'Exact report');await reviewReport(run,answersFixture,'Exact report'+block);
+ assert.ok(!seen[0].includes(OUTSIDE_RULE),'no suggestions, no extra rule');assert.ok(seen[1].includes(OUTSIDE_RULE),'the reviewer is told how to read a sourced suggestion');
+ console.log('a sourced suggestion block brings its review rule');}

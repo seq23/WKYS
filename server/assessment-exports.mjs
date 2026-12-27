@@ -6,6 +6,7 @@ import {need} from './funnel.mjs';
 import {schema,renderStructure,shapeOk,fieldsFor,REPORT_MAX,buyerFamily} from './assessment-structure.mjs';
 import {renderLLMHandoff,HANDOFF_TITLE,HANDOFF_FILE} from './assessment-llm-handoff.mjs';
 import {researchAppendix,evidenceClaimMap,evidenceIdentity,publicProvenance,limits} from './assessment-research.mjs';
+import {outsideBlock} from './outside-suggestion.mjs';
 import {renderFinancialModel,FINANCIAL_PLACEHOLDER,FINANCIAL_HEADING,FINANCIAL_WORDINGS,financialInputSnapshot,financialBlockOf} from './assessment-financial.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash,catalog} from './commercial.mjs';
@@ -73,7 +74,7 @@ export async function publicationExport(pub,answers={}){
    if(x.evidence.length>limits.vendors)fail();
    publicEvidence=x.evidence.map((e,i)=>{if(!e||e.id!=='E'+(i+1)||!evidenceIdentity(e)||!Number.isFinite(Date.parse(e.checked_at))||!/^[0-9a-f]{64}$/.test(e.evidence_hash||''))fail();const fragments=(v,max)=>Array.isArray(v)&&v.length<=max&&v.every(t=>typeof t==='string'&&t.length>=3&&t.length<=240&&!/[\r\n]/.test(t));if(!fragments(e.price_lines,limits.priceLines)||!fragments(e.capability_lines??[],limits.capabilityLines))fail();return {id:e.id,product:e.product,source_url:e.source_url,checked_at:e.checked_at,evidence_hash:e.evidence_hash,price_lines:e.price_lines,capability_lines:e.capability_lines??[],...(e.provenance?{provenance:publicProvenance(e.provenance)}:{})};});
    if(new Set(publicEvidence.map(e=>e.product)).size!==publicEvidence.length)fail();
-   const rendered=renderStructure({version:1,sections:x.sections}).replace(FINANCIAL_HEADING+'\n'+FINANCIAL_PLACEHOLDER,()=>block)+(publicEvidence.length?researchAppendix(publicEvidence,x.sections):'');
+   const rendered=renderStructure({version:1,sections:x.sections}).replace(FINANCIAL_HEADING+'\n'+FINANCIAL_PLACEHOLDER,()=>block)+(publicEvidence.length?researchAppendix(publicEvidence,x.sections):'')+outsideBlock(x.outside_suggestions);
    if(rendered!==report)fail();
    // Reject unexpected fields that would otherwise appear only in the workbook/JSON.
    if(!shapeOk(x.sections))fail();
