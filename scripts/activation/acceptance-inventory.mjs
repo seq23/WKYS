@@ -431,7 +431,8 @@ export const smokeFixtures=[
   "blueprint-tool-rows-smoke.sql",
   "review-findings-40-smoke.sql",
   "read-usage-ledger-smoke.sql",
-  "turn-on-switches-smoke.sql"
+  "turn-on-switches-smoke.sql",
+  "checkout-rotation-smoke.sql"
 ];
 
 // One row of booleans, one per additiveMigrations probe field. shared-wkys applies a migration only while
