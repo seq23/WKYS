@@ -59,23 +59,32 @@ export function readPriceLines(row){
  return lines.filter(l=>isReadPriceLine(l)&&(l.startsWith('Free plan')||written.has(Number(l.match(/\d+(?:\.\d+)?/)[0]))));
 }
 
+// One JSON read on WKYS's billed lane, the lane live research uses (the price reader and the vendor page check share
+// it). Null when the lane is off or has no key; a refused route, a timeout or a bad reply throws.
+export async function billedRead(env,prompt,input){
+ const key=env.GEMINI_API_KEY;
+ if(env.SPRY_LIVE_TOOL_RESEARCH==='false'||!key||key.length<20)return null;
+ await assertClientTextRoute({provider:'gemini',key},env);
+ const model=env.SPRY_LIVE_RESEARCH_MODEL&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,119}$/.test(env.SPRY_LIVE_RESEARCH_MODEL)?env.SPRY_LIVE_RESEARCH_MODEL:DEFAULT_LIVE_RESEARCH_MODEL;
+ const data=await remote(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
+  method:'POST',headers:{'x-goog-api-key':key,'content-type':'application/json'},
+  body:JSON.stringify({systemInstruction:{parts:[{text:prompt}]},contents:[{role:'user',parts:[{text:JSON.stringify(input)}]}],
+   generationConfig:{maxOutputTokens:32768,temperature:0,responseMimeType:'application/json'}})
+ },TIMEOUT_MS);
+ const text=(data?.candidates?.[0]?.content?.parts||[]).filter(p=>p.thought!==true).map(p=>p.text||'').join('').trim();
+ return {model,reply:JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g,''))};
+}
+
 // Adds price_read to every row a model answered for. Anything else (switch off, no billed key, timeout, bad reply,
 // entries the page does not bear out) leaves the row alone, so the fallback reader handles it.
 export async function readPrices(env,rows){
- const key=env.GEMINI_API_KEY;
  // A dated price-list row (version 4) is already written by us in a fixed shape.
  const pages=rows.map((r,id)=>({id,product:r.product,text:r.evidence,version:r.provenance?.version})).filter(p=>p.version!==4&&p.text);
- if(env.SPRY_LIVE_TOOL_RESEARCH==='false'||!key||key.length<20||!pages.length)return rows;
+ if(!pages.length)return rows;
  try{
-  await assertClientTextRoute({provider:'gemini',key},env);
-  const model=env.SPRY_LIVE_RESEARCH_MODEL&&/^[a-zA-Z0-9][a-zA-Z0-9._:-]{1,119}$/.test(env.SPRY_LIVE_RESEARCH_MODEL)?env.SPRY_LIVE_RESEARCH_MODEL:DEFAULT_LIVE_RESEARCH_MODEL;
-  const data=await remote(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{
-   method:'POST',headers:{'x-goog-api-key':key,'content-type':'application/json'},
-   body:JSON.stringify({systemInstruction:{parts:[{text:PROMPT}]},contents:[{role:'user',parts:[{text:JSON.stringify(pages.map(({id,product,text})=>({id,product,text})))}]}],
-    generationConfig:{maxOutputTokens:32768,temperature:0,responseMimeType:'application/json'}})
-  },TIMEOUT_MS);
-  const text=(data?.candidates?.[0]?.content?.parts||[]).filter(p=>p.thought!==true).map(p=>p.text||'').join('').trim();
-  const reply=JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g,''));
+  const read=await billedRead(env,PROMPT,pages.map(({id,product,text})=>({id,product,text})));
+  if(!read)return rows;
+  const {model,reply}=read;
   const out=[...rows],size=()=>new TextEncoder().encode(JSON.stringify(out)).length;
   for(const page of pages){
    const found=(Array.isArray(reply?.pages)?reply.pages:[]).find(p=>p?.id===page.id);

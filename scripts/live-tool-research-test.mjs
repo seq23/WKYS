@@ -12,12 +12,16 @@ import {
  parsePlan,
  parseJobResearch,
  formatLiveToolNote,
- liveToolResearch
+ liveToolResearch,
+ vendorOwnSite
 } from '../server/live-tool-research.mjs';
 import {VENDOR_PRICES,QUOTE_ONLY_TOOLS,USAGE_BILLED_TOOLS} from '../server/vendor-prices.mjs';
 import {keyFingerprint} from '../server/client-text-lanes.mjs';
 import {durableAssessmentResearch,validateEvidenceIndex} from '../server/assessment-research.mjs';
 import {alertResearchRunaway,resetAlertMemory} from '../server/concierge-alert.mjs';
+import {NO_TRADE_TOOL} from '../server/live-tool-research.mjs';
+import {BUYERS} from './replay/saved-drafts.mjs';
+import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
 
 const NOW=Date.parse('2026-12-06T18:00:00.000Z');
 const TODAY='2026-12-06';
@@ -340,7 +344,92 @@ try{
   assert.deepEqual(blind.live_tool_notes,[]);
   assert.equal(sent.length,0,'no buyer text leaves when the name to remove cannot be read');
  }
+
+ // 10. The model writes the search query for this buyer's trade; one that holds a name, email or phone never leaves.
+ {
+  const job=(job,query)=>({job,category:'software',need:'n',candidates:[],query});
+  mock({planner:planOf([
+   job('Scheduling','lawn care crew scheduling software for landscaping companies'),
+   job('Estimates','estimate software Dana Rivera landscaping'),
+   job('Invoices','landscaping invoicing owner@example.com'),
+   job('Calls','landscaping call answering (415) 555-0134'),
+  ])});
+  const out=await liveToolResearch(PAID,{workflows:'Scheduling crews'},NOW,{buyerNames:['Dana Rivera']});
+  assert.deepEqual(out.queries,['lawn care crew scheduling software for landscaping companies']);
+  const looked=sent.filter(s=>s.ground);
+  assert.equal(looked.length,4,'the job is still looked up, only its query is dropped');
+  assert.ok(looked.some(s=>s.user.includes('Search for: lawn care crew scheduling software for landscaping companies')));
+  assert.equal(looked.filter(s=>s.user.includes('Search for:')).length,1);
+  assert.ok(looked.every(s=>!/Dana|Rivera|owner@|555-0134/.test(s.raw)));
+  assert.match(sent.find(s=>!s.ground).raw,/naming the kind of business/,'the planner is asked for the query');
+ }
+
+ // 11. A pick made for the trade, or a plain statement that none was confirmed: for each of the eleven buyer types.
+ for(const [n,buyer] of BUYERS.entries()){
+  const answers=profileAnswers(profileById(buyer)),fitted=n%2===0;
+  mock({planner:planOf(jobsNamed(2)),lookup:user=>{const j=/Job: (.*)/.exec(user)[1];return reply(jobReply(j,{pick:'Calendly',source_url:'https://calendly.com/pricing',trade_fit:fitted&&j==='job 1'}));}});
+  const out=await liveToolResearch(PAID,answers,NOW);
+  assert.equal(out.items.length,2,buyer);
+  assert.equal(out.notes.includes(NO_TRADE_TOOL),!fitted,buyer+': '+(fitted?'a fitted tool is listed':'says none was confirmed'));
+ }
+ // A trade tool that may not be recommended does not count as one.
+ {
+  mock({planner:planOf(jobsNamed(1)),lookup:()=>reply(jobReply('job 0',{pick:'Lawnloft',source_url:'https://lawnloft-reviews.com/pricing',trade_fit:true}))});
+  const out=await liveToolResearch(PAID,{workflows:'Mowing'},NOW);
+  assert.equal(out.items[0].confirmed,false);
+  assert.ok(out.notes.includes(NO_TRADE_TOOL));
+ }
+ // No claim either way when nothing was judged: the lookups failed, the model left the field out, or no model planned.
+ {
+  const answers={workflows:'Mowing'};
+  for(const [planner,lookup] of [
+   [planOf(jobsNamed(2)),()=>new Response('down',{status:503})],
+   [planOf(jobsNamed(2)),user=>reply(jobReply(/Job: (.*)/.exec(user)[1]))],
+   [()=>new Response('down',{status:503}),user=>reply(jobReply(/Job: (.*)/.exec(user)[1],{trade_fit:false}))],
+  ]){
+   mock({planner,lookup});
+   const out=await liveToolResearch(PAID,{...answers,tools:'Taskwillow'},NOW);
+   assert.ok(!out.notes.includes(NO_TRADE_TOOL));
+  }
+ }
+
+ // 12. The one discovery search uses the model's query; with no model it falls back to the fixed one.
+ {
+  const searched=[];
+  const call=async(path,method,body)=>{
+   if(path.endsWith('/rpc/spry_save_assessment_research'))return '33333333-3333-4333-8333-333333333333';
+   if(path.includes('spry_commercial_settings'))return [{research_enabled:true}];
+   if(path.endsWith('/rpc/spry_reserve_assessment_provider'))return '66666666-6666-4666-8666-666666666666';
+   if(path.endsWith('/rpc/spry_record_assessment_usage'))return true;
+   return [];
+  };
+  const a={client_id:'11111111-1111-4111-8111-111111111111',answers:{workflows:'Scheduling lawn crews and drafting estimates'}};
+  const job={id:'44444444-4444-4444-8444-444444444444',lease_id:'55555555-5555-4555-8555-555555555555'};
+  job.reserved_microusd=0;
+  const env={...PAID,SPRY_COMMERCIAL_ENABLED:'true',SPRY_BRAVE_KEY:'brave-mock'};
+  const run=async planner=>{
+   searched.length=0;
+   mock({planner});
+   const model=globalThis.fetch;
+   globalThis.fetch=async(url,init)=>{
+    if(String(url).includes('brave')){searched.push(new URL(url).searchParams.get('q'));return Response.json({web:{results:[]}});}
+    return model(url,init);
+   };
+   await durableAssessmentResearch(env,call,a,job,NOW);
+  };
+  await run(planOf([{job:'Scheduling',category:'field service',need:'n',candidates:[],query:'scheduling software for landscaping companies'}]));
+  assert.deepEqual(searched,['scheduling software for landscaping companies'],'one search, the model\'s own words');
+  const {discoveryPlan}=await import('../server/assessment-research.mjs');
+  const fixed=discoveryPlan(a.answers).query;
+  assert.ok(fixed,'this buyer matches a fixed query');
+  await run(()=>new Response('down',{status:503}));
+  assert.deepEqual(searched,[fixed],'model down: the fixed query');
+ }
 }finally{
  globalThis.fetch=realFetch;
 }
+// A host that only contains the product's name is a third party until its page is judged.
+for(const host of ['fitbooker.com','app.fitbooker.com','fitbooker.co.uk','fit-booker.io'])assert.equal(vendorOwnSite(host,'Fitbooker'),true,host);
+for(const host of ['fitbooker.reviews.example.com','fitbooker-reviews.com','bestfitbooker.com','fitbooker.com.evil.io','fitbooker.github.io'])assert.equal(vendorOwnSite(host,'Fitbooker'),false,host);
+assert.equal(vendorOwnSite('fieldroute.com','Field Route Pro'),false);assert.equal(vendorOwnSite('fieldroutepro.com','Field Route Pro'),true);
 console.log('Live tool research tests passed: plan by model, every job, no cap, runaway alert only, names/emails/phones removed, fail closed, word-list fallback.');
