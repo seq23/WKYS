@@ -11,6 +11,7 @@ import {publicationExport,exportResponse,deliveryFiles} from '../server/assessme
 import {readFileSync} from 'node:fs';
 import {hash} from '../server/commercial.mjs';
 import {soloBuyer} from '../server/buyer-voice.mjs';
+import {personalIds} from '../server/blueprint-lanes.mjs';
 import {trackerRows,planTracker,slideGroups,leadershipSlidesFile} from '../server/plan-tracker.mjs';
 import {leadershipSlides} from '../server/assessment-leadership-deck.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
@@ -96,5 +97,29 @@ for(const [buyer,one] of [['buyer-solo',true],['buyer-owner',false]]){
  assert.equal(label,one?'Plan slides (.pptx)':'Leadership slides (.pptx)');
  assert.ok(slides.headers.get('Content-Disposition').includes(one?'SPRY-Plan-Slides-':'SPRY-Leadership-Slides-'),buyer);}
 assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),'utf8'),/deck\.label\.replace/,'the portal note names the file as the list does');
+
+// 7. A tested spreadsheet design ships as a real file in the kit, named as the plan names it, and the workflow says to open
+// it. A sheet with no design ships no file and holds nothing.
+{const p=await publication('buyer-owner');
+ const [w1,w2]=p.data.sections['Workflow inventory'].map(r=>r.workflow_id);
+ const sheet={file:'Claims log',design:{use:'clock-log',item:'Claim',day_start:'09:00',day_end:'17:00',holidays:['2027-01-01'],target_hours:8,stops_at:'drafted'}};
+ p.pub.export_json.decisions={workflows:[{workflow_id:w1,sheet},{workflow_id:w2,sheet:{file:'Own sheet'}},{workflow_id:'W99',sheet:{...sheet,file:'Not in this kit'}}]};
+ const kit=await readStoredZip(new Uint8Array(await (await exportResponse(p.pub,p.answers,'handoff-zip',{})).arrayBuffer()));
+ assert.deepEqual([...kit.keys()].filter(n=>n.endsWith('.xlsx')),['workflows/Claims log.xlsx']);
+ assert.equal(Buffer.from(kit.get('workflows/Claims log.xlsx')).subarray(0,2).toString(),'PK');
+ const doc=[...kit.keys()].find(n=>n.startsWith(`workflows/${w1}-`));
+ assert.ok(Buffer.from(kit.get(doc)).toString('utf8').includes('Open Claims log.xlsx, already built'),'the workflow says to open it');
+ const other=[...kit.keys()].find(n=>n.startsWith(`workflows/${w2}-`));
+ assert.ok(!Buffer.from(kit.get(other)).toString('utf8').includes('already built'));
+ const {designFor}=await import('../server/sheet-designs.mjs');
+ assert.ok(designFor(sheet).text.startsWith('Open Claims log.xlsx, already built, in the workflows folder of your setup kit. In Google Sheets, upload it'),'the plan step says open it first');
+ assert.ok(designFor(sheet).text.includes('To build it by hand instead: Build Claims log with the tabs'),'the typed steps stay underneath');}
+// A cell address in a spreadsheet is not a mention of a personal workflow with the same letters.
+{const {businessLeaks}=await import('../server/blueprint-lanes.mjs');
+ const ctx={data:{sections:{'Prioritized opportunities':[{workflow_id:'W2',hours_week:'3 personal'}]}}};
+ const book=body=>({'workflows/Claims log.xlsx':new TextEncoder().encode(body)});
+ assert.equal(personalIds(ctx.data.sections).has('W2'),true,'the fixture has a personal workflow');
+ assert.deepEqual(businessLeaks(book('<c r="W2" s="0"><f>W2+1</f></c>'),ctx),[]);
+ assert.equal(businessLeaks(book('<c r="A1" t="inlineStr"><is><t xml:space="preserve">see W2</t></is></c>'),ctx).length,1);}
 
 console.log('RIGHT_SIZE_TEST_PASS');

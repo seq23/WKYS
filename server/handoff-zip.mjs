@@ -6,6 +6,7 @@
 import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
 import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits,COMPACT_MAX} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
+import {sheetFiles} from './sheet-xlsx.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {newToolsFromSections} from './assessment-financial.mjs';
 import {line} from './line-sets.mjs';
@@ -449,6 +450,12 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
    ...(rows.length?['## When',rows.map(r=>`- Days ${r.window||'?'}: ${r.action} (exit gate: ${r.exit_gate})`).join('\n')]:[]),
    ...(pick?[pickSection(pick,setup)]:[]),
    '## Steps, settings and prompts',paras(p.plannedById[id])].join('\n\n')+'\n';
+ }
+ // Each tested spreadsheet, already built, beside its workflow file. A workflow with no tested design has none.
+ for(const s of sheetFiles({workflows:(decisions?.workflows||[]).filter(w=>p.order.includes(w?.workflow_id))})){
+  files[s.name]=s.bytes;
+  const doc=p.wfFile(s.workflow_id),file=s.name.slice('workflows/'.length);
+  if(!files[doc].includes(file))files[doc]+=`\n## Your sheet\n\nOpen ${file}, already built, in this folder.\n`;
  }
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
  if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec,kitMethods(answers,false).some(m=>m.id==='night-shift'));

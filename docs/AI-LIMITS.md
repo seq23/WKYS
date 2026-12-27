@@ -1633,6 +1633,7 @@ why: formulas that were run are carried by code, so the model never retypes one;
 | `server/live-tool-evidence.mjs` | checkVendorPages | 120 | cuts a short label or a list | keeps a product name in shape | keep |
 | `server/live-tool-evidence.mjs` | checkVendorPages | 10 | cuts a list, or a date or id string | keeps the date in shape | keep |
 | `server/live-tool-evidence.mjs` | liveToolRows | ROWS_MAX | cuts a list to a named cap | bounds how many live rows reach the writer | keep |
+| `server/sheet-designs.mjs` | sheetName | 80 | cuts a list, or a date or id string | keeps a sheet's file name short enough for every computer | keep |
 | `server/sheet-designs.mjs` | words | 10 | cuts a list, or a date or id string | prints each holiday as a plain date | keep |
 
 ## Word-list regexes
@@ -1703,6 +1704,7 @@ why: formulas that were run are carried by code, so the model never retypes one;
 | `server/assessment-structure.mjs` | parseStructure | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `server/blueprint-founder-digest.mjs` | figureRole | 3 | only which percents the founder's internal list shows as unsourced; rewrites, drops and holds nothing, and the fact checker reads every claim with a model, so no second paid call | no | meaning | keep | 2026-12-27 |
 | `server/blueprint-html.mjs` | CRITERION_LEAD | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-13 |
+| `server/blueprint-lanes.mjs` | businessLeaks | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/blueprint-plan.mjs` | priceOf | 4 | price wording | yes: `server/blueprint-plan.mjs` BILLED_FOR | meaning | keep | 2026-12-26 |
 | `server/blueprint-plan.mjs` | planFindings | 1 | price and plan wording in the decide-first plan stage, which is not on the order path: only scripts/plan-stage.mjs (a manual run on TEST profiles) reaches it, so it rewrites, drops, holds and costs nothing a buyer paid for (scripts/blueprint-plan-test.mjs fails if server/ or functions/ starts calling it). No read built for a stage no order runs | no | meaning | keep | 2026-12-27 |
 | `server/blueprint-plan.mjs` | goalHours | 2 | hours in the buyer's goal for the same decide-first plan stage, not on the order path: only scripts/plan-stage.mjs reaches it. No read built for a stage no order runs | no | meaning | keep | 2026-12-27 |
@@ -1762,6 +1764,7 @@ why: formulas that were run are carried by code, so the model never retypes one;
 | `server/safe-fetch.mjs` | TEXT_TYPES | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/safe-fetch.mjs` | checkUrl | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/setup-time.mjs` | PRINTED | 1 | reads back the one setup-time line our form code prints, to check it against the computed sum | no | structure | keep | 2026-12-26 |
+| `server/sheet-designs.mjs` | sheetName | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/trade-lexicon.mjs` | MARKUP | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/trade-lexicon.mjs` | IDENTIFIERS | 9 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |
 | `server/trade-lexicon.mjs` | SENSITIVE | 7 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-12 |

@@ -1,7 +1,7 @@
 // A tested sheet design (server/sheet-designs.mjs) as a real .xlsx with its formulas in place, ready for the kit: it
 // opens in Excel and uploads to Google Sheets as it is. No package: the same stored ZIP the other downloads use.
 import {storedZip} from './assessment-exports.mjs';
-import {colLetter,sheetsOf} from './sheet-designs.mjs';
+import {colLetter,sheetsOf,sheetName} from './sheet-designs.mjs';
 
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -59,5 +59,10 @@ export function sheetXlsx(design,typed={}){
  return storedZip(files);
 }
 
-// Ready for the kit builder: the files to add, one workbook per workflow whose sheet uses a tested design.
-export const sheetFiles=decisions=>sheetsOf(decisions).map(d=>({name:`workflows/${d.workflow_id}-sheet.xlsx`,bytes:sheetXlsx(d)}));
+// Ready for the kit builder: the files to add, one workbook per workflow whose sheet uses a tested design, named as the
+// plan names it. Two workflows with one sheet name: the later one carries its workflow id.
+export const sheetFiles=decisions=>{const seen=new Set();return sheetsOf(decisions).map(d=>{let n=sheetName(d.file);
+ if(seen.has(n.toLowerCase()))n=n.replace(/\.xlsx$/,` (${d.workflow_id}).xlsx`);
+ seen.add(n.toLowerCase());
+ return {workflow_id:d.workflow_id,name:`workflows/${n}`,bytes:sheetXlsx(d)};
+});};

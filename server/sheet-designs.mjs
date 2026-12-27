@@ -238,8 +238,11 @@ function build(spec){
 }
 
 // The text for Build specifications: tabs, columns, who fills each, and the formulas, in one paragraph.
+// The sheet's file in the kit, named as the plan names it (characters no computer allows in a file name become a space).
+export const sheetName=file=>`${(str(file).replace(/\.(xlsx|xls|csv)$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim()||'Plan sheet').slice(0,80)}.xlsx`;
 function words(file,made){
- const out=[`Build ${file} with the tabs ${made.tabs.map(t=>t.name).join(', ')}. The formulas are the same in Excel and Google Sheets.`];
+ // The kit ships this sheet already built (handoff-zip.mjs); the typed steps stay underneath for anyone who builds it by hand.
+ const out=[`Open ${sheetName(file)}, already built, in the workflows folder of your setup kit. In Google Sheets, upload it to Google Drive and open it there. To build it by hand instead:`,`Build ${file} with the tabs ${made.tabs.map(t=>t.name).join(', ')}. The formulas are the same in Excel and Google Sheets.`];
  for(const tab of made.tabs){
   if(tab.columns){
    out.push(`${tab.name} tab, row 1 headings: ${tab.columns.map((c,i)=>`${colLetter(i)} ${c.name}${c.f||c.who==='typed'?'':' ('+c.who+' fills it)'}${c.choices?' ('+c.choices.join(' or ')+')':''}`).join('; ')}.`);
