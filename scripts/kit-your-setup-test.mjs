@@ -172,3 +172,19 @@ assert.match(priceNote('cost is a written quote from ServiceTitan, not yet verif
 assert.match(priceNote('cost is a vendor quote not yet verified'),/Nobody has confirmed this price/);
 assert.equal(priceNote('cost is a monthly fee'),'');
 console.log('kit your-setup switch: ok');
+
+// Phone-only owner: the website row never sends them to a host they cannot set up from a phone.
+const phoneSite=setupFacts({device:'phone',site_has:'yes',site_url:'https://example.com'},{});
+const phoneSitePage=yourSetupPage(phoneSite,{});
+if(phoneSite.site){
+ assert.doesNotMatch(phoneSitePage,/\| Your website \| Cloudflare Pages/,'a phone-only owner is not put on Cloudflare Pages');
+ assert.doesNotMatch(phoneSitePage,/Move my website/,'no website move offered on a phone');
+}
+const phoneWants=yourSetupPage(setupFacts({device:'phone',site_has:'want'},{}),{});
+assert.doesNotMatch(phoneWants,/\| Your website \| Cloudflare Pages/,'a phone-only owner who wants a site gets a phone builder');
+assert.match(phoneWants,/\| Your website \| A site builder with a phone app/);
+// Inside a company, records stay in company tools, never "on my computer".
+const insideRec=alwaysOn(setupFacts({},{inside:true})).at(-1);
+assert.match(insideRec,/company's approved tools/);
+assert.doesNotMatch(insideRec,/computer/);
+console.log('kit phone-site and company-records checks pass');

@@ -87,7 +87,7 @@ export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal;
 const SIDE_NAMES={company:'For my company',business:'For my business',personal:'For me personally'};
 export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${SAFETY_WORDS[level]}.`);
 
-const recordsLine=f=>f.phone?'Regulated and personal records stay only in tools approved for them.':'Regulated and personal records stay on my computer or in approved tools.';
+const recordsLine=f=>f.inside?'Regulated and personal records stay only in my company\'s approved tools.':f.phone?'Regulated and personal records stay only in tools approved for them.':'Regulated and personal records stay on my computer or in approved tools.';
 export const alwaysOn=f=>['Nothing is sent, posted, paid, deleted or filed without my yes.',
  'Never ask me for a password, code, card number or key in this chat. Secrets go in my password manager or in the tool\'s own secret store.',
  'Never go over the spend cap written in PLAN.md, and never switch on auto-reload. Anything over it is held, not suggested.',
@@ -220,7 +220,8 @@ function rows(f,{dashboard}){
  }
  else kept('Your dashboard',`A private page only you can open${f.a.dash_home==='new_domain'&&!f.zero?', on a new web address (about $10 a year)':''}. It turns amber if no new numbers arrive for 7 days`,'one place to look each morning');
  if(f.site&&!f.inside&&!f.personal){
-  if(f.a.site_works==='brings_work')changed('Your website','Keep your current site builder','you told us your site already brings in work');
+  if(f.phone)changed('Your website',hasSite(f.a)?'Keep your current site builder':'A site builder with a phone app and a free plan','you work from a phone or tablet');
+  else if(f.a.site_works==='brings_work')changed('Your website','Keep your current site builder','you told us your site already brings in work');
   else kept('Your website','Cloudflare Pages. Free plan','fast, free to host, and your AI can update it');
  }
  if(f.sells&&!f.inside){
@@ -238,7 +239,7 @@ export function yourSetupPage(f,{dashboard=false,picks=[],order=null}={}){
   if(f.runnerSwap)swaps.push('**"My computer sleeps."** Your jobs move to GitHub\'s runners on an API key capped at $20 of credit, about $5 to 12 a month. Steps are in RUN-WHERE.md.');
   if(!f.zero)swaps.push('**"Fast replies."** Answers within the hour instead of a few times a day, about $25 to 150 a month.');
  }
- if(f.site&&!f.inside&&!f.personal&&f.a.site_works==='brings_work')swaps.push('**"Move my website."** Your AI moves it to Cloudflare Pages.');
+ if(f.site&&!f.inside&&!f.personal&&!f.phone&&f.a.site_works==='brings_work')swaps.push('**"Move my website."** Your AI moves it to Cloudflare Pages.');
  if(picks.length)swaps.push('**"Switch W1 to BUY"** (or CONFIGURE, BUILD, HYBRID, for any job). Your AI moves the tick above and follows those steps.');
  swaps.push('**"Fewer agents"** or **"workflows only."** Your AI runs the steps without a standing helper.');
  if(!f.inside&&!f.zero)swaps.push('**"I\'ll use Claude"** or **"I\'ll use ChatGPT"** or **"I\'ll use Gemini."**');
