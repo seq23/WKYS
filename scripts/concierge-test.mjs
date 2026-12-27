@@ -271,6 +271,10 @@ for(const readings of [[meant({})],[null]]){const c=chat({readings,answers:[SAID
 {const priced='A person needs to look at that first. The Blueprint is $1,500, and it is a plan you follow yourself.';
  const c=chat({readings:[meant({sensitive:'people',ready:true})],answers:[priced]});const r=await c.ask(['We handle patient records. How much is the Blueprint?']);assert.equal(r.answer,priced);}
 
+// "Ready" is not a price question: a sensitive line the reading marks ready still gets only the fixed words (the live reading of the warnings line).
+{const c=chat({readings:[meant({sensitive:'people',ready:true})],answers:[TOOL]});const r=await c.ask(['Would this help me write performance warnings for staff?']);
+ assert.equal(r.answer,PERSON);assert.equal(c.answered().length,0,'no answer call');}
+
 // The reading must quote the visitor, and its free text never reaches the answer prompt (prompt injection through the reading).
 // A "no" for money covers every dearer offer; a "no" for any other reason covers only what was named.
 {const line='not anything that costs ten grand',no=money_is_why=>parseRead(meant({turns_down:[{offer:'transformation',words:'ten grand'}],money_is_why}),line).declined;

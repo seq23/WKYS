@@ -196,7 +196,8 @@ export async function onRequestPost({request,env,waitUntil}){
   // The fixed words answer only the line that is itself sensitive: with no reading of it (or one that missed what the words caught) it is treated as
   // judging a person, the stricter of the two. A later line after it keeps the offers and tools away but gets an answer, not the same sentence again.
   const about=heard?.about||(identifyAlexSignals(line).risk?'people':null),say=about&&PERSON_FIRST[about];
-  const personFirst=Boolean(say)&&!askedPrice;
+  // Only a price actually asked lifts them: a reading of "ready" is not a price question (live model, 27 Dec 2026: performance warnings got a paid plan).
+  const personFirst=Boolean(say)&&!(askedPrice&&asksForPrice(line));
   // The reading is the model's judgement: once it has said this line is one of these, the fixed words are the answer and no second call can lose them
   // (a live try on "can it read our clients' tax returns" failed twice and showed nothing, 27 Dec 2026). With no reading the model still has to say them.
   if(personFirst&&heard)return reply(200,{ok:true,answer:say,read});
