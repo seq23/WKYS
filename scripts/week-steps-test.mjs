@@ -4,6 +4,10 @@ import {sentences,weekParts} from '../server/week-steps.mjs';
 import {blueprintVolumes} from '../server/blueprint-html.mjs';
 import {shownText} from '../server/render-records.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
+import {stepShapeFindings} from '../server/build-walk.mjs';
+import {writerFindings} from '../server/blueprint-writer.mjs';
+import {structureFindings} from '../server/blueprint-buyer-read.mjs';
+import {cleanText} from '../server/decided-facts.mjs';
 
 const words=text=>text.replace(/[;¶]/g,' ').split(/\s+/).filter(Boolean).join(' ');
 const all=p=>[...p.lead,...p.steps,...p.rest,p.done].join(' ');
@@ -50,4 +54,39 @@ for(const part of [...numbered.lead,...numbered.steps,...numbered.rest,numbered.
 // A week with no "done" line still has something to tick: the week itself.
 data.sections['First five weeks']=[{...first,week:'3',actions:'Hold the sitting.'}];
 assert.match(blueprintVolumes(data,{answers,preparedFor:'Fixture (TEST)'}).blueprint.html,/<p class="week-head"><span class="tick"><\/span>Week 3/);
+// The shape the writer is asked for: one step to a line, a full formula alone on its own line, "Done when" last.
+const SHAPE='Step 1: Make the tab. ¶ Step 2: Paste this into J2: ¶ =IF(B2="","","Due. Chase") ¶ Step 3: Fill it down. ¶ Step 4: Paste this into K2: ¶ =IF(J2="","",J2) ¶ Check 10 rows. Note any miss. ¶ Done when 10 rows match.';
+const shape=weekParts(SHAPE);
+assert.deepEqual(shape.steps,['Step 1: Make the tab.','Step 2: Paste this into J2:\n=IF(B2="","","Due. Chase")','Step 3: Fill it down.','Step 4: Paste this into K2:\n=IF(J2="","",J2)'],'a formula stays with the step that pastes it, and the step after a formula line is still found');
+assert.deepEqual(shape.rest,['Check 10 rows.','Note any miss.']);
+assert.equal(shape.done,'Done when 10 rows match.');
+assert.equal(words(all(shape)),words(SHAPE),'no word of the shape is added or lost');
+assert.deepEqual(weekParts('Step 1: Send the note. ¶ Done when it is sent.').steps,['Step 1: Send the note.'],'one "Step N" is a step');
+const led=weekParts('The CFO owns this sheet. Step 1: Open it. ¶ Step 2: Save it.');
+assert.deepEqual([led.lead,led.steps],[['The CFO owns this sheet.'],['Step 1: Open it.','Step 2: Save it.']],'a sentence the code put in front does not hide step 1');
+
+// Build specifications "Steps" is set the same way; a plan that arrives without numbers prints whole, as before.
+const specs=data.sections['Build specifications'];
+assert.ok(specs.length>1,'the fixture has build records to check');
+data.sections['Build specifications']=[{...specs[0],steps:SHAPE},{...specs[1],steps:'Open the sheet. ¶ Save it.'},...specs.slice(2)];
+const paged=blueprintVolumes(data,{answers,preparedFor:'Fixture (TEST)'}).workbook.html;
+const cells=[...paged.matchAll(/<th scope="row">Steps<\/th><td>(.*?)<\/td><\/tr>/gs)].map(m=>m[1]);
+const set=cells.filter(c=>c.includes('Fill it down.')),whole=cells.filter(c=>c.includes('Open the sheet.'));
+assert.deepEqual([set.length,whole.length],[1,1],'both build records print their steps');
+assert.equal(ticks(set[0]),5,'four steps and the done line each have a box');
+assert.equal(set[0].split('<li>').length-1,4);
+assert.match(set[0].replaceAll('<wbr>',''),/J2:<br>=IF\(B2=&quot;&quot;,&quot;&quot;,&quot;Due\. Chase&quot;\)<\/li>/,'the formula prints on its own line under its step');
+assert.equal(whole[0],'Open the sheet.<br>Save it.','unnumbered steps print whole');
+
+// Missing numbers go to the passing draft's editor round (structure.shape), never into the findings that hold an order.
+const WHOLE={'First five weeks':[{week:'2',actions:'Open the sheet. Save it.'},{week:'3',actions:SHAPE}],'Build specifications':[{workflow_id:'W1',steps:'Open the sheet. Save it.'},{workflow_id:'W2',steps:SHAPE},{workflow_id:'W3',steps:''}],'Workflow cards':[{workflow_id:'W1',steps:'Open it.'}]};
+const asked=stepShapeFindings(WHOLE);
+assert.deepEqual(asked.map(f=>[f.section,f.issue.split(' has no numbered steps')[0]]),[['First five weeks','week 2 actions'],['Build specifications','W1 steps']],'only the two fields people work from, only where the numbers are missing');
+const numberless=list=>list.filter(f=>/has no numbered steps/.test(f.issue)).length;
+const layer=structureFindings({},WHOLE);
+assert.equal(numberless(layer.shape),2,'the code layer files it for the editor round');
+assert.equal(numberless(layer.findings),0,'a missing number is never a finding that can hold an order');
+assert.equal(numberless(writerFindings(WHOLE,{})),0,'a missing number never spends the writer rewrite allowance');
+for(const field of [['Build specifications','steps'],['First five weeks','actions']])
+ assert.equal(cleanText(SHAPE,{section:field[0],field:field[1]}),SHAPE,'the clean-up keeps the step numbers and line marks in '+field[0]);
 console.log('week steps: numbered steps tick, done is set apart, no word lost');

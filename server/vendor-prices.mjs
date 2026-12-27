@@ -345,3 +345,26 @@ export function quoteOnlyFindings(sections,names=quoteOnlyNames()){
  }
  return out;
 }
+// A tool the dated list prices is never printed as "not priced" or "price not verified" (a buyer's read, 26 Dec 2026).
+// Code checks this exactly: the claim's own clause names the tool, or, in the four-option tradeoff, the clause names
+// none and the same BUY:/CONFIGURE:/BUILD:/HYBRID: part of that workflow's record does.
+const UNPRICED=/\b(?:not (?:been |yet )?priced|unpriced|(?:price|pricing)\b[^.;:,]{0,30}?\b(?:not (?:yet )?(?:verified|known|confirmed|checked|available)|unverified|unknown))\b/i;
+const OPTION_PART=/\b(BUY|CONFIGURE|BUILD|HYBRID):/g;
+const optionParts=text=>{const t=String(text||''),at=[...t.matchAll(OPTION_PART)];return at.map((m,i)=>({label:m[1],start:m.index,text:t.slice(m.index,at[i+1]?.index??t.length)}));};
+const currentlyPriced=(rows,now)=>rows.filter(r=>datedRow(r.product,now,rows)===r&&priceSourced(r)&&now-asOfMs(r)<=PRINT_MAX_AGE_DAYS*DAY_MS);
+export function priceClaimFindings(sections,now=Date.now(),rows=VENDOR_LIBRARY){
+ // "Make" is also an English word: it counts as the product only when it is not opening a sentence or a part.
+ const res=currentlyPriced(rows,now).flatMap(r=>[r.product,...otherNamesOf(r.product)].map(n=>[n,new RegExp((n==='Make'?'(?<!^|[.;:!?]\\s)':'')+'\\b'+escRe(n)+'\\b')]));
+ const named=text=>res.find(([,re])=>re.test(text))?.[0],out=[];
+ for(const [section,list] of Object.entries(sections||{}))for(const r of Array.isArray(list)?list:[])if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){
+  if(typeof v!=='string')continue;
+  for(const clause of v.matchAll(/(?:[^.;!?\n]|[.;!?](?!\s))+/g)){
+   if(!UNPRICED.test(clause[0]))continue;
+   let name=named(clause[0]);
+   if(!name&&(k==='tradeoff'||k==='approach')){const label=optionParts(v).filter(p=>p.start<=clause.index+clause[0].search(UNPRICED)).at(-1)?.label;
+    if(label)name=named(['approach','tradeoff'].flatMap(f=>optionParts(r[f]).filter(p=>p.label===label).map(p=>p.text)).join(' '));}
+   if(name){out.push({section,issue:`${r.workflow_id?r.workflow_id+' ':''}${k} says a price is missing or not verified where ${name} is meant, and the dated price list prices ${name}: drop that claim. Its price belongs in Cost assumptions; here say what the choice adds or costs without calling the price unknown.`});break;}
+  }
+ }
+ return out;
+}

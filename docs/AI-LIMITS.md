@@ -1463,6 +1463,24 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 - Trade fit: this check confirmed no tool made for this buyer's own line of work.
 - Say that plainly where the tools are listed, and do not present a general tool as made for their trade.
 
+### `server/build-walk.mjs` · BUILD_RULES
+why: two buyers' reads of real drafts (26 Dec) found steps that could not be built as written, buying options naming no real product, invented seasons driving dates and priced tools called unpriced; each line stops one of those | decided: 2026-12-27 | verdict: keep
+
+- A target measures the finished result, not only a draft, and a pass bar cannot be met while the goal the buyer stated is still unmet (a written reason is not a finished result).
+- A summary line claims only what the steps do.
+- A fact about the buyer's year, season, customers or trade that the intake and evidence do not give is written as an assumption to confirm, and no date in the plan and no reason against buying rests on it until confirmed, a busy season the buyer did not name included.
+- Every buy option names a real product made for this trade and this job, never one for a different job and never an unnamed tool, or says plainly that the market for this job was not priced.
+- Never call a price unverified, unknown or not priced for a tool the price list or evidence prices.
+- An approval names a backup and when it happens; a turnaround in hours says what happens over a weekend or holiday; a day or date count used as a reason matches the plan's own dates, counted from day 1, the first Monday (a 30-60 day wait ends by day 60, so it is never the reason for going live past day 90).
+- Where a law or trade rule may apply to the work (claims, refunds, records, consent, licensing), the plan asks one question for their own counsel, never advice.
+- A pass bar is the buyer's stated goal, never only that rows or fields are filled in, and the baseline and the live number are timed from the same start event to the same end event.
+
+### `server/build-walk.mjs` · BUILD_WALK
+why: the checker walks the same requirements; "report only a gap you can point to" stops invented gaps from using up the repair tries | decided: 2026-12-27 | verdict: keep
+
+- BUILD WALK, before you answer: take each workflow's setup and weekly steps in order, as the named person building them, and ask: is every column, field, tab or file a step reads created and filled by an earlier step, with nothing clearing, moving or overwriting it first; can each promise and pass bar be measured from what the sheet records; do its formulas and statuses read right on a blank or a no; does its target measure the finished result, and could its pass bar be met with the buyer's stated goal still unmet; where the sums fall short of that goal is a way to close the gap offered; does each person given a task have the access it needs; can someone who should not open a folder that holds private data; does an approval have a backup and a time; does a turnaround in hours survive a weekend; is each day or date count right against the plan's own dates; does each money lever the buyer named have a start date and a before-number; does each summary line match what the steps build; is a fact about the buyer's year or trade that the intake and evidence do not give stated as fact rather than an assumption to confirm, or does a date rest on it; where a trade rule may apply, is there one question for their counsel and no advice; is a tool the price list prices called unpriced; does each buy option name a real product made for this trade and job, or say the market was not priced; is a tool the buyer already uses described two ways or its own feature ignored; does recording cost more time than the workflow saves; do the setup hours cover what the steps ask for.
+- Report only a gap you can point to: quote the step or line and name exactly what is missing.
+
 ## Not a prompt
 
 | file | holder | why |
@@ -1729,6 +1747,8 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `server/trade-step.mjs` | CONCEPT | 3 | whether a model-written question repeats an asked one (fallback); shared words on our own pack labels | yes: `server/trade-route.mjs` QUESTION_SYSTEM | meaning | keep | 2026-12-26 |
 | `server/vendor-prices.mjs` | LIMIT_BEFORE | 1 | money hard stop, stays in code: a figure printed beside a tool that publishes no price is an invented price, and a model may not clear that. These words only spare a stated threshold ("over USD 100"), and only when no billing period or seat follows the amount | no | meaning | keep | 2026-12-27 |
 | `server/vendor-prices.mjs` | BILLED_AFTER | 1 | money hard stop, stays in code: an amount followed by a billing period or seat is a price even after a limit word, so this only ever makes the check stricter; a model may not clear it | no | meaning | keep | 2026-12-27 |
+| `server/vendor-prices.mjs` | UNPRICED | 1 | ids, addresses, markup, tags or fixed formats: the few fixed ways our own plan text says a price is missing, read only beside a tool the dated list prices; the check can only ask for a repair, and the model check reads the same rule in full | yes: `server/build-walk.mjs` BUILD_WALK | structure | keep | 2026-12-27 |
+| `server/vendor-prices.mjs` | OPTION_PART | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/your-setup.mjs` | AIS | 2 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/your-setup.mjs` | PRICED_AI | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/your-setup.mjs` | setupFindings | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
@@ -1742,5 +1762,6 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `server/price-reader.mjs` | priceLine | 1 | blocks a price in another currency being read as US dollars | no | safety | keep | 2026-12-26 |
 | `server/price-reader.mjs` | READ_LINE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-26 |
 | `server/assessment-research.mjs` | vendorPage | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-26 |
+| `server/build-walk.mjs` | dayCountFindings | 2 | ids, addresses, markup, tags or fixed formats: the two numbers of one fixed shape, "past day N" on an "A-B day cycle"; the finding is arithmetic and can only ask for a repair | no | structure | keep | 2026-12-27 |
 | `server/week-steps.mjs` | ABBREVIATION | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/week-steps.mjs` | DONE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |

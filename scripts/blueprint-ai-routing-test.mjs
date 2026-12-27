@@ -157,6 +157,13 @@ try{
 
   // R3c paid TEST p1 on 7ffa643 (10 Dec 2026): a contradiction across sections filed under Global, naming the sections by
   // heading, gets the one rewrite of exactly those sections and a second check, instead of stopping for the founder.
+  // Her ruling: a finished Blueprint is never held for a problem repairs cannot fix. Steps with no numbers get the editor
+  // round; an edit that fails leaves the plan passing, with the note kept.
+  {const flat=structuredClone(goodDoc);flat.sections['First five weeks'][0].actions='Open the sheet. Type the job name. Save it.';
+   const h=harness([...writes(flat),['gemini',gemini(pass)],['anthropic',claude('not an edit')]]);const r=await h.run(),review=JSON.parse(r.review);
+   assert.deepEqual(h.reservations.map(x=>x.provider+':'+x.purpose).slice(7),['gemini:draft_review','anthropic:repair'],'one editor round, asked for after the check passed');
+   assert.equal(review.verdict,'pass','missing step numbers never hold the order');
+   assert.ok(review.cleanup.some(f=>/has no numbered steps/.test(f.issue)),'the note rides with the draft');}
   {const crossFlag=JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:"'Executive summary' recommends one seat while 'Cost assumptions' prices two seats."}]});
    
    // The editor rewrites one side and names the other as already agreeing (class A, 15 Dec 2026): every named section is answered.

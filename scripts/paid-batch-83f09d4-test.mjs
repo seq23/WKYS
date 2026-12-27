@@ -91,7 +91,7 @@ assert.deepEqual([...buyerLimits(functional).keys()].sort(),['10000','5000'],'th
 // Now a NEW rule after a repair is repaired again, within the database cap of two 'repair' calls an attempt.
 const twoRules=a=>{const good=structureFixtureV3(a),bad=structureFixtureV3(a);
  bad.sections.Architecture[0].components='We leverage '+bad.sections.Architecture[0].components;
- bad.sections['Build specifications'][0].steps='We leverage '+bad.sections['Build specifications'][0].steps;
+ bad.sections['Build specifications'][0].steps+=' We leverage the sheet.';
  return {good,bad};};
 const run=async(bad,fix,evidence_=[])=>{const repairs=[],jenv=await jobEnv(),original=globalThis.fetch;
  try{const h=await blueprintJob(jenv,(m,vendor)=>{if(vendor==='gemini')return pass;const w=writerReply(bad,m);if(w!==undefined)return w;repairs.push(m);return fix(JSON.parse(m[1].content).targets,repairs.length);});

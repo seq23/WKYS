@@ -5,9 +5,11 @@
 // The writer's records arrive as export_json.render_records (the P4 writer interface); while they are absent the digest
 // still traces every figure and runs the code checks, and "records missing" is itself a flag, so one-click is refused.
 import {consistencyIssues,allowedFigures,dollarAmounts,MONEY_SOURCE} from './blueprint-consistency.mjs';
+import {FINISHED} from './assessment-structure.mjs';
 import {renderFinancialModel} from './assessment-financial.mjs';
 import {heldFindings,reviewFlags} from '../assets/held-findings.js';
 import {printedLegalLines} from './render-records.mjs';
+import {maskCellRefs} from './buyer-voice.mjs';
 import {SET_USE} from './line-sets.mjs';
 import {customerRevisionNote} from '../assets/founder-plain-words.js';
 
@@ -78,13 +80,14 @@ export function shownSum(text,end){
 // A percent shown beside the numbers it comes from ("1,140.0 against budget 1,250.0 (-8.8%)", "Plan 3.5; Actual 4.4; Variance 0.9;
 // Variance % 25.7%") is worked, not trusted: it is the change or the share of two of the last five plain numbers before it in the
 // same line, at the decimals shown. One decimal or more only (a whole percent is hit by chance too often).
-export function derivedPercent(text,at,shown){
+// known holds percents already sourced earlier in the same text: those may be the two numbers ("13.6% against 15.0%, -9.3%").
+export function derivedPercent(text,at,shown,known=new Set()){
  const dp=(/\.(\d+)/.exec(shown)||[,''])[1].length;
  const line=String(text).slice(0,at),from=Math.max(line.lastIndexOf('¶'),line.lastIndexOf('\n'),at-200)+1;
- const raw=[...line.slice(from).matchAll(/(?<![\d.,])-?\d[\d,]*(?:\.\d+)?(?![\d.,]*%)/g)].map(m=>m[0]).slice(-5),nums=raw.map(m=>Number(m.replaceAll(',','')));
+ const raw=[...line.slice(from).matchAll(/(?<![\d.,])(-?\d[\d,]*(?:\.\d+)?)(%)?/g)].filter(m=>!m[2]||known.has(Math.abs(Number(m[1].replaceAll(',',''))))).slice(-5),nums=raw.map(m=>Number(m[1].replaceAll(',','')));
  const want=Math.abs(Number(String(shown).replace('%','')));
  // A decimal shown as a percent ("F6 shows 0.3 ... which reads 30% in percent format"): the same value times 100.
- if(raw.some(m=>/^-?0?\.\d+$/.test(m)&&Math.abs(Math.abs(Number(m))*100-want)<1e-9))return true;
+ if(raw.some(m=>!m[2]&&/^-?0?\.\d+$/.test(m[1])&&Math.abs(Math.abs(Number(m[1]))*100-want)<1e-9))return true;
  if(dp<1)return false;const r=x=>Math.round(Math.abs(x)*10**dp)/10**dp;
  for(const a of nums)for(const b of nums)if(a!==b&&b!==0&&(r((a-b)/b*100)===want||r(a/b*100)===want))return true;
  return false;
@@ -130,6 +133,18 @@ function sourceIndex(answers,evidence,financialBlock){
  for(const f of figuresIn(financialBlock))add(f.key,{kind:'computed',ref:'Costs and capacity (code, from the intake)'});
  return idx;
 }
+// The percentages each workflow's own formulas test against (ABS(G2)>=0.05 is the plan's 5% rule).
+function formulaRules(sections){
+ const out=new Map();
+ for(const rows of Object.values(sections&&typeof sections==='object'?sections:{}))for(const row of list(rows)){
+  const id=str(row?.workflow_id);if(!id)continue;
+  for(const v of Object.values(row)){
+   if(typeof v!=='string'||!/=\s?[A-Z]{2,}\(/.test(v))continue;
+   for(const m of v.matchAll(/(?:>=|<=|<>|>|<)\s*-?(0?\.\d+)(?![\d%])/g)){if(!out.has(id))out.set(id,new Set());out.get(id).add(+(Number(m[1])*100).toFixed(6));}
+  }
+ }
+ return out;
+}
 // "Numbers and their source fields" (PD20, IF27): every figure the model wrote in the sections, with the intake field,
 // library row or code block it came from. No source, or a source the writer named that does not hold it, is flagged.
 export function traceFigures(sections,answers={},evidence=[],financialBlock='',claimed=[],roles=[]){
@@ -140,6 +155,7 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
  // The model's own marks first: a figure it read as a target, threshold or sample ({where, figure, role}).
  const marked=new Map(list(roles).filter(r=>r&&typeof r==='object'&&FIGURE_ROLES.includes(str(r.role))).map(r=>[`${str(r.where)}|${str(r.figure).trim()}`,str(r.role)]));
  const claims=new Map(list(claimed).filter(c=>c&&typeof c==='object').map(c=>[`${str(c.where)}|${str(c.figure).trim()}`,str(c.field)]));
+ const rules=formulaRules(sections);
  for(const [heading,rows] of Object.entries(sections&&typeof sections==='object'?sections:{}))list(rows).forEach((row,i)=>{
   const fields=row&&typeof row==='object'?Object.entries(row):[['text',row]];
   for(const [field,value] of fields){
@@ -151,12 +167,14 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
     // The result of arithmetic shown in the same text ("= $4,200") is sourced when the expression before it is worked and comes
     // to it, and every dollar figure that expression uses is itself sourced (an input), or is a result shown earlier in the text.
     // Figures after the "=" never hold it back, so a chain (80 x USD 30 = USD 2,400, then 2,400 x 12 = USD 28,800) is traced link by link.
-    if(!sources.length&&f.key.startsWith('usd:')&&carried.has(f.key))sources=[{kind:'arithmetic',ref:'a result shown earlier in the same text'}];
+    // The same result written again later in the same text ("15.0% ... under 15%") keeps its working, dollars or percent.
+    if(!sources.length&&carried.has(f.key))sources=[{kind:'arithmetic',ref:'a result shown earlier in the same text'}];
     if(!sources.length&&/=\s*$/.test(value.slice(Math.max(0,f.start-3),f.start))&&f.key.startsWith('usd:')&&shownSum(value,f.start)===Number(f.key.slice(4))/100){
      const from=exprStart(value,f.start);
      if(found.every((g,k)=>k===j||g.start<from||g.start>f.start||sourced[k]))sources=[{kind:'arithmetic',ref:'shown in the same line'}];}
     // A percent worked from the numbers shown beside it (a variance of two figures in the same line).
-    if(!sources.length&&f.key.startsWith('pct:')&&derivedPercent(value,f.start,f.raw))sources=[{kind:'arithmetic',ref:'worked from the numbers shown beside it'}];
+    const known=new Set(found.slice(0,j).filter((g,k)=>sourced[k]&&g.key.startsWith('pct:')).map(g=>Math.abs(Number(g.key.slice(4)))));
+    if(!sources.length&&f.key.startsWith('pct:')&&derivedPercent(value,f.start,f.raw,known))sources=[{kind:'arithmetic',ref:'worked from the numbers shown beside it'}];
     // A model-call cost: token counts times the price per million tokens written earlier in the same text.
     if(!sources.length&&f.key.startsWith('usd:')&&tokenCost(value,f.start,f.raw))sources=[{kind:'arithmetic',ref:'token counts × the price per million tokens in the same text'}];
     // A seat total (v8 P6, owner run 15 Dec 2026: "USD 125 a month: 5 ChatGPT Business seats ... at USD 25 per user per
@@ -167,8 +185,12 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
     // A percent in a card's expected output whose number is in the same card's example input is that sample's data carried
     // through (paid run 3e81cc9, 20 Dec 2026: "Actual 4.1, Plan 3.0" in, "4.1% against 3.0%" out were 4 of the division's 7
     // founder flags). A percent the input does not hold (a wrong worked figure) still flags.
-    const fromInput=field==='expected_output'&&typeof row?.example_input==='string'&&[...row.example_input.matchAll(/-?\d+(?:\.\d+)?/g)].some(m=>Number(m[0])===Number(String(f.raw).replace(/[%,\s]/g,'')));
-    if(!sources.length&&f.key.startsWith('pct:')){const role=marked.get(`${where}|${f.raw}`)||(fromInput?'example':'')||figureRole(value,f.start,f.raw);
+    // A build spec's acceptance line that names sheet cells is the test the buyer runs on their copy ("D2 shows 100%").
+    // Finished work's example input is made-up practice data by the schema (the same reading assessment-qa.mjs takes), and its
+    // expected output carries it on, sign or no sign. A percent claim there is still read by the quality gate.
+    const size=v=>Math.abs(Number(String(v).replace(/[%,\s]/g,''))),practice=heading===FINISHED&&field==='example_input',testRow=heading==='Build specifications'&&field==='acceptance'&&maskCellRefs(value)!==value;
+    const fromInput=field==='expected_output'&&typeof row?.example_input==='string'&&[...row.example_input.matchAll(/-?\d+(?:\.\d+)?/g)].some(m=>size(m[0])===size(f.raw));
+    if(!sources.length&&f.key.startsWith('pct:')){const role=marked.get(`${where}|${f.raw}`)||(practice||testRow||fromInput?'example':'')||figureRole(value,f.start,f.raw)||(rules.get(str(row?.workflow_id))?.has(size(f.raw))?'threshold':'');
      if(role)sources=[{kind:'stated',ref:`a ${role==='example'?'sample value':role} the plan sets itself, not a claim about the world`}];}
     const named=claims.get(`${where}|${f.raw}`);
     if(named&&bareHolds(named,f.key)&&!sources.some(s=>s.kind==='intake'&&s.ref===named))sources=[...sources,{kind:'intake',ref:named}];

@@ -148,20 +148,28 @@ function recordTable(h,rows,nm){
   const wf=str(r.workflow_id),sitLabel=h==='For your situation'?SITUATION_LABEL[str(r.kind)]:'';
   const head=sitLabel?esc(sitLabel):wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:'';
   const options=h==='Implementation options'?tradeoffRows(r.tradeoff,r.approach):null;
-  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')&&!(sitLabel&&k==='kind')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${para(readableField(k,v,nm.report))}</td></tr>`).join('');
+  const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')&&!(sitLabel&&k==='kind')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${fieldCell(h,k,readableField(k,v,nm.report))}</td></tr>`).join('');
   return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table>${options?`<p class="options-head">${esc(FIELD_LABEL.tradeoff||label('tradeoff'))}</p>${optionsTable(options)}`:''}</div>`;
  }).join('');
 }
 // The week-by-week plan, set to be followed rather than read as one block a week: one line per sentence, a box on each step
 // the writer numbered, and what "done" means set apart with its own box. No word of the plan is added or dropped.
 const TICK='<span class="tick"></span>';
+function planLines({lead,steps,rest,done}){
+ const lines=list=>list.map(x=>`<p class="week-line">${para(x)}</p>`).join('');
+ return `${lines(lead)}${steps.length?`<ul class="steps">${steps.map(x=>`<li>${TICK}${para(x)}</li>`).join('')}</ul>`:''}${lines(rest)}${done?`<p class="week-done">${TICK}${esc(done)}</p>`:''}`;
+}
+// Build specifications "Steps", the page people work from, is set the same way once the writer has numbered it.
+function fieldCell(h,k,text){
+ const parts=h==='Build specifications'&&k==='steps'?weekParts(text):null;
+ return parts?.steps.length?planLines(parts):para(text);
+}
 function weekPlan(rows,nm){
  return rows.map(r=>{
-  const {lead,steps,rest,done}=weekParts(readableField('actions',r.actions,nm.report));
-  const lines=list=>list.map(x=>`<p class="week-line">${esc(x)}</p>`).join('');
+  const parts=weekParts(readableField('actions',r.actions,nm.report));
   const who=['owner','hours'].filter(k=>str(String(r[k]??''))).map(k=>`${label(k)}: ${esc(r[k])}`).join(' · ');
   const notes=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&!['week','actions','owner','hours'].includes(k)&&str(String(v??''))).map(([k,v])=>`<p class="week-note"><b>${esc(FIELD_LABEL[k]||label(k))}:</b> ${para(readableField(k,v,nm.report))}</p>`).join('');
-  return `<div class="week"><p class="week-head">${done?'':TICK}Week ${esc(String(r.week??'').replace(/^week\s*/i,''))}${who?`<span class="week-who">${who}</span>`:''}</p>${lines(lead)}${steps.length?`<ul class="steps">${steps.map(x=>`<li>${TICK}${esc(x)}</li>`).join('')}</ul>`:''}${lines(rest)}${done?`<p class="week-done">${TICK}${esc(done)}</p>`:''}${notes}</div>`;
+  return `<div class="week"><p class="week-head">${parts.done?'':TICK}Week ${esc(String(r.week??'').replace(/^week\s*/i,''))}${who?`<span class="week-who">${who}</span>`:''}</p>${planLines(parts)}${notes}</div>`;
  }).join('');
 }
 // Multi-line text (a drafted email, a checklist) arrives on one stored line with " ¶ " or "\n" markers, or real newlines:
