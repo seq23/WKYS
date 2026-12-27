@@ -81,29 +81,57 @@ const rulesLine=d=>{const t=[['Paste rule',pasteRule(d)],['Folder access rule',d
 // v8 D-N1: a sheet's five edge-row rules, decided once, as the first sentence of its build steps.
 const bare=t=>str(t).replace(/[.;\s]+$/,'');
 const sheetLine=sh=>`Sheet rules: in ${bare(sh.file)}, a row with no date: ${bare(sh.no_date)}; a blank count: ${bare(sh.no_count)}; recurring items: ${bare(sh.recurring)}; delivered or closed rows: ${bare(sh.closed)}; empty rows: ${bare(sh.empty_rows)}.`;
-// v-next (27 Dec 2026, buyer read): a workflow whose sheet code built gets ONE build, code's file. The writer and the
-// editors may add anything beside it; a step that prints a formula, a cell, a range, a sheet row or a tab of its own is a
-// second sheet, and it is left out with the "Done when" list that judged it. Code-shaped text only, never meaning.
-const RIVAL=[/(^|\s)=[A-Z]{1,}\(|(^|\n)\s*=/,/\$?\b[A-Z]{1,2}\$?\d+:\$?[A-Z]{1,2}\$?\d+\b/,/\b(?:[Cc]ells?|[Ii]n|[Ii]nto|[Oo]n|[Ff]rom|[Aa]t|[Tt]o|[Aa]nd|[Tt]ype|[Ss]ummary|[Ss]ettings)\s+\$?[A-P]\d{1,4}\b/,/\b[A-P]\d{1,4} reads?\b/,/\brows? \d+\b/i,/\brow 1 headings?\b/i,/\bSheet rules: /];
-const escaped=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-export function withoutRivalBuild(text,design){
- const lines=str(text).split(/\s*¶\s*|\n+/).filter(Boolean);if(!lines.length)return str(text);
- const declared=[...str(text).matchAll(/([A-Z][A-Za-z0-9 -]{0,30}?) tab, row 1/g)].map(m=>m[1]);
- const tabs=new RegExp(`\\b(?:${[...design.tabs.map(t=>t.name),'Summary','Settings','Holidays',...declared].map(escaped).join('|')}|\\w+ summary) tabs?\\b`,'i');
- const rival=t=>RIVAL.some(p=>p.test(t))||tabs.test(t);
- // One unit is a step with the formula and list lines under it; "Done when" takes everything after it.
- const stepped=lines.some(l=>/^Step \d+:/.test(l)),units=[];
- for(const line of lines){
-  const last=units[units.length-1];
-  if(last&&(last.done||!/^Done when\b/.test(line)&&(stepped?!/^Step \d+:/.test(line):/^\s*=/.test(line))))last.lines.push(line);
-  else units.push({lines:[line],done:/^Done when\b/.test(line)});
+// v-next (27 Dec 2026, buyer read): a workflow whose sheet code built gets ONE build, code's file. Code removes only
+// what is a second build by shape alone: a formula with a function call, and the formula lines under a step. The
+// instruction around a formula stays. Everything else a second sheet looks like (a new tab, a heading row, a cell, a
+// range, a rival "Done when") is a finding the writer repairs (sheet-designs designFindings): naming a tab or a code is
+// meaning, and a pattern never deletes on meaning.
+const REF=/^(?:'[^']*'!|[A-Za-z]+!)?\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?(?![A-Za-z0-9])/;
+// The end of the quoted text or bracket group that opens at i, or null when it never closes.
+const quoted=(s,i)=>{for(let j=i+1;j<s.length;j++)if(s[j]==='"'){if(s[j+1]==='"')j++;else return j+1;}return null;};
+const group=(s,i)=>{let depth=0;for(let j=i;j<s.length;j++){if(s[j]==='"'){const q=quoted(s,j);if(q==null)return null;j=q-1;}else if(s[j]==='(')depth++;else if(s[j]===')'&&!--depth)return j+1;}return null;};
+const term=(s,i)=>{
+ if(s[i]==='"')return quoted(s,i);if(s[i]==='(')return group(s,i);
+ const rest=s.slice(i),call=rest.match(/^[A-Z][A-Z0-9.]*(?=\()/);if(call)return group(s,i+call[0].length);
+ const m=rest.match(REF)||rest.match(/^\d+(?:\.\d+)?%?(?![A-Za-z0-9])/);return m?i+m[0].length:null;
+};
+// Where each formula on a line starts and ends: "=NAME(" anywhere, or a line that opens with "=".
+function formulas(line){
+ const spans=[];
+ for(let i=line.indexOf('=');i>=0;i=line.indexOf('=',i+1)){
+  if(spans.length&&i<spans[spans.length-1][1])continue;
+  const opens=!line.slice(0,i).trim();
+  if(!opens&&!(/[\s:("'`]/.test(line[i-1])&&/^=[A-Z][A-Z0-9.]*\(/.test(line.slice(i))))continue;
+  let end=term(line,i+1);if(end==null)continue;
+  for(;;){const op=line.slice(end).match(/^\s*(?:<>|<=|>=|[-+*/&=<>^])\s*/),next=op?term(line,end+op[0].length):null;if(next==null)break;end=next;}
+  spans.push([i,end]);
  }
- const dropped=units.filter(u=>!u.done&&rival(u.lines.join('\n')));
- if(!dropped.length&&!units.some(u=>u.done&&rival(u.lines.join('\n'))))return str(text);
- let n=0;
- return units.filter(u=>!dropped.includes(u)).flatMap(u=>{
-  if(u.done)return u.lines.flatMap(l=>l.split(/(?<=[.!?])\s+/)).filter(x=>/\bpass bar\b/i.test(x)&&!rival(x));
-  return u.lines.map(l=>l.replace(/^Step \d+:/,()=>`Step ${++n}:`));}).join(' ¶ ');
+ return spans;
+}
+// A line without its formulas; empty when only a step number, a cell label or punctuation is left.
+function unformula(line,spans){
+ let out='',at=0;for(const [a,b] of spans){out+=line.slice(at,a);at=b;}
+ out=(out+line.slice(at)).replace(/""|''|``/g,'').replace(/\s+([.,;:])/g,'$1').replace(/[ \t]{2,}/g,' ').trim();
+ return /^(?:Step \d+:)?[\s\W]*(?:(?:[Cc]ells?|[Cc]olumn)\s+)?\$?(?:[A-Z]{1,2}\$?\d*)?[\s\W]*$/.test(out)?'':out;
+}
+// "Done when" is a list of acceptance lines: a sentence that carries a formula goes, every other one stays.
+function plainSentences(line){
+ const spans=formulas(line);if(!spans.length)return line;
+ const cuts=[0,...[...line.matchAll(/[.!?]\s+(?=[A-Z-])/g)].map(m=>m.index+m[0].length).filter(i=>!spans.some(([a,b])=>i>a&&i<=b)),line.length];
+ return cuts.slice(1).map((end,n)=>[cuts[n],end]).filter(([a,b])=>!spans.some(([x])=>x>=a&&x<b)).map(([a,b])=>line.slice(a,b).trim()).join(' ');
+}
+export function withoutRivalBuild(text){
+ const lines=str(text).split(/\s*¶\s*|\n+/).filter(Boolean);
+ if(!lines.some(l=>formulas(l).length))return str(text);
+ const out=[];let done=false;
+ for(const line of lines){
+  done=done||/^Done when\b/.test(line);
+  const spans=formulas(line),kept=!spans.length?line:done?plainSentences(line):unformula(line,spans);
+  if(kept)out.push(kept);
+ }
+ // A "Done when" header with nothing left under it says nothing.
+ if(/^Done when\b.*:$/.test(out[out.length-1]||''))out.pop();
+ let n=0;return out.map(l=>l.replace(/^Step \d+:/,()=>`Step ${++n}:`)).join(' ¶ ');
 }
 function hoursLine(c,w){
  const pool=poolWords(c,w.personal),now=hrs(num(w.hours_now)),freed=round2(num(w.hours_freed));
@@ -233,7 +261,7 @@ export const FILLS=Object.freeze([
  // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
  // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
  {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name),t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;},
-  keep:(rest,w)=>{const d=designFor(w?.sheet,w?.sheet_name);return d?withoutRivalBuild(rest,d):rest;}},
+  keep:(rest,w)=>{const d=designFor(w?.sheet,w?.sheet_name);return d?withoutRivalBuild(rest):rest;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);

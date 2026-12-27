@@ -1669,6 +1669,8 @@ why: a cell or tab the supplied file does not hold cannot be followed, so the wr
 | `server/live-tool-evidence.mjs` | liveToolRows | ROWS_MAX | cuts a list to a named cap | bounds how many live rows reach the writer | keep |
 | `server/sheet-designs.mjs` | sheetName | 80 | cuts a list, or a date or id string | keeps a sheet's file name short enough for every computer | keep |
 | `server/sheet-designs.mjs` | words | 10 | cuts a list, or a date or id string | prints each holiday as a plain date | keep |
+| `server/sheet-designs.mjs` | designFindings | 5 | cuts a finding's quoted lines to the first five | keeps one repair finding short; the writer rereads the whole part | keep |
+| `server/sheet-designs.mjs` | designFindings | 100 | cuts each quoted line in a finding to 100 characters | keeps one repair finding short; the writer rereads the whole part | keep |
 
 ## Word-list regexes
 
@@ -1827,4 +1829,4 @@ why: a cell or tab the supplied file does not hold cannot be followed, so the wr
 | `server/build-walk.mjs` | dayCountFindings | 2 | ids, addresses, markup, tags or fixed formats: the two numbers of one fixed shape, "past day N" on an "A-B day cycle"; the finding is arithmetic and can only ask for a repair | no | structure | keep | 2026-12-27 |
 | `server/week-steps.mjs` | ABBREVIATION | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/week-steps.mjs` | DONE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
-| `server/decided-fills.mjs` | RIVAL | 1 | ids, addresses, markup, tags or fixed formats: formulas, ranges, cell addresses and row numbers, which mark a second spreadsheet build beside the built file | no | structure | keep | 2026-12-27 |
+| `server/sheet-designs.mjs` | SECOND_BUILD | 8 | formulas, ranges, cell addresses, sheet rows and heading rows in the build steps written beside a built file | yes: a match only asks, the writer's model reads the line in its repair and may leave it; nothing is deleted | structure | keep | 2026-12-27 |

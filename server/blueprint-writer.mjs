@@ -300,6 +300,8 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
    let next;try{next=check(again,null);}catch(e){if(e instanceof HttpError)break;throw e;}
    mine.flags.length=0;doc=next;issues=await facts(doc,mine);
   }
+  // A sheet finding the rewrites did not clear ships with a founder flag (no other check reads it again): never held.
+  mine.flags.push(...issues.filter(f=>f.design).map(f=>({section:f.section,issue:f.issue.slice(0,900)})));
   return doc;
  };
  // One writer step: reused when saved (its rewrite counted again), else written, checked and saved.

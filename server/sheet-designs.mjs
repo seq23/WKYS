@@ -320,6 +320,10 @@ export function stampSheets(workflows){
    summary:Object.fromEntries(read.map(t=>[t.name,t.cells.filter(c=>!c.f&&c.v).map(c=>`${c.ref} ${c.v}`)]))}};});
 }
 
+// What a second sheet looks like in a step's words: a formula, a range, a cell, a sheet row, a heading row, sheet rules.
+// A shape only asks. The writer's repair reads each line in context; nothing is deleted on a match.
+const SECOND_BUILD=[/(^|[\s:("'`])=[A-Z][A-Z0-9.]*\(/,/^\s*=/,/\$?\b[A-Z]{1,2}\$?\d+:\$?[A-Z]{1,2}\$?\d+\b/,/\b(?:[Cc]ells?|[Ii]n|[Ii]nto|[Oo]n|[Ff]rom|[Aa]t|[Tt]o|[Aa]nd|[Tt]ype|[Ss]ummary|[Ss]ettings)\s+\$?[A-P]\d{1,4}\b/,/\b[A-P]\d{1,4} reads?\b/,/\brows? \d+\b/i,/\brow 1 headings?\b/i,/\bSheet rules: /];
+
 // What the rest of the plan reads off a built sheet must be in the file (buyer read, 27 Dec 2026: gates and a stop rule
 // read Summary B9 to B11 and a Practice tab the supplied log did not have). Cell addresses and tab names only; a finding
 // goes to repair.
@@ -329,6 +333,11 @@ export function designFindings(sections,decisions){
  for(const [section,rows] of Object.entries(sections||{}))for(const row of arr(rows)){
   const d=built.get(row?.workflow_id);if(!d)continue;
   const text=Object.values(row).filter(v=>typeof v==='string').join(' \n '),missing=[];
+  // Build steps written beside the built file: code's own steps are left out of the reading, the rest is asked about.
+  if(section==='Build specifications'&&typeof row.steps==='string'){
+   const second=[...new Set(row.steps.split(d.text).join(' ¶ ').split(/¶|\n+/).map(l=>l.trim()).filter(l=>SECOND_BUILD.some(p=>p.test(l))))];
+   if(second.length)out.set('second '+row.workflow_id,{section,design:true,issue:`${section} for ${row.workflow_id} may build a second sheet beside the built file ${d.name}, in: ${second.slice(0,5).map(l=>`"${l.slice(0,100)}"`).join('; ')}. The buyer already has the file, so take out any formula, heading row, cell or new tab that builds another copy and keep every real instruction. If a line names a cell, code or tab in another tool or a paper form, that is not a second sheet: leave it as written.`});
+  }
   for(const tab of d.tabs){const refs=new Set((tab.cells||[]).map(c=>c.ref).concat((tab.cells||[]).filter(c=>c.ref.startsWith('A')).map(c=>'B'+c.ref.slice(1))));
    if(!refs.size||tab.name==='Holidays')continue;
    for(const m of text.matchAll(new RegExp(`\\b${tab.name} ([A-Z]\\d{1,4})\\b(?: to ([A-Z]\\d{1,4})\\b)?`,'g')))for(const ref of [m[1],m[2]])if(ref&&!refs.has(ref))missing.push(`${tab.name} ${ref}`);}
@@ -337,7 +346,7 @@ export function designFindings(sections,decisions){
   for(const m of text.matchAll(/\b([A-Z][A-Za-z-]*(?: summary)?) tab\b/g))if(!names.has(m[1].toLowerCase())&&!files.some(f=>f.startsWith(m[1].toLowerCase())))missing.push(`${m[1]} tab`);
   if(!missing.length)continue;
   const key=section+' '+row.workflow_id,read=d.tabs.filter(t=>t.cells&&!['Settings','Holidays'].includes(t.name)).flatMap(t=>t.cells.filter(c=>!c.f&&c.v).map(c=>`${t.name} ${c.ref} ${c.v}`));
-  out.set(key,{section,issue:`${section} for ${row.workflow_id} reads ${[...new Set(missing)].join(', ')}, which the built sheet ${d.name} does not have. Its tabs are ${d.tabs.map(t=>t.name).join(', ')}; it reads: ${read.join('; ')}. Use only what the file has, or say what to count by hand.`});
+  out.set(key,{section,design:true,issue:`${section} for ${row.workflow_id} reads ${[...new Set(missing)].join(', ')}, which the built sheet ${d.name} does not have. Its tabs are ${d.tabs.map(t=>t.name).join(', ')}; it reads: ${read.join('; ')}. Use only what the file has, or say what to count by hand. If it names a tab in another tool, not in this file, that is fine: leave it as written.`});
  }
  return [...out.values()];
 }

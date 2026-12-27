@@ -29,18 +29,34 @@ assert.equal(stamped[0].sheet.file,'Requests');
 assert.deepEqual(stamped[0].sheet.choices.Status,['Open','Blocked','Complete']);
 assert.ok(stamped[0].sheet.summary.Summary.includes('A8 Complete'));
 
-// The writer's second build is left out; the filled example, the app steps and the real pass bar stay.
+// Code removes only a formula and the formula lines under a step; the instruction around it stays.
 const rest=['Requests tab, row 1 headings: A Client; B Month.',
- 'Step 2: Paste in J2 and fill down to J5001:','=IF(A2="","",COUNTIF(B2:B9,"x"))',
- 'Step 3: On the Requests summary tab, type Check in A1.',
- 'Step 4: Add one December row per client with Client, Month 1 Dec 2026 and Status Open.',
- 'Step 5: Test on blank row 30 with Client Test.',
- 'Step 6: In Gmail Settings, Advanced, turn on Templates.',
- 'Done when all of these hold:','- The summary read 23 in B13.','The Missing items pass bar: all 22 clients have their list sent by 12:00 on day 1.'].join(' ¶ ');
-const kept=withoutRivalBuild(rest,d);
-assert.equal(kept,['Step 1: Add one December row per client with Client, Month 1 Dec 2026 and Status Open.','Step 2: In Gmail Settings, Advanced, turn on Templates.','The Missing items pass bar: all 22 clients have their list sent by 12:00 on day 1.'].join(' ¶ '));
-const clean='Step 1: In Gmail Settings, turn on Templates. ¶ Step 2: Save the follow-up as a template. ¶ Done when a test draft shows the brackets.';
-assert.equal(withoutRivalBuild(clean,d),clean,'steps with no second build are printed as written');
+ 'Step 2: Paste in J2 and fill down to J5001:','=IF(A2="","",COUNTIF(B2:B9,"x (old)"))',
+ 'Step 3: =SUM(A2:A9)',
+ 'Step 4: Add one December row per client, then type =COUNTIF(B:B,"Open") + 1 and press Enter.',
+ 'Step 5: In Gmail Settings, Advanced, turn on Templates.',
+ 'Done when all of these hold:','- The summary read =SUM(B2:B9). The reply is saved.','The Missing items pass bar: all 22 clients have their list sent by 12:00 on day 1. A test draft shows the brackets.'].join(' ¶ ');
+assert.equal(withoutRivalBuild(rest),['Requests tab, row 1 headings: A Client; B Month.',
+ 'Step 1: Paste in J2 and fill down to J5001:',
+ 'Step 2: Add one December row per client, then type and press Enter.',
+ 'Step 3: In Gmail Settings, Advanced, turn on Templates.',
+ 'Done when all of these hold:','The reply is saved.','The Missing items pass bar: all 22 clients have their list sent by 12:00 on day 1. A test draft shows the brackets.'].join(' ¶ '));
+assert.equal(withoutRivalBuild('Step 1: Set D2: =B2-C2 ¶ =B2&" due" ¶ D3: =A3 ¶ - Cell E2 =IF(A2="","",1) ¶ Step 2: Send it.'),'Step 1: Set D2: =B2-C2 ¶ D3: =A3 ¶ Step 2: Send it.');
+assert.equal(withoutRivalBuild('Step 1: Keep the total = the invoice total.'),'Step 1: Keep the total = the invoice total.');
+// Naming a tab of the built file, a code with a number or another tool is never a second build: nothing is deleted.
+for(const step of ['Step 1: Paste each new claim into the Log tab the day it arrives.','Step 1: Every Friday, read the Summary tab with the COO.','Step 1: Save the approved reply in M365.','Step 1: Log each call on P1 tickets the same day.','Step 1: Review the results in H1 with the COO.','Step 1: Send the signed form to I9 storage.','Step 1: Open the Billing tab in QuickBooks and export the month.','Done when a test draft shows the brackets.'])
+ assert.equal(withoutRivalBuild(step),step);
+
+// What looks like a second sheet in the build steps goes to the writer's repair, which may leave it as written.
+const spec=steps=>designFindings({'Build specifications':[{workflow_id:'W2',steps}]},{workflows:[{workflow_id:'W2',sheet:chase}]});
+assert.deepEqual(spec(d.text),[],"code's own build steps are never a second build");
+for(const step of ['Step 1: Paste in J2 and fill down.','Step 1: Copy A2:A9 across.','Step 1: Requests tab, row 1 headings: A Client.','Step 1: Test on blank row 30.','Step 1: Check =SUM(A1 then stop.']){
+ const found=spec(d.text+' ¶ '+step);
+ assert.equal(found.length,1,step);assert.equal(found[0].design,true);
+ assert.ok(found[0].issue.includes(step.slice(0,90)));assert.match(found[0].issue,/another tool or a paper form, that is not a second sheet: leave it/);
+}
+const quickbooks=spec('Step 1: Open the Billing tab in QuickBooks and export the month.');
+assert.equal(quickbooks.length,1);assert.match(quickbooks[0].issue,/a tab in another tool, not in this file, that is fine: leave it/);
 
 // A gate or stop rule that reads a cell or tab the file lacks goes to repair; one that reads real cells does not.
 const bad=designFindings({'Measurement':[{workflow_id:'W3',gate:'Read Close tracker Summary B9 to B11 on the Practice tab.'}]},{workflows:[{workflow_id:'W3',sheet:close}]});
