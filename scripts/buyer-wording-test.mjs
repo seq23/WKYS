@@ -47,3 +47,11 @@ const solo=buyers.find(([n])=>n==='solo')[1];
 const card={...solo.v2,pay_methods:['card'],billing:['retainer'],invoice_size:'under_500'};
 assert.ok(moneyKeep({answers:card,pack:'accounting'}).rows.some(r=>r.kind==='ach'),'ACH row for a retainer');
 console.log('buyer-wording-test: ok');
+
+// Free run, 27 Dec 2026: one Blueprint mixed British and American spelling, and page 18 read "One integration identity".
+{const {structurePrompt}=await import('../server/assessment-structure.mjs'),{moduleFrames}=await import('../server/module-frames.mjs');
+ assert.match(structurePrompt(),/^Write US English /,'the writer is told US English in every part');
+ const row=moduleFrames({c1:'solo'}).security.rows_b.find(r=>r.id==='agent_identity');
+ assert.match(JSON.stringify(row),/One separate account your automations share/);
+ assert.doesNotMatch(JSON.stringify(row),/integration identity|licence/);
+ console.log('US spelling and a plain agent identity setting');}
