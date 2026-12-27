@@ -9,8 +9,8 @@
 //  - nothing is cleared to make room for the next period: history is kept and the current figures are picked by date.
 
 export const DESIGN_USES=Object.freeze(['periodic-report','clock-log','follow-up','checklist','reminder-log','time-log']);
-// Build specifications steps hold 8,000 characters (assessment-structure STEPS_CEILING) and the writer's own steps must
-// still fit after the code-written part; a design whose text is longer is not used, and the sheet stays the writer's.
+// The longest code-written sheet text. assessment-structure adds it to the Build steps ceiling, so it never takes the
+// writer's own room; a design whose text is longer is not used, and the sheet stays the writer's.
 export const DESIGN_TEXT_MAX=5200;
 // Formulas are filled to FILL_ROWS in the supplied file; summaries read to LAST_ROW and count any row typed past the
 // formulas, so a log that outgrows them says so instead of dropping rows from its figures.
@@ -268,6 +268,17 @@ export function designFor(sheet){
 }
 export function designProblem(spec){
  try{const text=words('x',build(spec));return text.length>DESIGN_TEXT_MAX?'too long to print':null;}catch(e){return e.message;}
+}
+
+// What the shared call is asked for, inside each workflow's sheet record. A design that cannot be built is simply not
+// used (never a refusal): that sheet stays the writer's to design, because it carries no code-stamped columns.
+export const DESIGN_ASK='"design":<the tested design that fits this sheet, or null when none does; never force one. {"use":"<'+DESIGN_USES.join('|')+'>","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer\'s own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<number>,"stops_at":"drafted|reviewed|sent" (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>. checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>';
+export const SHEET_DESIGN_RULE=' SHEET DESIGN RULE: a sheet in decisions that carries columns is written by code: its tabs, headings and exact formulas are printed in that workflow\'s Build specifications steps, so never write a formula, column list or tab layout for it, and use those headings wherever a column is named. A sheet without columns has no tested design: write its columns and every formula in full, each one right on a blank row, a weekend and a second period.';
+// Which sheets code built, stamped on the decisions every later call reads. Anything a model typed there is dropped.
+export function stampSheets(workflows){
+ return arr(workflows).map(w=>{if(!w?.sheet||typeof w.sheet!=='object')return w;
+  const {columns,...sheet}=w.sheet,d=designFor(sheet);
+  return {...w,sheet:d?{...sheet,columns:Object.fromEntries(d.tabs.filter(t=>t.columns).map(t=>[t.name,t.columns.map(c=>c.name)]))}:sheet};});
 }
 
 // Ready for the kit builder: one entry per workflow that has a design. `name` is the file name, `tabs` the data.

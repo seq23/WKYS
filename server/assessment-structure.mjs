@@ -100,6 +100,7 @@ const exact=(obj,keys)=>object(obj)&&Object.keys(obj).length===keys.length&&keys
 // existing one repair, then the job's retries and the URGENT alarm. Versions 1 and 2 are Blueprints written before this
 // and keep their own rules, so a stored draft can still be edited and published.
 import {WORKFLOW_MAX,REPORT_MAX} from './blueprint-limits.mjs';
+import {DESIGN_TEXT_MAX} from './sheet-designs.mjs';
 export {REPORT_MAX,EXPORT_MAX,WORKFLOW_MAX} from './blueprint-limits.mjs';
 export const SUGGESTED='Suggested next workflows',SUGGEST_TO=3,SUGGESTED_SOURCES=Object.freeze(['friction','goals','team']);
 // More than WORKFLOW_MAX listed (her ruling 5 Dec 2026): all are ranked, the top WORKFLOW_MAX get full plans, the rest
@@ -304,7 +305,7 @@ export const FINISHED_MAX=Object.freeze({[CARD]:{strategy:4000,mistakes:1500,ste
 // fixtures) and the research appendix.
 export const DRAFT_MAX=REPORT_MAX-10000;
 export const finishedCeilings=()=>Object.entries(FINISHED_MAX).map(([h,o])=>h+' '+Object.entries(o).map(([k,n])=>k+' '+n).join(', ')).join('; ');
-export function fieldMax(heading,key){return key==='fact_quote'?240:FINISHED_MAX[heading]?.[key]??(heading==='Implementation options'&&key==='tradeoff'?Math.max(TRADEOFF_MAX,4000):heading==='Build specifications'&&key==='steps'?STEPS_CEILING:longField(heading,key)?Math.max(APPROACH_MAX,3000):2500);}
+export function fieldMax(heading,key){return key==='fact_quote'?240:FINISHED_MAX[heading]?.[key]??(heading==='Implementation options'&&key==='tradeoff'?Math.max(TRADEOFF_MAX,4000):heading==='Build specifications'&&key==='steps'?STEPS_CEILING+DESIGN_TEXT_MAX:longField(heading,key)?Math.max(APPROACH_MAX,3000):2500);}
 // The buyer's family (intake answer buyer_family / automation_scope) decides the records of For your situation.
 // Every buyer perspective has its own dedicated family; one-person business buyers get solo; any other or missing role gets owner.
 const FAMILY_OF=Object.freeze({multi_venture:'multi_venture',combined:'combined',functional:'functional',division:'division',ai_leader:'ai_leader',technology:'technology',pe:'pe',champion:'champion',individual:'personal',personal:'personal'});
