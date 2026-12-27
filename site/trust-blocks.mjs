@@ -32,7 +32,7 @@ export const SETUP = {
 };
 export const MONEY_LINE = 'Includes a money check: what you can stop paying for, get paid faster on, or own outright.';
 export const COMPANY = {
-  block: 'Work inside a company? The Blueprint is built for middle managers handed AI for their team, for champions and for intrapreneurs. It works with the tools your company already licenses and comes with a ready-to-send request for your IT and security team, so you can move fast and stay inside your company’s rules.',
+  block: 'Run a department, or the one pushing AI forward at work? The Blueprint is built for department heads, middle managers handed AI for their team, champions and intrapreneurs. It comes with Leadership slides you can edit and present to your boss or your team, plus the messages that ask for a yes, written for you: a request for your IT and security team and a note to your people. It works with the tools your company already licenses, so you can move fast and stay inside your company’s rules.',
   rules: 'Check your employer’s rules before entering company information.',
   pay: 'Want your company to pay? If you can approve the purchase, pick “Buying for: my company” at checkout and add a PO number. If you can’t, send a company purchase request instead and we’ll reply with how your company can pay; the person who can approve it accepts the terms. A request is not a purchase or a quote.',
 };
@@ -86,7 +86,7 @@ const section = (id, eyebrow, h2, inner) => `<section class="trust-block trust-$
 const BLOCKS = {
   setup: () => section('setup', 'SETUP TIME, HONESTLY', SETUP.headline, `<p>${esc(SETUP.support)}</p><p>${esc(SETUP.modes)}</p><p class="trust-qualifier">${esc(SETUP.qualifier)}</p><p>${esc(SETUP.company)}</p>`),
   needs: () => section('needs', 'BEFORE YOU BUY', 'What you’ll need', `<ul class="trust-list">${needsItems().map(i => `<li>${esc(i)}</li>`).join('')}</ul><p>${esc(MONEY_LINE)}</p>`),
-  company: () => section('company', 'INSIDE A COMPANY?', 'Built for people handed AI at work', `<p>${esc(COMPANY.block)}</p><p>${esc(COMPANY.rules)}</p><p><a href="/for-your-it-and-security-team">For your IT and security team →</a> · <a href="/faq#inside-company">Company questions answered</a></p>`),
+  company: () => section('company', 'INSIDE A COMPANY?', 'Handed AI at work? Walk in with the plan and the slides', `<p>${esc(COMPANY.block)}</p><p>${esc(COMPANY.rules)}</p><p><a href="/for-your-it-and-security-team">For your IT and security team →</a> · <a href="/faq#inside-company">How your company can pay, and other questions →</a></p>`),
   privacy: () => flagOn('privacyBlock') ? section('privacy', 'YOUR DATA', 'Your data stays yours', `<p>${esc(PRIVACY.short)} <a href="/privacy">How we handle data →</a></p><p class="trust-qualifier">${esc(PRIVACY.newOrders)}</p>`) : '',
   datawindow: () => esc(dataWindow()),
   revision: () => esc(REVISION_WINDOW),
