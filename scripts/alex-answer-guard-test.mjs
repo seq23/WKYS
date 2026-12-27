@@ -1,18 +1,19 @@
 // Alex's prompt and answer guard (review of #308, 22 Dec 2026): never describes how a Blueprint is made, ordinary answers are not refused, long answers are trimmed, one retry, and the $1,500 contents come from the public page.
 import assert from 'node:assert/strict';
-import {onRequestPost,answerProblem,trimAnswer} from '../functions/api/concierge.js';
+import {onRequestPost,answerProblem,trimAnswer,WORD_LIMIT,ROOM_FOR_RETRY} from '../functions/api/concierge.js';
+import {MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
 import {fakeD1} from './lib/fake-d1.mjs';
 import {line} from '../server/line-sets.mjs';
 import {blueprintContents} from '../assets/blueprint-contents.js';
 import {previewSections} from '../site/sample-preview.mjs';
 const ask=(env,q,ip='192.0.2.5')=>onRequestPost({request:new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':ip},body:JSON.stringify({consent:true,questions:[q]})}),env,waitUntil:()=>{}});
-const mk=replies=>{const seen=[];return {seen,env:{SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{seen.push(i);const r=replies[Math.min(seen.length-1,replies.length-1)];return {response:r};}}}};};
+const mk=replies=>{const seen=[];return {seen,env:{SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{if(i.response_format)return {response:null};seen.push(i);const r=replies[Math.min(seen.length-1,replies.length-1)];return {response:r};}}}};};
 // 1. The prompt carries the ban on describing the making, and no invitation to quote a credit.
 {const {env,seen}=mk(['Start with one workflow.']);await ask(env,'Is it written by AI?');const sys=seen[0].messages[0].content;
  assert.match(sys,/Never describe how a Blueprint is made/);assert.match(sys,/who or what writes, reviews, checks or approves it/);
  assert.doesNotMatch(sys,/eligible Blueprint credit is|\$1,500 credit/i,'the prompt must not invite an unpublished credit amount');
  assert.match(sys,/never tell a visitor they are eligible for a credit/);
- for(const [t] of blueprintContents)assert.ok(sys.includes(t),'prompt lists: '+t);assert.match(sys,/answer with what the Blueprint contains/);}
+ for(const [t] of blueprintContents)assert.ok(sys.includes(t),'prompt lists: '+t);assert.match(sys,/Asked what they get, name the four or five contents that matter most to them/);}
 // 2. The contents are the public page's own sections: none invented, none missing.
 {const pub=new Set(previewSections.map(s=>s.title));const mine=new Set(blueprintContents.map(([t])=>t));
  for(const t of mine)assert.ok(pub.has(t),'not on the public page: '+t);for(const t of pub)assert.ok(mine.has(t),'public section missing from Alex: '+t);}
@@ -34,9 +35,9 @@ for(const bad of ['The Blueprint is drafted by AI and then reviewed and refined 
  assert.notEqual(answerProblem(bad,[]),'',bad);
 // 5. Money: an unpublished amount and an "eligible" claim are still refused.
 assert.notEqual(answerProblem('You are eligible for a $1,500 credit.',[]),'');assert.notEqual(answerProblem('It costs $99.',[]),'');
-// 6. Length: a long answer is trimmed to a whole sentence under 1,100 characters, never refused.
-{const long=('Start with one workflow and measure it. ').repeat(40);const t=trimAnswer(long);assert.ok(t.length<=1100&&t.endsWith('.'),String(t.length));assert.equal(trimAnswer('Short.'),'Short.');
- const {env}=mk([long]);const r=await ask(env,'accounting firm');assert.equal(r.status,200);assert.ok((await r.json()).answer.length<=1100);}
+// 6. Length: a long answer is trimmed to whole sentences within the word limit, never refused.
+{const long=('Start with one workflow and measure it. ').repeat(40);const t=trimAnswer(long);assert.ok(t.split(/\s+/).length<=WORD_LIMIT&&t.endsWith('.'),String(t.split(/\s+/).length));assert.equal(trimAnswer('Short.'),'Short.');
+ const {env}=mk([long]);const r=await ask(env,'accounting firm');assert.equal(r.status,200);assert.ok((await r.json()).answer.split(/\s+/).length<=WORD_LIMIT);}
 // 7. One retry names the broken rule; a good second answer is returned; two bad ones are refused; the retry is counted.
 {const {env,seen}=mk(['It is written by AI and reviewed by human experts.','We do not discuss how it is made; you receive a costed plan and finished work.']);
  const r=await ask(env,'Is it written by AI?');assert.equal(r.status,200);assert.match((await r.json()).answer,/costed plan/);assert.equal(seen.length,2);
@@ -63,7 +64,7 @@ assert.equal(trimAnswer('Costs 1. Then more words that never end'),'Costs 1. The
 assert.equal(trimAnswer('Done. '+'x'.repeat(30)+' streamline p'),'Done.');
 {const {env,seen}=mk(['Start with one workflow. Then measure how streamline p']);const r=await ask(env,'accounting firm');assert.equal(r.status,200);assert.equal((await r.json()).answer,'Start with one workflow.');assert.equal(seen.length,1);}
 {const {env,seen}=mk(['Without any full sentence at all','Start with one workflow.']);const r=await ask(env,'accounting firm');assert.equal(r.status,200);assert.equal(seen.length,2,'the half-said answer was retried');assert.match(seen[1].messages[0].content,/stopped in the middle of a sentence/);}
-{const {env,seen}=mk(['x']);await ask(env,'accounting firm');assert.match(seen[0].messages[0].content,/at most 3 short sentences/);}
+{const {env,seen}=mk(['x']);await ask(env,'accounting firm');assert.match(seen[0].messages[0].content,/2 or 3 short sentences \(under 60 words\)/);}
 // 11. "clause" came from our own prompt ("intake: one clause at most"), which the model repeated to a buyer.
 {const {env,seen}=mk(['Start with one workflow.']);await ask(env,'Where do I start?');assert.doesNotMatch(seen[0].messages[0].content,/\bclause\b/i);}
 // 12. The prompt never invites a guided-process promise, and carries the facts for the higher plans and the refund terms.
@@ -74,12 +75,12 @@ assert.equal(trimAnswer('Done. '+'x'.repeat(30)+' streamline p'),'Done.');
 // 13. Room: the worst question (500 characters, every keyword) with all three offers declined still fits the input budget, with the retry line to spare; only the educational context gives way.
 {const words='accounting firm legal healthcare retail policy clause retrieval contract extraction data quality refund security governance sales marketing support finance hr operations';
  // The first answer is refused, so the real retry call is measured too, not only a reserve held for it.
- const q=(words+' ').repeat(10).slice(0,500);const sent=[];const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{sent.push(i.messages);return {response:sent.length===1?'Our Blueprint would help you next.':'Start with one workflow.',usage:{}};}}};
+ const q=(words+' ').repeat(10).slice(0,500);const sent=[];const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{if(i.response_format)return {response:null};sent.push(i.messages);return {response:sent.length===1?'Our Blueprint would help you next.':'Start with one workflow.',usage:{}};}}};
  const r=await onRequestPost({request:new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.7'},body:JSON.stringify({consent:true,questions:[q],rejected:['blueprint','transformation','partnership']})}),env,waitUntil:()=>{}});
  assert.equal(r.status,200);assert.equal(sent.length,2);assert.match(sent[1][0].content,/Your previous answer was refused/);
- for(const [system,user] of sent){const size=new TextEncoder().encode(system.content+user.content).length+1;assert.ok(size<=6000,'every call fits the input cap, the retry included: '+size);assert.equal(user.content,q,'the question is never cut');assert.match(system.content,/Facts \(state only these/);}
+ for(const [system,user] of sent){const size=new TextEncoder().encode(system.content+user.content).length+1;assert.ok(size<=MAX_INPUT_BYTES,'every call fits the input cap, the retry included: '+size);assert.equal(user.content,q,'the question is never cut');assert.match(system.content,/Facts \(state only these/);}
  // The retry's own prompt and the question leave the 330 bytes the refusal line may need.
- const spare=new TextEncoder().encode(sent[1][0].content.split('\nYour previous answer was refused')[0]+q).length+1;assert.ok(spare<=6000-330,'the retry line has its room: '+spare);}
+ const spare=new TextEncoder().encode(sent[1][0].content.split('\nYour previous answer was refused')[0]+q).length+1;assert.ok(spare<=MAX_INPUT_BYTES-ROOM_FOR_RETRY,'the retry line has its room: '+spare);}
 // 14. Reviewer notes, 23 Dec 2026.
 // (a) A sentence that ends in a price is a cut point ("$1,500."), but a plain number-dot still is not.
 assert.equal(trimAnswer('The Blueprint is $1,500. It is a plan you set up yourself and then you can proceed with the'),'The Blueprint is $1,500.');
@@ -91,9 +92,9 @@ for(const a of ['With the Transformation you set it up yourself.','The Partnersh
 // (c) The retry line has 330 bytes of room: the worst question, answered badly once, still sends a second call that fits the input budget.
 {const words='accounting firm legal healthcare retail policy clause retrieval contract extraction data quality refund security governance sales marketing support finance hr operations';
  const q=(words+' ').repeat(10).slice(0,500);const sizes=[],prompts=[];const bad='It is written by AI and reviewed by human experts, and that is entirely how every single Blueprint is made here.';
- const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{prompts.push(i.messages[0].content);sizes.push(new TextEncoder().encode(i.messages.map(x=>x.content).join('')).length);return {response:sizes.length===1?bad:'Start with one workflow.',usage:{prompt_tokens:1,completion_tokens:1}};}}};
+ const env={SPRY_CONCIERGE_FREE_ACCOUNT_VERIFIED:'true',SPRY_CONCIERGE_BILLING_MODE:'free_only',CONCIERGE_DB:fakeD1(),AI:{run:async(m,i)=>{if(i.response_format)return {response:null};prompts.push(i.messages[0].content);sizes.push(new TextEncoder().encode(i.messages.map(x=>x.content).join('')).length);return {response:sizes.length===1?bad:'Start with one workflow.',usage:{prompt_tokens:1,completion_tokens:1}};}}};
  const r=await onRequestPost({request:new Request('https://example.com/api/concierge',{method:'POST',headers:{Origin:'https://example.com','Content-Type':'application/json','CF-Connecting-IP':'192.0.2.9'},body:JSON.stringify({consent:true,questions:[q],rejected:['blueprint','transformation','partnership']})}),env,waitUntil:()=>{}});
- assert.equal(r.status,200);assert.equal(sizes.length,2);assert.ok(sizes[0]<=6000,'the first call fits: '+sizes[0]);assert.ok(sizes[1]<=6000,'the retry fits: '+sizes[1]);
+ assert.equal(r.status,200);assert.equal(sizes.length,2);assert.ok(sizes[0]<=MAX_INPUT_BYTES,'the first call fits: '+sizes[0]);assert.ok(sizes[1]<=MAX_INPUT_BYTES,'the retry fits: '+sizes[1]);
  // The room is the retry's: its prompt without the refusal line, plus the question, leaves the 330 bytes. The first call may use them for the reading request, which the retry does not send.
- const spare=new TextEncoder().encode(prompts[1].split('\nYour previous answer was refused')[0]+q).length;assert.ok(spare<=6000-330,'the retry line has 330 bytes: '+spare);}
+ const spare=new TextEncoder().encode(prompts[1].split('\nYour previous answer was refused')[0]+q).length;assert.ok(spare<=MAX_INPUT_BYTES-ROOM_FOR_RETRY,'the retry line has its room: '+spare);}
 console.log('alex answer guard checks passed');
