@@ -396,7 +396,9 @@ table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12
 .strip .num{font:400 20pt/1 "Instrument Serif";color:${PALETTE.lime}}ol.steps li{margin-bottom:4pt}code.formula{display:block;font-family:inherit;font-size:8.5pt;line-height:12pt;background:${PALETTE.oat};padding:3pt 6pt;margin:3pt 0;overflow-wrap:anywhere}
 .notice{font-size:8.8pt;line-height:12.4pt}.notice .lead{font-weight:600;color:${PALETTE.forest}}
 .intro{font-size:12pt;line-height:18pt}.ready{font-size:12pt;line-height:16pt;margin:0 0 3pt}#blueprint-executive-summary h1{margin-bottom:6pt}#blueprint-executive-summary .blueprint-id{margin-bottom:4pt}#blueprint-executive-summary .tiles,#blueprint-executive-summary .page-one-lines{margin-bottom:8pt}.blueprint-id{font-weight:600;color:${PALETTE.forest}}.page-one-lines{margin:0 0 12pt;break-inside:avoid}.page-one-lines div{display:grid;grid-template-columns:72pt 1fr;gap:8pt;padding:3pt 0;border-bottom:0.5pt solid ${PALETTE.sage}}.page-one-lines dt{font-weight:600}.page-one-lines dd{margin:0}.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8pt;margin:0 0 12pt;break-inside:avoid}.tile{border-top:3pt solid ${PALETTE.sage};background:${PALETTE.oat};padding:7pt 9pt}.tile p{margin:0 0 3pt}.tile .callout-label{font-weight:600}
-.money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}`;
+.money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}
+/* New Blueprints only (edition 2): tables set a little tighter and a week or a table tail never strands on its own page. */
+.e2 #blueprint-executive-summary table.fields{font-size:9pt;line-height:12pt}.e2 #blueprint-executive-summary table.fields th,.e2 #blueprint-executive-summary table.fields td{padding-top:3pt;padding-bottom:3pt}.e2 #blueprint-executive-summary>p.intro:last-child{font-size:9pt;line-height:12pt;margin:0}.e2 .week{break-inside:avoid}.e2 .spec tr:nth-last-child(-n+3){break-before:avoid}`;
 
 function contents(entries){
  return `<nav class="contents" aria-label="Contents"><p class="display">Contents</p><ol>${entries.map(e=>`<li class="${e.kind==='card'?'c':'s'}"><a href="#${e.id}">${esc(e.title)}</a></li>`).join('')}</ol></nav>`;
@@ -415,8 +417,8 @@ export function breakable(html){
   return out;
  }));
 }
-function doc(title,body,lang='en-US'){
- return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body>${breakable(body)}</body></html>`;
+function doc(title,body,{edition=1,lang='en-US'}={}){
+ return `<!DOCTYPE html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${CSS}</style></head><body${edition>=2?' class="e2"':''}>${breakable(body)}</body></html>`;
 }
 
 // Both volumes for one publication. data: publicationExport() output (structured). Returns, per volume, the HTML and the
@@ -510,7 +512,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1>${closing}</section>`);
  bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
- const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join('')),outline:bOut};
+ const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join(''),{edition:data.wording_edition}),outline:bOut};
 
  // The Workbook (the plan).
  const wOut=[],wBody=[];
@@ -540,7 +542,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  if(words){wOut.push({kind:'section',title:WORDS_TITLE,id:'workbook-words-to-keep'});wBody.push(words);}
  wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary!==false}).replace('id="blueprint-notices"','id="workbook-notices"'));
  const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
- const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join('')),outline:wOut};
+ const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join(''),{edition:data.wording_edition}),outline:wOut};
  return {blueprint,workbook,notices:list,version:CURRENT_VERSION};
 }
 

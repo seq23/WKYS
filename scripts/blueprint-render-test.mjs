@@ -185,7 +185,10 @@ console.log('blueprint-render-test: ok');
   const fresh=seven({...noGrowth,wording_edition:2}),old=seven(noGrowth),local=['buyer-solo','buyer-pe','buyer-champion','buyer-division'].includes(b);
   assert.equal(fresh.includes('check them against your local code'),!home&&local,`${b}: new Blueprint, local-code wording`);
   assert.equal(fresh.includes(GAS_LINE),!home&&!local,`${b}: new Blueprint, full wording`);
-  assert.equal(old.includes(GAS_LINE),!home,`${b}: a published Blueprint keeps the full line`);}
+  assert.equal(old.includes(GAS_LINE),!home,`${b}: a published Blueprint keeps the full line`);
+  // The tighter page layout (no near-empty pages) is for new Blueprints only.
+  for(const [edition,tight] of [[2,true],[undefined,false]]){const x=blueprintVolumes({...noGrowth,wording_edition:edition},{answers:{...legacyProjection(v2),v2}});
+   for(const [name,html] of [['Blueprint',x.blueprint.html],['Workbook',x.workbook.html]])assert.equal(/<body class="e2">/.test(html),tight,`${b}: ${name} edition ${edition} layout`);}}
  // Credit branches. The words around the price are the whole claim.
  const price=a=>{const e=end(read(answers,a).t);assert.match(e,/SPRY AI Transformation/,'the offer shows whatever the order says');return e.slice(e.indexOf('Price:'),e.indexOf('To say yes'));};
  assert.match(price({complimentary:false,paidCents:150000}),/\$1,500 you paid for this Blueprint counts toward it, which leaves \$8,500 to pay\./);

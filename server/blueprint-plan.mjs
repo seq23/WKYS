@@ -457,7 +457,8 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),edition=2,cap
  else tile2={kind:'none',usd_year:null};
  const first=cards[0]&&byId.get(cards[0].id);
  // With no number of the buyer's own, page 1 shows card 1's aim, never "card 1 names it" (free run, 27 Dec 2026).
- const aim=edition>=2&&cards[0]?aims?.get(cards[0].id):null;
+ // The report numbers its rows by rank (decided-facts.mjs: W1 is ranked.full[0]), never by the intake id.
+ const aim=edition>=2&&cards[0]?aims?.get('W'+(ranked.full.findIndex(r=>r.id===cards[0].id)+1)):null;
  const tile3=first&&str(first.metric)?{metric:str(first.metric),line:`${str(first.metric)}: your week-1 count → ${str(first.good)||'your target'}`}:{metric:null,line:aim||null};
  const timeBack=timeBackWords(answers,edition);
  const tools=arr(new_tools).filter(x=>(x?.lane==='personal'?'personal':'business')===lane);

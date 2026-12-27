@@ -10,6 +10,7 @@ import {line} from '../server/line-sets.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines,setupFor,freedHours} from '../server/blueprint-plan.mjs';
 import {fixturePublication,fixtureAnswers} from './render-fixture-data.mjs';
 import {volumeText} from './volume-text.mjs';
+import {workflowRanking} from '../server/decided-facts.mjs';
 import {blueprintVolumes} from '../server/blueprint-html.mjs';
 import {BUYER_FIXTURES,fixtureKits} from './kit-fixture-kits.mjs';
 
@@ -218,11 +219,12 @@ console.log('page-one-test: ok');
 // to track" without showing it. A report published before edition 2 keeps its words.
 {const v2={...fixtureAnswers.v2,c1:'pe',time_back:['grow'],wf:fixtureAnswers.v2.wf.map(({metric,good,...w})=>w)};
  const top=rankCards(v2).full.filter(r=>r.lane==='business')[0].id;
- const rows=[{workflow_id:top,hours_week:'2',outcome:'Aim: invoices out by Friday at the close log, read in week 5 (the week of Mon 25 Jan 2027). This is a target to measure, not a guarantee.'}];
+ // Rows as the report numbers them (decided-facts.mjs), each with its own aim, so only card 1's own row passes.
+ const rows=workflowRanking({v2}).planned.map(r=>({workflow_id:r.workflow_id,hours_week:'2',outcome:`Aim: invoices of ${r.intake_workflow===top?'card one':r.intake_workflow} out by Friday at the close log, read in week 5 (the week of Mon 25 Jan 2027). This is a target to measure, not a guarantee.`}));
  const tiles=opts=>pageOneTiles(pageOneFor({v2},{'Prioritized opportunities':rows},opts)).map(x=>x.text);
  const now=tiles({edition:2}),old=tiles({edition:1});
  assert.match(now[0],/put toward value creation/);assert.doesNotMatch(now[0],/growing the business/);
- assert.equal(now[2],'Invoices out by Friday at the close log, read in week 5 (the week of Mon 25 Jan 2027).');
+ assert.equal(now[2],'Invoices of card one out by Friday at the close log, read in week 5 (the week of Mon 25 Jan 2027).');
  assert.match(old[0],/put toward growing the business/);assert.equal(old[2],'Card 1 names the number to track in week 1.');
  assert.match(pageOneTiles(pageOneFor({v2:{...v2,c1:'owner'}},{},{edition:2}))[0].text,/put toward growing the business/,'an owner keeps the owner words');
  assert.equal(pageOneTiles(pageOneFor({v2},{},{edition:2}))[2].text,'Card 1 names the number to track in week 1.','no aim written: the old line, never an invented number');
