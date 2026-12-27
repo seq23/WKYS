@@ -28,11 +28,16 @@ export function receiptLines(o){
 // with no session, or paid before the choice existed (no buying_for), is "myself": no line. A session that can't be
 // read, doesn't match the order, or names a company without its legal name throws: the welcome waits, never guesses.
 export async function billToLines(o,env,get=remote){
- if(!o?.stripe_session)return '';
- need(/^cs_(test|live)_[A-Za-z0-9]+$/.test(o.stripe_session)&&/^(sk|rk)_(test|live)_/.test(env.SPRY_STRIPE_SECRET||''),503,'Billing record unavailable.');
- const s=await get('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(o.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
- need(s&&s.id===o.stripe_session,502,'Billing record mismatch.');
- const m=s.metadata||{},bf=m.buying_for;
+ if(!o?.stripe_session&&!o?.stripe_invoice)return '';
+ let m=o.invoice_record||{};
+ // Paid by invoice: the choice is on the order. By card: it is on the Checkout Session.
+ if(!o.stripe_invoice){
+  need(/^cs_(test|live)_[A-Za-z0-9]+$/.test(o.stripe_session)&&/^(sk|rk)_(test|live)_/.test(env.SPRY_STRIPE_SECRET||''),503,'Billing record unavailable.');
+  const s=await get('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(o.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
+  need(s&&s.id===o.stripe_session,502,'Billing record mismatch.');
+  m=s.metadata||{};
+ }
+ const bf=m.buying_for;
  if(bf===undefined||bf==='myself')return '';
  const name=typeof m.bill_to==='string'?m.bill_to.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,160):'';
  need((bf==='company'||bf==='portfolio')&&name.length>=2,502,'Billing record incomplete.');

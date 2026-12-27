@@ -15,7 +15,9 @@ export function storedPurchase(answers){const p=answers?.purchase;return isObj(p
 async function paidSession({one,call,clientId,stripeGet}){
  const contact=await one(call,'spry_contacts',{client_id:'eq.'+clientId,select:'id'});
  if(!contact?.id)return null;
- const order=await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.paid',select:'id,stripe_session'});
+ const order=await one(call,'spry_orders',{contact_id:'eq.'+contact.id,kind:'eq.assessment',status:'eq.paid'});
+ // Paid by invoice: the choice was recorded on the order itself, in the shape a session's metadata has.
+ if(order?.stripe_invoice)return {metadata:order.invoice_record||{},payment_intent:order.stripe_payment_intent};
  if(!order?.stripe_session)return null;
  const s=await stripeGet('/v1/checkout/sessions/'+encodeURIComponent(order.stripe_session));
  need(isObj(s)&&s.id===order.stripe_session&&s.metadata?.order_id===order.id,502,'Billing record mismatch.');
