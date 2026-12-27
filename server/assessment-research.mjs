@@ -1,5 +1,6 @@
-// Bounded public-vendor research. Customer free text is never used as a URL
-// or sent to a search/scrape provider; only approved intent phrases leave.
+// Bounded public-vendor research. Customer free text is never used as a URL or sent to a search or page-reading provider:
+// what leaves is a search query a model wrote from the masked intake (names, emails and phones removed, on the billed
+// lane), or one of the fixed intent phrases when no model answered.
 import {rest,need,rpc,uuid,HttpError} from './funnel.mjs';
 import {catalog,hash,researchOne,config} from './commercial.mjs';
 import {intakeFacts} from './assessment-structure.mjs';
@@ -282,7 +283,11 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
  }
  const read=await buyerToolNames(env,call,a);
  const plan=discoveryPlan(a.answers,[],read);let selected=plan.candidates;let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
- if(settings?.research_enabled&&env.SPRY_BRAVE_KEY&&plan.query){try{const {data}=await meteredRemote(call,{provider:'brave',purpose:'assessment_research',job},'https://api.search.brave.com/res/v1/web/search?'+new URLSearchParams({q:plan.query,count:'10',safesearch:'moderate'}),{headers:{'X-Subscription-Token':env.SPRY_BRAVE_KEY,Accept:'application/json'}});need(Array.isArray(data?.web?.results),502,'Research discovery unavailable.');discoveredResults=data.web.results;discoveredHints=discoveryHints(discoveredResults);const discovered=discoveredHints.map(x=>x.product).filter(Boolean);selected=[...new Set([...plan.explicit,...discovered.filter(p=>plan.pool.includes(p)),...plan.candidates])].slice(0,limits.vendors);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;/* Optional discovery fails closed to approved candidates. */}}
+ const live=await buyerToolResearch(env,call,a,now);
+ // The one discovery search a job attempt may make: the model's own query for this buyer's trade, or, when no model
+ // answered, the fixed one.
+ const query=live.queries?.[0]||plan.query;
+ if(settings?.research_enabled&&env.SPRY_BRAVE_KEY&&query){try{const {data}=await meteredRemote(call,{provider:'brave',purpose:'assessment_research',job},'https://api.search.brave.com/res/v1/web/search?'+new URLSearchParams({q:query,count:'10',safesearch:'moderate'}),{headers:{'X-Subscription-Token':env.SPRY_BRAVE_KEY,Accept:'application/json'}});need(Array.isArray(data?.web?.results),502,'Research discovery unavailable.');discoveredResults=data.web.results;discoveredHints=discoveryHints(discoveredResults);const discovered=discoveredHints.map(x=>x.product).filter(Boolean);selected=[...new Set([...plan.explicit,...discovered.filter(p=>plan.pool.includes(p)),...plan.candidates])].slice(0,limits.vendors);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;/* Optional discovery fails closed to approved candidates. */}}
  let rows=env.SPRY_COMMERCIAL_ENABLED==='true'?await readCache(call,selected,now):[];
  // Reuse the existing three-call budget. At most one noncatalog observation
  // competes with catalog refreshes; no arbitrary customer URL is submitted.
@@ -305,7 +310,6 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
   rows=await readCache(call,selected,Date.now());
   if(observation&&rows.length<limits.vendors)rows.push(observation);
  }
- const live=await buyerToolResearch(env,call,a,now);
  rows=await readPrices(env,rows);
  rows=await withPriceList(rows,discoveryPlan(a.answers,live.named,read).pool,now);
  rows=await withLiveTools(rows,live.items,now);
