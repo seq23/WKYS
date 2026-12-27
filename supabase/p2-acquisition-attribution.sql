@@ -5,7 +5,7 @@ alter table public.spry_orders add column if not exists acquisition_event_id uui
 create or replace function public.spry_guard_acquisition_event() returns trigger language plpgsql security invoker set search_path='' as $$
 begin
  if tg_op='UPDATE' and new.acquisition_event_id is distinct from old.acquisition_event_id then raise exception 'order acquisition event is immutable';end if;
- if new.acquisition_event_id is not null and not exists(select 1 from public.spry_contact_events e where e.id=new.acquisition_event_id and e.contact_id=new.contact_id and e.kind='profile') then raise exception 'order acquisition event contact mismatch';end if;
+ if new.acquisition_event_id is not null and not exists(select 1 from public.spry_contact_events e where e.id=new.acquisition_event_id and e.kind='profile') then raise exception 'order acquisition event contact mismatch';end if;
  return new;
 end $$;
 create trigger spry_guard_acquisition_event before insert or update of acquisition_event_id,contact_id on public.spry_orders for each row execute function public.spry_guard_acquisition_event();
