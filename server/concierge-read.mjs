@@ -25,10 +25,9 @@ turns_down: each offer this line refuses, puts off or says they do not need, wit
 - a price limit ("nothing over $5k") refuses both "transformation" AND "partnership".
 - no money, cannot afford it, too expensive, budget is frozen, not buying anything now: "all".
 - they already have a plan, someone wrote them one, or they need hands-on help rather than another plan: "blueprint".
-- someone else is handling all of it, or they are covered: "all".
+- someone else is handling all of it: "all".
   Example: "Our consultant has this covered" -> turns_down [{"offer":"all","words":"Our consultant has this covered"}].
-  Example: "Budget is frozen till spring" -> turns_down [{"offer":"all","words":"Budget is frozen"}], money_is_why true.
-- a greeting, small talk, a plain question, asking price or contents refuses NOTHING: use [].
+- a greeting, small talk, a plain question, asking price or contents, a yes, or wanting something or help refuses NOTHING: use [].
 asks_again: only an offer in "Already declined" that this line now wants or asks about again, with their exact words. Else [].
 money_is_why: true only if they hesitate over cost or budget.
 delivery: done_for_you = they ask US to do it ("just do it for me", "we need hands, not a plan") or ask about the Transformation; custom = work across teams or companies, or asking about the Partnership; self_service = they will do it themselves; else unknown. A relative or consultant doing it is unknown.

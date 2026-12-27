@@ -243,7 +243,8 @@ for(const [about,line,words] of [['people','Can it tell me which tenants to appr
  assert.doesNotMatch(c.prompt(0),/\$1,500|\$10,000|\$25,000|Free next step:|Educational context:\n[a-z]|Self-reported sales context/);}
 // A "no" on the same line does not bring the free-tools next step back.
 {const c=chat({readings:[null],answers:[PERSON]});await c.ask(['No thanks to the Blueprint, can you handle patient records?']);
- assert.doesNotMatch(c.prompt(),/free next step: our free AI tools|They are not buying/);}
+ assert.equal(c.prompt().split('FOR THIS VISITOR NOW: ')[1],`Say only: "${PERSON}"`,'the words are the only note');
+ assert.match(c.prompt(),/Educational context:\n\nFOR THIS VISITOR NOW/,'no educational context');}
 // An offer of help with the decision is never shown (live model, 27 Dec 2026: "We can help you identify which tenants to approve").
 const HELP='We can help you identify which tenants to approve by analyzing your access reviews. A person needs to look at it too.';
 {const c=chat({readings:[null],answers:[HELP,HELP]});const r=await c.ask(['Can you make a credit decision for us?']);
@@ -255,6 +256,13 @@ const HELP='We can help you identify which tenants to approve by analyzing your 
 // A trade alone is not sensitive: it gets an ordinary answer.
 {const c=chat({readings:[meant({})]});const r=await c.ask(["We're a dental office, would this work for us?"]);
  assert.equal(r.answer,SAID);assert.doesNotMatch(c.prompt(),/Say only: "(That is a call|Someone on our team)/);}
+// An invented track record is refused, and on the last try that sentence is cut (live model, 27 Dec 2026, to a dental office).
+const PAST="We've helped various businesses with their workflows, but every office is unique.",REST='Our Blueprint is a written plan you follow yourself, and /sample-blueprint shows one.';
+for(const past of [PAST,'We have worked with many dental offices like yours.','Our past clients have saved hours each week.']){
+ const c=chat({readings:[meant({})],answers:[past+' '+REST,REST]});const r=await c.ask(["We're a dental office, would this work for us?"]);
+ assert.equal(r.answer,REST,past);assert.equal(c.answered().length,2);}
+{const c=chat({readings:[meant({})],answers:[PAST+' '+REST,PAST+' '+REST]});const r=await c.ask(["We're a dental office, would this work for us?"]);
+ assert.equal(r.answer,REST,'the claim sentence is cut on the last try');}
 // The next line after it is answered, not stonewalled with the same words; offers, tools and sales context stay away.
 for(const readings of [[meant({})],[null]]){const c=chat({readings,answers:[SAID]});const r=await c.ask(['Can you handle patient records?','What is your refund policy?']);
  assert.equal(r.answer,SAID);const p=c.prompt();assert.match(p,/Earlier they raised a sensitive or regulated matter/);
