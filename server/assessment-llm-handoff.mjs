@@ -5,6 +5,7 @@
 // So the file carries: their setup (from their answers, then the Blueprint), how to work with the owner or team (start, order,
 // ask-first actions, done = the acceptance test), every workflow's plan, and optional ready-made setup files.
 import {WORKFLOW_MAX} from './blueprint-limits.mjs';
+import {oneCheckRows} from './plan-facts.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {scopes} from '../assets/assessment-questions.js';
 import {buyerSourceCitations,soloBuyer} from './buyer-voice.mjs';
@@ -26,7 +27,7 @@ const VOICE={
  team:{solo:false,how:'HOW TO WORK WITH THIS TEAM',words:'In the team\'s own words',askWho:'the workflow\'s owner (see Who signs off)',repeatWho:'the team',messages:'Your team\'s own messages',fallback:'our team',title:'Our team',factsHead:'YOUR SETUP — BUSINESS FACTS',orgLabel:'Organization',our:'our',us:'us',whoHead:'Who we are',inWords:'In our words'}};
 export const buyerVoice=a=>buyerFamily(a)==='personal'?VOICE.personal:soloBuyer(a)?VOICE.one:VOICE.team;
 // Roadmap windows are stored as their last day (30, 60, 90); people read the range.
-const WINDOWS={'30':'1-30','60':'31-60','90':'61-90'};
+const WINDOWS={'30':'1-30','60':'31-60','90':'61-90','60 and 90':'31-90'};
 const days=w=>{const f=flat(w);return WINDOWS[f]||f;};
 // What a workflow waits for, one answer for its task sheet and its OPEN-WORK.md line (hostile read 24 Dec 2026: the sheet said
 // "you" while the list said "none", and a workflow whose window starts on day 1 read as waiting for a date).
@@ -169,7 +170,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  const scopeAnswer=SCOPE_KEYS.map(ans).find(Boolean)||'';
  const v=buyerVoice(a),who=company||v.fallback;
  // Start and order: the 30/60/90 roadmap's workflows first, then the rest in rank order.
- const roadmapRows=s['30/60/90 roadmap']||[];
+ const roadmapRows=oneCheckRows(s['30/60/90 roadmap']);
  const order=[...new Set([...roadmapRows.map(r=>r.workflow_id).filter(id=>names[id]),...workflows.map(w=>w.workflow_id)])];
  const start=order[0],startRow=roadmapRows.find(r=>r.workflow_id===start)||{};
  const owner=id=>flat(first('Build specifications',id).owner||first('Acceptance and rollback',id).owner||first('AI workforce blueprint',id).supervisor);

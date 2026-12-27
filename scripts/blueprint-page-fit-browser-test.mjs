@@ -48,6 +48,9 @@ try{
    assert.ok(seen.checked>40,`${name} ${key}: only ${seen.checked} pieces of text were on the page`);
    assert.ok(seen.formulas>0&&seen.addresses>0,`${name} ${key}: the long formula and address are not on the page as exact text (${seen.formulas}, ${seen.addresses})`);
    assert.deepEqual(seen.over.slice(0,5),[],`${name} ${key}: ${seen.over.length} pieces of text run past the page's ${WIDTH}px text width`);
+   if(key==='workbook'){const breaks=await page.evaluate(()=>[...document.querySelectorAll('article.card')].map(c=>getComputedStyle(c).breakBefore));
+    assert.ok(breaks.length>1,name+': no workflow cards on the page');
+    assert.ok(!breaks.includes('page'),name+': a workflow card forces a new page, leaving the one before it nearly empty');}
    volumes++;
   }
  }
@@ -68,6 +71,23 @@ try{
   const sheets=(await page.pdf({...PDF_OPTIONS})).toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;
   assert.equal(sheets,1,`${name}: "Your plan on one page" prints on ${sheets} sheets`);
  }
+
+ // Build specifications flow from sheet to sheet: three of a little over a page each take four sheets, not six with the
+ // tail of each alone on its own.
+ const long=Array.from({length:28},(_,i)=>`Step ${i+1}: add the column, save the sheet and check the test row.`).join(' ');
+ const specs=await fixtureKits(BUYER_FIXTURES[0],{n:4});
+ const rows=specs.approved.sections['Build specifications'].slice(0,3).map(r=>({...r,steps:long}));
+ assert.equal(rows.length,3,'the fixture has three build specifications to lay out');
+ specs.approved.sections['Build specifications']=rows;
+ await page.setContent(withFonts(blueprintVolumes(specs.approved,{answers:specs.answers,preparedFor:'Fixture (TEST)'}).workbook.html,fonts),{waitUntil:'load'});
+ const alone=await page.evaluate(async()=>{
+  const one=[...document.querySelectorAll('.section')].find(s=>s.querySelector('.record.spec'));if(!one)return false;
+  one.style.breakBefore='auto';document.body.replaceChildren(one);await document.fonts.ready;return true;
+ });
+ assert.ok(alone,'no build specification records in the workbook');
+ const flowed=(await page.pdf({...PDF_OPTIONS})).toString('latin1').match(/\/Type\s*\/Page\b/g)?.length;
+ assert.ok(flowed<=5,`three build specifications of just over a page each print on ${flowed} sheets`);
+ assert.ok(flowed>=3,`the long specifications were not laid out (${flowed} sheets)`);
 }finally{await browser.close();}
 assert.equal(volumes,(BUYER_FIXTURES.length+1)*2);
 console.log(`blueprint page fit: ${volumes} volumes, no text past the page width`);

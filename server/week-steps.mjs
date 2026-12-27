@@ -56,3 +56,46 @@ export function weekParts(text){
  const [final,rest]=lastStep(steps.pop(),body[starts.at(-1)-1]==='\n'||(starts.at(-1)===0&&body.includes('\n')));
  return {lead:sentences(body.slice(0,starts[0])),steps:[...steps,final],rest,done};
 }
+
+// A spreadsheet formula is something a person copies, so it prints alone. It starts with "=" before a function, a cell or a
+// bracketed column name, and ends at the first space or stop outside its brackets and quotes. A formula whose brackets
+// never close is left in the sentence.
+const FORMULA_START=/(?<=^|[\s:(“])=(?=[A-Z][A-Z0-9._]*\(|\$?[A-Z]{1,3}\$?\d|\[)/g;
+const OPERATOR=/^\s*[+*\/&-]\s*(?=[A-Z$(\d\[])/;
+function formulaEnd(text,from){
+ let depth=0,quoted=false,i=from+1;
+ for(;i<text.length;i++){
+  const c=text[i];
+  if(c==='"'){quoted=!quoted;continue;}
+  if(quoted)continue;
+  if(c==='('||c==='[')depth++;
+  else if(c===')'||c===']'){if(!depth)break;depth--;}
+  else if(!depth&&/\s/.test(c)){const more=text.slice(i).match(OPERATOR);if(!more)break;i+=more[0].length-1;}
+  else if(!depth&&(c===','||c===';'||c==='”'||(c==='.'&&!/[A-Za-z0-9]/.test(text[i+1]||''))))break;
+ }
+ return depth||quoted?-1:i;
+}
+// [{formula:boolean, text}]. Only the comma, semicolon or full stop that trailed a formula is left out of the words after it.
+export function formulaParts(text){
+ const s=String(text??''),out=[];let done=0;
+ for(const m of s.matchAll(FORMULA_START)){
+  if(m.index<done)continue;
+  const end=formulaEnd(s,m.index);
+  if(end<0)continue;
+  out.push({formula:false,text:s.slice(done,m.index)},{formula:true,text:s.slice(m.index,end)});
+  done=end;
+ }
+ out.push({formula:false,text:s.slice(done)});
+ return out.map((x,i)=>x.formula?x:{formula:false,text:(i?x.text.replace(/^\s*[,;.]/,''):x.text).trim()}).filter(x=>x.text);
+}
+// A run of three or more clauses set off by semicolons (a list of sheet rules) reads one clause to a line.
+export function clauses(text){
+ const out=[];let held='';
+ for(const piece of String(text??'').split(/(?<=;)\s+/)){
+  held+=(held?' ':'')+piece;
+  if(open(held))continue;
+  out.push(held);held='';
+ }
+ if(held)out.push(held);
+ return out.length>2?out:[String(text??'')];
+}

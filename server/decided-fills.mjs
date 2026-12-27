@@ -8,7 +8,7 @@
 // same sentence), so applying twice changes nothing. A missing decision holds the draft by name; code never guesses one.
 // What a fill cannot settle (free prose that says otherwise) is still found: decidedFindings, and the review step.
 import {need} from './funnel.mjs';
-import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay} from './plan-facts.mjs';
+import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay,moveCheckDates,TOGETHER} from './plan-facts.mjs';
 import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
@@ -36,8 +36,12 @@ export function shareSetup(workflows,total){
 
 // The ranked rows with the name the shared part gave each workflow: the one name every code sentence prints.
 export const namedPlan=(planned,sections)=>{const n=new Map(arr(sections?.['Workflow inventory']).map(r=>[r?.workflow_id,str(r?.name)]));return arr(planned).map(p=>({...p,name:n.get(p.workflow_id)||p.name}));};
-// A check's date; day 60 or day 90 inside a busy period moves to the first day after it, and both dates print (§C3).
-const checkedOn=(c,n)=>{const x=checkDay(n,c.dates,c.blackouts);return x.moved?`Checked on ${longDate(x.t)}, moved from ${longDate(x.moved.from)} (day ${n}) because ${x.moved.name} runs through it.`:`Checked on ${longDate(x.t)}.`;};
+// A check's date is a working day. Day 60 or day 90 inside a busy period moves to the first day after it, and both dates
+// print (§C3); when that puts the two on one date they are said as one check.
+const checkedOn=(c,n)=>{const x=checkDay(n,c.dates,c.blackouts),other=n===60?90:n===90?60:0,y=other?checkDay(other,c.dates,c.blackouts):null;
+ const busy=x.moved?.name||y?.moved?.name;
+ if(y&&y.t===x.t&&busy)return `${TOGETHER}${longDate(x.t)}, after ${busy}.`;
+ return x.moved?.name?`Checked on ${longDate(x.t)}, moved from ${longDate(x.moved.from)} (day ${n}) because ${x.moved.name} runs through it.`:`Checked on ${longDate(x.t)}.`;};
 // Everything the table reads, worked out once. null when the order carries no decided facts (a version 1 intake).
 export function fillContext(decided){
  if(!decided)return null;
@@ -227,7 +231,7 @@ const sameStart=(k,sentence)=>{const w=words5(k);return w.split(" ").length===5&
 const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,''),head=sentence.split(': ')[0];return k.length>=20&&(sameStart(k,sentence)||sentence.startsWith(k)||k.startsWith(sentence.replace(/[.!?\s]+$/,''))||head.length>=20&&head!==sentence&&k.startsWith(head+': '));};
 // A labelled code sentence ("Aim: …", "Hours: …") owns its label: a writer's own sentence under that label is dropped too (v8 P1).
 // "Checked on <date>" is code's too: a writer's own check date after it is dropped (solo free run, 16 Dec 2026: two dates per gate).
-const labelOf=s=>/^Checked on /.test(s)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
+const labelOf=s=>/^Checked on /.test(s)||s.startsWith(TOGETHER)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
 const without=(text,sentence)=>{let t=str(text);const label=labelOf(str(sentence));while(sentence&&t){const s=t.startsWith(sentence)?sentence:firstSentence(t);if(s!==sentence&&!repeats(s,sentence)&&!(label&&labelOf(s)===label))break;t=t.slice(s.length).trim();}return t;};
 // Code-computable text (root fix 19 Dec 2026, her ruling "i dont want my entire blueprint held up by things like this"):
 // the rank labels and the roadmap order follow from the workflow list alone, so code writes them; the model was asked to
@@ -249,6 +253,7 @@ export function applyOrder(x){
 export function applyFills(sections,decided){
  applyOrder(sections);
  const c=fillContext(decided);if(!c)return sections;
+ moveCheckDates(sections,c.dates,c.blackouts);
  each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,without(r[f.field],value)].filter(Boolean).join(' ');});
  return sections;
 }

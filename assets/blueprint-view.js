@@ -57,6 +57,7 @@ function financialLine(line){
  return {kind:'text',text:clean};
 }
 
+const APPENDIX_LABEL=/^(Source|Retrieved|Source type|Approval|Corroboration|Corroborated)$/;
 export function parseBlueprint(text,{firstStepEarly=false}={}){
  if(typeof text!=='string'||!text.trim())return null;
  const all=text.replace(/\r\n/g,'\n'),mark='\n\n'+OUTSIDE_HEADING+'\n'+OUTSIDE_NOTE+'\n',outside=all.lastIndexOf(mark);
@@ -64,8 +65,10 @@ export function parseBlueprint(text,{firstStepEarly=false}={}){
  const sections=[];let section=null,record=null,financial=null,appendix=null;
  for(let i=0;i<lines.length;i++){
   const line=lines[i].trim();
+  // Only the labels the appendix itself writes are fields: a price line ("Microsoft Power BI Pro seat: USD 14 ...") has
+  // the same "Words: rest" shape, and read as a field it never reached the price on the source card.
   // Research appendix: entries split by blank lines; first line names the source, then labelled lines and notes.
-  if(appendix){if(!line){appendix=null;continue;}const entry=section.appendix[section.appendix.length-1];const pair=line.match(/^([A-Z][A-Za-z0-9 -]{1,30}): (.+)$/);if(pair&&/SHA-256$/.test(pair[1]))continue;if(pair)entry.pairs.push({label:pair[1],text:pair[2]});else entry.lines.push(line);continue;}
+  if(appendix){if(!line){appendix=null;continue;}const entry=section.appendix[section.appendix.length-1];const pair=line.match(/^([A-Z][A-Za-z0-9 -]{1,30}): (.+)$/);if(pair&&/SHA-256$/.test(pair[1]))continue;if(pair&&APPENDIX_LABEL.test(pair[1]))entry.pairs.push({label:pair[1],text:pair[2]});else entry.lines.push(line);continue;}
   if(section?.appendix&&line){appendix=true;section.appendix.push({title:line,pairs:[],lines:[]});continue;}
   if(financial){if(FIN_END.test(line)){financial=null;continue;}if(line)section.financial.push(financialLine(line));else section.financial.push({kind:'gap'});continue;}
   if(!line){record=null;continue;}
@@ -269,7 +272,7 @@ function citeSources(sections,firstStepEarly=false){
  for(const [s,r] of visits)for(const f of r.fields){const m=CITE.exec(f.value);if(!m)continue;const src=found.get(m[1]),cost=/^(setup|recurring) cost$/.test(f.key);
   if(!src){f.value=cost?m[2]:'Seen on a vendor’s public page: “'+m[2]+'”';continue;}
   if(!order.includes(src))order.push(src);const n=order.indexOf(src)+1;src.uses.push({cost:cost?f.key.split(' ')[0]:null,text:m[2],where:s.heading});
-  f.value=cost?m[2]+' ('+src.vendor+' public pricing page, source '+n+')':src.vendor+' lists “'+m[2]+'” on its public page (source '+n+').';}
+  f.value=cost?m[2]+' ('+src.vendor+' public page, source '+n+')':src.vendor+' lists “'+m[2]+'” on its public page (source '+n+').';}
  // Batch B item 22: a source nothing cites is not listed (the old "checked for this Blueprint; not cited in the text" rows).
  // One whose number the text still names (inside a sentence, an unknown, a list) stays, so that number has an entry to point to.
  for(const s of sections){if(s.appendix)continue;const texts=[...s.records.flatMap(r=>[...r.fields.map(f=>f.value),...r.evidence,...r.unknowns]),...(s.financial||[]).map(l=>typeof l==='string'?l:JSON.stringify(l))];

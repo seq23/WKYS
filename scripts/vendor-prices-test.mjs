@@ -41,7 +41,7 @@ assert.ok(evidenceIdentity(rows[0]));
 assert.ok(!evidenceIdentity({...rows[0],source_url:'https://openai.com/chatgpt/pricing/'}),'another page is refused');
 assert.ok(!evidenceIdentity({...rows[0],product:'Copilot Business'}),'an unlisted vendor is refused');
 // V6 the appendix says where the price came from and when.
-assert.match(researchAppendix(index,{x:'E1'}),/Source type: our dated price list, read on the vendor's public pricing page on 2026-12-06/);
+assert.match(researchAppendix(index,{x:'E1'}),/Source type: our dated price list, read on the vendor's public page on 2026-12-06/);
 // V7 publication re-checks the stored snapshot: fresh is served, stale asks for regeneration, an altered row is refused.
 const snapshot=at=>async(path)=>path.includes('spry_assessment_research_snapshots')?[{id:'11111111-1111-4111-8111-111111111111',client_id:'22222222-2222-4222-8222-222222222222',source_records:rows}]:[];
 const a={status:'review',revision:1,client_id:'22222222-2222-4222-8222-222222222222'};

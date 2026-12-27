@@ -1,6 +1,6 @@
 // The week-by-week plan is set as lines a person can follow and tick, and no word of it is added or lost.
 import assert from 'node:assert/strict';
-import {sentences,weekParts} from '../server/week-steps.mjs';
+import {sentences,weekParts,formulaParts,clauses} from '../server/week-steps.mjs';
 import {blueprintVolumes} from '../server/blueprint-html.mjs';
 import {shownText} from '../server/render-records.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
@@ -65,7 +65,7 @@ assert.deepEqual(weekParts('Step 1: Send the note. ¶ Done when it is sent.').st
 const led=weekParts('The CFO owns this sheet. Step 1: Open it. ¶ Step 2: Save it.');
 assert.deepEqual([led.lead,led.steps],[['The CFO owns this sheet.'],['Step 1: Open it.','Step 2: Save it.']],'a sentence the code put in front does not hide step 1');
 
-// Build specifications "Steps" is set the same way; a plan that arrives without numbers prints whole, as before.
+// Build specifications "Steps" is set the same way; a plan that arrives without numbers is numbered, a sentence to a step.
 const specs=data.sections['Build specifications'];
 assert.ok(specs.length>1,'the fixture has build records to check');
 data.sections['Build specifications']=[{...specs[0],steps:SHAPE},{...specs[1],steps:'Open the sheet. ¶ Save it.'},...specs.slice(2)];
@@ -75,8 +75,8 @@ const set=cells.filter(c=>c.includes('Fill it down.')),whole=cells.filter(c=>c.i
 assert.deepEqual([set.length,whole.length],[1,1],'both build records print their steps');
 assert.equal(ticks(set[0]),5,'four steps and the done line each have a box');
 assert.equal(set[0].split('<li>').length-1,4);
-assert.match(set[0].replaceAll('<wbr>',''),/J2:<br>=IF\(B2=&quot;&quot;,&quot;&quot;,&quot;Due\. Chase&quot;\)<\/li>/,'the formula prints on its own line under its step');
-assert.equal(whole[0],'Open the sheet.<br>Save it.','unnumbered steps print whole');
+assert.match(set[0].replaceAll('<wbr>',''),/J2:<code class="formula">=IF\(B2=&quot;&quot;,&quot;&quot;,&quot;Due\. Chase&quot;\)<\/code><\/li>/,'the formula prints on its own line under its step');
+assert.equal(whole[0],'<ol class="steps"><li>Open the sheet.</li><li>Save it.</li></ol>','unnumbered steps are numbered, never one block');
 
 // Missing numbers go to the passing draft's editor round (structure.shape), never into the findings that hold an order.
 const WHOLE={'First five weeks':[{week:'2',actions:'Open the sheet. Save it.'},{week:'3',actions:SHAPE}],'Build specifications':[{workflow_id:'W1',steps:'Open the sheet. Save it.'},{workflow_id:'W2',steps:SHAPE},{workflow_id:'W3',steps:''}],'Workflow cards':[{workflow_id:'W1',steps:'Open it.'}]};
@@ -89,4 +89,27 @@ assert.equal(numberless(layer.findings),0,'a missing number is never a finding t
 assert.equal(numberless(writerFindings(WHOLE,{})),0,'a missing number never spends the writer rewrite allowance');
 for(const field of [['Build specifications','steps'],['First five weeks','actions']])
  assert.equal(cleanText(SHAPE,{section:field[0],field:field[1]}),SHAPE,'the clean-up keeps the step numbers and line marks in '+field[0]);
-console.log('week steps: numbered steps tick, done is set apart, no word lost');
+// Build specifications: a formula prints alone and whole, a long run of sheet rules reads a clause to a line, and the
+// steps and checks are lists, never one page-long block.
+const STATUS='=IF(A5="","",IF(K5<>"","Sent",IF(AND(COUNTIF(A$5:A5,A5)>1,I5=""),"Reopened","Drafted, then sent")))';
+const LIVE='=COUNTIFS(A5:A2000,"<>",M5:M2000,"Live")';
+const parts=formulaParts(`Status (L5): ${STATUS}, giving Check and Sent. Put B1 ${LIVE}, and the total =B1+B2. Open it.`);
+assert.deepEqual(parts.filter(x=>x.formula).map(x=>x.text),[STATUS,LIVE,'=B1+B2'],'each formula is cut out whole, its brackets and quoted commas with it');
+assert.deepEqual(parts.filter(x=>!x.formula).map(x=>x.text),['Status (L5):','giving Check and Sent. Put B1','and the total','Open it.']);
+assert.deepEqual(formulaParts('Set A1 =SUM(A2 and stop. Share = half.'),[{formula:false,text:'Set A1 =SUM(A2 and stop. Share = half.'}],'an unclosed bracket or a plain equals sign stays in its sentence');
+assert.equal(clauses('Sheet rules: blank date shows Check; blank count shows zero; only named rows (a; b) are counted.').length,3);
+assert.equal(clauses('Save it; then open it.').length,1,'two clauses stay one line');
+
+const built=await fixturePublication();
+const spec=built.data.sections['Build specifications'][0];
+spec.steps=`Create the log. Sheet rules: blank date shows Check; blank count shows zero; only named rows are counted. Status (L5): ${STATUS}, giving Sent. Save the prompt.`;
+spec.acceptance='A test row shows Check. A blank budget shows Missing. Test rows are cleared.';
+const book=blueprintVolumes(built.data,{answers:built.answers,preparedFor:'Brightline Studio (TEST)'}).workbook.html;
+const steps=[...book.matchAll(/<ol class="steps">([\s\S]*?)<\/ol>/g)].map(m=>m[1]).find(x=>x.includes('Create the log.'))||'';
+assert.equal(steps.split('<li>').length-1,4,'one number to a sentence');
+assert.ok(steps.replaceAll('<wbr>','').includes('<code class="formula">=IF(A5=&quot;&quot;'),'the formula prints in its own block');
+assert.ok(steps.includes('blank date shows Check;<br>blank count shows zero;<br>only named rows are counted.'),'the sheet rules read a rule to a line');
+const checks=[...book.matchAll(/<ul class="steps">([\s\S]*?)<\/ul>/g)].map(m=>m[1]).find(x=>x.includes('A blank budget shows Missing.'))||'';
+assert.equal(checks.split('<li>').length-1,3,'the checks are a tick list of their own');
+assert.equal(book.split('id="workbook-security-and-permissions"').length-1,1,'the security summary prints once');
+console.log('week steps: numbered steps tick, done is set apart, no word lost; build formulas and checks set apart');

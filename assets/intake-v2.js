@@ -914,8 +914,8 @@ export function rankWorkflows(v={}){
 export function hoursLine(tot,v={}){
  const n=tot.workflows??(v.wf||[]).length,unknown=tot.to_measure;
  if(!unknown)return `About ${tot.hours_week} hours a week across the listed workflows`;
- if(unknown>=n)return `Hours a week not known yet: they were not sure how long the tasks take, so the plan estimates the hours for each workflow and week 1 measures them`;
- return `About ${tot.hours_week} hours a week across the workflows whose minutes they gave, plus ${unknown} workflow${unknown===1?'':'s'} whose minutes they were not sure of, which the plan estimates and week 1 measures`;
+ if(unknown>=n)return `Hours a week not known yet: they were not sure how long the tasks take, so the plan estimates the hours for each workflow and measures them in its first weeks`;
+ return `About ${tot.hours_week} hours a week across the workflows whose minutes they gave, plus ${unknown} workflow${unknown===1?'':'s'} whose minutes they were not sure of, which the plan estimates and then measures in its first weeks`;
 }
 export function totals(v={}){
  const t=typeOf(v),rate=hourlyRate(v),ranked=rankWorkflows(v);let hours=0,bizHours=0;
@@ -1038,7 +1038,7 @@ const dec=n=>String(Math.round(n*100)/100);
 export function moneyInputs(v={}){
  const t=typeOf(v),tot=totals(v),out={};
  const personal=Math.max(0,tot.hours_week-tot.business_hours_week);
- // A workflow whose minutes are "Not sure" has no hours yet (week 1 measures it), so the intake's total is then only a
+ // A workflow whose minutes are "Not sure" has no hours yet (the plan measures it in its first weeks), so the intake's total is then only a
  // floor: no total is set (no cap on the plan, as before) and the money section uses the plan's own hours, said as such.
  const known=tot.to_measure===0;
  if(known&&(t==='individual'||t==='combined')){out.personal_total_hours_week=dec(t==='individual'?tot.hours_week:personal);out.personal_eligible_hours_week=out.personal_total_hours_week;}

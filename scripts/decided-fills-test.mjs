@@ -10,7 +10,7 @@ import {SITUATION,parseStructure} from '../server/assessment-structure.mjs';
 import {consistencyIssues,allowedFigures} from '../server/blueprint-consistency.mjs';
 import {costFieldIssue,renderFinancialModel,planCostFromRows} from '../server/assessment-financial.mjs';
 import {tokenPrices} from '../server/vendor-prices.mjs';
-import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
+import {planHolidays,decidedHolidays,planDates,checkDay,longDate,moveCheckDates,oneCheckRows,TOGETHER} from '../server/plan-facts.mjs';
 import {sharedPrompt,writeBlueprint,writerFindings} from '../server/blueprint-writer.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
 import {repairSections} from '../server/assessment-review.mjs';
@@ -78,7 +78,7 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
   assert.equal(rows.filter(r=>(r.action||'').includes(line)).length,1,`the ${w}-day window carries the sentence once`);}
  const gate=w=>rm.find(r=>String(r.window)===w).exit_gate;
  assert.match(gate('60'),/^Checked on Monday 1 March 2027, moved from Thursday 11 February 2027 \(day 60\) because Tax season runs through it\./,'day 60 inside the period moves past it and both dates print');
- assert.match(gate('90'),/^Checked on Saturday 13 March 2027\./,'day 90 outside the period stays');
+ assert.match(gate('90'),/^Checked on Monday 15 March 2027\./,'day 90 outside the period moves only off the weekend');
  assert.match(gate('30'),/^Checked on Tuesday 12 January 2027\./,'day 30 never moves');
  // A period that holds no go-live is not called light: its first week says go-lives stay on schedule, later weeks that it continues.
  {const c2=make(2);c2.decisions.blackouts=[{name:'Peak heating season',quote:'Dec–Feb',from:'2027-01-04',to:'2027-02-26',holds:[]}];
@@ -102,9 +102,9 @@ assert.throws(()=>applyFills(blank(1),{...make(1),decisions:null}),/Decided fact
 {const c=make(2);c.decisions.blackouts=[{name:'Tax season',quote:'15 Jan–15 Apr',from:'2027-01-04',to:'2027-04-15',holds:[],moves:'no new tuning'}];
  const b=blank(2);for(const r of b['30/60/90 roadmap'])r.exit_gate='Checked on Thursday 11 February 2027. The count sits below week 2.';
  const gate=w=>applyFills(b,c)['30/60/90 roadmap'].find(r=>String(r.window)===w).exit_gate;
- assert.match(gate('60'),/^Checked on Monday 19 April 2027, moved from Thursday 11 February 2027 \(day 60\)/,'day 60 moves past the real end of the period');
- assert.match(gate('90'),/^Checked on Monday 19 April 2027, moved from Saturday 13 March 2027 \(day 90\)/,'day 90 too');
- assert.equal((gate('60').match(/Checked on/g)||[]).length,1,'one check date per gate: '+gate('60'));
+ assert.match(gate('60'),/^Day 60 and day 90 together: Monday 19 April 2027, after Tax season\./,'day 60 moves past the real end of the period');
+ assert.match(gate('90'),/^Day 60 and day 90 together: Monday 19 April 2027, after Tax season\./,'day 90 too, said as the same one check');
+ assert.equal((gate('60').match(/Checked on|together:/g)||[]).length,1,'one check date per gate: '+gate('60'));
  assert.match(gate('60'),/The count sits below week 2\.$/,'the writer\'s judgement stays');}
 console.log('busy seasons ok');
 
@@ -322,3 +322,23 @@ console.log('restated sentence ok');
  assert.equal(planCostFromSections(s).recurring_cents,12000,'both priced tools are in the total');
  assert.equal(pricedItems(v).length,2,'each priced item is cited on its own');}
 console.log('Cost carriers: every decided purchase reaches a cost field; quote tails in plan quotes; a second priced tool rides as a cited Plus tail in the total.');
+
+// A check never falls on a weekend or a holiday: it moves to the next working day, and a date the writer put in its own
+// words moves with it. Week one here is 14 December 2026, so day 90 is Saturday 13 March 2027.
+{const dates=planDates('2026-12-14'),on=(n,d=dates,b=[])=>longDate(checkDay(n,d,b).t);
+ assert.equal(on(30),'Tuesday 12 January 2027','a working day stays');
+ assert.equal(on(90),'Monday 15 March 2027','a Saturday check moves to Monday');
+ assert.equal(on(90,planDates('2027-03-01')),'Tuesday 1 June 2027','the Monday after is Memorial Day');
+ const moved=moveCheckDates({x:['By day 90 (Saturday 13 March 2027) the log is current.','Day 90, 13 March: the owner signs.','The sale ran on 13 March.']},dates);
+ assert.deepEqual(moved.x,['By day 90 (Monday 15 March 2027) the log is current.','Day 90, Monday 15 March: the owner signs.','The sale ran on 13 March.'],'only a date tied to the check moves');}
+// Two checks a busy period puts on one date are one check: one sentence, one row per workflow.
+{const d=make(2);d.decisions.blackouts=[{name:'tax season',from:'2027-01-25',to:'2027-04-15',why:'the team has no time'}];
+ const rows=applyFills(blank(2),d)['30/60/90 roadmap'].filter(r=>r.workflow_id==='W1'),one=`${TOGETHER}Monday 19 April 2027, after tax season.`;
+ assert.deepEqual(rows.filter(r=>r.window!=='30').map(r=>r.exit_gate.startsWith(one)),[true,true],JSON.stringify(rows));
+ const joined=oneCheckRows(rows);
+ assert.deepEqual(joined.map(r=>String(r.window)),['30','60 and 90'],JSON.stringify(joined));
+ assert.equal(joined[1].exit_gate.split(TOGETHER).length-1,1,joined[1].exit_gate);
+ const wrote=blank(2),row=wrote['30/60/90 roadmap'].find(r=>r.window==='90');row.action='By day 90 (Saturday 13 March 2027) the log is current.';
+ applyFills(wrote,make(2));assert.match(row.action,/By day 90 \(Monday 15 March 2027\) the log is current\./,'the writer\'s own check date moves with code\'s');
+ const apart=make(2);assert.deepEqual(oneCheckRows(applyFills(blank(2),apart)['30/60/90 roadmap'].filter(r=>r.workflow_id==='W1')).map(r=>String(r.window)),['30','60','90'],'two dates stay two checks');}
+console.log('Check dates: never a weekend or holiday; two checks on one date are one.');
