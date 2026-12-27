@@ -31,6 +31,10 @@ cards.forEach((c,i)=>{const f=frames[i];
  if(f.per_card_line){assert.ok(wb.includes(f.per_card_line),'per-card line on the full card');assert.ok(bp.includes(f.per_card_line),'per-card line in the summary box');}
  for(const t of [f.lens,f.approval.line])assert.ok(bp.includes(t),'summary box lacks a frame: '+t.slice(0,40));});
 assert.ok(frames.some(f=>f.per_card_line),'fixture exercises the R4b per-card line');
+// A published report stores its frames: its approval sentence prints word for word, however new ones are written.
+{const old=frames.map(f=>({...f,approval:{...f.approval,line:'Team leads approves before any step goes ahead that touches: Messages to customers.'}}));
+ const kept=blueprintVolumes({...data,card_frames:old},{answers,preparedFor:'Brightline Studio (TEST)'});
+ for(const v of ['blueprint','workbook'])assert.ok(text(kept[v].html).includes(old[0].approval.line),v+' rewrote a published approval sentence');}
 // The 11 notices and the never-relax lines, word for word, once, in order (R4).
 assert.deepEqual(noticeFindings(bp,vols.notices),[]);
 // The outline is exactly the headings: <h1> per section, <h2> per card or growth move, no other heading level.

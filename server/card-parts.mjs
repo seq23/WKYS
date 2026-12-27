@@ -93,7 +93,9 @@ export function approvalPoint(answers,{family,approver,venture=null,approvals=nu
  const own=family==='multi_venture'&&venture?ventureSignoffs(answers,venture):[];
  const who=own.length?'You':approverFor(family,approver);
  const groups=!own.length&&family!=='solo'&&family!=='personal'?approvalGroups(answers,approvals):null;
- const verb=w=>/^you$/i.test(w)?'approve':'approves';
+ // "must" takes no verb ending, so one sentence is right for one person and for "Team leads" (free run 27 Dec 2026).
+ // Published reports keep their stored frames, so only newly made Blueprints read this.
+ const verb=w=>/^you$/i.test(w)?'approve':'must approve';
  if(groups&&groups.length>1)return {who:groups.map(g=>g.who).join('; '),line:groups.map(g=>`${g.who} ${verb(g.who)} before any step goes ahead that touches: ${g.touches.map(shown).join('; ')}.`).join(' '),acts:actLines(answers),locked:LOCKED_APPROVAL};
  const one=groups?.[0]?.who||who;
  return {who:one,line:`${one} ${verb(one)} before any step goes ahead that touches: ${touches.join('; ')}.`+own.map(o=>` For ${o.venture} you answered: "${o.signoff}".`).join(''),acts:actLines(answers),locked:LOCKED_APPROVAL};
