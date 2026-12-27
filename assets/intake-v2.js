@@ -44,6 +44,10 @@ const ANNUALISED=['pe','division','ai_leader'];
 // Legacy scope for the v1 engine and the cockpit queue (assets/assessment-questions.js scopes).
 export const TYPE_SCOPE=Object.freeze({individual:'personal',solo:'business',owner:'business',multi_venture:'multi_venture',combined:'combined',functional:'department',division:'division',ai_leader:'initiative',technology:'initiative',champion:'initiative',pe:'portfolio_company',unknown:'business'});
 
+// The agent questions show only to a buyer who may get an agent, and a hidden one is never required.
+const wantsAgent=v=>v.agents_pref==='agents'||v.agents_pref==='mix';
+const askWhen=v=>wantsAgent(v)||v.agents_pref==='you_decide'||v.agents_pref==='not_sure';
+const usesAgent=v=>wantsAgent(v)&&['keep','custom','both'].includes(v.agent_choice);
 const o=(...pairs)=>pairs.map(([id,label])=>Object.freeze({id,label}));
 const MOOD=o(['keen','Keen'],['mixed','Mixed'],['wary','Wary']);
 const YESNO=o(['yes','Yes'],['no','No']);
@@ -402,8 +406,11 @@ export const CORE=Object.freeze(gated([
  F('export_counts','Can your main software export counts or reports (for example, jobs or tickets a month)?','pick',{types:TYPE_IDS.filter(notIndividual),opts:()=>YESNO,why:'Week 1 baselines come from those reports, not a stopwatch.'}),
  F('lead_time','How long buying a new tool takes at your company','pick',{types:['functional','ai_leader','technology','division','pe','champion'],opts:()=>o(['lt30','Under 30 days'],['30_60','30-60 days'],['60_90','60-90 days'],['90_plus','Over 90 days']),why:'A tool that can’t be bought inside 30 days moves later in the plan.'}),
  // Owner's additions and the revised design (blueprint-design-v2, 11 Dec 2026): the Blueprint switches modules on from these.
- F('agents_pref','Team of agents, simple workflows, or a mix?','pick',{req:true,opts:()=>o(['agents','A team of agents'],['workflows','Simple workflows'],['mix','A mix'],['you_decide','You decide']),prefill:()=>'you_decide',why:'It decides whether the plan builds agents, plain workflows, or both. “You decide” is fine.'}),
- F('agents_keep','Agents you already have and want to keep','rows',{cols:[['nick','Nickname','line',60,true],['does','What it does','line',120,false],['runs','Where it runs','line',80,false],['keep','Keep or change','pick',['must_keep','open_to_change'],false]],why:'The plan improves these instead of replacing them.'}),
+ F('agents_pref','Team of agents, simple workflows, or a mix?','pick',{req:true,opts:()=>o(['agents','A team of agents'],['workflows','Simple workflows'],['mix','A mix'],['you_decide','You decide']),prefill:()=>'you_decide',help:'Workflows do the real work. An agent is optional: it can run a proven workflow when nobody is there. Not sure? Pick “You decide.”',why:'It decides whether the plan builds agents, plain workflows, or both. “You decide” is fine.'}),
+ F('agent_for','What do you want the agent to do, and why do you need one for it?','text',{max:400,showIf:wantsAgent,help:'One job is enough. Example: sort new enquiries overnight, because we lose the ones that wait until morning. Leave out client names and passwords.',why:'Your words go into the agent’s job card in your kit.'}),
+ F('agent_when','When should it work?','pick',{showIf:askWhen,reqIf:askWhen,opts:()=>o(['on_request','Only when I ask'],['in_tool','Inside a tool, when my team or clients ask it something'],['by_itself','By itself, when nobody is there']),why:'It decides whether you need an agent at all.'}),
+ F('agent_choice','Do you already use a ready-made agent?','pick',{showIf:wantsAgent,reqIf:wantsAgent,opts:()=>o(['none','I don’t use one'],['keep','Yes, and I want to keep it'],['custom','Yes, but I want a custom one instead'],['both','Yes, and I want a custom one as well']),why:'So your kit builds on what you already use.'}),
+ F('agents_keep','Agents you already use, if any','rows',{reqIf:usesAgent,cols:[['nick','Nickname','line',60,true],['does','What it does','line',120,false],['runs','Where it runs','line',80,false],['keep','Keep or change','pick',['must_keep','open_to_change'],false]],why:'The plan improves these instead of replacing them.'}),
  F('daily_view','What do you want to see every day?','multi',{req:true,opts:t=>t==='individual'?o(['today','Today’s calendar'],['bills_due','Bills due'],['family_todos','Family to-dos'],['reminders','Reminders']):o(['money','Money in and out'],['leads_sales','Leads and sales'],['open_jobs','Open jobs or tickets'],['replies_waiting','Customer replies waiting'],['workload','Team workload'],['ads','Ad spend and results'],['cash_bills','Cash and bills']),why:'“Not sure” is fine: we decide it for you.'}),
  F('daily_view_personal','Personal side: what do you want to see every day?','multi',{req:true,types:['combined'],opts:()=>o(['today','Today’s calendar'],['bills_due','Bills due'],['family_todos','Family to-dos'],['reminders','Reminders']),why:'Not sure is fine: we decide it for you.'}),
  F('daily_view_line','The same, in your own words','line',{max:300}),
@@ -1104,7 +1111,7 @@ export function legacyProjection(raw={}){
 // side's own answers in the individual's places. Business-only fields (industry, billing, site, packs, budget bands set
 // for the business, the business notes) never reach it, and only personal-lane workflows and bills carry over.
 // Typed lines that describe the work side (goals in their words, daily software, what they tried) stay out too.
-const PERSONAL_DROP=new Set(['c14','c15','core_notes','pack_notes','final_notes','extra_asks','c4_line','c10','c18']);
+const PERSONAL_DROP=new Set(['c14','c15','core_notes','pack_notes','final_notes','extra_asks','c4_line','c10','c18','agent_for','agent_when','agent_choice']);
 export function personalProjection(v={}){
  if(typeOf(v)!=='combined')return v;
  const asked=new Set([...CORE,...MONEY].filter(f=>visibleFor(f,'individual')&&!PERSONAL_DROP.has(f.id)).map(f=>f.id));

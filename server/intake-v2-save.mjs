@@ -33,6 +33,9 @@ export function buildV2Answers(body,{now=()=>new Date(),prior=null,tradeSets={}}
   need(v2.ack===true,400,'Tick the confirmation before submitting.');
   need(body.ai_consent===true,400,'Consent to AI processing before submitting.');
   answers.ack_record={accepted_at:now().toISOString(),text:SUBMIT_ACK,text_version:SUBMIT_ACK_VERSION};
+  // This intake asked the agent questions. Only the server sets it (the answers above are rebuilt from v2, so a browser
+  // cannot send it): an older order has no stamp and builds the kit it always did.
+  answers.agent_quiz=1;
  }
  return answers;
 }

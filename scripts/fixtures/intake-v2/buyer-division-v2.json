@@ -72,6 +72,7 @@
   "d4": "SAP ERP (read-only, corporate); ServiceNow is a corporate system of record; any ERP integration needs upstream corporate IT approval.",
   "pack_notes": "Northstar Industrial division, 480 staff. I am Division President, overseeing 3 plant GMs and division finance and ops. Corporate CIO approves ERP connectors; corporate legal and IT security approve any new AI vendor, tools and data flows; plant GMs own local rollout, plant data and sign-offs; the Division Finance Director approves CFO narratives; the Division Ops Manager runs escalation triage. Division rollout only, no enterprise-wide claims. Which plant goes first is not stated. Out of scope: other Northstar divisions, plant-floor PLC automation and HR.",
   "agents_pref": "not_sure",
+  "agent_when": "not_sure",
   "security_level": "not_sure",
   "daily_view": "not_sure",
   "d1_unit_rows": [

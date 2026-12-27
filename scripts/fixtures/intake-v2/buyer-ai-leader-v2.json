@@ -84,6 +84,7 @@
   "a6": "Power Automate (one analyst writes flows)",
   "pack_notes": "Meridian is a 2,800-person outpatient network. I am Director of AI Enablement, reporting to the CFO; I run the AI steering group and pick pilots. The CFO sponsors and owns budget. Revenue cycle manager owns appeals; help-desk lead owns policy answers. Epic stays the system of record; no clinical decisions; every appeal is signed by a biller. Billers work denials in Epic work queues; questions go to a Teams help channel. Which data class each platform is approved for is not stated. Out of scope: clinical documentation and patient messaging.",
   "agents_pref": "not_sure",
+  "agent_when": "not_sure",
   "ads_run": "not_sure",
   "site_has": "not_sure",
   "security_level": "not_sure",
