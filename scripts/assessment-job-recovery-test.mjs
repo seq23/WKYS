@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {OLD} from '../server/review-storage.mjs';
 import {AssessmentJobError,jsonbText,fitFindings,executeAssessmentJob,enqueueAssessment,classifyModelFailure,admissionCode} from '../server/assessment-jobs.mjs';
 import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
 import {advancedDraft,tick} from '../server/automation.mjs';
@@ -68,7 +69,9 @@ try{
   const big=JSON.stringify({version:1,verdict:'fail',findings:many,repairs:3,report_sha256:'a'.repeat(64),writer_flags:Array.from({length:40},(_,i)=>'writer flag '+i+' '.repeat(50))});
   assert.ok(big.length>16000&&new TextEncoder().encode(JSON.stringify(many)).length>16000,'the fixture is over both database limits');
   begin=true;resultState='failed';
-  await executeAssessmentJob(env,flaggedCall,job,async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','Founder resolution required.',{findings:many,report:flaggedReport,review:big,structured:{sections:{}},publication:{snapshot_id:'55555555-5555-4555-8555-555555555555',export:{version:1}},receipt:'44444444-4444-4444-8444-444444444444'});});
+  // A database without supabase/review-findings-40.sql (scripts/review-findings-40-test.mjs has the other side).
+  const oldDb=async(path,method,b)=>{if(path.endsWith('/spry_finish_assessment_job')&&(b.p_findings.length>12||new TextEncoder().encode(jsonbText(b.p_findings)).length>16000||b.p_review.length>16000))throw new HttpError(502,'Provider request failed (400).');return flaggedCall(path,method,b);};
+  await executeAssessmentJob(env,oldDb,job,async()=>{throw new AssessmentJobError('REVIEW_UNRESOLVED','Founder resolution required.',{findings:many,report:flaggedReport,review:big,structured:{sections:{}},publication:{snapshot_id:'55555555-5555-4555-8555-555555555555',export:{version:1}},receipt:'44444444-4444-4444-8444-444444444444'});});
   const r=receipts.at(-1),f=r.p_findings,v=JSON.parse(r.p_review);
   assert.ok(f.length<=12&&new TextEncoder().encode(jsonbText(f)).length<=16000,'the findings fit the database limit (12, 16,000 bytes as PostgreSQL prints jsonb)');
   assert.deepEqual(f.map(x=>x.section),many.slice(0,12).map(x=>x.section),'every kept finding keeps its section');
@@ -81,7 +84,7 @@ try{
   const pad=n=>'x'.repeat(n),near=Array.from({length:12},(_,i)=>({section:'Section '+(i+1),issue:pad(1290)}));
   const compact=new TextEncoder().encode(JSON.stringify(near)).length;near[11].issue+=pad(15990-compact);
   assert.ok(new TextEncoder().encode(JSON.stringify(near)).length<=16000&&new TextEncoder().encode(jsonbText(near)).length>16000,'compact fits, the printed form does not');
-  assert.ok(new TextEncoder().encode(jsonbText(fitFindings(near))).length<=16000,'the printed form fits after fitting');}
+  assert.ok(new TextEncoder().encode(jsonbText(fitFindings(near,OLD))).length<=16000,'the printed form fits after fitting');}
  begin=true;resultState='lease_lost';await assert.rejects(executeAssessmentJob(env,call,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/lease lost/);assert.equal(receipts.at(-1).p_outcome,'done');
  let finishes=0;const ambiguous=async(path,method,b)=>{if(path.endsWith('/spry_finish_and_publish_assessment')){finishes++;throw Error('ambiguous completion');}return call(path,method,b);};await assert.rejects(executeAssessmentJob(env,ambiguous,job,async()=>({report:'fixture',review:'fixture',receipt:'review-id',publication:{snapshot_id:'snapshot-id',export:{version:1}}})),/ambiguous completion/);assert.equal(finishes,1);
  // The Blueprint is written only inside a durable job with the database reservation; no job or no database is refused before any call.

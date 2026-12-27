@@ -4,13 +4,14 @@
 // (REVIEW_UNRESOLVED), never sent. The price is settled and is never judged here: the gate judges the deliverable only.
 // Two layers: code checks structure (structureFindings), and the independent check reads meaning (buyerReadPrompt,
 // appended to the checker's system prompt so it rides the same route, model order and private-data rules as the review).
+import {FULL} from './review-storage.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pageOneFigures,personalHours,planHoursFromSections} from './assessment-financial.mjs';
 import {parseBlueprint} from '../assets/blueprint-view.js';
 import {factsFindings} from './plan-facts.mjs';
 import {quoteOnlyFindings} from './vendor-prices.mjs';
-import {proseFindings} from './blueprint-prose.mjs';
+import {proseFindings,splitCtx} from './blueprint-prose.mjs';
 import {claimFindings} from './assessment-qa.mjs';
 import {cardFramesText,CARD} from './card-parts.mjs';
 import {sellsToCustomers,growthFramesText,sponsorFrameText,GROWTH,SPONSOR} from './growth-parts.mjs';
@@ -79,18 +80,17 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  if(facts?.decided)findings.push(...messageFindings(sections,facts.decided.decisions));
  // facts.prose ({facts:[the writer's input], checked:[headings a later call wrote]}): the #103 prose checks read those
  // sections against the facts sheet (the input and every other section, the shared ones), as the writer did per call.
- if(facts?.prose){const checked=new Set(facts.prose.checked||[]),own=Object.fromEntries(Object.entries(sections||{}).filter(([h])=>checked.has(h))),shared=Object.fromEntries(Object.entries(sections||{}).filter(([h])=>!checked.has(h)));
-  findings.push(...proseFindings(own,{facts:facts.prose.facts||[],shared}));}
+ if(facts?.prose)findings.push(...proseFindings(...splitCtx(sections,facts.prose)));
  // A figure beside a tool priced on request (design v7 quote-only line) goes back to its section for the rewrite.
  findings.push(...quoteOnlyFindings(sections));
  if(report)findings.push(...renderedFindings(report));
  return {findings,warnings};
 }
-// Merge the code findings into one checker verdict: any finding fails it; at most 12 (the review contract), checker first.
+// Merge the code findings into one checker verdict: any finding fails it; at most the review contract's count, checker first.
 export function withStructure(verdict,structure){
  if(!structure?.findings?.length)return verdict;
  const seen=new Set(verdict.findings.map(f=>f.section+'\u0000'+f.issue)),add=structure.findings.filter(f=>!seen.has(f.section+'\u0000'+f.issue));
- return {...verdict,verdict:'fail',findings:[...verdict.findings,...add].slice(0,12)};
+ return {...verdict,verdict:'fail',findings:[...verdict.findings,...add].slice(0,FULL.max)};
 }
 
 // Layer (a) on what the buyer reads (her bar, 10 Dec 2026: "judge the presentation as well"): the Blueprint as the web view

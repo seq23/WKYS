@@ -24,7 +24,7 @@ import {cardIssue,cardContext,CARD} from './card-parts.mjs';
 import {proseFindings,calendarNote} from './blueprint-prose.mjs';
 import {GROWTH,SPONSOR,growthIssue,growthContext,sponsorIssue,sponsorInput,SPONSOR_READS,growthMoveNames} from './growth-parts.mjs';
 import {planHours,personalHours} from './assessment-structure.mjs';
-import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,withoutTrailingJunk,unfence,elevationIssue,finishedIssue,buyerFamily,teamRoles,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
+import {CURRENT_VERSION,schema,structurePrompt,writtenSections,rowRange,rowAccept,withoutTrailingJunk,unfence,elevationIssue,finishedIssue,buyerFamily,teamRoles,intakeFacts,alignIntakeEvidence,SITUATION_KINDS,ROADMAP,PROMPTS,SUGGEST_TO,UNPLANNED,WORKFLOW_MAX,FINISHED,SKIP,FIRST_WEEKS,SITUATION} from './assessment-structure.mjs';
 
 // v7 (PD21, plan ambiguity 1): two workflows per part call, at most PART_PARALLEL at once, so 15 workflows are 8 parts
 // in two rounds (server/blueprint-limits.mjs). Any call that nears the output cap splits again, never shortens.
@@ -187,7 +187,7 @@ export function checkFinish(raw,ids,answers,prioritized=[],soft=null){
  for(const r of arr(doc.sections[FIRST_WEEKS]))if(r&&typeof r==='object'){r.week=weekNumber(r.week);r.hours=plainHours(r.hours);}
  cleanSections(doc.sections);
  // A record count off by some, on a non-empty list of records, is held with a flag after three strikes (soft); no list stops.
- for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>max||rows.some(r=>!object(r))){const issue=`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`;if(soft&&Array.isArray(rows)&&rows.length&&rows.every(object))soft.push({section:h,issue});else fail(issue);}}
+ for(const h of FINISH_SECTIONS){const rows=doc.sections[h],[min,max]=rowRange(h,ids.length);if(!Array.isArray(rows)||rows.length<min||rows.length>rowAccept(h,ids.length)[1]||rows.some(r=>!object(r))){const issue=`Depth floor: ${h} needs ${min===max?min:min+' to '+max} records, got ${Array.isArray(rows)?rows.length:0}`;if(soft&&Array.isArray(rows)&&rows.length&&rows.every(object))soft.push({section:h,issue});else fail(issue);}}
  // The shared part's ranking says which workflows are personal-lane ("2 personal"), for the combined buyer's skip lanes.
  const issue=elevationIssue({...doc.sections,'Security and permissions':[],'Prioritized opportunities':prioritized},ids,answers,soft);if(issue)fail(issue);
  return doc;
@@ -223,7 +223,7 @@ export async function pool(items,limit,fn){const out=new Array(items.length);let
 // steps (optional, server/writer-steps.mjs bound to this exact system and input): get(key) returns a step an earlier
 // attempt of this job saved, put(key,value) saves one. A saved step is reused, never paid for again; its rewrites
 // still count against budget.left, as they did when it was written, and its flags ride along.
-export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10),transientRetries=1,retryDelayMs=4000,steps=null}={}){
+export async function writeBlueprint(run,system,input,budget={left:1},{today=new Date().toISOString().slice(0,10),transientRetries=1,retryDelayMs=4000,steps=null,names=null}={}){
  // rewrites: each structure rule a single-call rewrite already fixed here (our own schema words, allowlisted), carried
  // into any later admission repair so that repair never undoes it (paid TEST p1 on b4cdbc9, 11 Dec 2026).
  let repairs=0,transientLeft=transientRetries;const rewrites=[],flags=[];
@@ -264,7 +264,9 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
    for(const r of Array.isArray(kept.seen)?kept.seen:[])if(typeof r==='string')seen.push(r);
    raw=kept.raw;
   }else raw=await callWithTransientRetry(messages,purpose,mine);
-  const keep=async()=>{if(key&&steps&&typeof raw==='string')await steps.put(key,{raw,repairs:mine.repairs,rewrites:[...mine.rewrites],seen:[...seen]});};
+  const keep=async()=>{if(key&&steps&&typeof raw==='string')await steps.put(key,{raw,repairs:mine.repairs,rewrites:[...mine.rewrites],seen:[...seen],...(names?{names:names.dump()}:{})});};
+  mine.save=keep;
+  names?.restore(kept?.names);
   if(raw!==kept?.raw)await keep();
   for(;;){
    try{return check(raw,null);}catch(e){
@@ -284,23 +286,25 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // another product, an equation that does not hold) is rewritten, that call only, while the rewrite budget lasts; past it,
  // the same code check rides into the review rounds as a finding (server/blueprint-buyer-read.mjs structureFindings).
  const checked=async(messages,purpose,check,mine,facts,key=null)=>{
-  let doc=await once(messages,purpose,check,mine,key),issues=facts(doc);
+  let doc=await once(messages,purpose,check,mine,key),issues=await facts(doc,mine);
   while(issues.length&&mine.repairs<WRITER_CALL_REWRITES&&budget.left>0){
    budget.left--;repairs++;mine.repairs++;
    const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
    const again=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: facts sheet. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}. It departs from the plan facts in code checks: `+list+' Return the same part again, complete and in the required shape, with every date, evidence ID and figure as the facts sheet states. Return only the JSON.'}],'repair',mine);
    // A facts rewrite is kept only when it passes admission whole (no held slips); else the earlier draft stands.
    let next;try{next=check(again,null);}catch(e){if(e instanceof HttpError)break;throw e;}
-   mine.flags.length=0;doc=next;issues=facts(doc);
+   mine.flags.length=0;doc=next;issues=await facts(doc,mine);
   }
   return doc;
  };
  // One writer step: reused when saved (its rewrite counted again), else written, checked and saved.
  const step=async(key,messages,purpose,check,facts=null)=>{
   const saved=steps?.get(key);
+  names?.restore(saved?.names);
   if(saved&&typeof saved==='object'&&'value' in saved){const n=Number.isSafeInteger(saved.repairs)&&saved.repairs>0?saved.repairs:0;repairs+=n;budget.left-=n;for(const r of Array.isArray(saved.rewrites)?saved.rewrites:[])if(typeof r==='string')rewrites.push(r);for(const f of Array.isArray(saved.flags)?saved.flags:[])if(f&&typeof f==='object')flags.push({section:String(f.section),issue:String(f.issue),call:key});return saved.value;}
   const mine={repairs:0,rewrites:[],flags:[]},value=facts?await checked(messages,purpose,check,mine,facts,key):await once(messages,purpose,check,mine,key);
-  if(steps)await steps.put(key,{value,...mine});
+  delete mine.save;
+  if(steps)await steps.put(key,{value,...mine,...(names?{names:names.dump()}:{})});
   flags.push(...mine.flags.map(f=>({...f,call:key})));
   return value;
  };
@@ -316,7 +320,12 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // The facts sheet, decided once: the plan dates (server code) and what the shared sections decided per workflow.
  // Each later call's prose is checked against the facts sheet it was given: its input, the plan facts and the shared
  // sections (server/blueprint-prose.mjs), plus what earlier calls wrote that it restates (cards, growth moves).
- const plan_facts={...planFacts(shared.sections,answers,evidence,today,pageOneFor(answers,shared.sections)),...(decisions?{decisions}:{})},factsFor=(...extra)=>doc=>writerFindings(doc.sections,{evidence,today,facts:[input,{plan_facts},...extra],shared:shared.sections,decided}),facts=factsFor();
+ const plan_facts={...planFacts(shared.sections,answers,evidence,today,pageOneFor(answers,shared.sections)),...(decisions?{decisions}:{})},factsFor=(...extra)=>async(doc,mine=null)=>{
+  const ctx={evidence,today,facts:[input,{plan_facts},...extra],shared:shared.sections,decided};
+  // A flagged word is read in its sentence before it can cost this call a rewrite; a new answer is saved at once.
+  if(await names?.confirm(doc.sections,ctx))await mine?.save?.();
+  return writerFindings(doc.sections,{...ctx,cleared:names?.cleared});
+ },facts=factsFor();
  // card_context (server/card-parts.mjs cardContext, in the input): the closed kind list a card's expert_kind is picked
  // from and the buyer's own workflow rows; code prints the named expert, never the model.
  // A caller that sends no card_context (a replay of the flat answers) is admitted against the answers' own pack.
