@@ -112,8 +112,11 @@ for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_
  const c0=calls,used=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'ip:%'").get().s;const u0=used();
  const words='price cost Blueprint partnership transformation refund delivery contents timeline team staff workflow intake billing accounting law firm construction clinic school nonprofit automation tools Zapier ChatGPT Claude Copilot audit report'.split(' ');
  const long=o=>{let s='',i=o;while(s.length<490){s+=words[i%words.length]+' ';i+=7;}return s.trim();};
- const big=await ask(env,[long(1),long(4),long(6)]);assert.equal(big.status,400,'a too-long question is the visitor\'s fault');assert.deepEqual(await body(big),{ok:false,error:'bad_request'});
- await settle();assert.equal(calls,c0,'no model call');assert.equal(used(),u0,'not counted against the day');assert.equal(sent.length,0,'no mail to the developer');}
+ const big=await ask(env,['\u4e00'.repeat(500)]);assert.equal(big.status,400,'one question too big in bytes is the visitor\'s fault');assert.deepEqual(await body(big),{ok:false,error:'bad_request'});
+ await settle();assert.equal(calls,c0,'no model call');assert.equal(used(),u0,'not counted against the day');assert.equal(sent.length,0,'no mail to the developer');
+ // Three long questions are what the page sends after a long chat: still answered, the oldest giving way, the latest whole, inside the limit.
+ const [one,two,three]=[long(1),long(4),long(6)];assert.equal((await ask(env,[one,two,three])).status,200,'a long chat still gets an answer');
+ assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES,'and still fits: '+sizeOf(lastIn));const sent3=lastIn.messages.at(-1).content;assert.ok(sent3.endsWith(three),'the latest question is whole');assert.ok(!sent3.includes(one),'the oldest gave way');}
 // 6c. The deploy-time setup read (GET /api/health/alex): configured and readable is 200; anything else is a real 503. It never asks the model and never counts a call.
 {mode='ok';const env=on();const c0=calls;const get=(e,method='GET')=>healthRoute(new Request('https://example.com/api/health/alex',{method}),e,'alex');
  const good=await get(env);assert.equal(good.status,200);assert.deepEqual(await good.json(),{ok:true,reading:'unknown'});assert.equal(calls,c0,'the setup read asks no model');

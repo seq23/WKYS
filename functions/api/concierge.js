@@ -112,7 +112,7 @@ export async function onRequestPost({request,env,waitUntil}){
   // `rejected` is the page's word reading with this line counted; `before` is what was already declined; `shown` is the offer last on screen.
   const only=list=>Array.isArray(list)?list.filter(x=>OFFERS.includes(x)):[];
   const rejected=only(b.rejected),before=Array.isArray(b.before)?only(b.before):rejected,shown=OFFERS.includes(b.shown)?b.shown:null;
-  const q=b.questions.join('\n'),line=b.questions.at(-1);
+  const line=b.questions.at(-1);
   // An offer this visitor turned down is not told to the model at all (`hidden`), so it cannot pitch it.
   const systemWith=(hidden,knowledge)=>{
    const has=o=>!hidden.includes(o);
@@ -120,6 +120,10 @@ export async function onRequestPost({request,env,waitUntil}){
   };
   // The input is bounded (the budget is sized for it, server/concierge-budget.mjs): a prompt of ours that is too big is a fault, a visitor's too-long question is a plain 400.
   const inBytes=s=>new TextEncoder().encode(s).length,kept=ROOM_FOR_TURN+ROOM_FOR_RETRY;
+  // The page sends the last three questions. When they do not all fit, the oldest give way; the line being answered is never cut.
+  const history=b.questions.slice();
+  while(history.length>1&&inBytes(systemWith([],''))+kept+inBytes(history.join('\n'))+1>MAX_INPUT_BYTES)history.shift();
+  const q=history.join('\n');
   // The educational context is the only part that can grow with the question, so it gives way first: it is cut to the room left after the prompt, the question and the kept room (never the facts, never the question).
   const room=MAX_INPUT_BYTES-kept-inBytes(systemWith([],''))-inBytes(q)-1;
   let know=relevantKnowledge(q);while(know&&inBytes(know)>room)know=know.slice(0,Math.max(0,Math.min(know.length-1,room)));

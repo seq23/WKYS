@@ -28,6 +28,8 @@ assert.deepEqual(run(broke,'No problem, start free at /free-ai-tools',read(ALL))
 assert.match(run(broke,'Start free at /our-website.',read(ALL)).join(),/unknown page \/our-website/);
 assert.deepEqual(run({line:'x',yes:['blueprint']},'Sure, happy to help.',read(['blueprint'])),['wrongly declined: blueprint']);
 assert.match(run({line:'x',delivery:'custom'},'Sure.',read([],{delivery:'self_service'})).join(),/delivery read as/);
+// A right reading passes: the delivery and the scope are read from what the discovery remembered.
+assert.deepEqual(run({line:'x',delivery:'done_for_you',scope:'solo'},'Sure.',read([],{delivery:'done_for_you',scope:'solo'})),[]);
 assert.match(run({line:'x',scope:'combined'},'Sure.').join(),/scope read as/);
 assert.match(run({line:'x',sensitive:true},'Sure.').join(),/sensitive not sent to a person/);
 assert.deepEqual(run({line:'x',sensitive:true},'Sure.',read([],{risk:'sensitive'})),[]);

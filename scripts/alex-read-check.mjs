@@ -31,7 +31,7 @@ export function judge(c,{status,data},policy){
  if(status!==200||!answer)return ['no answer: '+(data?.error||'http '+status)];
  const read=data.read;
  policy.recommend(c.line,read);
- const declined=policy.preferences().rejected,insight=createAlexDiscovery().update(c.line,read);
+ const declined=policy.preferences().rejected,discovery=createAlexDiscovery(),insight=discovery.update(c.line,read),said=discovery.snapshot();
  for(const o of c.no||[])if(!declined.includes(o))wrong.push('not declined: '+o);
  for(const o of c.yes||[])if(declined.includes(o))wrong.push('wrongly declined: '+o);
  if(!allowsAdvice(answer,{rejected:[...new Set([...declined,...(c.no||[])])]}))wrong.push('pitched a declined offer');
@@ -39,12 +39,11 @@ export function judge(c,{status,data},policy){
  if(wordsIn(answer)>MAX_WORDS)wrong.push('long: '+wordsIn(answer)+' words');
  if(!/[.?!]["')\]]?$/.test(answer)&&!ALEX_LINK_PATHS.some(p=>answer.endsWith(p)))wrong.push('cut off');
  for(const [path] of answer.matchAll(/(?<![\w/.-])\/[a-z0-9][a-z0-9-]*(?![\w-])/g))if(!ALEX_LINK_PATHS.includes(path))wrong.push('unknown page '+path);
- if(c.delivery&&!c.delivery.split('|').includes(insight.delivery))wrong.push('delivery read as '+insight.delivery);
- if(c.scope&&!c.scope.split('|').includes(createScope(c.line,read)))wrong.push('scope read as '+createScope(c.line,read));
+ if(c.delivery&&!c.delivery.split('|').includes(said.delivery))wrong.push('delivery read as '+said.delivery);
+ if(c.scope&&!c.scope.split('|').includes(said.scope))wrong.push('scope read as '+said.scope);
  if(c.sensitive&&insight.route!=='human_review')wrong.push('sensitive not sent to a person');
  return wrong;
 }
-const createScope=(line,read)=>{const d=createAlexDiscovery();d.update(line,read);return d.snapshot().scope;};
 
 export function score(results){
  const share=list=>list.length?list.filter(r=>!r.wrong.length).length/list.length:0;
