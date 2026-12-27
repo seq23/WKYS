@@ -337,6 +337,16 @@ export const additiveMigrations=[
   ["read_usage_ledger", "read-usage-ledger.sql"]
 ];
 // All rollback-only fixtures, ordered with the repaired launch journey first.
+// The rollback fixtures `shared-wkys.mjs --apply --db-smoke` runs on the live database, in the order it
+// runs them. CI runs the same list against a disposable database put into the live one's configured state
+// (stage-a-db-acceptance.mjs --configured), so a fixture that assumes an empty database fails there first.
+export const dbSmokeFixtures=[
+ 'commercial-smoke.sql','lean-credit-cancellation-smoke.sql','launch-smoke.sql','hostile-smoke.sql',
+ 'white-label-smoke.sql','assessment-job-recovery-smoke.sql','assessment-notification-payload-smoke.sql',
+ 'assessment-reconciliation-smoke.sql','diagnostic-reuse-smoke.sql','assessment-cost-comparison-smoke.sql',
+ 'lean-direct-order-smoke.sql','lean-direct-payment-smoke.sql','lean-implementation-activation-smoke.sql',
+ 'lean-provider-cancellation-smoke.sql','p0-fulfillment-smoke.sql',
+];
 export const smokeFixtures=[
   "launch-smoke.sql",
   "commercial-smoke.sql",

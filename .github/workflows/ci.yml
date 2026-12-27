@@ -115,6 +115,8 @@ jobs:
           for f in $(node -e "import('./scripts/activation/acceptance-inventory.mjs').then(m=>console.log(m.smokeFixtures.join(' ')))"); do
             out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f "supabase/$f" 2>&1 >/dev/null) && echo "PASS $f" || { echo "FAIL $f"; echo "$out" | grep -E -A3 'ERROR|CONTEXT' | head -12 | cut -c1-300; }
           done
+      - name: Every --db-smoke fixture passes on a database configured like the live one (roles set, private code required, an owner)
+        run: node scripts/stage-a-db-acceptance.mjs --configured
       - name: The harness-only SignWell test-mode override refuses a database without the disposable marker
         run: |
           out=$(psql "$WKYS_ACCEPTANCE_DB_URL" -X -q -v ON_ERROR_STOP=1 -f scripts/e2e/signwell-test-mode-override.sql 2>&1) && { echo "override ran on a database without the marker"; exit 1; }
