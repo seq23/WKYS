@@ -321,7 +321,7 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 @media print{.bp-delivery-bar,.bp-copy-btn{display:none!important}}
 /* Intake v2 (assets/intake-v2-form.js) */
 .iv2-section{border:1px solid var(--line);border-radius:12px;background:#fff;padding:16px 18px;margin:0 0 18px}
-.iv2-section h3{margin:0 0 12px}.iv2-q{margin:0 0 16px}.iv2-why,.iv2-reminder{font-size:13px;color:var(--muted);margin:4px 0 0}
+.iv2-pitch{margin:4px 0 10px;font-size:14px}.iv2-pitch p{margin:2px 0 0;color:var(--muted)}.iv2-section h3{margin:0 0 12px}.iv2-q{margin:0 0 16px}.iv2-why,.iv2-reminder{font-size:13px;color:var(--muted);margin:4px 0 0}
 .iv2-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 #assessment-panel .iv2-chip{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0;padding:8px 12px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:#fbfaf4;color:var(--ink);font-size:14px;text-align:left;max-width:100%}
 #assessment-panel .iv2-chip[aria-pressed=true],#assessment-panel .iv2-chip[aria-checked=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}

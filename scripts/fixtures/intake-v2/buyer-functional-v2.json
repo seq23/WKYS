@@ -80,6 +80,7 @@
   "f4": "Zendesk stays the system of record; any customer-facing AI reply goes through an agent for the first 60 days; must keep an audit trail; payment data never leaves Shopify; only team leads issue refunds over USD 100.",
   "pack_notes": "Brightwell Home Goods is an online kitchenware retailer with 140 staff. Support is 16 agents, 2 team leads and me as Director of Customer Experience; I own the support team, the help centre, returns policy and reporting. \"My boss\" here means the COO, who approves budget. Leadership also measures CSAT. Tickets come by email, chat and web form into Zendesk; agents work queues by tag; team leads approve refunds and review quality. Out of scope: marketing email and the call centre vendor.",
   "agents_pref": "not_sure",
+  "agent_when": "not_sure",
   "ads_run": "not_sure",
   "site_has": "yes",
   "security_level": "not_sure",

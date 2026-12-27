@@ -15,6 +15,13 @@ import {intakeAnswers} from './free-run-v7.mjs';
 
 export const BUYER_FIXTURES=readdirSync(new URL('./fixtures/intake-v2/',import.meta.url)).filter(f=>f.endsWith('-v2.json')).map(f=>f.slice(0,-'-v2.json'.length)).sort();
 
+// An order placed before the three agent questions: no server stamp and none of the new answers.
+export function asOldOrder(answers){
+ const {agent_quiz,agent_for,agent_when,agent_choice,...rest}=answers;
+ if(!rest.v2)return rest;
+ const {agent_for:a,agent_when:b,agent_choice:c,...v2}=rest.v2;
+ return {...rest,v2};
+}
 export async function fixtureKits(buyer,{change=doc=>doc,n=3,decisions=undefined,amend=answers=>answers}={}){
  const answers=amend(intakeAnswers(buyer)),built=structureFixtureV3(answers,{n});
  // A combined buyer's plan has both lanes: the plan marks a personal workflow by its hours.

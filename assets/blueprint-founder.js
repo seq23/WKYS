@@ -509,6 +509,7 @@ export function renderDigestCard(info,{onClear,onFix,onNotFlag,marks}={}){
  if(info.held?.banner)card.append(el('p',`Waiting ${info.held.hours} h for review${info.held.target_email_due?': past 60 h, send the target delivery window email.':' (over 48 h).'}`,'cockpit-digest-banner'));
  if(d.revision_block)card.append(el('p',revisionLine(d.revision_block),'cockpit-digest-banner'));
  const sec=(title,items,render)=>{if(!items?.length)return;const box=el('div',null,'cockpit-digest-sec');box.append(el('h4',title));const ul=el('ul');for(const it of items){const li=el('li');render(li,it);ul.append(li);}box.append(ul);card.append(box);};
+ sec('Agent choice',d.agent,(li,t)=>li.textContent=t);
  sec('Every ask heard and where it landed',d.asks_heard,(li,a)=>li.textContent=`${a.ask} → ${a.landed||'not placed'}`);
  if(d.trade){const t=d.trade,box=el('div',null,'cockpit-digest-sec');box.append(el('h4','Trade'));
   box.append(el('p',`Buyer said: "${t.c1b_line}" · ${t.noun||'no noun'} · ${t.pack_label} · fits ${t.fits_pack||'?'} · confidence ${t.confidence||'?'}`));

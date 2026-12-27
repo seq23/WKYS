@@ -67,6 +67,7 @@
   "cb3": "business",
   "pack_notes": "The studio uses its own Google Workspace, business bank card and Claude business login; personal life uses a separate Gmail, personal card and separate personal chat. No client files ever enter personal folders and personal hours are never billed or counted as business capacity. Team: 2 junior designers update Notion project notes (restricted studio Notion access only); a bookkeeper reconciles studio HoneyBook; I own all studio and personal accounts. Personal side also covers travel itineraries and weekend errands. Out of scope: the real estate side-project, investment properties and tax prep.",
   "agents_pref": "not_sure",
+  "agent_when": "not_sure",
   "ads_run": "not_sure",
   "site_has": "yes",
   "security_level": "not_sure",

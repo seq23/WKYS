@@ -13,6 +13,7 @@
 // supabase/blueprint-writer-v7.sql.
 // The parts are merged into one structured document that goes through the same parse, QA, review and publication
 // checks as before. A call whose output has the wrong shape is rewritten (that call only) while the budget lasts.
+import {agentNote} from './agent-type.mjs';
 import {need,HttpError} from './funnel.mjs';
 import {PART_SIZE_V7,PART_PARALLEL_V7,PARTS_MAX,EXTRA_PART_CALLS,PART_TRANSIENT_RETRIES,CALL_CAPS,WRITER_CALL_REWRITES} from './blueprint-limits.mjs';
 import {calendarLine,planFacts,factsFindings,FACTS_RULE,weekOne,weekLabel,planHolidays} from './plan-facts.mjs';
@@ -316,7 +317,7 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
   return value;
  };
  // The server's calendar (blocked weeks, approval lead time; #103 calendarNote) rides in every writer call.
- const note=calendarNote(JSON.parse(input).answers||{},today);
+ const note=calendarNote(JSON.parse(input).answers||{},today)+agentNote(JSON.parse(input).answers||{});
  const decided_facts=JSON.parse(input).decided_facts||null;
  const {doc:shared,ids,decisions=null}=await step('shared',[{role:'system',content:sharedPrompt(today,note,costPerRunPrices(JSON.parse(input).answers||{},JSON.parse(input).public_vendor_evidence||[]))+system},{role:'user',content:input}],'generation',raw=>checkShared(raw,decided_facts,{answers:JSON.parse(input).answers||{},evidence:JSON.parse(input).public_vendor_evidence||[],today}));
  // What every later call is checked against by name: the decisions, the excluded ventures and the data rules.

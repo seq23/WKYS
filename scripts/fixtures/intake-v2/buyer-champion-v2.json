@@ -72,6 +72,7 @@
   "ch5": "wary",
   "pack_notes": "Redwood Commercial Roofing has 95 staff; estimating is 4 estimators, me (bid coordinator) and the VP of Preconstruction. VP of Preconstruction sponsors and approves pilot launch and any workflow change; CFO approves any paid tool (I have USD 0 discretionary budget); IT contractor reviews tool permissions and owns Microsoft 365 admin. Estimators are skeptical and need proof; they approve every bid submission and subcontractor email and verify every scope line before pricing. Zero new software purchases during the pilot; Procore and Excel remain systems of record. I own the prompt library and pilot log. General contractors send RFPs to Outlook; I log them in Procore and Excel; estimators price and submit bids. Whether the company has a written AI policy and whether it allows customer data are not stated. Out of scope: pricing calculations, contract redlines and field operations.",
   "agents_pref": "not_sure",
+  "agent_when": "not_sure",
   "ads_run": "not_sure",
   "site_has": "not_sure",
   "security_level": "not_sure",
