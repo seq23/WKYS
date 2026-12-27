@@ -17,6 +17,7 @@ import {planHours} from './assessment-structure.mjs';
 import {cardPackId} from './card-parts.mjs';
 import {capacityDollars,todayVolume,pmProjects} from './capacity-dollars.mjs';
 import {setupTime} from './setup-time.mjs';
+import {SPONSOR_ROLE,sponsorWords} from './growth-parts.mjs';
 
 const DAY=86400000;
 // Fixed text, inserted by code, never written by the model (safety, consent and tax wording is pinned word for word).
@@ -426,7 +427,6 @@ export function capacity(answers={},ranked=rankCards(answers)){
 // answers; tile 3 card 1's tracked number and target. Personal items never print on page 1 for a non-individual buyer.
 // The money section's base case counts this share of the freed hours (assets/assessment-financial.js scenarios, base 50%).
 const COUNTED_SHARE=0.5;
-const ONE_CALL={functional:'f2',champion:'ch3',division:'d2',pe:'p3'};
 export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(answers,ranked),money=null,setup=null,new_tools=[],quoted=[],blueprint_id=null,freed=null}={}){
  const t=typeOf(answers),individual=t==='individual',byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
  const lane=individual?'personal':'business',cards=ranked.full.filter(r=>r.lane===lane);
@@ -434,7 +434,9 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  // buyer's whole entered time, and never 0 because a buyer answered "not sure" for minutes (free run 18 Dec 2026: three of
  // four page 1s said "0 h a week back", the fourth printed the entered 8.3 h while the plan frees 5.3 h). Before the plan
  // exists (the writer's facts sheet) it falls back to the buyer's own card figures.
- const hours=freed!=null?r1(freed):r1(cards.reduce((a,r)=>a+r.hours,0));
+ // Dollars use the hours as the plan adds them (4.75), never the one-decimal figure the tile shows (4.8): page one said
+ // $10,608 a year against $875 a month in Costs and capacity (solo read 17).
+ const exact=freed!=null?freed:cards.reduce((a,r)=>a+r.hours,0),hours=r1(exact),about=x=>Math.round(x/10)*10;
  const rate=individual?null:hourlyRate(answers);
  // Solo with "Not sure" on the rate gives no dollar value (PD90); the role median otherwise carries its own label.
  const usdRate=rate&&!(t==='solo'&&rate.source!=='given')?rate.usd:null;
@@ -442,11 +444,11 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  const cuts=money?.page1?.total_usd_year||0;
  // Dollars from hours count the share Costs and capacity counts in its base case, never all of them (paid TEST run 19 Dec
  // 2026: page 1 said $110,292 a year of time while Costs and capacity counted half the hours, $4,596 a month).
- const leverUsd=usdRate==null?null:Math.round(hard.reduce((a,r)=>a+r.hours*usdRate*52,0)*COUNTED_SHARE);
+ const leverUsd=usdRate==null?null:about(hard.reduce((a,r)=>a+r.hours*usdRate*52,0)*COUNTED_SHARE);
  let tile2;
  if(hard.length&&leverUsd!=null)tile2={kind:'hard_lever',usd_year:leverUsd+Math.round(cuts),cards:hard.map(r=>r.id),rate_label:rate.label};
  else if(cuts>0)tile2={kind:'cuts_only',usd_year:Math.round(cuts)};
- else if(usdRate!=null&&hours>0)tile2={kind:'time_value',usd_year:Math.round(hours*usdRate*52*COUNTED_SHARE),label:'time value, not cash',rate_label:rate.label};
+ else if(usdRate!=null&&hours>0)tile2={kind:'time_value',usd_year:about(exact*usdRate*52*COUNTED_SHARE),label:'time value, not cash',rate_label:rate.label};
  else tile2={kind:'none',usd_year:null};
  const first=cards[0]&&byId.get(cards[0].id);
  const tile3=first&&str(first.metric)?{metric:str(first.metric),line:`${str(first.metric)}: your week-1 count → ${str(first.good)||'your target'}`}:{metric:null,line:null};
@@ -466,7 +468,9 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),cap=capacity(
  // The one call (C4): the one yes and from whom for the types that need a sponsor's yes; for everyone else, which plan to
  // start with, the top-ranked card in the buyer's own words (rankCards, code), never a model's pick.
  const firstName=str(first?.name);
- const oneCall=ONE_CALL[t]?{role:str(answers[ONE_CALL[t]])||null,line:`The one yes you need, and from whom: ${str(answers[ONE_CALL[t]])||'your sponsor'}`}
+ // The same words the sponsor page prints: the labels the buyer picked, never an id.
+ const signer=SPONSOR_ROLE[t]?sponsorWords(answers,SPONSOR_ROLE[t]):'';
+ const oneCall=SPONSOR_ROLE[t]?{role:signer||null,line:`The one yes you need, and from whom: ${signer||'your sponsor'}`}
   :firstName?{role:null,line:`The one call to make: start with card 1, ${firstName}.`}:null;
  const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
  return {blueprint_id,who:t==='solo'||t==='individual'?'your':'your team\'s',tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,volume_note:cap.volume_note||null,pm_line:cap.pm_line||null,tile2,tile3},

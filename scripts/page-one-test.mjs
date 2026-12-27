@@ -91,6 +91,10 @@ assert.equal(pageOneFacts({answers:high}).tiles.tile2.kind,'hard_lever');
 {const base=calculateFinancialModel({finance_total_hours_week:'25',finance_eligible_hours_week:'25',finance_hourly_value_usd:'50',finance_setup_usd:'0',finance_recurring_usd:'0',finance_avoidable_cash_month_usd:'0'}).scenarios.find(s=>s.name==='base');
  assert.equal(pageOneFacts({answers:high}).tiles.tile2.usd_year,Math.round(base.annual_capacity_value_cents/100),'page 1 time value = the money section\'s base case for the same hours and rate');
  assert.match(pageOneTiles(pageOneFacts({answers:high}))[1].text,/counting half (the|those) hours/,'page 1 says it counts half');}
+// The dollars come from the hours as the plan adds them (4.75 at $85 is $10,500 a year), never from the tile's one-decimal
+// 4.8 h (solo read 17: "About $10,608 a year" against $875 a month).
+{const paid={...solo,c13_exact:'85'};const p=pageOneFacts({answers:paid,freed:4.75});
+ assert.equal(p.tiles.tile2.kind,'time_value');assert.equal(p.tiles.tile2.usd_year,10500);}
 // Individuals: no dollars on page 1. A solo with no rate given: no dollar value.
 const ind=pageOneFacts({answers:{c1:'individual',wf:[card('i',{freq_n:7,minutes:'15'})]}});
 assert.equal(ind.tiles.tile2.usd_year,null);
@@ -166,6 +170,7 @@ assert.equal(EMERGENCY_LINE,line('r5_gas_co_line'));
  const owner=pageOneFacts({answers:{c1:'owner',wf:[card('a','Quote follow-ups'),card('b','Invoice chasing')]}});
  assert.match(owner.one_call.line,/card 1, (Quote follow-ups|Invoice chasing)\.$/);assert.equal(owner.one_call.role,null);
  assert.match(pageOneFacts({answers:{c1:'division',d2:'the division president',wf:[card('a','x')]}}).one_call.line,/one yes you need, and from whom: the division president/);
+ for(const [p3,said] of [['coo','COO'],['other','your sponsor']])assert.equal(pageOneFacts({answers:{c1:'pe',p3,wf:[card('a','x')]}}).one_call.line,`The one yes you need, and from whom: ${said}`,'the sign-off prints as words, never its id');
  assert.deepEqual(pageOneLines({options_line:'No new tools; everything uses what you already pay for.'}).map(l=>l.label),['Options'],'a line with no fact is left out');
  assert.deepEqual(pageOneLines(null),[]);}
 console.log('page-one-test: ok');

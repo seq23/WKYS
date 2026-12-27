@@ -10,7 +10,7 @@
 import {line,expertLens} from './line-sets.mjs';
 import {PACKS,expertRole} from './packs.mjs';
 import {cardPackId,cardKinds,cardAreas,perCardLine,approvalPoint,listIssue,slotIssue,NO_SLOTS,CARD_LISTS} from './card-parts.mjs';
-import {typeOf,visibleFor,ALL_FIELDS,TIME_BACK_CLAUSE,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
+import {typeOf,visibleFor,answerText,ALL_FIELDS,TIME_BACK_CLAUSE,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 
 export const GROWTH='Growth moves',SPONSOR='Sponsor memo';
 // A move the model adds from the buyer's own words (G2.2), never a library row; it carries no figure.
@@ -153,13 +153,21 @@ export function growthFrames(sections={},answers={},family='owner',decisions=nul
 // ---- the sponsor call ----
 export const SPONSOR_FIELDS='memo metric_case';
 export const SPONSOR_RULE=`${SPONSOR} (only when sponsor_context is supplied): exactly one record. memo: the memo to sponsor_context.role, business items only, written from the plan's own sentences (the top workflows, the dashboard number, the options considered), never a personal item, an upsell, per-person productivity or a new figure. metric_case: how the plan serves sponsor_context.metric, led by that metric. Never write the cover lines, the sponsor's name or "the one yes you need": code adds them.`;
+// A sponsor answer in the words the buyer picked, never an option id (the sponsor page printed "from whom: coo" beside
+// page one's "COO"). "Nobody else", "None" and "Other" name no person.
+const NO_PERSON=['none','nobody','other'];
+export function sponsorWords(v={},key=''){
+ const x=v[key];
+ if(Array.isArray(x))return answerText({...v,[key]:x.filter(i=>!NO_PERSON.includes(i))},key);
+ if(NO_PERSON.includes(x))return '';
+ return ALL_FIELDS.get(key)?.kind==='pick'?answerText(v,key):str(x);
+}
 // What the sponsor call receives: the role and metric answers (the buyer's own words, trimmed), never a personal answer.
 export function sponsorContext(answers={}){
  const v=raw(answers),t=typeOf(v);
  if(!SPONSOR_TYPES.includes(t))return null;
- const metric=SPONSOR_METRIC[t]?v[SPONSOR_METRIC[t]]:null;
- const role=v[SPONSOR_ROLE[t]]; // d2 is a multi-pick: an array was read as blank until 20 Dec 2026
- return {type:t,role:(Array.isArray(role)?role.filter(x=>x!=='none').join(', '):str(role)).slice(0,120)||'your sponsor',metric:(Array.isArray(metric)?metric.join(', '):str(metric)).slice(0,300)||'the plan\'s top workflow numbers'};
+ const metric=SPONSOR_METRIC[t]?sponsorWords(v,SPONSOR_METRIC[t]):'';
+ return {type:t,role:sponsorWords(v,SPONSOR_ROLE[t]).slice(0,120)||'your sponsor',metric:metric.slice(0,300)||'the plan\'s top workflow numbers'};
 }
 // The sponsor call's input: personal time-back answers are removed before any text leaves for the model (G2.1). The intake
 // projector appends the time-back clause (TIME_BACK_CLAUSE, shared with assets/intake-v2.js) last in goals, so it is cut

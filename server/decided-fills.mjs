@@ -204,7 +204,9 @@ export const FILLS=Object.freeze([
  {section:'Cost assumptions',field:'recurring_cost',mode:'whole',compose:(c,w)=>w&&recurring(c,w)},
  {section:SITUATION,field:'body',mode:'lead',only:'cost_per_run records when a per-token price is supplied: the price, its date and the worked cost of one run; write only how the real token counts get measured and what would change the cost, with no dollar figure',compose:(c,_w,r)=>r.kind==='cost_per_run'?costPerRun(c):null},
  {section:FIRST_WEEKS,field:'actions',mode:'lead',compose:(c,_w,r)=>{const k=num(r.week),ws=[...c.ws.values()],live=ws.filter(w=>num(w.go_live_week)===k).map(w=>w.name);
-  const setup=k===1?`One setup, ${hrs(c.setup)}${ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.setup_hours))}`).join(', '):''}.`:'';
+  // The week's own hours can hold more than the setup (timing the old way, sending the approval): say both figures as one.
+  const week=planHours(r.hours),more=week>c.setup?` of this week's ${round2(week)}`:'';
+  const setup=k===1?`One setup, ${hrs(c.setup)}${more}${ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.setup_hours))}`).join(', '):''}.`:'';
   // v8 calendar record (16 Dec 2026): a holiday week's row carries code's one sentence for that holiday.
   const said=arr(c.holidays).filter(h=>h.week===k).map(h=>h.sentence);
   // A busy period's first printed week carries its sentence. Its later weeks say they are light only when the period holds

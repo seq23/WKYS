@@ -10,6 +10,7 @@ import {sheetFiles} from './sheet-xlsx.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
 import {newToolsFromSections} from './assessment-financial.mjs';
 import {line} from './line-sets.mjs';
+import {buyerSourceCitations} from './buyer-voice.mjs';
 import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness,PERSONAL_ANSWER} from './blueprint-lanes.mjs';
 import {dashboardPage} from './module-frames.mjs';
@@ -328,8 +329,10 @@ function signUp(p,approved,rec,{dashboard,github}){
   }
  if(github||(dashboard&&!rec.inside))rows.push([`A GitHub account, to hold your private files${dashboard?' and the dashboard':''}`,'Required','Free plan','You','No','The free plan']);
  for(const r of approved.sections?.['Cost assumptions']||[])rows.push([`${r.workflow_id} — ${p.names[r.workflow_id]||'workflow'}. ${costSaid('One-time',r.setup_cost)} ${costSaid('Ongoing',r.recurring_cost)}`.trim(),'Optional until you start this workflow','As written in your Blueprint: '+String(r.verification||'check the vendor\'s page').trim(),'You','Check the vendor\'s page','The lowest tier that passes the workflow\'s test']);
- const cell=v=>String(v).replace(/\|/g,'/').replace(/\s+/g,' ');
- return ['# What you\'ll sign up for, and what may cost money',rec.inside?'Every account below is set up through your IT team, on your work account. Nothing here goes on a personal email or card.':'You pay each provider directly. We are paid by no provider named here.',
+ // The plan's evidence codes read as the Blueprint's own source numbers here too (solo read 9: a bare "E2 lists" with no key).
+ const cell=v=>buyerSourceCitations(String(v),approved.report).replace(/\|/g,'/').replace(/\s+/g,' ');
+ const sourced=rows.some(r=>/\bsources? \d/i.test(cell(r[2])));
+ return ['# What you\'ll sign up for, and what may cost money',rec.inside?'Every account below is set up through your IT team, on your work account. Nothing here goes on a personal email or card.':'You pay each provider directly. We are paid by no provider named here.',...(sourced?['Source numbers are the ones in your Blueprint.']:[]),
   ['| What and why | Required? | Price | Who pays | Card asked? | Cheapest that works |','|---|---|---|---|---|---|',...rows.map(r=>`| ${r.map(cell).join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
 }
 // One send-ready IT request for inside-company buyers (PD150, PD124), naming the setup mode.

@@ -31,6 +31,8 @@ for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stri
  assert.match(s['Executive summary'][0].outcome,new RegExp(`aims to free ${3*n} hours a week of the ${4*n} hours`),'the total is the sum, inside the pool');
  assert.equal(s['First five weeks'][0].hours,String(2*n),'week 1 holds the whole setup');
  assert.equal((text.match(/USD 100 a month/g)||[]).length,1,'the plan\'s seats are priced exactly once');
+ // A week 1 that holds more than the setup says both figures, so the sentence and the row's hours agree.
+ {const wide=blank(n);wide['First five weeks'][0].hours=String(2*n+1);const row=applyFills(wide,d)['First five weeks'][0];assert.equal(row.hours,String(2*n+1),'more hours than the setup stand');assert.ok(row.actions.startsWith(`One setup, ${2*n} hours of this week's ${2*n+1}`),row.actions);assert.doesNotMatch(s['First five weeks'][0].actions,/of this week/,'equal figures are said once');}
  assert.match(s[C][0].setup_cost,/^None: nothing one-time is bought; setup is \d+(\.\d+)? hours? inside the week 1 setup\.$/,'code writes the one-time line, naming no setup person the record does not decide');
  if(n>1)assert.match(s[C][1].recurring_cost,/^None: uses the plan's 5 ChatGPT Business seats, counted once under Job 1$/);
  assert.match(s['Three quick wins'][0].steps,/^Open the finished text for Job 1: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit\./,'one version of each template (no W1 code or heading pointer)');
