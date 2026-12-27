@@ -85,6 +85,7 @@ console.log('BLUEPRINT_BUYER_VOICE_PASS volumes: handoff not reprinted, no propo
  const same=(t,why)=>assert.equal(citeIds(t,all),t,why);
  for(const f of ['=NETWORKDAYS.INTL(E2, E2, "0000011", Holidays!A:A)','=IF(E2, E2, "")','Fill down C2, E2, F2','J2 =IF(E2, "a) ; (b", E2) then fill down','K2: =IF(OR(E2="", E2 = ""), "", TEXT(E2, "yyyy")) | E2 =SUM(E2, E3)',"=SUM('My Tab'!E2, E3)",'Paste in E2: =IF(A2="", "", E2 & " , " & E3)'])same(f,f);
  assert.equal(citeIds('the price (E2, E5) was read; see E2, E5.',all),'the price (sources 2 and 5) was read; see sources 2 and 5.','real source lists still convert');
+ for(const f of ['Type each log baseline into WeekAvg E1 and E2, then read F2.','Excel reads the blank E2 as 0, so F2 suggests 6.','shows 6 when E2 is blank and D2 is 6.',"=SUM(E2,E3)\nExpected output: Excel reads the blank E2 as 0."])same(f,f);
  assert.equal(citeIds('Prices were checked in Q3, E5.',all),'Prices were checked in Q3, source 5.','a quarter is not a cell');
  assert.equal(citeIds('Tab: C1 Rows after | D1 Minutes before | E1 Minutes after (E3)',all),'Tab: C1 Rows after | D1 Minutes before | E1 Minutes after (source 3)','a heading keeps its cell and numbers its source');
  assert.equal(citeIds('=IF(E2, E2, "") prices the seat (E3).',all),'=IF(E2, E2, "") prices the seat (source 3).','a source beside a formula still converts');

@@ -220,22 +220,23 @@ export function formulaSpans(text){
  }
  return spans;
 }
-// A list naming a cell no source can be is a list of cells, so its E2 is a cell too: side by side ("C2, E2, F2"), or a
-// tab's layout with a heading after each ("D1 Minutes before | E1 Minutes after"). A quarter or a half year ("Q3, E5") is
-// not such a cell. Only the cell names are set aside, so a source cited in a heading is still numbered.
-const CELL_LIST=/\$?\b[A-Z]{1,2}\$?\d{1,4}\b(?:(?:[^|\n]{0,80}\|\s*|\s*(?:,|;|&|\/|\band\b|\bor\b)\s*)\$?[A-Z]{1,2}\$?\d{1,4}\b)+/g;
-const ITEM=/(^|[|,;&\/]|\band\b|\bor\b)(\s*)(\$?\b[A-Z]{1,2}\$?\d{1,4}\b)/g;
-const OTHER_CELL=/^\$?(?![QH][1-4]$)[A-DF-VX-Z]{1,2}\$?\d/;
-function listCells(text){
- const spans=[];
- for(const m of text.matchAll(CELL_LIST)){const items=[...m[0].matchAll(ITEM)];
-  if(items.some(i=>OTHER_CELL.test(i[3])))for(const i of items){const at=m.index+i.index+i[1].length+i[2].length;spans.push([at,at+i[3].length]);}}
- return spans;
+// Spreadsheet text: it holds a formula, or names a cell in columns A to D or F to K, which no source can be ("type each
+// baseline into E1 and E2, then read F2"). A half year (H1, H2) is not a cell. The checker's cell mask reads the same
+// column rule (server/buyer-voice.mjs maskCellRefs).
+export const OTHER_COLUMN=/\b(?!H[12]\b)[A-DF-K][1-9]\d{0,2}\b/;
+// In spreadsheet text an E and a number is a cell, unless it is written the way a source is cited: alone in brackets
+// "(E2, E5)", or after "see" or "source".
+const IDS=`${'E[1-9]\\d?'}(?:\\s*(?:,|and|&|/|or)\\s*E[1-9]\\d?)*`;
+const CITED=new RegExp(`\\(\\s*${IDS}\\s*\\)|\\b(?:see|sources?)\\s+${IDS}\\b`,'gi');
+function sheetCells(text,formulas){
+ if(!formulas.length&&!OTHER_COLUMN.test(text))return [];
+ const cited=[...text.matchAll(CITED)].map(m=>[m.index,m.index+m[0].length]);
+ return [...text.matchAll(/\bE[1-9]\d?\b/g)].filter(m=>!cited.some(([a,z])=>m.index>=a&&m.index<z)).map(m=>[m.index,m.index+m[0].length]);
 }
-// Formulas, cell lists and cell references, all found on the untouched text, then set aside as one piece each.
+// Formulas and cell references, all found on the untouched text, then set aside as one piece each.
 function setAside(text,kept){
  const spans=formulaSpans(text);
- spans.push(...listCells(text));
+ spans.push(...sheetCells(text,spans));
  for(const re of [SKU,CELL])for(const m of text.matchAll(re))spans.push([m.index,m.index+m[0].length]);
  spans.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
  let out='',at=0;

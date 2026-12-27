@@ -1,7 +1,7 @@
 // Buyer-facing wording shared by the Blueprint PDF, the optional proposal and the AI handoff (fresh buyer read of a paid
 // TEST run, 6 Dec 2026: "Hours your team gets back" to a one-person bookkeeper; "seat listed in E3" beside an appendix
 // that numbers its sources 1, 2, ...). Display only: the stored, hashed report keeps its text and evidence IDs.
-import {parseBlueprint,citeIds,maskLicenseSkus,formulaSpans} from '../assets/blueprint-view.js';
+import {parseBlueprint,citeIds,maskLicenseSkus,formulaSpans,OTHER_COLUMN} from '../assets/blueprint-view.js';
 export {maskLicenseSkus};
 
 // One person, from the intake only: the role answer is Solopreneur or a personal-automation buyer, or the "who helps"
@@ -51,7 +51,7 @@ export function maskCellRefs(text){
  // ("type Closed now in E1 with =COUNTIF(...) in E2"), never an evidence ID (15 Dec 2026 trial, K10). So does text naming a
  // cell in columns A to D or F to K, which no evidence ID can be (free run of 26 Dec 2026: "D2 shows 100% ... E2 shows 0"
  // was printed as "... the Claude Team pricing page shows 0").
- return masked===s&&!/\b[A-DF-K][1-9]\d{0,2}\b/.test(s)?masked:masked.replace(/\b[A-Z]{1,3}\d+\b/g,blank);
+ return masked===s&&!OTHER_COLUMN.test(s)?masked:masked.replace(/\b[A-Z]{1,3}\d+\b/g,blank);
 }
 // True when position `at` sits inside a double-quoted string that also closes: a formula's own text, never a note of ours.
 export function inQuotes(text,at){const s=String(text);return (s.slice(0,at).match(/"/g)||[]).length%2===1&&s.indexOf('"',at)>=0;}
