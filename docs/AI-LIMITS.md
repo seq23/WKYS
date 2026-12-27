@@ -1742,3 +1742,5 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `server/price-reader.mjs` | priceLine | 1 | blocks a price in another currency being read as US dollars | no | safety | keep | 2026-12-26 |
 | `server/price-reader.mjs` | READ_LINE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-26 |
 | `server/assessment-research.mjs` | vendorPage | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-26 |
+| `server/week-steps.mjs` | ABBREVIATION | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
+| `server/week-steps.mjs` | DONE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
