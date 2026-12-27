@@ -197,4 +197,33 @@ async function handedToRepair(verdict){
  assert.match(asked,/buyer says they use[^.]{0,80}tried/i,'the planner reads the tools the buyer already names');
 }
 
+// A maker that trades at a longer address than its product's name: the search model must say the page is the maker's own
+// AND the address must carry the name. Neither alone is enough, and the saved record still stands when it is read back.
+const at=async(url,own_site,pick='Fitbooker')=>(await research({...outside,pick,source_url:url,...(own_site===undefined?{}:{own_site})},[new URL(url).hostname])).items;
+for(const [why,url,said] of [
+ ['the model says nothing','https://getfitbooker.com/pricing',undefined],
+ ['the model says no','https://getfitbooker.com/pricing',false],
+ ['a word is not a yes','https://getfitbooker.com/pricing','true'],
+ ['a review host the model does not vouch for','https://fitbooker-reviews.com/pricing',false],
+ ['an unrelated address the model vouches for','https://yardhelper.com/pricing',true],
+]) assert.deepEqual(await liveToolRows(await at(url,said),NOW),[],why);
+assert.equal((await liveToolRows(await at('https://getroute.com/pricing',true,'Route Planner Max'),NOW)).length,1,'a first word of four letters or more carries the name');
+assert.deepEqual(await liveToolRows(await at('https://getfit.com/pricing',true,'Fit Planner Max'),NOW),[],'a three-letter first word does not');
+const vouched=await withLiveTools([],await at('https://getfitbooker.com/pricing',true),NOW);
+assert.equal(vouched.length,1,'the maker\'s own site at a longer address');
+assert.equal(vouched[0].provenance.own_site,true);
+const kept={id:'11111111-1111-4111-8111-111111111111',client_id:'22222222-2222-4222-8222-222222222222',source_records:JSON.parse(JSON.stringify(vouched))};
+const reader=source_records=>publicationResearch(async()=>[{...kept,source_records}],{client_id:kept.client_id,status:'draft',revision:1},NOW);
+const reread=await reader(kept.source_records);
+assert.equal(reread.evidence[0].product,'Fitbooker','the saved record survives reload');
+assert.equal(reread.evidence[0].provenance.own_site,true);
+validateEvidenceIndex(reread.evidence);
+const {own_site:dropped,...without}=vouched[0].provenance;
+await assert.rejects(reader([{...vouched[0],provenance:without}]),/stale or altered/,'without the model\'s yes the longer address is not the vendor\'s');
+await assert.rejects(reader([{...vouched[0],source_url:'https://yardhelper.com/pricing',provenance:{...vouched[0].provenance,origin:'https://yardhelper.com'}}]),/stale or altered/,'the yes never covers an unrelated address');
+let system='';
+globalThis.fetch=async(url,init)=>{const body=JSON.parse(init.body);if(body.tools)system=body.systemInstruction.parts[0].text;return gemini(outside,['fitbooker.com'])(url,init);};
+try{await liveToolResearch(PAID,ANSWERS,NOW);}finally{globalThis.fetch=realFetch;}
+assert.match(system,/"own_site": boolean, true only when source_url is on the site of the company that makes and sells the pick/,'the search model is asked');
+
 console.log('Live tool evidence tests passed.');

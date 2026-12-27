@@ -1,5 +1,6 @@
-// Bounded public-vendor research. Customer free text is never used as a URL
-// or sent to a search/scrape provider; only approved intent phrases leave.
+// Bounded public-vendor research. Customer free text is never used as a URL or sent to a search or page-reading provider:
+// what leaves is a search query a model wrote from the masked intake (names, emails and phones removed, on the billed
+// lane), or one of the fixed intent phrases when no model answered.
 import {rest,need,rpc,uuid,HttpError} from './funnel.mjs';
 import {catalog,hash,researchOne,config} from './commercial.mjs';
 import {intakeFacts} from './assessment-structure.mjs';
@@ -7,8 +8,8 @@ import {meteredRemote} from './assessment-metering.mjs';
 import {AssessmentJobError} from './assessment-jobs.mjs';
 import {LISTABLE,listEntry,priceListEvidence,verdictOf,dataHandlingOf,otherNamesOf,fresh as listFresh,PRICE_LIST_MAX_AGE_MS,LEFT_OUT} from './vendor-prices.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
-import {liveToolResearch} from './live-tool-research.mjs';
-import {liveCheckIdentity,withLiveTools} from './live-tool-evidence.mjs';
+import {liveToolResearch,liveNotes} from './live-tool-research.mjs';
+import {liveCheckIdentity,withLiveTools,vendorPageQueue,checkVendorPages} from './live-tool-evidence.mjs';
 import {alertResearchRunaway} from './concierge-alert.mjs';
 import {readPrices,readPriceLines,isReadPriceLine} from './price-reader.mjs';
 import {readToolNames} from './tool-name-reader.mjs';
@@ -176,7 +177,7 @@ export function officialURL(raw){
  try{const u=new URL(raw);const a=raw.slice(8).split(/[/?#]/,1)[0];if(u.href!==raw||u.hostname!==a||u.username||u.password||u.port||u.search||u.hash||!discoveryHints([{url:raw}]).length)return null;return u;}catch{return null;}
 }
 function vendorName(product){return typeof product==='string'&&/^[A-Za-z][A-Za-z0-9 .&+-]{2,79}$/.test(product)&&product===product.trim()&&!/[\r\n]/.test(product);}
-function nameMatches(product,text){if(!vendorName(product)||typeof text!=='string')return false;const p=product.toLowerCase(),t=text.toLowerCase();let i=-1;while((i=t.indexOf(p,i+1))!==-1){if(!/[a-z0-9]/.test(t[i-1]||'')&&!/[a-z0-9]/.test(t[i+p.length]||''))return true;}return false;}
+export function nameMatches(product,text){if(!vendorName(product)||typeof text!=='string')return false;const p=product.toLowerCase(),t=text.toLowerCase();let i=-1;while((i=t.indexOf(p,i+1))!==-1){if(!/[a-z0-9]/.test(t[i-1]||'')&&!/[a-z0-9]/.test(t[i+p.length]||''))return true;}return false;}
 function provenanceIdentity(row){
  const p=row?.provenance;
  if(p?.version===5)return liveCheckIdentity(row);
@@ -196,9 +197,14 @@ function brandDomain(product,u){
  product.toLowerCase().replace(/[^a-z0-9]/g,'')===labels[0].replace(/-/g,'')&&
  !Object.values(catalog).some(x=>new URL(x).hostname.replace(/^www\./,'')===u.hostname.replace(/^www\./,''));
 }
+// A search result's own product or price page. Null otherwise.
+export function vendorPage(raw){
+ const u=officialURL(raw);
+ return u&&/^\/(?:pricing|plans|product|features|solutions|docs)(?:\/|$)/i.test(u.pathname)?u:null;
+}
 export function discoveredVendor(result){
- const u=officialURL(result?.url);
- if(!u||typeof result.title!=='string'||!/^\/(?:pricing|plans|product|features|solutions|docs)(?:\/|$)/i.test(u.pathname))return null;
+ const u=vendorPage(result?.url);
+ if(!u||typeof result.title!=='string')return null;
  const parts=result.title.split(/\s+[|–—-]\s+|\s*:\s*/).map(x=>x.trim());
  const product=parts.find(x=>vendorName(x)&&brandDomain(x,u));
  return product?{product,source_url:u.href}:null;
@@ -250,7 +256,7 @@ export function selectApprovedVendors(registry,named,hints=[]){
   .sort((a,b)=>Number(nameMatches(b.product,named))-Number(nameMatches(a.product,named))||
    a.product.localeCompare(b.product,'en')).slice(0,limits.vendors);
 }
-export function publicProvenance(p){if(p.version===5)return {version:5,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider};if(p.version===4)return {version:4,source_type:p.source_type,origin:p.origin};if(p.version===3)return {version:3,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider};return {version:p.version,source_type:p.source_type,origin:p.origin,approval_ref:p.approval_ref,corroboration_url:p.corroboration_url,corroboration_hash:p.corroboration_hash,corroborated_at:p.corroborated_at};}
+export function publicProvenance(p){if(p.version===5)return {version:5,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider,...(p.own_site===true?{own_site:true}:{}),...(p.page_check?{page_check:{model:p.page_check.model,line:p.page_check.line}}:{})};if(p.version===4)return {version:4,source_type:p.source_type,origin:p.origin};if(p.version===3)return {version:3,source_type:p.source_type,origin:p.origin,retrieval_provider:p.retrieval_provider};return {version:p.version,source_type:p.source_type,origin:p.origin,approval_ref:p.approval_ref,corroboration_url:p.corroboration_url,corroboration_hash:p.corroboration_hash,corroborated_at:p.corroborated_at};}
 async function validRow(row,product,now,requireFresh=true){return row&&row.product===product&&evidenceIdentity(row)&&(!row.provenance||await approvedRow(row,now,requireFresh))&&typeof row.evidence==='string'&&row.evidence.length>=101&&row.evidence.length<=24000&&Number.isFinite(Date.parse(row.checked_at))&&Date.parse(row.checked_at)<=now&&(!requireFresh||Date.parse(row.checked_at)>now-(row.provenance?.version===4?PRICE_LIST_MAX_AGE_MS:limits.ageMs))&&await hash(row.evidence)===row.evidence_hash;}
 // Exported for the $0 replay of saved drafts (scripts/replay/saved-drafts.mjs): the same projection the writer saw.
 export function projectEvidence(rows){return project(rows);}
@@ -284,35 +290,47 @@ export async function durableAssessmentResearch(env,call,a,job,now=Date.now(),sa
  }
  const read=await buyerToolNames(env,call,a);
  const plan=discoveryPlan(a.answers,[],read);let selected=plan.candidates;let discoveredHints=[],discoveredResults=[];const settings=env.SPRY_COMMERCIAL_ENABLED==='true'?await config(call):null;
- if(settings?.research_enabled&&env.SPRY_BRAVE_KEY&&plan.query){try{const {data}=await meteredRemote(call,{provider:'brave',purpose:'assessment_research',job},'https://api.search.brave.com/res/v1/web/search?'+new URLSearchParams({q:plan.query,count:'10',safesearch:'moderate'}),{headers:{'X-Subscription-Token':env.SPRY_BRAVE_KEY,Accept:'application/json'}});need(Array.isArray(data?.web?.results),502,'Research discovery unavailable.');discoveredResults=data.web.results;discoveredHints=discoveryHints(discoveredResults);const discovered=discoveredHints.map(x=>x.product).filter(Boolean);selected=[...new Set([...plan.explicit,...discovered.filter(p=>plan.pool.includes(p)),...plan.candidates])].slice(0,limits.vendors);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;/* Optional discovery fails closed to approved candidates. */}}
+ const live=await buyerToolResearch(env,call,a,now);
+ // The one discovery search a job attempt may make: the model's own query for this buyer's trade, or, when no model
+ // answered, the fixed one.
+ const query=live.queries?.[0]||plan.query;
+ if(settings?.research_enabled&&env.SPRY_BRAVE_KEY&&query){try{const {data}=await meteredRemote(call,{provider:'brave',purpose:'assessment_research',job},'https://api.search.brave.com/res/v1/web/search?'+new URLSearchParams({q:query,count:'10',safesearch:'moderate'}),{headers:{'X-Subscription-Token':env.SPRY_BRAVE_KEY,Accept:'application/json'}});need(Array.isArray(data?.web?.results),502,'Research discovery unavailable.');discoveredResults=data.web.results;discoveredHints=discoveryHints(discoveredResults);const discovered=discoveredHints.map(x=>x.product).filter(Boolean);selected=[...new Set([...plan.explicit,...discovered.filter(p=>plan.pool.includes(p)),...plan.candidates])].slice(0,limits.vendors);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;/* Optional discovery fails closed to approved candidates. */}}
  let rows=env.SPRY_COMMERCIAL_ENABLED==='true'?await readCache(call,selected,now):[];
- // Reuse the existing three-call budget. At most one noncatalog observation
- // competes with catalog refreshes; no arbitrary customer URL is submitted.
- let observation=null;
+ // Reuse the existing three-call budget: pages read for this one order compete with catalog refreshes. No arbitrary
+ // customer URL is ever submitted.
+ let items=live.items||[],observed=[];
  if(settings?.research_enabled&&env.SPRY_FIRECRAWL_KEY){
-  const candidate=discoveredResults.map(discoveredVendor).find(Boolean);
   let remaining=limits.liveScrapeCalls;
-  // Enable dynamic destinations only after provider public-network and redirect controls are accepted.
-  if(env.SPRY_DYNAMIC_VENDOR_RETRIEVAL_ENABLED==='true'&&candidate&&rows.length<limits.live&&plan.explicit.length<limits.live){
-   remaining--;
-   try{
-    const {data}=await meteredRemote(call,{provider:'firecrawl',purpose:'assessment_research',job},'https://api.firecrawl.dev/v2/scrape',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_FIRECRAWL_KEY,'Content-Type':'application/json'},body:JSON.stringify({url:candidate.source_url,formats:['markdown'],onlyMainContent:true})});
-    observation=await observedVendor(candidate,data);
-   }catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;}
+  // Enable dynamic destinations only after provider public-network and redirect controls are accepted
+  // (docs/AI-LIMITS.md, "Vendor-page retrieval is off").
+  if(env.SPRY_DYNAMIC_VENDOR_RETRIEVAL_ENABLED==='true'){
+   const wanted=vendorPageQueue(items,rows.length<limits.live&&plan.explicit.length<limits.live?discoveredResults:[]);
+   // One read stays for the price list when a listed tool has no fresh page.
+   const keep=selected.slice(0,limits.live).some(p=>!rows.some(r=>r.product===p))?1:0,pages=[];
+   for(const want of wanted.slice(0,limits.liveScrapeCalls-keep)){
+    remaining--;
+    try{
+     const {data}=await meteredRemote(call,{provider:'firecrawl',purpose:'assessment_research',job},'https://api.firecrawl.dev/v2/scrape',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_FIRECRAWL_KEY,'Content-Type':'application/json'},body:JSON.stringify({url:want.url,formats:['markdown'],onlyMainContent:true})});
+     pages.push({...want,data});
+    }catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;}
+   }
+   ({items,observed}=await checkVendorPages(env,items,pages,now));
   }
-  if(observation)selected=selected.slice(0,limits.vendors-1);
-  for(const product of selected.slice(0,observation?limits.live-1:limits.live).filter(p=>!rows.some(r=>r.product===p)).slice(0,remaining)){
+  selected=selected.slice(0,limits.vendors-observed.length);
+  for(const product of selected.slice(0,limits.live-observed.length).filter(p=>!rows.some(r=>r.product===p)).slice(0,remaining)){
    try{await researchOne(env,call,product,job);}catch(e){if(e instanceof AssessmentJobError&&e.code==='PROVIDER_RECEIPT_UNCERTAIN')throw e;}
   }
   rows=await readCache(call,selected,Date.now());
-  if(observation&&rows.length<limits.vendors)rows.push(observation);
  }
- const live=await buyerToolResearch(env,call,a,now);
  rows=await readPrices(env,rows);
+ // Pages judged above already carry their verified price, so the price reader is not asked about them again.
+ for(const row of observed)if(rows.length<limits.vendors)rows.push(row);
  rows=await withPriceList(rows,discoveryPlan(a.answers,live.named,read).pool,now);
- rows=await withLiveTools(rows,live.items,now);
- const candidates=unverifiedCandidates(discoveredHints).filter(h=>h.origin!==observation?.provenance.origin||!rows.includes(observation));
- const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:live.notes,rows};
+ rows=await withLiveTools(rows,items,now);
+ const candidates=unverifiedCandidates(discoveredHints).filter(h=>!observed.some(o=>o.provenance.origin===h.origin&&rows.includes(o)));
+ // A pick its own page has now confirmed reads as confirmed in the notes.
+ const notes=items.some(i=>i.page_check)?liveNotes(items,live.targets.planned):live.notes;
+ const snapshot=await rpc(call,'spry_save_assessment_research',{p_job:job.id,p_lease:job.lease_id,p_records:rows});need(uuid.test(snapshot||''),409,'Assessment research snapshot could not be saved.');return {id:snapshot,evidence:project(rows),candidates,live_tool_notes:notes,rows};
 }
 const buyerContactNames=async(call,a)=>((await rest(call,'spry_contacts',{client_id:'eq.'+a.client_id,select:'name',limit:'1'}))||[]).map(c=>c.name).filter(Boolean);
 // The buyer's tools as a model reads them, each under the name the catalog and price list know; null means word match.
