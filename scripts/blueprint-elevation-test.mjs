@@ -78,7 +78,11 @@ for(const f of Object.keys(SITUATION_KINDS)){
  const d=structureFixtureV3(a,{n:4});const w=d.sections[FIRST_WEEKS];[w[3],w[4]]=[w[4],w[3]];refused(d,a,/week 1 to 5 in order/,'weeks 5 before 4');
  const e=structureFixtureV3(a,{n:4});e.sections[FIRST_WEEKS][2].hours='0';refused(e,a,/week 3 hours must be a plain number/,'zero hours');
  const g=structureFixtureV3(a,{n:4});g.sections[FIRST_WEEKS][0].hours='a few';refused(g,a,/week 1 hours must be a plain number/,'words for hours');
- assert.match(elevationIssue({...structureFixtureV3(a,{n:4}).sections,[FIRST_WEEKS]:structureFixtureV3(a,{n:4}).sections[FIRST_WEEKS].slice(0,4)},ids(4),a),/exactly 5 records/);}
+ assert.match(elevationIssue({...structureFixtureV3(a,{n:4}).sections,[FIRST_WEEKS]:structureFixtureV3(a,{n:4}).sections[FIRST_WEEKS].slice(0,4)},ids(4),a),/exactly 5 records/);
+ // sim:11, combined buyer: the finishing reply named a workflow on one week row. The id is dropped; any other extra field is still refused.
+ const week=extra=>{const d=structureFixtureV3(a,{n:4});Object.assign(d.sections[FIRST_WEEKS][2],extra);return JSON.stringify(d);};
+ assert.equal(Object.hasOwn(parseStructure(week({workflow_id:'W2'}),a,{version:5}).sections[FIRST_WEEKS][2],'workflow_id'),false,'a stray workflow id on a week row is dropped');
+ assert.throws(()=>parseStructure(week({budget:'$500'}),a,{version:5}),/Invalid fields: First five weeks/,'another extra field is still refused');}
 // E5 tool_data_rules date wording is judged by Gemini independent review, not a prose date regex.
 {const a=family('owner');
  const d=structureFixtureV3(a,{n:4});d.sections['Security and permissions'][1].tool_data_rules=d.sections['Security and permissions'][1].tool_data_rules.replace('Data settings checked 6 Dec 2026','Data settings checked recently');

@@ -17,14 +17,14 @@ const dir=new URL('./fixtures/intake-v2/',import.meta.url);
 const fixtures=Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('-v2.json')).map(f=>[f.replace('-v2.json',''),JSON.parse(readFileSync(new URL(f,dir),'utf8'))]));
 const TYPES=I.BUYER_TYPES.map(t=>t.id);
 const BUYERS=['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader','buyer-pe','buyer-champion','buyer-individual','buyer-combined','buyer-division','buyer-technology'];
-const EXTRA_BUYERS=['buyer-division-film']; // fixture only, no recorded replies yet (scripts/replay/saved-drafts.mjs EXTRA_BUYERS)
+const EXTRA_BUYERS=['buyer-division-film','buyer-solo-coach']; // fixture only, no recorded replies yet (scripts/replay/saved-drafts.mjs EXTRA_BUYERS)
 const status=fn=>{try{fn();return 200;}catch(e){return e.status||500;}};
 
 // 1. The 11 rewritten test buyers are complete, the right type, and keep their workflows as cards.
 assert.deepEqual(Object.keys(fixtures).sort(),[...BUYERS,...EXTRA_BUYERS].sort(),'one v2 fixture per test buyer');
 for(const [id,f] of Object.entries(fixtures)){
  assert.equal(f.intake_version,2,id);const v=I.normalizeIntakeV2(f.v2);
- assert.equal(v.c1,id==='buyer-division-film'?'division':id.replace('buyer-','').replace('-','_'),id);
+ assert.equal(v.c1,id==='buyer-division-film'?'division':id==='buyer-solo-coach'?'solo':id.replace('buyer-','').replace('-','_'),id);
  assert.deepEqual(I.missingIntakeV2(v),[],id+' is complete');
  assert.ok(v.wf.length>=3,id+' keeps its workflows');
  // stable IDs round-trip: what is saved is what loads, byte for byte
@@ -282,8 +282,8 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  assert.equal(I.intakeSummary({intake_version:2,v2:{...v,security_level:I.NOT_SURE}}).security.level,'balanced');}
 // 15. Hostile-review batches 1-6 and the design-v3 intake additions (11 Dec 2026).
 {const own=fixtures['buyer-owner'].v2,miss=v=>I.missingIntakeV2(I.normalizeIntakeV2(v)).map(([k])=>k),show=(v,id)=>{const f=I.ALL_FIELDS.get(id);return I.visibleFor(f,I.typeOf(v))&&I.shown(f,v);};
- // Industry: 13 industries plus law (other practice) and other; required for every business buyer; loads its pack.
- const inds=I.INDUSTRIES.map(x=>x.id);assert.equal(inds.length,14);assert.ok(!inds.includes('pe_portfolio'),'IF61: PE is a role, never an industry');for(const id of ['home_services','property_mgmt','insurance','wealth','accounting','law_pi','law_other','msp','manufacturing','construction','distribution','freight','staffing','other'])assert.ok(inds.includes(id),id);
+ // Industry: 14 industries plus law (other practice) and other; required for every business buyer; loads its pack.
+ const inds=I.INDUSTRIES.map(x=>x.id);assert.equal(inds.length,15);assert.ok(inds.includes('fitness'));for(const tool of ['Trainerize','Stripe'])assert.ok(I.industryTools({...own,c1b:'fitness'}).includes(tool),'fitness suggests '+tool);assert.ok(!inds.includes('pe_portfolio'),'IF61: PE is a role, never an industry');for(const id of ['home_services','property_mgmt','insurance','wealth','accounting','law_pi','law_other','msp','manufacturing','construction','distribution','freight','staffing','other'])assert.ok(inds.includes(id),id);
  for(const t of TYPES)assert.equal(vis(t,'c1b'),!['individual','multi_venture'].includes(t),t+' industry');
  {const v=structuredClone(own);delete v.c1b;delete v.c1b_sub;delete v.hs_fsm;delete v.hs_agreements;assert.ok(miss(v).includes('c1b'),'industry required');}
  assert.ok(miss({...own,c1b:'other',c1b_sub:undefined,c1b_line:undefined}).includes('c1b_line'),'“other” asks for it in their words');

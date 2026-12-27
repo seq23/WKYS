@@ -4,6 +4,7 @@
 import {APPROACHES,recommendedApproach} from './assessment-structure.mjs';
 import {VENDOR_LIBRARY,vendorFact} from './vendor-prices.mjs';
 import {capLine} from './your-setup.mjs';
+import {namesTool} from './blueprint-prose.mjs';
 
 const LABEL=/(?:^|(?<=[.;:!?)\]"'’”])\s+|\n\s*)(BUY|CONFIGURE|BUILD|HYBRID):\s+/g;
 export function splitByLabel(text){
@@ -95,7 +96,7 @@ export function pickSection(row,f){
 // tool we hold a price or a quote rule for, and explained in plain words when it does not.
 export function priceNote(cost,{now=Date.now()}={}){
  if(!/not yet verified/i.test(cost))return '';
- const named=VENDOR_LIBRARY.map(r=>r.product).filter(p=>cost.includes(p));
+ const named=VENDOR_LIBRARY.map(r=>r.product).filter(p=>namesTool(p,cost));
  const facts=[...new Set(named)].map(p=>vendorFact(p,{now,short:true,feature:'this job'})).filter(f=>f.priced||f.quote_only);
  return facts.length?`From our dated tool list. ${facts.map(f=>f.text.replace(/\n/g,'; ')).join('; ')}`:'Nobody has confirmed this price. Get it in writing from the seller before you say yes.';
 }

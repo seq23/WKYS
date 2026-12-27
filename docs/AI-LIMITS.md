@@ -8,8 +8,8 @@ Decided dates are the date the line was last changed in git. The reason is writt
 
 ## Other limits
 
-- **Live vendor retrieval is off.** `SPRY_DYNAMIC_VENDOR_RETRIEVAL_ENABLED` is set nowhere in this repo, so research uses the stored price list only. Owned by feat/wkys-research-breathe. Verdict: pending.
-- **A quote-only vendor cannot be added as a priced row** in the tool index (`scripts/tool-index.mjs`, on feat/wkys-tool-index and feat/wkys-research-breathe, not on main): the price words must be on the vendor page and `priceSourced` in `server/vendor-prices.mjs` refuses quote-only rows. No model reads the page first. Owned by that branch. Verdict: pending.
+- **Vendor-page retrieval is off.** `SPRY_DYNAMIC_VENDOR_RETRIEVAL_ENABLED` is set nowhere in this repo, so no vendor page is fetched for one buyer: the research pass uses the stored price list plus the live Gemini search added by #339 (`server/live-tool-research.mjs`, on unless `SPRY_LIVE_TOOL_RESEARCH` is `false`), and the sourced better-tool suggestion (`server/outside-suggestion.mjs`) answers `RETRIEVAL_OFF` and adds nothing. Owned by feat/wkys-research-breathe. Verdict: pending.
+- **A quote-only vendor cannot be added as a priced row** in the tool index (`scripts/tool-index.mjs`): every figure in a price line must be in words quoted from the vendor page, and `priceSourced` in `server/vendor-prices.mjs` refuses `quote_only` rows. No model reads the page first. Verdict: pending.
 - **Output token ceilings** in `server/ai-providers.mjs`: `MODEL_MAX_OUTPUT` 6000, `CLAUDE_WRITER_MAX_OUTPUT` 96000, `REVIEW_MAX_OUTPUT` 48000. Cost and truncation control. Verdict: keep.
 - **Sourced better-tool suggestions** (`server/outside-suggestion.mjs`): at most 3 per revision, 2 capability lines and 3 price lines each; a suggestion with no fetched source is dropped. Verdict: keep.
 
@@ -477,7 +477,7 @@ why: plan shape and fidelity to the intake | decided: 2026-12-15 | verdict: keep
 - GOALS AS FINISHED WORK RULE: a document your goals or success answer names as an outcome (a policy, a memo, a request, a brief, a playbook) is written out in full as finished text in Finished work or For your situation (every rule, heading and sentence to send), never only as a task to draft it.
 
 ### `server/assessment-structure.mjs` · structurePrompt
-why: plan shape the page renderer needs: exactly 3 decisions, exactly 5 first-week steps, sentences of 25 words or fewer, strings of 500 characters or fewer, 12 team roles or fewer | decided: 2026-12-19 | verdict: pending
+why: plan shape the page renderer needs: exactly 3 decisions, exactly 5 first-week steps, sentences of 25 words or fewer, strings of 500 characters or fewer, 12 team roles or fewer | decided: 2026-12-27 | verdict: pending
 
 - Return ONLY a JSON object {"version":
 - (server-owned); include Suggested next workflows only when the intake lists fewer than three workflows.
@@ -515,6 +515,7 @@ why: plan shape the page renderer needs: exactly 3 decisions, exactly 5 first-we
 - Workflow inventory records carry BOTH their own unknowns field (open facts about that workflow) AND the common unknowns_or_assumptions field; never merge or drop either.
 - Never list as unknown, missing or not supplied any figure the customer entered in the intake (hours spent or eligible hours, volumes, headcount, budget, costs); customer_figures holds the ones they typed: quote them as the customer estimate where a baseline or budget is discussed, and never calculate savings, ROI or payback from them, and keep unknowns_or_assumptions for what the intake truly does not say; the hours or cash a pilot actually frees are measured in the pilot, so say that with the customer figure (for example how much of the estimated eligible hours a week the pilot frees is measured in the time log), and never write that no savings are calculated, because Costs and capacity models them; names you propose for things to be built (columns, tabs, categories, statuses) are labelled as proposed and confirmed by the named owner, never stated as data the customer already has; never question what a customer figure covers or ask anyone to confirm it (the avoidable cash figure is the customer estimate of spending that stops).
 - Do not fabricate vendor capabilities or prices.
+- A tool whose row has no buy_or_build, or that has no row, gets no buying advice: never make one up.
 - Financial numbers, projections, ROI and payback are server-owned; do not calculate them. financial_result states the server-calculated base case in words: the Executive summary strategy says in one plain sentence, without any figure, what kind of return the plan gives (freed staff time, cash savings, or both, exactly as financial_result says) and, when the return is freed staff time, that the payoff is the staff time it frees, said in your own plain words for this business (whose time comes back and for what work), never a stock phrase; say nothing about whether the cost is recovered or whether the plan pays for itself, because Costs and capacity states that from the costs you price in Cost assumptions; never call a time return a loss and never claim cash savings or payback that financial_result does not state.
 - Cost assumptions prices the RECOMMENDED setup only:
 - An optional upgrade the plan does not need (anything "only if you approve") never goes in a cost field; put it in Technology alternatives.
@@ -1165,13 +1166,22 @@ why: customer kit method files: safety and honesty rules | decided: 2026-12-19 |
 
 - When a method needs something you do not know yet, interview me first: one short message with numbered questions, then set it up and show me the result for my yes.
 
-### `server/live-tool-research.mjs` · liveToolResearch
-why: result cap and JSON shape; live vendor retrieval is off (see Other limits) | decided: 2026-12-07 | verdict: keep
+### `server/live-tool-research.mjs` · PLAN_PROMPT
+why: JSON shape for the job list; personal details are never written back (privacy) | decided: 2026-12-27 | verdict: keep
 
-- Return ONLY a valid JSON array (no markdown fences, no commentary) of at most
-- [{"product":"string","official_url":"https://...","pricing_summary":"concise USD pricing from the page, or quote only when the vendor publishes no price","is_estimate":false,"privacy_default":"concise default data-training/privacy policy","checked_date":"
-- Rules: official_url must be the vendor's official https:// pricing or product page; set is_estimate=true if the vendor requires a custom quote or has no single public list price; never include HTML, markdown, or unverified claims.
-- Return at most
+- Return only a JSON array of {"job": short label, "category": the software category in your own words, "need": one or two sentences of the buyer facts that decide the choice (what they sell and how, customer counts, volume, team size, budget, compliance needs, tools they already use), "candidates": current product names worth comparing, including any tool they already use for that job}.
+- Never write a person's name, email address or phone number.
+
+### `server/live-tool-research.mjs` · JOB_PROMPT
+why: JSON shape for one job pick, parsed by code | decided: 2026-12-27 | verdict: keep
+
+- Return only a JSON object {"job": string, "pick": product name, "why": one sentence tied to the buyer's facts, "price": short string, "source_url": the pick's official https pricing page, "is_estimate": boolean, "privacy_default": one short sentence on its data and privacy default, "compared": [{"product": string, "price": string, "source_url": https pricing page, "why_not": short reason it is not the pick}]}.
+
+### `server/live-tool-research.mjs` · NAME_PROMPT
+why: finds only person names so code can mask them before a search (privacy) | decided: 2026-12-27 | verdict: keep
+
+- Do not list companies, brands, software or product names, or places.
+- Answer with only a JSON array of strings, exactly as written in the text.
 
 ### `server/plan-facts.mjs` · planBlackouts
 why: calendar and arithmetic facts must match the order | decided: 2026-12-21 | verdict: keep
@@ -1432,6 +1442,7 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | `server/intake-coach.mjs` | runIntakeCoach | 4000 | cuts long text | bounds prompt size and cost | keep |
 | `server/intake-coach.mjs` | runIntakeCoach | 25 | cuts a short label or a list | keeps one line or field inside its page slot | keep |
 | `server/intake-coach.mjs` | runIntakeCoach | 1500 | cuts long text | bounds prompt size and cost | keep |
+| `server/live-tool-research.mjs` | parseJobResearch | 3 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/live-tool-research.mjs` | liveToolResearch | 10 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/plan-facts.mjs` | isoToday | 10 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/plan-facts.mjs` | newBlueprintId | 4 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
@@ -1507,10 +1518,13 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | `server/assessment-qa.mjs` | PAGE_ONE_SECTION | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-07 |
 | `server/assessment-research.mjs` | aliases | 4 | tool names in buyer answers | no | meaning | pending | 2026-12-07 |
 | `server/assessment-research.mjs` | intents | 10 | what the buyer wants done | no | meaning | pending | 2026-12-07 |
+| `server/assessment-research.mjs` | PERSONAL_PLAN | 1 | which plan a buyer is on | no | meaning | pending | 2026-12-27 |
+| `server/assessment-research.mjs` | buyerListed | 1 | tool names in buyer answers | no | meaning | pending | 2026-12-27 |
+| `server/assessment-research.mjs` | LEFT_OUT_RULES | 1 | which tools to leave out | no | meaning | pending | 2026-12-27 |
 | `server/assessment-research.mjs` | discoveryHints | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
-| `server/assessment-research.mjs` | recurringBasis | 1 | price wording on vendor pages | no | meaning | pending | 2026-12-05 |
+| `server/assessment-research.mjs` | recurringBasis | 1 | price wording on vendor pages | no | meaning | pending | 2026-12-27 |
 | `server/assessment-research.mjs` | setupBasis | 1 | setup-fee wording on vendor pages | no | meaning | pending | 2026-12-05 |
-| `server/assessment-research.mjs` | explicitPriceLines | 2 | price wording on vendor pages | no | meaning | pending | 2026-12-05 |
+| `server/assessment-research.mjs` | explicitPriceLines | 2 | price wording on vendor pages | no | meaning | pending | 2026-12-27 |
 | `server/assessment-research.mjs` | explicitCapabilityLines | 3 | capability wording on vendor pages | no | meaning | pending | 2026-12-06 |
 | `server/assessment-research.mjs` | discoveredVendor | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `server/assessment-structure.mjs` | RECOMMENDED | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
@@ -1558,9 +1572,11 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 | `server/kit-picks.mjs` | splitByLabel | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/live-tool-research.mjs` | INDEXED_SET | 1 | tool names | no | meaning | pending | 2026-12-07 |
 | `server/live-tool-research.mjs` | isIndexedTool | 1 | tool names | no | meaning | pending | 2026-12-07 |
-| `server/live-tool-research.mjs` | RECOMMENDATION_INTENTS | 18 | which industry or job the buyer asks about | no | meaning | pending | 2026-12-07 |
-| `server/live-tool-research.mjs` | RECOMMEND_TRIGGER | 1 | whether the buyer is asking for a recommendation | no | meaning | pending | 2026-12-07 |
-| `server/live-tool-research.mjs` | stripPii | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-07 |
+| `server/live-tool-research.mjs` | RECOMMENDATION_INTENTS | 22 | which industry or job the buyer asks about | no | meaning | pending | 2026-12-27 |
+| `server/live-tool-research.mjs` | PHONE_LOCAL | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-27 |
+| `server/live-tool-research.mjs` | SECRETS | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-27 |
+| `server/live-tool-research.mjs` | CONTACT_KEY | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-27 |
+| `server/live-tool-research.mjs` | intakeText | 3 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-27 |
 | `server/live-tool-research.mjs` | cleanCandidate | 3 | which words are a tool name | no | meaning | pending | 2026-12-07 |
 | `server/live-tool-research.mjs` | validToolToken | 1 | which words are a tool name (being loosened by research-breathe) | no | meaning | pending | 2026-12-07 |
 | `server/live-tool-research.mjs` | validOfficialUrl | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-07 |

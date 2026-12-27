@@ -1,0 +1,157 @@
+{
+ "intake_version": 2,
+ "v2": {
+  "c1": "solo",
+  "c2": "TEST Ridge Street Coaching (test intake)",
+  "c3_country": "US",
+  "c3_region": "Tennessee",
+  "c4_goals": [
+   "hours_back",
+   "more_without_hiring",
+   "never_miss"
+  ],
+  "c4_line": "TEST: cut booking and payment admin from about 6 hours a week to under 2, and take on 8 more clients without hiring.",
+  "c5": [
+   "customer_messages",
+   "spending",
+   "pay_change"
+  ],
+  "c6": "draft",
+  "c7a": {
+   "card_bank": "never",
+   "id_numbers": "never",
+   "passwords": "never",
+   "client_contracts": "approved",
+   "customer_records": "approved"
+  },
+  "c7a_other": "Client health notes",
+  "c7b": "not_sure",
+  "c8": [
+   "none"
+  ],
+  "c9": "google",
+  "c10": [
+   {
+    "tool": "Stripe"
+   },
+   {
+    "tool": "Trainerize"
+   },
+   {
+    "tool": "Google Calendar"
+   }
+  ],
+  "c11": "me",
+  "c12": "not_sure",
+  "c13": "h4",
+  "c14": "m2",
+  "c15": "o2",
+  "c18": "I have tried the free ChatGPT a few times; nothing is connected.",
+  "core_notes": "TEST intake. I coach 22 clients on my own, in person and online. I want clients to book and pay without me chasing them. Stripe takes the money and Trainerize holds the programmes. About 45 working hours a week; an hour of my time is worth USD 75; budget up to USD 800 setup and USD 60 a month. I approve every message to a client and any new paid tool.",
+  "s1": "One-to-one and online fitness coaching for 22 busy adults",
+  "s2": "16_30",
+  "s4": [
+   "none"
+  ],
+  "pack_notes": "Just me. Clients message me by text, direct message and email.",
+  "agents_pref": "not_sure",
+  "ads_run": "no",
+  "site_has": "want",
+  "security_level": "not_sure",
+  "daily_view": "not_sure",
+  "c1b": "fitness",
+  "c1b_sub": "fit_trainer",
+  "billing": [
+   "subscription",
+   "per_job"
+  ],
+  "channels": [
+   "referrals",
+   "social"
+  ],
+  "s5": "yes",
+  "c27": [
+   "two_factor"
+  ],
+  "wf": [
+   {
+    "id": "w1",
+    "name": "Booking, rescheduling and reminding clients about sessions",
+    "freq_n": "20",
+    "freq_per": "week",
+    "minutes": "5",
+    "tool": "Google Calendar, text messages",
+    "starts": "other",
+    "ends": "message",
+    "wrong": [
+     "chasing"
+    ],
+    "checker": "Me",
+    "good": "Every client books and moves a session without texting me twice",
+    "notes": "Clients text me to book and move sessions and I check my calendar by hand."
+   },
+   {
+    "id": "w2",
+    "name": "Taking monthly payments and chasing failed Stripe payments",
+    "freq_n": "6",
+    "freq_per": "month",
+    "minutes": "15",
+    "tool": "Stripe",
+    "starts": "app_record",
+    "ends": "message",
+    "wrong": [
+     "chasing"
+    ],
+    "checker": "Me",
+    "good": "No session is delivered unpaid",
+    "notes": "I check Stripe for failed cards and message each client myself."
+   },
+   {
+    "id": "w3",
+    "name": "Weekly client check-ins and programme updates in Trainerize",
+    "freq_n": "22",
+    "freq_per": "week",
+    "minutes": "15",
+    "tool": "Trainerize",
+    "starts": "calendar",
+    "ends": "app_record",
+    "checker": "Me",
+    "good": "Every client hears from me every week",
+    "notes": "I read each check-in, adjust the plan and write a short reply."
+   },
+   {
+    "id": "w4",
+    "name": "Answering new enquiries and booking a first session",
+    "freq_n": "3",
+    "freq_per": "week",
+    "minutes": "15",
+    "tool": "Instagram, Gmail",
+    "starts": "email",
+    "ends": "message",
+    "wrong": [
+     "chasing"
+    ],
+    "checker": "Me",
+    "good": "Every enquiry gets an answer the same day",
+    "notes": "Enquiries arrive by direct message and email and some go unanswered for days."
+   }
+  ],
+  "ack": true,
+  "c13_exact": "75",
+  "c14_exact": "60",
+  "c15_exact": "800",
+  "biz_customers": "Busy adults near Nashville and online who want a coach who keeps them on plan.",
+  "suggested": [
+   "biz_customers"
+  ],
+  "site_services": [
+   {
+    "item": "Monthly coaching",
+    "price": "USD 200 to 320 a month"
+   }
+  ],
+  "top_offer": "Monthly coaching earns the most; I want more monthly clients.",
+  "money_mix": "repeat",
+  "site_action": "form"
+ }
+}

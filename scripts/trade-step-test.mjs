@@ -20,6 +20,7 @@ const bee=tradeBlocks({c1:'owner',c1b:'other',c1b_line:'beekeeping and honey'});
 assert.deepEqual(bee.map(b=>[b.key,b.mode,b.title]),[['main','full',line('trade_title')]]);
 assert.equal(tradeBlocks({c1:'owner',c1b:'home_services',c1b_sub:'other_trade',c1b_line:'septic pumping'})[0].mode,'full','Home services → Other trade gets the full set');
 assert.equal(tradeBlocks({c1:'owner',c1b:'accounting'})[0].mode,'gap','a known pack gets gap questions');
+assert.equal(tradeBlocks({c1:'solo',c1b:'fitness',c1b_sub:'fit_trainer'})[0].mode,'full','an industry with no coded pack gets the full set');
 assert.equal(tradeBlocks({c1:'owner',c1b:'accounting'},{fitsPack:{main:'no'}})[0].mode,'full','a pack the normaliser places outside it gets the full set');
 assert.ok(tradeBlocks({c1:'combined',c1b:'other'})[0].title.endsWith(line('trade_title_combined')),'combined: "your business\'s trade"');
 assert.ok(tradeBlocks({c1:'division',c1b:'other'})[0].title.endsWith(line('trade_title_division')),'division: "your division\'s trade"');

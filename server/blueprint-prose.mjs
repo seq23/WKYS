@@ -75,9 +75,13 @@ export function numberFindings(sections,ctx={}){
 // ---- products ----
 // Catalog names that are also ordinary words ("make the first call", "slack in the week") name the product only when
 // written as a name mid-sentence ("a Make scenario", "post it in Slack"), never at a sentence start or in lower case.
-const ORDINARY=new Set(['make','circle','linear','slack','cursor','intercom']);
+const ORDINARY=new Set(['make','circle','linear','slack','cursor','intercom','square','stripe','later','buffer','kit','podia','skool',
+ 'front','ramp','wave','loom','zoom','crisp','tally','gusto','jasper','framer','superhuman','canopy','workable','teachable','upkeep','fathom','confluence','huntress']);
 const esc=v=>v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const asName=(p,t)=>!ORDINARY.has(norm(p))||new RegExp('(?<=[A-Za-z0-9,;)]\\s+)'+esc(p)+'\\b').test(t);
+// The one rule for "this sentence names that tool", shared with the handoff kit's price note: the whole word, so
+// Squarespace is not Square, and an ordinary word only when written as a name.
+export const namesTool=(p,t)=>new RegExp('(?<![A-Za-z0-9])'+esc(p)+'(?![A-Za-z0-9])').test(t)&&asName(p,t);
 export function productFindings(sections,ctx={}){
  const allowed=' '+norm(factsText(ctx))+' ',names=[...new Set(VENDOR_PRICES.map(e=>e.product))].filter(p=>str(p).length>=4),out=[];
  for(const {section,row,field,text:t} of fields(sections)){if(OPEN_FIELDS.has(field))continue;const n=' '+norm(t)+' ';

@@ -42,4 +42,9 @@ export async function alertSpendStop(env,dollars,limit,{now=new Date(),send=fetc
  const text=`Alex has stopped answering: his paid AI use this month reached ${amount} (the stop is ${'$'+limit}, her ruling 22 Dec 2026).\n\nTime (UTC): ${now.toISOString()}\n\nBuyers see "Alex isn't answering right now" with the contact email. There is no fallback answer. He answers again on the 1st of next month (UTC); to raise the stop, change MONTHLY_PAID_STOP_DOLLARS in server/concierge-budget.mjs. The amount counts Alex's own neurons past the 1,000 a day the free allowance always leaves him, at the published Workers AI price, so it is an upper bound. You get this email once a day while the stop holds.`;
  return tell(env,{kind:'spend',win:now.toISOString().slice(0,10),subject:'Alex stopped: paid AI use reached '+amount+' this month',text,send});
 }
+// One Blueprint asked for an unusual number of tool lookups. Nothing was stopped; she looks and decides.
+export async function alertResearchRunaway(env,count,{now=new Date(),send=fetch}={}){
+ const text=`One Blueprint is running ${Number(count)} tool lookups, far more than usual. Nothing was stopped or cut: every lookup runs and the Blueprint carries on.\n\nTime (UTC): ${now.toISOString()}\n\nIf this looks like a runaway, the switch is SPRY_LIVE_TOOL_RESEARCH=false (turns live tool research off). You get this email at most once a day.`;
+ return tell(env,{kind:'research',win:now.toISOString().slice(0,10),subject:'WKYS: one Blueprint is running '+Number(count)+' tool lookups (nothing stopped)',text,send});
+}
 export function resetAlertMemory(){sentThisHour.clear();}

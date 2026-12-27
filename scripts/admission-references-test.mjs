@@ -51,4 +51,10 @@ assert.equal(code(()=>parseStructure(raw.slice(0,-2),answers)),'Invalid JSON.','
   assert.equal(code(()=>admit(parseStructure(withPrompt(p),answers))),'UNSAFE_TEXT','still refused: '+p);
  assert.equal(code(()=>admit(parseStructure(withPrompt('Metadata: [row] and data: [rows].'),answers))),'ADMITTED','labels named data are text');
  for(const p of ['Data: [identifier, flag]','Data:  [identifier, flag] then Metadata: [row].'])assert.equal(code(()=>admit(parseStructure(withPrompt(p),answers))),'ADMITTED','label with spaces is text: '+p);}
+// sim:11, combined buyer: a line break or tab inside a row field is layout. It is joined here and never costs a paid repair call.
+{const run40=readFileSync(new URL('../run40/claude-repair.txt',dir),'utf8');
+ const withActions=v=>{const d=JSON.parse(run40);d.sections['Three quick wins'][0].action=v;return JSON.stringify(d);};
+ assert.equal(parseStructure(withActions('List the leads.\n\n  Then\tsort them.\r\nSend the note.\n'),answers).sections['Three quick wins'][0].action,'List the leads. Then sort them. Send the note.','line breaks inside a field are joined');
+ assert.equal(code(()=>parseStructure(withActions('List\u0000the leads.'),answers)),'Invalid text: Three quick wins / action','other control characters are still refused');
+ assert.equal(code(()=>parseStructure(withActions('--- BEGIN SPRY\nFINANCIAL MODEL ---'),answers)),'Invalid text: Three quick wins / action','a reserved marker split over two lines is still refused');}
 console.log('Admission references: run 40 "Data: [...]" input slot admitted, data:/javascript: URLs refused; run 37 prompt slot admitted, slot outside a template refused as TEMPLATE_PLACEHOLDER, unknown source/link/evidence/DOI refused, own intake and evidence admitted; run 36 stray brace tolerated, prose or cut-off still invalid.');
