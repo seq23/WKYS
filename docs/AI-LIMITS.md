@@ -1626,8 +1626,8 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `server/blueprint-founder-digest.mjs` | figureRole | 3 | only which percents the founder's internal list shows as unsourced; rewrites, drops and holds nothing, and the fact checker reads every claim with a model, so no second paid call | no | meaning | keep | 2026-12-27 |
 | `server/blueprint-html.mjs` | CRITERION_LEAD | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-13 |
 | `server/blueprint-plan.mjs` | priceOf | 4 | price wording | yes: `server/blueprint-plan.mjs` BILLED_FOR | meaning | keep | 2026-12-26 |
-| `server/blueprint-plan.mjs` | planFindings | 1 | price and plan wording | no | meaning | pending | 2026-12-11 |
-| `server/blueprint-plan.mjs` | goalHours | 2 | hours in the buyer's goal | no | meaning | pending | 2026-12-11 |
+| `server/blueprint-plan.mjs` | planFindings | 1 | price and plan wording in the decide-first plan stage, which is not on the order path: only scripts/plan-stage.mjs (a manual run on TEST profiles) reaches it, so it rewrites, drops, holds and costs nothing a buyer paid for (scripts/blueprint-plan-test.mjs fails if server/ or functions/ starts calling it). No read built for a stage no order runs | no | meaning | keep | 2026-12-27 |
+| `server/blueprint-plan.mjs` | goalHours | 2 | hours in the buyer's goal for the same decide-first plan stage, not on the order path: only scripts/plan-stage.mjs reaches it. No read built for a stage no order runs | no | meaning | keep | 2026-12-27 |
 | `server/blueprint-prose.mjs` | EQUATION_RESULT | 1 | the result written after an equals sign, checked against code arithmetic; code does the sums and no model may clear a figure | no | structure | keep | 2026-12-26 |
 | `server/blueprint-prose.mjs` | UNIT | 1 | the unit word written beside a figure, matched to the same unit on the facts sheet | no | structure | keep | 2026-12-26 |
 | `server/blueprint-prose.mjs` | inEquation | 1 | whether a figure sits inside written arithmetic, told by the symbols beside it | no | structure | keep | 2026-12-26 |
@@ -1638,7 +1638,7 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `server/blueprint-prose.mjs` | SUMMARY_SYMBOLS | 1 | arithmetic symbols between figures in the summary, a symbol test | no | structure | keep | 2026-12-26 |
 | `server/blueprint-urgent.mjs` | REASONS | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `server/blueprint-urgent.mjs` | WATCH_EVENT | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-20 |
-| `server/buyer-voice.mjs` | ALONE | 1 | whether the buyer works alone (old v1 free-text team answer only) | no | meaning | pending | 2026-12-26 |
+| `server/buyer-voice.mjs` | ALONE | 1 | reads only the free-text team answer of an order saved on the old v1 form. On the current form a one-person buyer is marked by buyer_family, which is read first, and team is written by code ('Roles: ...' or 'Works alone.'), which these words never match. No read built for a shape the form no longer writes | no | meaning | keep | 2026-12-27 |
 | `server/buyer-voice.mjs` | maskCellRefs | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-15 |
 | `server/card-parts.mjs` | BARE_SLOT | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-15 |
 | `server/conversion-measurement.mjs` | ref | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
@@ -1690,8 +1690,8 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `server/trade-research.mjs` | admitRows | 1 | whether a rule row is a local rule (fallback when the row has no level) | yes: `server/trade-research.mjs` "level": | meaning | keep | 2026-12-26 |
 | `server/trade-step.mjs` | validNoun | 1 | output stop on the model's trade noun: a business name or contact never reaches a printed line or a search; a refusal only falls back to fixed wording | no | safety | keep | 2026-12-26 |
 | `server/trade-step.mjs` | CONCEPT | 3 | whether a model-written question repeats an asked one (fallback); shared words on our own pack labels | yes: `server/trade-route.mjs` QUESTION_SYSTEM | meaning | keep | 2026-12-26 |
-| `server/vendor-prices.mjs` | LIMIT_BEFORE | 1 | whether a figure is a price or a limit | no | meaning | pending | 2026-12-19 |
-| `server/vendor-prices.mjs` | BILLED_AFTER | 1 | how a figure is billed | no | meaning | pending | 2026-12-19 |
+| `server/vendor-prices.mjs` | LIMIT_BEFORE | 1 | money hard stop, stays in code: a figure printed beside a tool that publishes no price is an invented price, and a model may not clear that. These words only spare a stated threshold ("over USD 100"), and only when no billing period or seat follows the amount | no | meaning | keep | 2026-12-27 |
+| `server/vendor-prices.mjs` | BILLED_AFTER | 1 | money hard stop, stays in code: an amount followed by a billing period or seat is a price even after a limit word, so this only ever makes the check stricter; a model may not clear it | no | meaning | keep | 2026-12-27 |
 | `server/your-setup.mjs` | AIS | 2 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/your-setup.mjs` | PRICED_AI | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
 | `server/your-setup.mjs` | setupFindings | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
