@@ -11,7 +11,7 @@ import {pageOneFigures,personalHours,planHoursFromSections} from './assessment-f
 import {parseBlueprint} from '../assets/blueprint-view.js';
 import {factsFindings} from './plan-facts.mjs';
 import {quoteOnlyFindings} from './vendor-prices.mjs';
-import {proseFindings} from './blueprint-prose.mjs';
+import {proseFindings,splitCtx} from './blueprint-prose.mjs';
 import {claimFindings} from './assessment-qa.mjs';
 import {cardFramesText,CARD} from './card-parts.mjs';
 import {sellsToCustomers,growthFramesText,sponsorFrameText,GROWTH,SPONSOR} from './growth-parts.mjs';
@@ -80,8 +80,7 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  if(facts?.decided)findings.push(...messageFindings(sections,facts.decided.decisions));
  // facts.prose ({facts:[the writer's input], checked:[headings a later call wrote]}): the #103 prose checks read those
  // sections against the facts sheet (the input and every other section, the shared ones), as the writer did per call.
- if(facts?.prose){const checked=new Set(facts.prose.checked||[]),own=Object.fromEntries(Object.entries(sections||{}).filter(([h])=>checked.has(h))),shared=Object.fromEntries(Object.entries(sections||{}).filter(([h])=>!checked.has(h)));
-  findings.push(...proseFindings(own,{facts:facts.prose.facts||[],shared}));}
+ if(facts?.prose)findings.push(...proseFindings(...splitCtx(sections,facts.prose)));
  // A figure beside a tool priced on request (design v7 quote-only line) goes back to its section for the rewrite.
  findings.push(...quoteOnlyFindings(sections));
  if(report)findings.push(...renderedFindings(report));
