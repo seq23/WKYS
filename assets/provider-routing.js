@@ -6,7 +6,7 @@ const field=(text,control)=>{const label=el('label',text);label.append(control);
 const select=(values,current)=>{const node=el('select');for(const [value,name] of values){const opt=el('option',name);opt.value=value;node.append(opt);}node.value=current||values[0][0];return node;};
 const input=(type,initial='')=>{const node=el('input');node.type=type;if(type!=='password')node.value=String(initial);return node;};
 const providers=[['openai','OpenAI (GPT / compatible chat models)'],['anthropic','Anthropic Claude'],['gemini','Google Gemini']];
-const allCredentials=[...providers,['cloudflare','Cloudflare Workers AI (outage fallback only)']];
+const allCredentials=[...providers,['cloudflare','Cloudflare Workers AI (backup, not used by Blueprints)']];
 const roles=[['blueprint_generation','Blueprint generation — builds the 19-section plan, repairs and founder-directed regeneration'],['independent_review','Independent quality review — checks Blueprint and implementation proposal; must use a DIFFERENT model'],['research_analysis','Optional research analysis — compares supplied evidence; does not replace Brave/Firecrawl or create verified citations']];
 function actionButton(label,run){const b=el('button',label);b.type='button';b.addEventListener('click',async()=>{b.disabled=true;try{await run();}finally{b.disabled=false;}});return b;}
 export async function renderProviderRouting(root,token,isCurrent){
@@ -62,7 +62,7 @@ export async function renderProviderRouting(root,token,isCurrent){
      try{await api('/role',{role,provider:provider.value,model:model.value.trim(),enabled:on.checked,input_rate,output_rate,expected_version:Number(row?.version||0),reason:reason.value});status.textContent='Model role saved; newer AI reservations will use this model.';await load();}catch(e){status.textContent=e.message;}
     });grp.append(field('AI provider',provider),field('Exact model ID',model),field('Enable this role',on),field('Input cost ceiling (micro-USD / token)',costIn),field('Output cost ceiling (micro-USD / token)',costOut),field('Change reason',reason),save);mapping.append(grp);
    }
-   const fallback=el('section');fallback.append(el('h3','Cloudflare outage fallback'),el('p','Optional, OFF until enabled. If the selected provider returns HTTP 429, 5xx or a network timeout, WKYS may make ONE separately budgeted Workers AI call. No failover for invalid outputs, safety failures, authentication errors, exhausted budgets or disabled roles. All Blueprint QA and editorial gates remain mandatory. Configure a restricted Workers AI token above first.'));
+   const fallback=el('section');fallback.append(el('h3','Cloudflare backup (not used)'),el('p','Not used by Blueprint work. Private Blueprint data is never sent to Cloudflare, so a backup saved here is never called. When the selected provider returns HTTP 429, 5xx or a network timeout, the job is retried on that same provider.'));
    for(const [role,label] of roles){
     const old=data.ops?.fallbacks?.find(x=>x.role===role);
     const group=el('div');group.className='panel';group.append(el('h4',label.split(' — ')[0]+' · backup'),el('p',old?`${old.enabled?'ENABLED':'DISABLED'} · Cloudflare / ${old.model} · version ${old.version}`:'DISABLED · No fallback model assigned'));
@@ -70,15 +70,15 @@ export async function renderProviderRouting(root,token,isCurrent){
     const enabled=input('checkbox');enabled.checked=old?.enabled===true;
     const inputRate=input('number',old?.input_rate??'');const outputRate=input('number',old?.output_rate??'');
     for(const control of [inputRate,outputRate]){control.step='1';control.min='1';control.max='1000000';}
-    const reason=el('textarea');reason.rows=2;reason.placeholder='Reason for enabling or changing this backup (12+ characters)';
+    const reason=el('textarea');reason.rows=2;reason.placeholder='Reason for changing this saved backup (12+ characters)';
     const save=actionButton('Save Cloudflare fallback',async()=>{
      const i=Number(inputRate.value),o=Number(outputRate.value);
      if(!/^@cf\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(model.value)||![i,o].every(x=>Number.isSafeInteger(x)&&x>0&&x<=1000000)||reason.value.trim().length<12){status.textContent='Use an exact Workers AI model ID, supported cost ceilings and a change reason.';return;}
-     if(!confirm(`Set ${role} fallback to ${model.value} (${enabled.checked?'ENABLED':'DISABLED'})? If enabled, outage requests may incur Cloudflare charges within your budgets.`))return;
+     if(!confirm(`Set ${role} fallback to ${model.value} (${enabled.checked?'ENABLED':'DISABLED'})? Blueprint work never calls this backup.`))return;
      try{await api('/fallback',{role,provider:'cloudflare',model:model.value,enabled:enabled.checked,input_rate:i,output_rate:o,expected_version:Number(old?.version||0),reason:reason.value});await load();}
      catch(error){status.textContent=error.message;}
     });
-    group.append(field('Exact Cloudflare Workers AI model',model),field('Enable outage-only fallback',enabled),field('Conservative input rate (micro-USD/token)',inputRate),field('Conservative output rate (micro-USD/token)',outputRate),field('Change reason',reason),save);
+    group.append(field('Exact Cloudflare Workers AI model',model),field('Saved as enabled (never called)',enabled),field('Conservative input rate (micro-USD/token)',inputRate),field('Conservative output rate (micro-USD/token)',outputRate),field('Change reason',reason),save);
     fallback.append(group);
    }
    panel.append(fallback);

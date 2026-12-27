@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {WRITER_CALL_REWRITES,WRITER_REWRITES_MAX,ADMISSION_REPAIRS_MAX,REVIEW_REPAIRS_MAX,CALL_CAPS,ATTEMPT_CALLS_MAX,JOB_CALLS_MAX,PARTS_MAX,PART_ROUNDS,WORKFLOW_MAX} from '../server/blueprint-limits.mjs';
 import {partPlan,pool,PART_CALLS_MAX,PART_PARALLEL} from '../server/blueprint-writer.mjs';
 import {worstCase,planCeilingUsd,ceilingUsd,ceilingMicrousd,storedCeilingFinding,assertUnderCeiling,RATES,callMicrousd} from '../server/blueprint-spend.mjs';
-import {reserveProvider,meteredFallbackRemote} from '../server/assessment-metering.mjs';
+import {reserveProvider} from '../server/assessment-metering.mjs';
 
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const ids=n=>Array.from({length:n},(_,i)=>'W'+(i+1));
@@ -78,8 +78,7 @@ assert.equal(JOB_CALLS_MAX,30);
  assert.equal(await reserveProvider(call,{...ctx,job}),ID);assert.equal(asked,1);
  assert.equal(job.reserved_microusd,1000+cost,'the row mirrors the reservation, so the next call sees the spend so far');
  for(const [label,row] of [['at the ceiling',{id:'j',lease_id:'l',reserved_microusd:cap-cost+1}],['spend unread',{id:'j',lease_id:'l'}],['spend null',{id:'j',lease_id:'l',reserved_microusd:null}],['spend garbage',{id:'j',lease_id:'l',reserved_microusd:'lots'}]]){
-  asked=0;await assert.rejects(reserveProvider(call,{...ctx,job:row}),e=>e.code==='BLUEPRINT_SPEND_CEILING',label);assert.equal(asked,0,label+': never reserved');
-  asked=0;await assert.rejects(meteredFallbackRemote(call,ID,{...ctx,job:row},'https://example.invalid',{}),e=>e.code==='BLUEPRINT_SPEND_CEILING',label+' (fallback)');assert.equal(asked,0,label+': fallback never reserved');}
+  asked=0;await assert.rejects(reserveProvider(call,{...ctx,job:row}),e=>e.code==='BLUEPRINT_SPEND_CEILING',label);assert.equal(asked,0,label+': never reserved');}
  // Exactly at the ceiling still runs (the stop is past it).
  asked=0;assert.equal(await reserveProvider(call,{...ctx,job:{id:'j',lease_id:'l',reserved_microusd:cap-cost}}),ID);assert.equal(asked,1);
  // A call outside a job (founder actions) is not a Blueprint run: no row, no stop here (the database still caps it).
