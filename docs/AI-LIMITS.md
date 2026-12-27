@@ -1605,6 +1605,7 @@ why: the buyer is told plainly when no tool made for their trade was confirmed, 
 | `assets/conversion-expense-import.js` | parseOrderCostCsv | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `assets/order-financials-founder.js` | FORBIDDEN_PROVIDER_RE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-07 |
 | `functions/api/concierge.js` | hiddenPrice | 6 | an answer of Alex's that says our prices are hidden, private or only given on request (false: they are public on /solutions) | no | safety | keep | 2026-12-27 |
+| `functions/api/concierge.js` | claimsHistory | 1 | an answer of Alex's that claims past clients or work we did for other businesses (false: we cite none) | no | safety | keep | 2026-12-27 |
 | `functions/api/concierge.js` | makingVerb | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |
 | `functions/api/concierge.js` | aboutUs | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |
 | `functions/api/concierge.js` | makingMix | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |

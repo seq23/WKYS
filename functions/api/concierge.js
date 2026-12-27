@@ -57,6 +57,8 @@ const promisesTurnaround=answer=>answer.split(/(?<=[.!?])\s+/).some(t=>turnaroun
 const refundOffFacts=answer=>answer.split(/(?<=[.!?])\s+/).some(t=>/\b(?:refunds?|refunded|cancel\w*|money back)\b/i.test(t)&&/\b(?:30|thirty)[- ]?days?\b/i.test(t));
 // Only the approved line (APPROVAL_LINE) may speak of our team's approval: "team of experts", "experts review" and "ensuring it is accurate" are claims counsel never approved (live answer, 22 Dec 2026).
 const overclaims=/\b(?:team of (?:\w+\s+)?experts?|(?:our|the|human|expert|certified|qualified|trained)\s+experts?|experts?\s+(?:review|approve|check|vet|verify|write)\w*|ensur\w*\s+(?:that\s+)?(?:it(?:'s|\s+is)|they(?:'re|\s+are)|everything(?:'s|\s+is)|the\s+\w+\s+is|accura\w+)[^.]*?\b(?:accurate|accuracy|correct)\b|ensur\w*\s+accura\w+|guarantee\w*\s+(?:the\s+)?accura\w+)/i;
+// A small model invents a track record on a fit question (live, 27 Dec 2026, to a dental office: "We've helped various businesses"). We cite none.
+const claimsHistory=s=>/\bwe(?:['’]ve| have)?\s+(?:helped|worked with|served)\b|\bour (?:past |previous |other )?clients\s+(?:have|include|see|love|report|say|save)\b/i.test(s);
 const overclaimsAboutUs=answer=>answer.split(APPROVAL_LINE).join(' ').split(/(?<=[.!?])\s+/).some(t=>overclaims.test(t));
 // A promise of guidance or support that the self-service Blueprint does not carry (live answer: "We'll guide you through the process").
 // Only the Blueprint is self-service (her ruling 22 Dec 2026: "those are not DIY"): a clause that names the Transformation or the Partnership and calls it self-service, DIY or a plan only is a wrong fact.
@@ -90,6 +92,7 @@ export const answerProblem=(answer,rejected=[],{noPrice=false}={})=>{
  if(refundOffFacts(answer))return 'it gave a refund period that is not the published one; the refund is 24 hours before delivery, see /refund-policy';
  if(promisesTurnaround(answer))return 'it promised a delivery time; 72 hours is only a target we aim for, never a guarantee';
  if(describesMaking(answer))return 'it described how a Blueprint is made or who reviews it; do not discuss that, say what the buyer receives';
+ if(claimsHistory(answer))return 'it claimed past clients or work; we cite none, so say nothing about other businesses';
  if(overclaimsAboutUs(answer))return 'it called our people experts or promised accuracy; only say: '+APPROVAL_LINE;
  if(selfServiceHigher(answer))return 'it called the Transformation or the Partnership self-service or a plan only; they are done for you, link /solutions';
  if(buildsTools(answer))return 'it said we build or code tools or software; the Blueprint and the Transformation never do (the Transformation sets up and configures existing AI tools); only the Partnership, from $25,000, can include custom tools, scoped and quoted by a person';
@@ -219,7 +222,7 @@ export async function onRequestPost({request,env,waitUntil}){
    }
    let why=answerProblem(answer,quiet,{noPrice});
    // On the last try a sentence that pitches or prices what they turned down is cut out rather than losing the whole answer: what is left is still the model's own words.
-   if(why&&attempt){const clean=sentencesOf(answer).filter(s=>allowsAdvice(s,{rejected:quiet})&&!(noPrice&&hasPrice(s))&&!hidesPrices(s)).join(' ');if(wordCount(clean)>=8&&!answerProblem(clean,quiet,{noPrice})){answer=clean;why='';}}
+   if(why&&attempt){const clean=sentencesOf(answer).filter(s=>allowsAdvice(s,{rejected:quiet})&&!claimsHistory(s)&&!(noPrice&&hasPrice(s))&&!hidesPrices(s)).join(' ');if(wordCount(clean)>=8&&!answerProblem(clean,quiet,{noPrice})){answer=clean;why='';}}
    if(!why)return reply(200,{ok:true,answer,read});
    extra=`\nYour previous answer was refused (${why}${why==='it recommended a declined offer'?': '+quiet.join(', '):''}). Answer again, in under 60 words, without that.`;
   }
