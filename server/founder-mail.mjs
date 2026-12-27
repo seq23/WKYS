@@ -61,7 +61,7 @@ const link=contact=>uuid.test(contact?.client_id||'')?CONSOLE+'?client='+contact
 
 const rows=async(call,table,query)=>{const out=await rest(call,table,query);if(!Array.isArray(out))throw new Error('FOUNDER_FACTS_UNREAD');return out;};
 const one=async(call,table,query)=>(await rows(call,table,{...query,limit:'1'}))[0]||null;
-const ORDER_COLS='id,contact_id,kind,amount,status,stripe_session';
+const ORDER_COLS='*';
 const paidFirst={status:'in.(paid,comped,refunded)',order:'paid_at.desc.nullslast'};
 
 // Reads the order (by order id, else by client id), its buyer, any payment event and any founder flags.
@@ -101,6 +101,8 @@ export function orderMode(env,order,contact){
  if(!order)return 'none';
  if(order.status==='comped'||order.amount===0)return 'comp';
  if(sessionIdMatches(order.stripe_session,false))return 'test';
+ // Paid by invoice: no checkout session, and the server read the live invoice before recording it.
+ if(order.stripe_invoice)return ['paid','refunded'].includes(order.status)?'live':'unknown';
  // A live checkout that was never paid (pending, canceled) is not money: no mail may say the buyer paid.
  return sessionIdMatches(order.stripe_session,true)&&['paid','refunded'].includes(order.status)?'live':'unknown';
 }
