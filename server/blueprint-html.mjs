@@ -149,7 +149,7 @@ function recordTable(h,rows,nm){
   const head=sitLabel?esc(sitLabel):wf?`${esc(wf)}${nm.get(wf)?' · '+esc(nm.get(wf)):''}`:'';
   const options=h==='Implementation options'?tradeoffRows(r.tradeoff,r.approach):null;
   const cells=Object.entries(r).filter(([k,v])=>!HIDDEN.has(k)&&str(String(v??''))&&!(options&&k==='tradeoff')&&!(sitLabel&&k==='kind')).map(([k,v])=>`<tr><th scope="row">${esc(FIELD_LABEL[k]||label(k))}</th><td>${fieldCell(h,k,readableField(k,v,nm.report))}</td></tr>`).join('');
-  return `<div class="record">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table>${options?`<p class="options-head">${esc(FIELD_LABEL.tradeoff||label('tradeoff'))}</p>${optionsTable(options)}`:''}</div>`;
+  return `<div class="record${h==='Build specifications'?' spec':''}">${head?`<p class="record-head">${head}</p>`:''}<table class="fields"><tbody>${cells}</tbody></table>${options?`<p class="options-head">${esc(FIELD_LABEL.tradeoff||label('tradeoff'))}</p>${optionsTable(options)}`:''}</div>`;
  }).join('');
 }
 // The week-by-week plan, set to be followed rather than read as one block a week: one line per sentence, a box on each step
@@ -379,7 +379,7 @@ p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:16pt}li{margin:0 0 3pt}
 nav.contents{break-after:page}nav.contents .display{font-size:24pt;margin-bottom:10pt}nav.contents a{color:${PALETTE.ink};text-decoration:none}
 nav.contents li{list-style:none;border-bottom:1px solid #e3e0d4;padding:1.5pt 0;font-size:9.5pt;line-height:13pt}nav.contents li.c{padding-left:14pt;font-size:9.5pt}nav.contents ol{padding:0}
 .section{break-before:page}.plan{page:plan}.modules{page:modules}.reference{page:reference}
-.record{break-inside:avoid;margin:0 0 12pt}.record-head{font-weight:600;color:${PALETTE.forest};margin-bottom:4pt}
+.record{break-inside:avoid;margin:0 0 12pt}.record.spec{break-inside:auto}.spec tr:not(:has(li)),.spec li{break-inside:avoid}.spec .record-head{break-after:avoid}.record-head{font-weight:600;color:${PALETTE.forest};margin-bottom:4pt}
 table.fields{width:100%;border-collapse:collapse;font-size:9.5pt;line-height:13.5pt}table.fields th{width:30%;text-align:left;vertical-align:top;font-weight:600;color:${PALETTE.forest};padding:4pt 8pt 4pt 0;border-top:1px solid #e3e0d4}
 table.fields td{vertical-align:top;padding:4pt 0;border-top:1px solid #e3e0d4}.src-addr{font-size:8pt;color:#6b6a63;word-break:break-all}
 table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12pt;margin-top:3pt}table.options th,table.options td{text-align:left;vertical-align:top;padding:3pt 4pt;border-top:1px solid #e3e0d4}table.options thead th{font-weight:600;color:${PALETTE.forest};border-top:none}table.options tr.chosen{background:#f3f1e8}.pick{font-size:7.5pt;font-weight:600;text-transform:uppercase;letter-spacing:.04em}.options-head{font-weight:600;color:${PALETTE.forest};font-size:9.5pt;margin:6pt 0 0}
@@ -471,7 +471,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
   const rowsHtml=known.rows.map(r=>`<div><dt>${esc(r.label)}</dt><dd>${esc(r.text)}${r.suggested?` <em class="suggested">(${esc(SUGGESTED_MARK)})</em>`:''}</dd></div>`).join('');
   const gap=known.missing.length?`<p class="notice">Not answered yet: ${esc(known.missing.join(' and ').toLowerCase())}. The plan below assumes nothing about them; tell us and the plan is checked against your answer.</p>`:'';
   bBody.push(`<section class="section" id="blueprint-understand"><h1>${esc(known.title)}</h1><p class="intro">${esc(known.intro)}</p><dl class="page-one-lines">${rowsHtml}</dl>${gap}</section>`);}
- addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p>${id===NO_BLUEPRINT_ID?'':`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>`}${tilesHtml}<p class="intro">${para(exec.outcome)}</p>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}<div class="callout r4b"><p>${esc(coverLine)}</p></div>`);
+ addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p>${id===NO_BLUEPRINT_ID?'':`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>`}${tilesHtml}<p class="intro">${para(exec.outcome)}</p><div class="callout r4b"><p>${esc(coverLine)}</p></div>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}`);
  // The dashboard we picked for an unsure buyer is named here: page 1 is full, and one more row prints it on two sheets.
  const dash=unsurePick(answers?.v2||answers),dashHtml=dash?`<p class="dashboard-line"><b>Your dashboard:</b> ${esc(UNSURE_DASH_LINES[dash.home])}</p>`:'';
  addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
