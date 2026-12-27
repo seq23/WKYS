@@ -23,6 +23,7 @@ import {decidedInput} from './decided-facts.mjs';
 import {structureFindings,withStructure,frameFindings} from './blueprint-buyer-read.mjs';
 import {wordCheck,splitCtx} from './blueprint-prose.mjs';
 import {confirmWords} from './tool-name-reader.mjs';
+import {withReadLedger} from './read-ledger.mjs';
 import {renderRecords} from './render-records.mjs';
 import {moduleFrames} from './module-frames.mjs';
 import {researchLane,researchPass,orderResearch,normsFromSets,withNormaliser,writerBlock,RESEARCH_RETRY} from './trade-research.mjs';
@@ -70,7 +71,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let publication=null,receipt=null;const warnings=new Set();
  // A word a pattern flags (a tool outside the plan, an owner outside its roles) is read by a model before it can cost a
  // paid rewrite; the buyer's own name is masked first, and with no answer the pattern stands.
- const names=wordCheck(items=>confirmWords(env,items,{contactNames:async()=>((await rest(call,'spry_contacts',{client_id:'eq.'+a.client_id,select:'name',limit:'1'}))||[]).map(c=>c.name).filter(Boolean)}));
+ const names=wordCheck(items=>confirmWords(withReadLedger(env,call,job),items,{contactNames:async()=>((await rest(call,'spry_contacts',{client_id:'eq.'+a.client_id,select:'name',limit:'1'}))||[]).map(c=>c.name).filter(Boolean)}));
  // Waived refusals (root fix 19 Dec 2026; funnel.mjs withWaived): after its three tries a refusal that is not hard
  // (refusalClass) stops holding the draft. Its exact message is waived for this draft from then on (every later check and
  // render runs under it) and it rides to founder review as a flag: red for the red list, a flag for a note; cleanup is
@@ -262,7 +263,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
 // 15 minutes later, at most twice (supabase/trade-research-retry-v7.sql), never by sleeping in a run; the state is saved
 // as a writer step first, so a retry never repeats a lane that ran. It never fails or blocks the job: if the retry cannot
 // be queued, the draft goes on without the missing rows and render_records flags it for the founder.
-export async function tradePreStep(env,call,a,j,steps,intake,runLane=o=>researchLane(env,o),check=r=>checkFigures(env,r)){
+export async function tradePreStep(env,call,a,j,steps,intake,runLane=o=>researchLane(env,o),check=r=>checkFigures(withReadLedger(env,call,j),r)){
  let rows=[];
  try{rows=await rest(call,'spry_trade_sets',{client_id:'eq.'+a.client_id,state:'eq.ready',select:'block,attempt,state,normaliser'});}
  catch(e){console.warn('TRADE_SETS_UNREAD',/\(404\)/.test(String(e?.message||''))?'absent':'error');}
@@ -289,7 +290,7 @@ const generateJobDraft=async(env,call,a,j)=>{
  let today=steps.get('plan_date',intake);
  if(typeof today!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(today)){today=new Date().toISOString().slice(0,10);await steps.put('plan_date',intake,today);}
  const trade=await tradePreStep(env,call,a,j,steps,intake);a={...a,answers:trade.answers,trade_research:trade.research};
- const prior=steps.get('research',intake),snapshot=await durableAssessmentResearch(env,call,a,j,Date.now(),prior);
+ const prior=steps.get('research',intake),snapshot=await durableAssessmentResearch(withReadLedger(env,call,j),call,a,j,Date.now(),prior);
  if(!prior)await steps.put('research',intake,{rows:snapshot.rows,candidates:snapshot.candidates,live_tool_notes:snapshot.live_tool_notes});
  let analysis=null;
  if(await researchAnalysisEnabled(call)){
