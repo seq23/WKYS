@@ -12,12 +12,15 @@ const marked=doc=>({...doc,sections:{...doc.sections,
 
 // Her panel's list (D4), written out here so a change to the code's own list is caught.
 const WITH_NOTE=['ai_leader','functional','technology'];
+// The other two company roles already carry their note as a sponsor file; the department page promises one to all five.
+const SPONSOR_FILE={champion:'ready-to-send/pitch-to-your-sponsor.md',division:'ready-to-send/executive-sponsor-memo.md'};
 const seen=new Set();
 for(const buyer of BUYER_FIXTURES){
  const {answers,doc,kits}=await fixtureKits(buyer,{change:marked});
  const type=typeOf(answers.v2);
  for(const {files} of kits){
   const note=files[BOSS_NOTE_FILE];
+  if(SPONSOR_FILE[type]){seen.add(type);assert.ok(files[SPONSOR_FILE[type]],`${buyer}: no sponsor note in the kit`);}
   if(!WITH_NOTE.includes(type)){assert.equal(note,undefined,`${buyer} (${type}) must get no note`);continue;}
   seen.add(type);
   assert.ok(note,`${buyer}: no note in the kit`);
@@ -36,7 +39,7 @@ for(const buyer of BUYER_FIXTURES){
   }
  }
 }
-assert.deepEqual([...seen].sort(),WITH_NOTE,'every note type has a test buyer');
+assert.deepEqual([...seen].sort(),[...WITH_NOTE,...Object.keys(SPONSOR_FILE)].sort(),'all five company roles have a test buyer');
 
 // A functional plan published without a sponsor memo, or a plan with no owned work, gets no note rather than an empty one.
 const none={order:[],names:{},acceptance:{},start:'',company:'Test Co'};

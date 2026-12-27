@@ -1,7 +1,7 @@
 // The department heads page (/for-department-heads): the one invoice request email, the copy buttons, where the
 // home page puts "Inside a company?", and the links in. Reads the built public/ folder: run after the build.
 import assert from 'node:assert/strict';
-import {readFileSync, readdirSync} from 'node:fs';
+import {readFileSync, readdirSync, statSync} from 'node:fs';
 import {INVOICE_URL} from '../assets/buying-for.js';
 
 const page = name => readFileSync(new URL(`../public/${name}`, import.meta.url), 'utf8');
@@ -62,6 +62,13 @@ for (const name of ['for-your-it-and-security-team.html', 'faq.html', 'pricing.h
 assert.ok(page('about.html').includes(PAGE_LINK), 'the footer links to the page');
 for (const file of ['sitemap.xml', 'llms.txt']) assert.ok(page(file).includes('/for-department-heads'), `${file} lists the page`);
 assert.match(dept, /clarity/i, 'the page carries Clarity');
+
+// The sample slide ships with the page, opens full size and is labelled as from a fictional company.
+const slide = dept.match(/<figure class="dept-slide"><a href="([^"]+)"><img src="([^"]+)"/);
+assert.ok(slide, 'the sample slide is on the page');
+assert.equal(slide[1], slide[2], 'tapping the slide opens the same picture');
+assert.ok(statSync(new URL(`../public${slide[2]}`, import.meta.url), {throwIfNoEntry: false})?.size > 0, 'the slide picture ships');
+assert.match(dept, /Brightwell Home Goods is a fictional company\./, 'the slide is labelled fictional');
 
 // 5. A copy button says "Copied" only when something was copied.
 async function press({clipboard, command}) {
