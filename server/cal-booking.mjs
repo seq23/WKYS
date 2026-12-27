@@ -1,5 +1,12 @@
 import {boundedText,need,emailOK} from './funnel.mjs';
 export function calLink(value){try{const u=new URL(value);return u.origin==='https://cal.com'&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+\/?$/.test(u.pathname)?u.href:'';}catch{return '';}}
+// Cal lists a booker's guests among the attendees too, and names them in its guests answer: the booker is the one left.
+export function booker(attendees,guests){
+ if(!Array.isArray(attendees))return null;
+ const invited=new Set((Array.isArray(guests)?guests:[]).map(x=>String(x).toLowerCase()));
+ const own=attendees.filter(a=>!invited.has(String(a?.email).toLowerCase()));
+ return own.length===1&&emailOK(own[0]?.email)?own[0].email.toLowerCase():null;
+}
 export async function calEvent(request,env){
  const secret=env.SPRY_CAL_WEBHOOK_SECRET;need(typeof secret==='string'&&secret.length>=32,503,'Scheduling unavailable.');
  const raw=await boundedText(request,65536),sig=request.headers.get('X-Cal-Signature-256')||'';
@@ -17,11 +24,11 @@ export async function calEvent(request,env){
  const uid=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(x);
  const start=Date.parse(p.startTime),end=Date.parse(p.endTime),at=Date.parse(e.createdAt);
  need(uid(p.uid)&&Number.isFinite(at)&&at<=Date.now()+300000&&Number.isFinite(start)&&Number.isFinite(end)&&end>start&&end-start<=86400000,400,'Invalid booking event.');
- need(Array.isArray(p.attendees)&&p.attendees.length===1&&emailOK(p.attendees[0].email),400,'Single attendee required.');
+ const email=booker(p.attendees,p.responses?.guests?.value);need(email,400,'Single booker required.');
  const old=p.rescheduleUid||p.rescheduledFromUid||null;
  need(old===null||uid(old),400,'Invalid predecessor.');
  if(kind!=='BOOKING_CANCELLED')need(p.status==='ACCEPTED',409,'Booking not confirmed.');
  if(kind==='BOOKING_RESCHEDULED')need(old&&old!==p.uid,409,'Reschedule predecessor required.');
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))),x=>x.toString(16).padStart(2,'0')).join('');
- return {p_hash:digest,p_uid:p.uid,p_previous:old,p_kind:p.type===strategy?'strategy':p.type===presales?'presales':'kickoff',p_email:p.attendees[0].email.toLowerCase(),p_state:kind==='BOOKING_CANCELLED'?'cancelled':'confirmed',p_at:new Date(at).toISOString(),p_start:new Date(start).toISOString(),p_end:new Date(end).toISOString()};
+ return {p_hash:digest,p_uid:p.uid,p_previous:old,p_kind:p.type===strategy?'strategy':p.type===presales?'presales':'kickoff',p_email:email,p_state:kind==='BOOKING_CANCELLED'?'cancelled':'confirmed',p_at:new Date(at).toISOString(),p_start:new Date(start).toISOString(),p_end:new Date(end).toISOString()};
 }
