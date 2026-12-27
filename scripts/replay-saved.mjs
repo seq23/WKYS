@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // npm run replay:saved -- [--gate] [--rewrite] [--fresh] [--two-reads] [--buyers a,b] [--batches on-x,on-y] [--root <attempts>] [--out <dir>]
+// The all-11 release simulation is npm run sim:11 (scripts/replay/recorded-sim.mjs, recorded replies, no model). This
+// one reads saved drafts: those saved by writer v4 pass none on a later writer unless --rewrite or --fresh writes them new.
 // $0 replay of every buyer type's most complete saved paid TEST draft on the CURRENT code (scripts/replay/saved-drafts.mjs).
 // Check mode (default): our own code decides (admission, repair loop on saved repairs, structure, QA, cost evidence,
 // render); a check answers pass; a call no saved reply answers is NEEDS_REWRITE. --rewrite: those calls and the check go
