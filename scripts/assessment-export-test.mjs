@@ -155,10 +155,10 @@ await assert.rejects(publicationExport({...pub,proposal:'x'.repeat(45001)}),/exp
 
 // A publication printed with the earlier words ("public pricing page", "week 1 measures them") still downloads: the
 // check accepts every wording ever printed, and nothing else.
-{const {SOURCE_PAGE_WORDS}=await import('../server/assessment-research.mjs');
+{
  const priced={...evidenceRow,provenance:{version:4,source_type:'dated_price_list',origin:new URL(evidenceRow.source_url).origin}};
  const body=attachFinancialModel(renderStructure(citedDoc),answers,{draft:true});
  const status=async page=>{const report=body+researchAppendix([priced],citedDoc.sections,page);const digest=await hash(report);
   try{return (await exportResponse({report,report_sha256:digest,published_at:'2026-12-06T02:30:00Z',proposal:'',export_json:{version:1,report_sha256:digest,sections:citedDoc.sections,financial_model:calculateFinancialModel(answers),evidence:[priced]}},answers,'json')).status;}catch(e){return e.status;}};
- for(const page of SOURCE_PAGE_WORDS)assert.equal(await status(page),200,'published with "'+page+'" downloads');
+ for(const page of ['public page','public pricing page'])assert.equal(await status(page),200,'published with "'+page+'" downloads');
  assert.equal(await status('private page'),409,'words we never printed are refused');}
