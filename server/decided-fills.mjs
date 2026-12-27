@@ -117,7 +117,10 @@ function totalLine(c){
 const aimLine=(c,w)=>{const a=w.aim,k=num(a?.read_week);if(!str(a?.metric)||!str(a?.where)||!Number.isInteger(k)||k<1)return null;
  const t=s=>str(s).replace(/[.\s]+$/,'');return `Aim: ${t(a.metric)} at ${t(a.where)}, read in week ${k} (${weekLabel(c.dates.start,k).replace(/^Week/,'the week')}). This is a target to measure, not a guarantee.`;};
 const one=t=>bare(t).replace(/[;!?]|\.(?=\s)/g,',');
-const accessLine=(c,a)=>`Access: by the end of week 1 (${weekLabel(c.dates.start,1).replace(/^Week/,'the week')}), ${one(a.given_by)} gives ${one(a.person)} ${one(a.role)} in ${one(a.tool)}; the step is done when ${one(a.person)} can open it.`;
+// "You" takes "give", and reads "you" mid-sentence: a solo buyer's plan printed "You gives" (free run, 27 Dec 2026).
+const isYou=t=>/^you$/i.test(t);
+const accessLine=(c,a)=>{const by=isYou(one(a.given_by))?'you give':`${one(a.given_by)} gives`,to=isYou(one(a.person))?'you':one(a.person);
+ return `Access: by the end of week 1 (${weekLabel(c.dates.start,1).replace(/^Week/,'the week')}), ${by} ${to} ${one(a.role)} in ${one(a.tool)}; the step is done when ${to} can open it.`;};
 const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
 const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;

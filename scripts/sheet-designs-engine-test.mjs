@@ -335,6 +335,8 @@ assert.deepEqual([...new Set([...books.values()].map(d=>d.use))].sort(),[...DESI
 for(const [name,design] of books){
  if(name.startsWith('past-'))continue;
  assert.ok(design.text.length<=DESIGN_TEXT_MAX,name+': text too long');
+ // Who fills a column reads "filled by X": "X fills it" printed "You fills it" and "Department leads fills it".
+ assert.doesNotMatch(design.text,/\bfills it\)/,name+': who fills a column agrees with any subject');
  // The plan says open the file, so the file is where each run formula must be, and the plan prints none to type.
  const book=Buffer.from(sheetXlsx(design)).toString(),xml=f=>f.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  for(const tab of design.tabs){

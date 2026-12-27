@@ -299,6 +299,8 @@ console.log('named rules ok');
  applyFills(s,d);assert.match(b.steps,/^Access: by the end of week 1 \(the week of [^)]+\), Senior Bid Coordinator gives Estimators Edit access to Bid Log\.xlsx, in SharePoint in Microsoft 365 Business Standard; the step is done when Estimators can open it\./,b.steps);
  assert.ok(!decidedFindings(s,{decisions:d.decisions}).some(f=>/never give/.test(f.issue)),'no access finding once code writes it');
  const once=b.steps;applyFills(s,d);assert.equal(b.steps,once,'a second pass adds nothing');}
+{const d=make(1,{w:()=>({access:[{person:'Client owner',tool:'Google Drive',role:'Editor',given_by:'You'}]})}),s=blank(1),b=s['Build specifications'].find(r=>r.workflow_id==='W1');b.steps='Open the log.';
+ applyFills(s,d);assert.match(b.steps,/\), you give Client owner Editor in Google Drive; the step is done when Client owner can open it\./,'the buyer takes "you give", not "You gives"');}
 console.log('access step ok');
 // The writer restates one of code's sentences in its own words (solo free run, 18 Dec 2026): printed once.
 {const d=make(2),s=blank(2),e=s['Executive summary'][0];e.outcome='Each workflow is measured against its before-count logged in the Admin time log. Your goal is close.';
