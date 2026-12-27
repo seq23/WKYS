@@ -139,14 +139,14 @@ export function normalizePriceLine(line){
   .replace(/(\bper month\b[^.;]{0,40}?)[,\s]*\(?\b(?:(?:if|when) )?(?:billed|paid) annually\b\)?/i,'$1 on the annual plan');
 }
 // Admit only one USD amount and billing basis. Discounts, trials, conversions and conditional quotes are refused.
-export function explicitPriceLines(text){
+export function explicitPriceLines(text,{saved=false}={}){
  // Scraped pages often put the amount and its "/mo" on separate lines.
  const joined=String(text??'').replace(/(\$\s?\d[\d,]*(?:\.\d{1,2})?\**)[ \t]*\n\s*(?=\**(?:\/\s?(?:mo|month|yr|year|user|seat)\b|per (?:month|year|user|seat)\b))/gi,'$1 ');
  return [...new Set(lines(joined).map(normalizePriceLine).filter(s=>{
  const amounts=[...s.matchAll(/\b(?:USD\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*USD)\b/gi)];
  const periods=[...s.matchAll(/\b(?:per\s+(?:month|year|seat|user|request|transaction|listing)|monthly|annually|annual billing|monthly billing)\b/gi)].map(m=>m[0].toLowerCase());
  const month=periods.some(p=>/month/.test(p)),year=periods.some(p=>/year|annual/.test(p));
- return !/^(?:The page's own words:|Also on )/.test(s)&&s.length<=240&&amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|discount|save|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless|if)\b|\d\s*%\s*off\b|\bup to (?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\bUSD \d+(?:\.\d+)?(?:\s+off\b|,\d|\s*[-–—]\s*\d)|\d\s*[-–—]\s*(?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\d,\d{1,2}(?!\d)\s*USD\b/iu.test(s.replace(/\bfrom (?=USD \d)/gi,''));
+ return !/^(?:The page's own words:|Also on )/.test(s)&&s.length<=240&&amounts.length===1&&!(month&&year)&&priceBasis(s)&&!/\p{Sc}|\b(?:EUR|GBP|CAD|AUD|JPY|INR|from|discount|trial|contact sales|custom pricing|estimated|approximately|formerly|instead of|excluding|unless)\b|\bup to (?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\bUSD \d+(?:\.\d+)?(?:\s+off\b|,\d|\s*[-–—]\s*\d)|\d\s*[-–—]\s*(?:USD\b|\d+(?:\.\d+)?\s*USD\b)|\d,\d{1,2}(?!\d)\s*USD\b/iu.test(s.replace(/\bfrom (?=USD \d)/gi,''))&&(saved||!/\b(?:save|if)\b|\d\s*%\s*off\b/i.test(s));
 } ))].slice(0,limits.priceLines);}
 // 5 Dec 2026: a heading ("Starter includes:"), page markdown ("**Free** includes:") or a fragment under three words is not a
 // capability; it reached a TEST Blueprint's appendix and read as scraped junk.
@@ -324,12 +324,15 @@ export async function publicationResearch(call,a,now=Date.now()){
  return {id:row.id,evidence:project(row.source_records)};
 }
 // Evidence identifiers are unique within a snapshot and cannot be reassigned.
+// Evidence saved before 26 Dec 2026 keeps its own wording ("USD 20 a month"), so a saved line is judged in the plain form.
+// A line with a currency sign was never admitted and still is not. Words refused only since then do not unsay a saved line.
+const heldPriceLine=v=>isReadPriceLine(v)||(!/\p{Sc}/u.test(v)&&explicitPriceLines(v,{saved:true}).includes(normalizePriceLine(v)));
 export function validateEvidenceIndex(evidence){
  need(Array.isArray(evidence)&&evidence.length<=limits.vendors,502,'Invalid research evidence index.');
  const ids=new Set(),products=new Set();
  for(const e of evidence){
   need(e&&/^E(?:[1-9]|1[0-5])$/.test(e.id||'')&&!ids.has(e.id)&&evidenceIdentity(e)&&!products.has(e.product)&&/^[0-9a-f]{64}$/.test(e.evidence_hash||'')&&Number.isFinite(Date.parse(e.checked_at)),502,'Invalid or duplicate research source identity.');
-  for(const [field,holds,max] of [['price_lines',v=>isReadPriceLine(v)||explicitPriceLines(v).includes(v),limits.priceLines],['capability_lines',v=>explicitCapabilityLines(v).includes(v),limits.capabilityLines]]){
+  for(const [field,holds,max] of [['price_lines',heldPriceLine,limits.priceLines],['capability_lines',v=>explicitCapabilityLines(v).includes(v),limits.capabilityLines]]){
    const fragments=e[field];need(Array.isArray(fragments)&&fragments.length<=max&&new Set(fragments).size===fragments.length&&fragments.every(v=>typeof v==='string'&&holds(v)),502,'Invalid research evidence fragments.');
   }
   ids.add(e.id);products.add(e.product);

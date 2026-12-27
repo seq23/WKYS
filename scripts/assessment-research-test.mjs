@@ -97,3 +97,11 @@ assert.equal(await observedVendor(candidate,{...observationResponse,data:{...obs
 const helpDesk=discoveryPlan({tools:'Zendesk Copilot and Notion Business',workflows:'Customer support tickets with AI drafting replies'});
 assert.deepEqual(helpDesk.candidates.slice(0,2),['ChatGPT Business','Claude Team'],'general assistants lead');
 for(const v of ['Zendesk','Notion'])assert(helpDesk.candidates.includes(v),v+' the buyer named keeps a place');
+{const {validateEvidenceIndex}=await import('../server/assessment-research.mjs'),{catalog}=await import('../server/commercial.mjs');
+ const saved=line=>[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[line],capability_lines:[]}];
+ assert.doesNotThrow(()=>validateEvidenceIndex(saved('USD 20 a month per user')),'evidence saved with the older wording still publishes');
+ assert.doesNotThrow(()=>validateEvidenceIndex(saved('USD 20 per user per month. Save with a yearly plan')),'a line saved before "save" was refused still publishes');
+ assert.throws(()=>validateEvidenceIndex(saved('$20 a month per user')),/Invalid research evidence fragments/);
+ const {explicitPriceLines}=await import('../server/assessment-research.mjs');
+ for(const line of ['USD 20 per month if you pay yearly','USD 20 per month, 30% off','Save with USD 20 per month'])assert.deepEqual(explicitPriceLines(line),[],'a newly read page still refuses: '+line);
+ console.log('Saved price lines in the older wording are still admitted.');}
