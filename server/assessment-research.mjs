@@ -79,7 +79,9 @@ function withoutLeftOut(answers,list,mine){
 export function discoveryPlan(answers,named=[]){
  const text=factsText(answers),explicit=selectedVendors(answers),matched=intents.filter(x=>x.rx.test(text));
  const aiExplicit=explicit.filter(v=>AI_SEAT_VENDORS.has(v)),aiMatched=matched.filter(x=>x===intents[0]).flatMap(x=>x.vendors).filter(v=>AI_SEAT_VENDORS.has(v));
- const first=planTier(answers,[...new Set([...aiExplicit,...aiMatched,...explicit])]),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])]);
+ // A general assistant seat leads the list; a help desk or document add-on the buyer also named follows it.
+ const lead=[...aiExplicit,...aiMatched].filter(v=>ASSISTANTS.includes(v));
+ const first=planTier(answers,[...new Set([...lead,...aiExplicit,...aiMatched,...explicit])]),own=planTier(answers,[...new Set([...first,...matched.flatMap(x=>x.vendors)])]);
  // Every tool the buyer names that the price list holds gets a place, researched catalog or not. A name a model read out
  // of their words is added only when the researched catalog does not already cover it.
  const held=new Set(explicit.map(productOf));

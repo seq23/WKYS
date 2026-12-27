@@ -80,3 +80,8 @@ assert.equal(await observedVendor(candidate,{...observationResponse,data:{...obs
 { const {explicitCapabilityLines}=await import('../server/assessment-research.mjs');
   const got=explicitCapabilityLines('Price is per user/month and does not include tax\nStarter includes:\n**Free** includes:\nAll features mentioned, and:\nStandard sync integrations\nIncludes audit logs for every workspace admin');
   if(JSON.stringify(got)!==JSON.stringify(['Standard sync integrations','Includes audit logs for every workspace admin']))throw new Error('capability lines: '+JSON.stringify(got)); }
+
+// sim:11, functional lead: naming a help desk or a document add-on does not push the general assistant seats off the top.
+const helpDesk=discoveryPlan({tools:'Zendesk Copilot and Notion Business',workflows:'Customer support tickets with AI drafting replies'});
+assert.deepEqual(helpDesk.candidates.slice(0,2),['ChatGPT Business','Claude Team'],'general assistants lead');
+for(const v of ['Zendesk','Notion'])assert(helpDesk.candidates.includes(v),v+' the buyer named keeps a place');
