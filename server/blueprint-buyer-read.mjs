@@ -10,7 +10,7 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {pageOneFigures,personalHours,planHoursFromSections} from './assessment-financial.mjs';
 import {parseBlueprint} from '../assets/blueprint-view.js';
 import {factsFindings} from './plan-facts.mjs';
-import {quoteOnlyFindings} from './vendor-prices.mjs';
+import {quoteOnlyFindings,priceClaimFindings} from './vendor-prices.mjs';
 import {proseFindings,splitCtx} from './blueprint-prose.mjs';
 import {claimFindings} from './assessment-qa.mjs';
 import {cardFramesText,CARD} from './card-parts.mjs';
@@ -82,7 +82,7 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  // sections against the facts sheet (the input and every other section, the shared ones), as the writer did per call.
  if(facts?.prose)findings.push(...proseFindings(...splitCtx(sections,facts.prose)));
  // A figure beside a tool priced on request (design v7 quote-only line) goes back to its section for the rewrite.
- findings.push(...quoteOnlyFindings(sections));
+ findings.push(...quoteOnlyFindings(sections),...priceClaimFindings(sections));
  if(report)findings.push(...renderedFindings(report));
  return {findings,warnings};
 }

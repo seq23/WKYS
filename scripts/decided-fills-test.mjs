@@ -246,7 +246,7 @@ console.log('named rules ok');
 // round): one dated sentence per decided row, so the access check finds nothing, and a second pass adds nothing.
 {const acc=[{person:'Estimators',tool:'Microsoft 365 Business Standard',role:'Edit access to Bid Log.xlsx; in SharePoint',given_by:'Senior Bid Coordinator'}];
  const d=make(1,{w:()=>({access:acc})}),s=blank(1),b=s['Build specifications'].find(r=>r.workflow_id==='W1');b.steps='Open the log.';
- applyFills(s,d);assert.match(b.steps,/^Access: by the end of week 1 \(the week of [^)]+\), Senior Bid Coordinator gives Estimators Edit access to Bid Log\.xlsx, in SharePoint in Microsoft 365 Business Standard, and Estimators confirms they can open it\./,b.steps);
+ applyFills(s,d);assert.match(b.steps,/^Access: by the end of week 1 \(the week of [^)]+\), Senior Bid Coordinator gives Estimators Edit access to Bid Log\.xlsx, in SharePoint in Microsoft 365 Business Standard; the step is done when Estimators can open it\./,b.steps);
  assert.ok(!decidedFindings(s,{decisions:d.decisions}).some(f=>/never give/.test(f.issue)),'no access finding once code writes it');
  const once=b.steps;applyFills(s,d);assert.equal(b.steps,once,'a second pass adds nothing');}
 console.log('access step ok');
