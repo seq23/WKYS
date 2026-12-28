@@ -185,7 +185,7 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
     if(!sources.length&&f.key.startsWith('usd:')&&tokenCost(value,f.start,f.raw))sources=[{kind:'arithmetic',ref:'token counts × the price per million tokens in the same text'}];
     // A seat total (v8 P6, owner run 15 Dec 2026: "USD 125 a month: 5 ChatGPT Business seats ... at USD 25 per user per
     // month") is sourced only when it is the seat count in the same text times a sourced unit price there; any other sum stays unsourced.
-    if(!sources.length&&f.key.startsWith('usd:')){const cents=Number(f.key.slice(4)),counts=[...value.matchAll(/\b(\d{1,4})\s+(?:[A-Za-z0-9][\w.+-]*\s+){0,6}seats?\b/g)].map(m=>Number(m[1]));
+    if(!sources.length&&f.key.startsWith('usd:')){const cents=Number(f.key.slice(4)),counts=[...value.matchAll(/(?<![\d,.])(\d{1,3}(?:,\d{3})+|\d+)\s+(?:[A-Za-z0-9][\w.+-]*\s+){0,6}seats?\b/g)].map(m=>Number(m[1].replaceAll(',','')));
      if(found.some((g,k)=>k!==j&&sourced[k]&&g.key.startsWith('usd:')&&counts.some(n=>n*Number(g.key.slice(4))===cents)))sources=[{kind:'arithmetic',ref:'seat count × unit price in the same line'}];}
     // A target, threshold or sample value the text sets itself (never a dollar figure).
     // A percent in a card's expected output whose number is in the same card's example input is that sample's data carried

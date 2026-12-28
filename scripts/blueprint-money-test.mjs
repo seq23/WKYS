@@ -5,6 +5,7 @@ import {parseCostField,costFieldIssue,planCostFromSections,planCostFromReport,wi
 import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {parseStructure,renderStructure,structurePrompt} from '../server/assessment-structure.mjs';
 import {assessmentResearch,validateResearchCosts,evidenceClaimMap} from '../server/assessment-research.mjs';
+import {withoutCitedPrices} from '../server/assessment-qa.mjs';
 import {hash,catalog} from '../server/commercial.mjs';
 import {structureFixtureV3,structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 import {profileAnswers,profileById} from './activation/p0-quality-profiles.mjs';
@@ -118,6 +119,11 @@ assert.equal(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_c
  const d=doc({});const r=d.sections['Cost assumptions'][0];
  r.recurring_cost='USD 40 a month: Google Workspace for 2 users at USD 20 each, source E1';validateResearchCosts(d,e);
  assert.deepEqual(evidenceClaimMap(d,e).map(c=>[c.field,c.evidence_id,c.fragment]),[['recurring_cost','E1','Plan USD 20 per month']]);
+ // Any company size (her words 28 Dec 2026: "why cant the fucking blue print just work for any size?"): no upper seat limit.
+ for(const [n,total] of [[1001,'20,020'],[7393,'147,860'],[250000,'5,000,000']]){r.recurring_cost=`USD ${total} a month: Google Workspace for ${n.toLocaleString('en-US')} users at USD 20 each, source E1`;validateResearchCosts(d,e);
+  assert.equal(withoutCitedPrices(`USD ${total} a month (E1)`,{a:'E1'},e),'the cited price a month (E1)',`${n} seats of the cited price`);
+  r.recurring_cost=`USD ${total}.50 a month: Google Workspace for ${n.toLocaleString('en-US')} users, source E1`;assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,'a total that is no whole number of seats is still refused');
+  assert.equal(withoutCitedPrices(`USD ${total}.50 a month (E1)`,{a:'E1'},e),`USD ${total}.50 a month (E1)`);}
  for(const bad of ['USD 30 a month: Google Workspace for 1.5 users, source E1','USD 40 a month: Google Workspace for 2 users, source E2']){r.recurring_cost=bad;assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,bad);}
  r.recurring_cost='None: no new subscription is needed';r.setup_cost='USD 20: Google Workspace seat, source E1';assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,'a monthly price never backs a one-time cost');}
 // Page 1 figures come from the same base case as Financial scenarios.

@@ -385,11 +385,11 @@ export function validateEvidenceIndex(evidence){
 const vendorNamed=(e,text)=>(!!e.provenance&&nameMatches(e.product,text))||[e.product,...otherNamesOf(e.product)].some(n=>aliases[n]?.test(text)===true);
 function vendorMatches(doc,row,e){const inv=doc.sections['Workflow inventory'].find(x=>x.workflow_id===row.workflow_id),alt=doc.sections['Technology alternatives'].find(x=>x.workflow_id===row.workflow_id),arch=doc.sections.Architecture.find(x=>x.workflow_id===row.workflow_id);const text=[inv?.tools,alt?.option,alt?.alternative,arch?.components].filter(Boolean).join(' ');return vendorNamed(e,text);}
 // Money fix (6 Dec 2026): a "USD <amount>[ a month]: <what>, source E<n>" cost is admitted only when the cited evidence
-// carries a price line of the same basis whose USD amount times a whole seat count (1 to 1000) is that amount, so a
+// carries a price line of the same basis whose USD amount times a whole seat count is that amount (any company size: no upper limit, 28 Dec 2026), so a
 // per-seat price can be written as the monthly total for the seats the plan needs and no amount is invented.
 const lineUsd=l=>{const m=/\bUSD\s*(\d+(?:\.\d{1,2})?)\b|\b(\d+(?:\.\d{1,2})?)\s*USD\b/i.exec(l);return m?Math.round(Number(m[1]??m[2])*100):null;};
 const priceLineOf=(doc,row,key,c,e,strictBasis)=>{if(!e||!vendorMatches(doc,row,e))return null;
- return (e.price_lines||[]).find(l=>{const unit=lineUsd(l);return unit>0&&c.cents%unit===0&&c.cents/unit<=1000&&(!strictBasis||priceBasis(l)===(key==='setup_cost'?'setup':'recurring'))&&(key==='setup_cost'||/month/i.test(l)||!periodBasis.test(l));})||null;};
+ return (e.price_lines||[]).find(l=>{const unit=lineUsd(l);return unit>0&&c.cents%unit===0&&(!strictBasis||priceBasis(l)===(key==='setup_cost'?'setup':'recurring'))&&(key==='setup_cost'||/month/i.test(l)||!periodBasis.test(l));})||null;};
 export function costCitation(doc,row,key,evidence,{strictBasis=true}={}){
  const c=parseCostField(row[key]);if(!c||c.kind!=='usd')return null;const e=evidence.find(x=>x.id===c.source);
  const fragment=priceLineOf(doc,row,key,c,e,strictBasis);
