@@ -140,7 +140,7 @@ function recordHolder(row,field,value){
  return Object.hasOwn(row,field)&&sameShape(row[field],value)?row:null;
 }
 const recordRule=field=>field==='access'?'access keeps the same rows in the same order with the same person and tool; only role and given_by change'
- :field==='legal_waits'?LEGAL_WAITS_RULE:SHEET_RULES.includes(field)?'this sheet rule is not the buyer\'s to edit here: code writes a designed sheet\'s rules, and a rule is never empty'
+ :field==='legal_waits'?LEGAL_WAITS_RULE:SHEET_RULES.includes(field)?'this sheet rule is not yours to edit here: code writes a designed sheet\'s rules, and a rule is never empty'
  :'not a descriptive fact of the record';
 export function editRecord(decided,edits){
  const mine=edits.filter(e=>/^decisions#/.test(String(e?.at||''))),rest=edits.filter(e=>!mine.includes(e)),refused=[];if(!mine.length)return {decided,rest,applied:[],refused};
@@ -154,7 +154,8 @@ export function editRecord(decided,edits){
   // value meets the same voice and claim rules as any field before it is taken; refused, the earlier value stays.
   const voice=ok?texts.map(v=>voiceFinding(v,{})||(claimFindings(v)[0]??null)).find(Boolean):null;
   if(ok&&!voice){holder[e.field]=e.field==='access'?row.access.map((a,i)=>({...a,role:e.value[i].role,given_by:e.value[i].given_by})):structuredClone(e.value);applied.push(e);}
-  else refused.push({at:String(e.at),field:String(e.field),why:voice?'refused in code ('+voice+'); say it without it':holder?'not a descriptive fact of the record':recordRule(e.field)});}
+  // A designed sheet's rule can never be edited, so it is not asked for again.
+  else refused.push({at:String(e.at),field:String(e.field),...(SHEET_RULES.includes(e.field)&&row?.sheet&&designFor(row.sheet)?{final:true}:{}),why:voice?'refused in code ('+voice+'); say it without it':holder?'not a descriptive fact of the record':recordRule(e.field)});}
  return {decided:next,rest,applied,refused};
 }
 

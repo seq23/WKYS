@@ -30,6 +30,10 @@ export function reviewFlags(c){
  const open=list(ai.sections_left_unrepaired).map(u=>({section:list(u?.sections)[0],sections:u?.sections,issue:'Still out of step after the repair rounds: '+String(u?.issue||'')}));
  const seen=new Set();return [...list(ai.flagged),...open].map(row).filter(f=>{if(!f)return false;const k=f.section+'\u0000'+f.issue;if(seen.has(k))return false;seen.add(k);return true;});
 }
+// A repair that narrowed a counsel stop from the whole workflow to the AI step is told to the founder: a note, never a hold.
+export function narrowedStopNotes(c){
+ return list(boundReview(c)?.legal_stops_narrowed).map(w=>({where:'Legal stop',text:`A repair narrowed the stop on ${String(w?.workflow_id||'')}${w?.name?' '+w.name:''} from the whole workflow to only the AI step, so now only the AI step waits. Question: ${String(w?.question||'')}`}));
+}
 // A correction a code check left out is told, not held: the earlier text stands, and a fault still there is the checker's
 // own flag.
 export function leftOutNotes(c){

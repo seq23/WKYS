@@ -41,6 +41,10 @@ const ids=d=>d.blocking.map(b=>b.kind);
 {const d=buildDigest(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],edits_left_out:[{stage:'repair',at:'Architecture#1',field:'data_flow',why:'TEST reason'}],report_sha256:sha})}));
  assert.equal(d.one_click,true,'a left-out correction never locks approval');assert.deepEqual(d.notes.map(n=>n.where),['Architecture']);assert.match(d.notes[0].text,/Architecture#1 data_flow was left out by a check, so the earlier text stands: TEST reason/);}
 
+// A counsel stop a repair narrowed reaches the founder's notes, never a lock.
+{const d=buildDigest(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],legal_stops_narrowed:[{workflow_id:'W1',name:'TEST calls',question:'TEST may we text?'}],report_sha256:sha})}));
+ assert.equal(d.one_click,true,'a narrowed stop never locks approval');assert.deepEqual(d.notes.map(n=>n.where),['Legal stop']);assert.match(d.notes[0].text,/W1 TEST calls from the whole workflow to only the AI step, so now only the AI step waits\. Question: TEST may we text\?/);}
+
 // C. Figures: every figure the model wrote has a source, or it is flagged.
 {
  const clean=buildDigest(candidate());
