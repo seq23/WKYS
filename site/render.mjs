@@ -30,7 +30,8 @@ export function head({ title, description, path, noindex, clarity, jsonld, type 
   ].join('');
 }
 
-export const logo = (label = true) => `<a class="logo" href="/"${label ? ' aria-label="We Keep You Spry home"' : ''}><span class="wky">we keep you</span>spry<span>.</span></a>`;
+const ORBIT = '<svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="3.4"><circle cx="50" cy="50" r="34"/><ellipse cx="50" cy="50" rx="27" ry="34" transform="rotate(35 50 50)"/><ellipse cx="50" cy="50" rx="16" ry="34" transform="rotate(70 50 50)"/><ellipse cx="50" cy="50" rx="9" ry="34" transform="rotate(105 50 50)"/><ellipse cx="50" cy="50" rx="24" ry="34" transform="rotate(140 50 50)"/><path d="M16 50H84M50 16V84" opacity=".7"/></g><circle cx="50" cy="50" r="5" fill="currentColor"/><circle cx="84" cy="50" r="4.5" fill="currentColor"/></svg>';
+export const logo = (label = true) => `<a class="logo" href="/"${label ? ' aria-label="We Keep You Spry home"' : ''}>${ORBIT}<span class="wky">we keep you</span>spry<span>.</span></a>`;
 
 // hasForm: the page carries the inquiry form, so "Inquire" stays on the page.
 export const header = ({ hasForm }) => `<a class="skip" href="#main">Skip to content</a><header class="nav">${logo()}<button class="menu" aria-expanded="false" aria-controls="navlinks">Menu</button><nav id="navlinks" aria-label="Primary navigation"><a href="/approach">Our approach</a><a href="/experiences">Who we help</a><a href="/scenarios">Sample Case Studies</a><a href="/pricing">Pricing</a><a href="/free-ai-tools">Free tools</a><a href="/directory">AI workflows</a><a href="/resources">Resources</a><a href="/faq">FAQ</a><a href="/blueprint" class="navcta cta-primary">Start your Blueprint</a></nav></header>`;
