@@ -64,6 +64,30 @@ for(const [note,doing] of [['paid 150000 cents; order showed 135000 cents; order
 {const m=mail('payment_exception',facts({status:'pending',paid_at:null},{exception:{event_type:'checkout.stuck',provider_object:'cs_live_stuck1'}}));
  assert.match(m.subject,/REAL CUSTOMER — a buyer cannot get a new checkout link/);assert.match(m.text,/Email them a working checkout link/);assert.doesNotMatch(m.text,/payment problem|Money taken: Yes/);}
 
+// A refused paid order: what was taken, why in her words, and how the hold ends, in one line with where to press.
+{const note='paid 150000 cents; order not fulfilled; reason: Blueprint purchaser mismatch';
+ const refused=(over={},order={})=>mail('payment_exception',facts({status:'pending',paid_at:null,stripe_session:'cs_live_paid1',...order},{exception:{event_type:'checkout.paid_refused',provider_object:'cs_live_paid1',order_id:ORDER.id,state:'open',note,...over}}));
+ let m=refused();
+ assert.match(m.subject,/REAL CUSTOMER — they paid \$1,500 and the order did not go through/);
+ assert.match(m.text,/Money taken: Yes: \$1,500\./);assert.match(m.text,/the email on the payment is not the email on the order\. Nothing is being made for them\./);
+ // Their own page was paid: "Mark reviewed" does not let them pay again, so the mail never says it does.
+ assert.match(m.text,/\nThey are told not to pay again\. Refund it in full in Stripe and they can check out again; if you keep the money, write a short note and press "Mark reviewed" under "Open payment exceptions" at https:\/\/\S+ to close this\./);
+ m=refused({},{stripe_session:'cs_live_other'});
+ assert.match(m.text,/\nTheir checkout is on hold until you refund this in full in Stripe, or write a short note and press "Mark reviewed" under "Open payment exceptions" at https:\/\//);
+ assert.deepEqual(refused({state:'reviewed',note:note+'; fulfilled later'}),{quiet:true});
+ for(const event_type of ['checkout.paid_refused','checkout.amount_mismatch']){
+  m=refused({event_type,state:'reviewed',note:(event_type==='checkout.paid_refused'?note:'paid 150000 cents; order showed 135000 cents; order not changed, needs a person')+'; fully refunded in Stripe'});
+  assert.match(m.text,/Nothing more to refund/,event_type);assert.match(m.text,/refunded in full|sent back in full/,event_type);assert.doesNotMatch(m.text,/Mark reviewed|on hold|either refund it/,event_type);
+ }
+ assert.match(refused({note:'paid 150000 cents; order not fulfilled; reason: database error 23505'}).text,/the system said "database error 23505"/);
+ m=refused({},{status:'paid',paid_at:'2026-12-01T00:00:00Z',stripe_session:'cs_live_other'});
+ assert.match(m.subject,/a second payment of \$1,500 on an order that is already paid/);assert.match(m.text,/Nothing extra is being made for this payment\./);
+}
+// "Went ahead" is said only of an order that really is paid.
+{const note='paid 150000 cents; order showed 135000 cents; order went ahead at the amount paid';
+ const m=mail('payment_exception',facts({status:'pending',paid_at:null},{exception:{event_type:'checkout.amount_mismatch',note,state:'open',order_id:ORDER.id}}));
+ assert.match(m.text,/The order is not marked paid yet, so nothing is being made\./);assert.doesNotMatch(m.text,/went ahead/);}
+
 // Reviews of an order ride in its sale thread and never read as a customer problem.
 const WAIT='Waiting on you: open the console, then approve or fix.',SENT='Already sent to the customer. Just look when you can.',NOTHING='Nothing you have to do.',HEADS='Heads-up only. Nothing you have to do.';
 const reviews={assessment_ready:[WAIT,SENT],editorial_hold:[WAIT,WAIT],intake_submitted:[NOTHING,NOTHING],'review-waiting':[WAIT,WAIT],'cost-over':[HEADS,SENT],'margin-low':[HEADS,SENT],'calls-over':[HEADS,SENT],'autorev-ready':[WAIT,WAIT],'autorev-held':[WAIT,WAIT],'autorev-sent':[NOTHING,NOTHING]};
