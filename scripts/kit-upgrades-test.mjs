@@ -8,6 +8,8 @@ import {KIT_UPGRADE_SOURCES,legalChecklistFile,aiSearchFile} from '../server/kit
 import {KIT_METHODS} from '../data/kit-methods/index.mjs';
 import {readdirSync} from 'node:fs';
 import {fixturePublication} from './render-fixture-data.mjs';
+import {fixtureKits} from './kit-fixture-kits.mjs';
+import {PLAN_OR_KEY,APPROVAL_LINE,IT_JOB_LINE,ONE_HEAVY_RULE,setupFindings} from '../server/your-setup.mjs';
 
 const {data,answers}=await fixturePublication();
 const owner={...answers,daily_how:['own_site']};
@@ -115,3 +117,73 @@ console.log('KIT_UPGRADES_TEST_PASS: kit methods routed (business, ads, regulate
  assert.doesNotMatch(runItFile({p:{v:{solo:true}}}),/Your owners:/,'no ranked order: the owner list is left out, never a crash');
  assert.match(runItFile({p:{order:['W1'],names:{W1:'Client lists'},acceptance:{W1:{owner:'You'}}}}),/Your owners:\n\n- W1 — Client lists\. Owner: You\./);}
 console.log('kit: a business of one is never given a team');
+
+// Slow computer, which job runs where, and no scheduled job acting alone: each buyer group reads only its own part.
+{const set=o=>a=>({...a,...o,v2:{...a.v2,...o}}),open={c7a:{},c7b:['none']};
+ const kitOf=async(buyer,o={},lane)=>{const {kits}=await fixtureKits(buyer,{amend:set(o)});return (lane?kits.find(k=>k.lane===lane):kits[0]).files;};
+ const lean=k=>k['RUN-LEAN.md'],where=k=>k['RUN-WHERE.md'];
+ const all=k=>Object.entries(k).filter(([n])=>/\.(md|mdc|txt)$/.test(n)).map(([,t])=>String(t)).join('\n');
+ const rules=k=>['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'].map(n=>k[n]);
+ const boxes=k=>['your-ai-system/chatgpt-instructions.txt','your-ai-system/gemini-gem.txt'].map(n=>k[n]);
+ const night=k=>k['your-ai-system/skills/night-shift/SKILL.md'];
+ const SLOW=/If your computer slows down/,HEAVY=/one heavy job at a time/i,TEST_ROW=/Tests code you are building \| GitHub/,GUARD=/\*\*Guard any job on (your company's )?GitHub Actions/;
+ // Every kit that offers a scheduled task says how to stop it acting alone, and the two pages share one plan-or-key sentence.
+ const safe=(k,label,{plan=true}={})=>{
+  assert.ok(where(k).includes(APPROVAL_LINE),label+': approval line in RUN-WHERE');
+  assert.equal(where(k).includes(PLAN_OR_KEY),plan,label+': plan-or-key in RUN-WHERE');
+  assert.equal(lean(k).includes(PLAN_OR_KEY),plan,label+': plan-or-key in RUN-LEAN');
+  assert.ok(night(k).includes('### Web: scheduled tasks')&&night(k).includes(APPROVAL_LINE),label+': approval line in night shift');
+  assert.ok(night(k).indexOf(APPROVAL_LINE)<night(k).indexOf('\n1. ',night(k).indexOf('### Web: scheduled tasks')),label+': the line comes before the steps');
+  assert.match(night(k),/pause the scheduled task/,label);assert.doesNotMatch(night(k),/pause or delete/i,label+': switched off, never deleted');};
+
+ // A solo on a Mac: the Mac check only, the table, the rule in every platform file and both short boxes.
+ {const k=await kitOf('buyer-solo',{...open,i2_computer:'mac'});
+  assert.match(lean(k),SLOW);assert.match(lean(k),/on a Mac, open Activity Monitor/);assert.doesNotMatch(lean(k),/on a PC/);
+  assert.match(lean(k),/support\.apple\.com/);assert.doesNotMatch(lean(k),/support\.microsoft\.com/);
+  assert.match(lean(k),/turn it off and keep its instructions/);assert.doesNotMatch(lean(k),/usage limits that reset/);
+  assert.match(where(k),/\| Needs files on your computer \|/);assert.match(where(k),/wait for my yes/);assert.doesNotMatch(where(k),TEST_ROW,'no test row for a buyer who builds no code');
+  assert.doesNotMatch(lean(k),GUARD);assert.match(where(k),/checked 28 December 2026/);assert.match(where(k),/concurrency group/);assert.doesNotMatch(where(k),/2,000/);
+  assert.match(where(k),/docs\.github\.com\/en\/billing/);
+  for(const t of rules(k))assert.ok(t.includes(ONE_HEAVY_RULE),'the rule reaches the platform file');
+  for(const t of boxes(k)){assert.match(t,/One heavy job at a time\./);assert.match(t,/Each reply:/,'the reply rule is not pushed out');assert.ok(t.length<=1500);}
+  safe(k,'solo mac');}
+ // A PC owner: the PC check only.
+ {const k=await kitOf('buyer-solo',{i2_computer:'pc'});
+  assert.match(lean(k),/on a PC, press Ctrl\+Shift\+Esc/);assert.doesNotMatch(lean(k),/on a Mac|support\.apple\.com/);
+  // Their records are not cleared for a hosted runner: it stays on their computer.
+  assert.match(where(k),/never go to a hosted runner/);assert.doesNotMatch(where(k),/ANTHROPIC_API_KEY/);safe(k,'solo pc');}
+ // Computer not said (an owner, and a multi-venture buyer): both checks, and the spending cap.
+ for(const buyer of ['buyer-owner','buyer-multi-venture']){const k=await kitOf(buyer);
+  assert.match(lean(k),/on a Mac/,buyer);assert.match(lean(k),/on a PC/,buyer);assert.match(lean(k),/monthly spending limit/,buyer);
+  assert.match(lean(k),/If a job runs on an API key, set these before its first run/,buyer+': the guards a job needs before its first run');safe(k,buyer);}
+ // A buyer who builds with code: the test row and the GitHub guards, unless their records keep them off hosted runners.
+ {const k=await kitOf('buyer-solo',{...open,ai_mode:'terminal'});assert.match(where(k),TEST_ROW);assert.match(lean(k),/\*\*Guard any job on GitHub Actions\.\*\*/);assert.match(lean(k),/--max-turns/);
+  const locked=await kitOf('buyer-solo',{ai_mode:'terminal'});assert.doesNotMatch(where(locked),TEST_ROW,'locked records: no hosted runner for tests');
+  const pe=await kitOf('buyer-pe',{ai_mode:'terminal'});assert.doesNotMatch(where(pe),TEST_ROW,'a portfolio company\'s files stay in its own system');}
+ // Inside a company: a line for IT, no computer advice anywhere, no table.
+ for(const buyer of ['buyer-functional','buyer-champion','buyer-division','buyer-ai-leader','buyer-technology']){const k=await kitOf(buyer);
+  assert.ok(where(k).includes(IT_JOB_LINE),buyer+': the IT line');assert.match(lean(k),/usage limits that reset/,buyer);assert.doesNotMatch(all(k),SLOW,buyer);assert.doesNotMatch(all(k),HEAVY,buyer);assert.doesNotMatch(where(k),/\| The job \||hosted runner|ANTHROPIC_API_KEY/,buyer);
+  assert.ok(lean(k).includes(PLAN_OR_KEY)&&where(k).includes(PLAN_OR_KEY),buyer+': the same sentence in both pages');}
+ {const k=await kitOf('buyer-technology');assert.match(lean(k),/\*\*Guard any job on your company's GitHub Actions\.\*\*/);assert.doesNotMatch(where(k),TEST_ROW);}
+ // A phone or a Chromebook: scheduled tasks and the approval setting, nothing about a computer.
+ for(const o of [{i2_computer:'none'},{device:'chromebook'}]){const k=await kitOf('buyer-solo',o),label=JSON.stringify(o);
+  assert.doesNotMatch(all(k),SLOW,label);assert.doesNotMatch(all(k),HEAVY,label);assert.doesNotMatch(where(k),/\| The job \|/,label);safe(k,label);}
+ // Personal: the short version, no business words.
+ for(const [buyer,lane] of [['buyer-individual',''],['buyer-combined','personal']]){const k=await kitOf(buyer,{},lane);
+  assert.match(lean(k),SLOW,buyer);assert.doesNotMatch(lean(k),/\*\*If your computer slows down|Activity Monitor|API key/,buyer+': the short version');
+  assert.doesNotMatch(where(k),/API key/,buyer);assert.ok(where(k).includes(APPROVAL_LINE),buyer);
+  assert.equal(/Your work jobs go first/.test(lean(k)),buyer==='buyer-combined',buyer+': only a buyer with both kits is told which comes first');}
+ // A private equity operating partner works in a portfolio company's systems: a named owner per scheduled job.
+ {assert.ok(where(await kitOf('buyer-pe')).includes(IT_JOB_LINE),'pe: the IT line');assert.ok(!where(await kitOf('buyer-owner')).includes(IT_JOB_LINE),'an owner has no IT team');}
+ console.log('KIT_SETUP_GROUPS_PASS: own Mac, own PC, computer not said, builds with code, inside company, phone, Chromebook, personal');}
+
+// The kit refuses itself when the approval line goes missing, or computer advice reaches a company machine.
+{const phone=handoffZipFiles(data,{...answers,i2_computer:'none'},{});
+ const bare=(files,n)=>({...files,[n]:files[n].split(APPROVAL_LINE).join('')});
+ for(const n of ['RUN-WHERE.md','your-ai-system/skills/night-shift/SKILL.md'])
+  assert.ok(setupFindings(bare(phone.files,n),phone.setup).includes(n+' offers scheduled tasks without the approval-setting line'),n);
+ assert.deepEqual(setupFindings(phone.files,phone.setup),[]);
+ const inside=handoffZipFiles(data,{...answers,buyer_family:'functional'},{});
+ assert.equal(inside.setup.inside,true);assert.deepEqual(setupFindings(inside.files,inside.setup),[]);
+ assert.ok(setupFindings({...inside.files,'RUN-LEAN.md':inside.files['RUN-LEAN.md']+'\nRun one heavy job at a time.\n'},inside.setup).includes('RUN-LEAN.md gives computer advice to someone on a company machine'));
+ console.log('kit: a missing approval line, or computer advice on a company machine, refuses the kit');}

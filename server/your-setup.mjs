@@ -20,6 +20,35 @@ export const SOURCES={
 };
 export const SWAP_TOOLS=Object.keys(SOURCES);
 
+// Where a job runs and what to do on a slow computer (panel, 28 Dec 2026). The vendor pages read for these lines, one date.
+export const RUN_SOURCES=Object.freeze({checked:'28 December 2026',
+ claude_tasks:'https://claude.com/docs/cowork/scheduled-tasks',
+ mac_memory:'https://support.apple.com/guide/activity-monitor/check-if-your-mac-needs-more-ram-actmntr34865/mac',
+ pc_slow:'https://support.microsoft.com/en-us/windows/experience/performance-optimization/tips-to-improve-pc-performance-in-windows',
+ github_billing:'https://docs.github.com/en/billing/concepts/product-billing/github-actions'});
+// Printed in both RUN-LEAN.md and RUN-WHERE.md, so the two pages cannot disagree (14 Dec 2026 ruling: the plan for
+// hands-on work, a spend-capped key for unattended jobs).
+export const PLAN_OR_KEY='Use your AI plan for the work you do yourself and for its own scheduled tasks that draft from things like public news; a job you build or run with code, with nobody watching, uses an API key with a spending limit.';
+export const APPROVAL_LINE='Before you save a scheduled task, look at its approval setting. In Claude, choose Manual: a task Claude makes for you may start in Auto, which uses its tools without asking. In any app, leave sending, paying and deleting tools off. The task writes the draft. You send it.';
+export const IT_JOB_LINE='For your IT team: each scheduled job needs a named owner, one run at a time, a time limit, a spending limit, and a person\'s approval before anything is sent.';
+// The slow-computer part is for the buyer's own computer: never a company's machine, a phone or a Chromebook.
+export const ownComputer=f=>f.runner==='computer';
+export const ONE_HEAVY_RULE='**One heavy job at a time.** On this computer, do not start a second coding, browser or test run while one is going. If the computer is slow, pause yours and say so.';
+export function slowComputer(f){
+ if(!ownComputer(f))return [];
+ if(f.personal)return ['If your computer slows down, let your AI finish one big job before you start another, close what you are not using, and start long jobs when you step away.',
+  ...(f.lane==='personal'?['Your work jobs go first, and personal ones after them.']:[])];
+ const mac=f.computer!=='pc',pc=f.computer!=='mac';
+ return ['**If your computer slows down when your AI is working**',
+  ['- Run one heavy job at a time. Heavy means a coding agent, a browser the AI is driving, a big file batch or a test run.',
+   '- What you are doing now comes first. Start long jobs when you step away.',
+   '- Close the AI windows, tabs and apps you are not using, then restart if it is still slow.',
+   ...(mac?['- To see the cause on a Mac, open Activity Monitor and choose Memory. A red graph means it is short of memory.']:[]),
+   ...(pc?['- To see the cause on a PC, press Ctrl+Shift+Esc and sort by Memory.']:[]),
+   '- Still slow? Move the jobs that need no private files to a scheduled task. RUN-WHERE.md shows which.'].join('\n'),
+  `Checked on ${RUN_SOURCES.checked}: ${[...(mac?[RUN_SOURCES.mac_memory]:[]),...(pc?[RUN_SOURCES.pc_slow]:[])].join(' and ')}`];
+}
+
 const has=(list,...ids)=>Array.isArray(list)&&ids.some(i=>list.includes(i));
 const neverCats=a=>a?.c7a&&typeof a.c7a==='object'?Object.entries(a.c7a).filter(([,v])=>v==='never').map(([k])=>k):[];
 const REGIME_NAMES={hipaa:'HIPAA (health records)',tax_practice:'tax-practice client records',legal_privilege:'legal privilege',sec_adviser:'SEC adviser books and records',state_adviser:'state adviser books and records',broker_dealer:'broker-dealer records',insurance:'insurance records',pci:'card data (PCI)',employment:'employment records',housing:'housing records',export_control:'export-controlled data',ferpa_coppa:'student and children\'s data',government:'government data'};
@@ -155,6 +184,7 @@ export function ruleBlock(f){
   'Always on, whatever I pick:',...alwaysOn(f).map(x=>`- ${x}`),
   ...(oneBuyer(f.family,f.a)?[]:[`"The Approver" is the person named in YOUR-SETUP.md under "${LIST_TITLE}".`]),
   `Money: ${f.money.line}`,...safetyLines(f),
+  ...(ownComputer(f)?[ONE_HEAVY_RULE]:[]),
   ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, send only the columns the job needs, never card, bank, tax or ID numbers or passwords, and check the data settings of my AI plan before the first real record.`]:[]),
   ...(f.phone?[]:['Night shift: off unless PLAN.md says a computer stays on and your-ai-system/skills/night-shift/SKILL.md is in my folder. Then ask me to switch it on as the AI setup step ends, after IT allows scheduled runs where IT decides. Never switch it on while every open item waits on me.']),
   'End every sitting with three lines at the top of PLAN.md: done, next, waits on you.'].join('\n');
@@ -326,17 +356,28 @@ export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,a
   `Prices are the vendors' own as of ${CHECKED_ON} and may change; you pay those services directly. Want it done for you? ${one?'Our 30-day plan is $10,000.':'Our 30-day plan is $10,000, and our 90-day plan starts at $25,000.'}`].join('\n\n')+'\n';
 }
 
+// Which job runs where. Two columns and short cells, so it reads on a phone. The test row prints only for a buyer who builds
+// with code and whose work may live in GitHub.
+const jobTable=(f,builds)=>['| The job | Where it runs |','|---|---|',
+ '| Needs files on your computer | On your computer, while it is on, awake and the AI app is open |',
+ '| Needs no private files, such as a morning summary of public news | A scheduled task in your AI plan, if your plan has them. Many run with your computer off |',
+ '| Uses client, patient, tenant or family records | Only on your computer or in a tool already approved for them |',
+ ...(builds&&usesGitHub(f)&&!f.locked?['| Tests code you are building | GitHub, not your computer |']:[])].join('\n');
+
 // The default for where jobs run, plus only the one swap this buyer can pick. Never a menu of options.
-export function runWherePage(f){
+export function runWherePage(f,{builds=false}={}){
  const head=['# Where your jobs run'];
- if(f.runner==='company')head.push('Your jobs run in your company\'s approved tools. Ask your IT team which scheduler they allow, and use the IT request in this kit. Nothing goes to a personal GitHub or Cloudflare account.');
- else if(f.runner==='phone'||f.runner==='chromebook')head.push('Your jobs run as scheduled tasks inside your AI plan, with one email to you each morning. Nothing needs a computer left on.','Tell your AI: "Set up my scheduled tasks from RUN-WHERE.md."');
- else head.push(`Your jobs run on your ${f.computer==='pc'?'PC':f.computer==='mac'?'Mac':'computer'} while it stays on and plugged in, at $0. Set it to stay awake, then tell your AI: "Set up my agents from RUN-WHERE.md." Night shift is switched on in step A.`);
+ const plan=f.personal?[]:[PLAN_OR_KEY],approval=[APPROVAL_LINE,`Checked on ${RUN_SOURCES.checked}: ${RUN_SOURCES.claude_tasks}`];
+ if(f.runner==='company')head.push('Your jobs run in your company\'s approved tools. Ask your IT team which scheduler they allow, and use the IT request in this kit. Nothing goes to a personal GitHub or Cloudflare account.',...plan,IT_JOB_LINE);
+ else if(f.runner==='phone'||f.runner==='chromebook')head.push('Your jobs run as scheduled tasks inside your AI plan, with one email to you each morning. Nothing needs a computer left on.',...approval,...plan,'Tell your AI: "Set up my scheduled tasks from RUN-WHERE.md."');
+ else head.push(jobTable(f,builds),'Tell your AI: "Sort my jobs with the table in RUN-WHERE.md, show me the list, and wait for my yes."',...approval,...plan);
+ if(f.family==='pe'&&f.runner!=='company')head.push(IT_JOB_LINE);
  if(f.runnerSwap)head.push('## Only if no computer stays on',
   '**About $5 to 12 a month**, from a $20 credit you load once. Jobs run 4 times a day on GitHub\'s runners.',
   '1. Make an account at https://platform.claude.com and add $20 of credit. Leave auto-reload off, so it can never spend more.\n2. Make an API key named "agents". Paste it yourself into your private GitHub repository: Settings, Secrets and variables, Actions, New repository secret, named ANTHROPIC_API_KEY. Never paste it into a chat.\n3. Tell your AI: "Set up my agents from RUN-WHERE.md."',
   'Check the spend once a month.',
-  '### For your AI: how to build it','Use the anthropics/claude-code-action GitHub Action on a schedule, with the key read from the ANTHROPIC_API_KEY secret. Read https://code.claude.com/docs/en/github-actions before writing the workflow. GitHub\'s free plan includes about 2,000 private minutes a month.');
+  '### For your AI: how to build it','Use the anthropics/claude-code-action GitHub Action on a schedule, with the key read from the ANTHROPIC_API_KEY secret. Read https://code.claude.com/docs/en/github-actions before writing the workflow.',
+  `Set a concurrency group so two runs never overlap, \`timeout-minutes\` on the job, and \`--max-turns\` in \`claude_args\`. Do not retry after a spending limit. Email me if a run fails. GitHub's free plan includes a monthly allowance (checked ${RUN_SOURCES.checked}); check ${RUN_SOURCES.github_billing} for today's amount.`);
  else if(f.locked&&f.runner==='computer')head.push('Your records stay on your own computer. They never go to a hosted runner.');
  head.push('Want it done for you? https://wekeepyouspry.com/30-day-ai-implementation or https://wekeepyouspry.com/90-day-ai-engagement',
   'These steps use services run by other companies, on their terms and at their prices. We are not responsible for their changes.');
@@ -349,6 +390,10 @@ export function setupFindings(files,f){
  if(!text('YOUR-SETUP.md'))out.push('YOUR-SETUP.md is missing');
  if(!text('GATHER-FIRST.md'))out.push('GATHER-FIRST.md is missing');
  if(f.locked&&/GitHub's runners|ANTHROPIC_API_KEY/.test(text('RUN-WHERE.md')+text('YOUR-SETUP.md')+text('GATHER-FIRST.md')))out.push('a regulated or personal-records buyer is routed to GitHub runners');
+ // A kit that sends the buyer to a scheduled task says how to stop it acting alone; a company machine gets no computer advice.
+ const night=Object.keys(files).filter(n=>/night-shift\/SKILL\.md$/.test(n)&&text(n).includes('### Web: scheduled tasks'));
+ for(const n of [...(!f.inside&&/scheduled task/i.test(text('RUN-WHERE.md'))?['RUN-WHERE.md']:[]),...night])if(!text(n).includes(APPROVAL_LINE))out.push(`${n} offers scheduled tasks without the approval-setting line`);
+ if(f.inside)for(const n of Object.keys(files).filter(n=>/\.(md|mdc|txt)$/.test(n)))if(/If your computer slows down|one heavy job at a time/i.test(text(n)))out.push(`${n} gives computer advice to someone on a company machine`);
  const table=text('YOUR-SETUP.md').split('\n').filter(l=>/^\| How you take payment \|/.test(l));
  for(const line of table)if(!SWAP_TOOLS.some(t=>line.includes(`| ${t}:`)))out.push('a payment tool has no dated source');
  const aiFiles=Object.keys(files).filter(n=>/(^|\/)(CLAUDE|AGENTS|GEMINI)\.md$|(chatgpt-instructions|gemini-gem)\.txt$/.test(n));
@@ -369,7 +414,7 @@ export function compactRules(f,original,max){
   'Pace: fast = keep going; mark what needs me "waits: you" and do the next step. Pace: step by step = one step, then wait for my yes. "switch to fast" or "switch to step by step" changes it.',
   'Whatever I pick, ask first before: sending, posting, paying, spending money, deleting, filing, changing accounts or access. Never ask for passwords or keys. Stay under the money cap, no auto-reload.',
   ship].filter(Boolean);
- for(const extra of ['Follow the way ticked in YOUR-SETUP.md; "switch W1 to BUY" moves the tick.',recordsLine(f),lines.find(l=>l.startsWith('Each reply:'))])
+ for(const extra of ['Follow the way ticked in YOUR-SETUP.md; "switch W1 to BUY" moves the tick.',recordsLine(f),lines.find(l=>l.startsWith('Each reply:')),ownComputer(f)?'One heavy job at a time.':''])
   if(extra&&[...out,extra].join('\n').length<max)out.push(extra);
  return out.join('\n')+'\n';
 }

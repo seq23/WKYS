@@ -57,7 +57,7 @@ export const MODES=Object.freeze([
 export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} mode`]));
 export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_safety_no_keys','terminal_safety_empty_folder','terminal_safety_read_deletes'].map(line));
 import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
-import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub} from './your-setup.mjs';
+import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub,slowComputer,ownComputer,PLAN_OR_KEY} from './your-setup.mjs';
 import {pickRows,pickSection,pickList} from './kit-picks.mjs';
 import {bossNote,BOSS_NOTE_FILE} from './boss-note.mjs';
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
@@ -358,6 +358,7 @@ function itRequest(p,approved,rec,night=false,apart=''){
 // Run lean (her ruling 14 Dec 2026: customers get our efficiency rules): the rules in every platform file (CLAUDE.md,
 // AGENTS.md, GEMINI.md) and the one-page guide. Plain words for everyone; the build rules only where the buyer's setup
 // runs code (rec.mode terminal), and the background-job rules only for a business. No figure without a source (PD3).
+// What to do on a slow computer prints only for the buyer's own computer (slowComputer in your-setup.mjs).
 const leanRules=({personal,builds})=>['## Run lean',
  '- **Fit the model to the job.** Use the faster, lighter model for sorting, tagging, short summaries and routine drafts. Keep the strongest one for writing a customer or a decision depends on.',
  '- **Work in small batches.** Take 3 to 5 items at a time and save the result before the next batch. If a batch gives nothing usable, stop and say why instead of running the rest.',
@@ -366,11 +367,12 @@ const leanRules=({personal,builds})=>['## Run lean',
  ...(personal?[]:['- **Every scheduled job earns its place.** If nobody has acted on a job\'s result in 14 days, say so and suggest pausing it.']),
  ...(builds?['- **One change per build.** Run only the test for the part you changed while you work, and the full set once before it goes live. Test what people rely on (data saved, access refused, a page that works), never exact wording.']:[])].join('\n\n').replace(/\n\n- /g,'\n- ').replace('lean\n-','lean\n\n-');
 
-const leanGuide=({personal,builds})=>{const out=['# Run your AI lean',
+const leanGuide=({personal,builds,setup})=>{const out=['# Run your AI lean',
  'Slow, oversized runs and jobs nobody reads are what use up an AI plan. These habits keep yours quick and its cost predictable. Your AI already has the same rules in its instructions.',
  '## 1. Use your plan for the work you do yourself',
- 'Planning, drafting and checking in the chat belong on the AI plan this Blueprint names: one known price a month. Most plans also have usage limits that reset, so long jobs are best started when you do not need the chat for something else.',
- ...(personal?[]:['If you later run a job that works with nobody watching, use an API key for it instead of your plan. API use is billed by the amount of text, so first set a monthly spending limit in the provider\'s billing page, start low, and raise it only after you have seen a normal week\'s bill. That keeps a busy night from using up the plan you work in. Follow the same data rules as in your Security summary: a new key is a new place your data goes.']),
+ `Planning, drafting and checking in the chat belong on the AI plan this Blueprint names: one known price a month.${ownComputer(setup)?'':' Most plans also have usage limits that reset, so long jobs are best started when you do not need the chat for something else.'}`,
+ ...(personal?[]:[PLAN_OR_KEY,`If a job runs on an API key, set these before its first run: a monthly spending limit in the provider's billing page, one run at a time, and a time limit. If it is told to slow down, it waits as long as the provider says. If it reaches the spending limit, it stops and tells you. Start low, and raise the limit only after a normal week's bill. A new key is a new place your data goes, so follow your Security summary.`]),
+ ...slowComputer(setup),
  '## 2. Fit the model to the job',
  '- Sorting, tagging, pulling out details, short summaries: the fast, light model.\n- Messages to customers and reports people act on: the standard model.\n- Hard decisions and anything with money or legal weight: the strongest model, and a person decides.',
  '## 3. Work in small batches',
@@ -378,9 +380,9 @@ const leanGuide=({personal,builds})=>{const out=['# Run your AI lean',
  '## 4. Check the part that matters',
  'Read every message before it goes out. On a second pass, look only at what changed, and at names, amounts, dates and promises. You do not need to review the whole thing again.',
  '## 5. Stop at limits and clear out what nobody uses',
- personal?'When you reach a limit, note the reset time and come back then. Once a month, delete saved prompts and chats you no longer use.':'When you reach a limit, note the reset time and come back then. Once a month, list every scheduled job and report. If nobody acted on it in the last 14 days, turn it off.',
+ personal?'When you reach a limit, note the reset time and come back then. Once a month, delete saved prompts and chats you no longer use.':'When you reach a limit, note the reset time and come back then. Once a month, list every scheduled job and report. If nobody acted on it in the last 14 days, turn it off and keep its instructions, so you can bring it back.',
  ...(builds?['## 6. If you build with code',
- '- **One clear change per build.** Small tasks finish sooner and are easier to undo.\n- **Review the change, not the whole project.** Ask: does it do what was asked, and could it break live use, billing or privacy?\n- **Keep tests few and useful.** Prove that data is saved, access is refused and the page works. Skip tests of exact wording. Run the one that matters while you build, and all of them once before it goes live.']:[])];
+ '- **One clear change per build.** Small tasks finish sooner and are easier to undo.\n- **Review the change, not the whole project.** Ask: does it do what was asked, and could it break live use, billing or privacy?\n- **Keep tests few and useful.** Prove that data is saved, access is refused and the page works. Skip tests of exact wording. Run the one that matters while you build, and all of them once before it goes live.'+(personal?'':`\n- **Guard any job on ${setup.inside?'your company\'s ':''}GitHub Actions.** Set a concurrency group so two runs never overlap, and \`timeout-minutes\` on the job. For a Claude job, set \`--max-turns\` in \`claude_args\`.`)]:[])];
  return out.join('\n\n')+'\n';};
 
 // Returns {name, files, workflowIds}: every file of one kit, as text. lane: '' (one kit), 'business' or 'personal'.
@@ -410,9 +412,10 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const answers=intakeAnswers(stored,lane);
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
- const rec=recommendMode(answers),family=buyerFamily(answers),lean={personal:family==='personal'||lane==='personal',builds:rec.mode==='terminal'};
+ const rec=recommendMode(answers),family=buyerFamily(answers);
  const setup=setupFacts(answers,{lane,family,inside:!!rec.inside,newTools:newToolsFromSections(approved.sections),
   workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'')),decisions,order:p.order}),rules=ruleBlock(setup);
+ const lean={personal:setup.personal,builds:rec.mode==='terminal',setup};
  const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
@@ -503,7 +506,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
  files['YOUR-SETUP.md']=yourSetupPage(setup,{approvers:p.v.solo?[]:approverLines(approverList(answers,{family,decisions,ids:p.order,names:p.names})),one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  if(agent)files['YOUR-SETUP.md']=`${files['YOUR-SETUP.md'].trimEnd()}\n\n${agent.setup}\n`;
- files['RUN-WHERE.md']=runWherePage(setup);
+ files['RUN-WHERE.md']=runWherePage(setup,{builds:lean.builds});
  files['RUN-LEAN.md']=leanGuide(lean);
  files['your-answers.json']=JSON.stringify(stored,null,2)+'\n';
  // SHIP READY: the one running list, seeded with what the kit leaves for later so the first chat already knows.
