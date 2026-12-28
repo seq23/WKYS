@@ -47,7 +47,9 @@ every([...writer,...repair],/CALENDAR: today is \d{4}-\d{2}-\d{2}\. The printed 
 every([...writer,...repair],/Say each scope boundary or disclaimer[^.]*once, where it first matters; never repeat it/,'W7 writer: disclaimer once');
 
 // W8 the checker (and recheck) fails each of W1-W7 as buyer-harming; contradictions go out as one Global finding by heading.
-every(checker,/These are buyer-harming at \$1,500 and always a finding/,'W8: named as buyer-harming');
+// Each is judged by what following it would do (her ruling 28 Dec 2026), never a blanket finding.
+every(checker,/class each by what following it would do to this buyer/,'W8: judged by the harm');
+every(checker,/items \(4\), \(5\) and \(7\) are class cleanup, and so is item \(10\) unless the two copies ask the AI for different work or give it different data/,'W8: wording items are notes, different data is not');
 every(checker,/\(1\) AI that does no real recurring work: a seat or plan priced to draft text the Blueprint already writes out/,'W8/W1 checker: seat for text already written');
 for(const re of [/a recurring seat for work done once/,/no model in the cycle while an AI purchase is still priced/,/never weighs the AI the buyer's stack already has \(Microsoft 365 Copilot Chat[^)]*Gemini in Google Workspace/,/a tool ruled out only because a source page does not list a feature/,/an unknown seat minimum not named as a cost risk/])every(checker,re,'W8/W1 checker');
 every(checker,/\(2\) an hours-freed figure with no arithmetic from the eligible hours a week entered/,'W8/W2 checker');
@@ -72,5 +74,5 @@ every(checker,/\(11\) value undersold: hours_week that counts one cautious step[
 every(checker,/\(12\) a combined buyer's personal-lane hours counted in business hours/,'P9 checker: personal hours pooled');
 every(checker,/hard-fail ONLY on the red list given under class hold below/,'the calibration line the seven are named against is the one the checker reads');
 // The repair answers the same bar, so a rewrite never reintroduces what the checker fails.
-every(repair,/These are buyer-harming at \$1,500 and always a finding/,'W8: the repair reads the same bar');
+every(repair,/class each by what following it would do to this buyer/,'W8: the repair reads the same bar');
 console.log(`Buyer worth (10 Dec 2026 buyer read): W1-W7 reach ${writer.length} writer calls and the repair; W8 reaches the review and recheck. Mocked models only.`);
