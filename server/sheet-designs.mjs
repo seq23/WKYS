@@ -310,8 +310,9 @@ const openIn=app=>Object.hasOwn(OPEN_IN,app)?OPEN_IN[app]:'Open it in the spread
 // The number the plan says to watch is named by its own cell, so the sheet and the plan point at one figure.
 function readWhere(made,aim){
  const b=String(aim?.where||'').match(/Summary\W{0,3}B(\d+)/)?.[1],cells=made.tabs.find(t=>t.name==='Summary')?.cells;
- const label=b&&cells?.find(c=>c.ref==='A'+b)?.v,metric=String(aim?.metric||'').trim().replace(/[.\s]+$/,'');
- return label&&metric&&cells.some(c=>c.ref==='B'+b)?`The number you watch is Summary B${b} (${label}): ${metric}. Sheet checks: ${made.pass}.`:`Where to read the result: ${made.pass}.`;
+ const label=b&&cells?.find(c=>c.ref==='A'+b)?.v;
+ // The cell is named by its own label, never by the plan's words for the number: the two can be different things.
+ return label&&cells.some(c=>c.ref==='B'+b)?`The number you watch is Summary B${b}: ${label}. Sheet checks: ${made.pass}.`:`Where to read the result: ${made.pass}.`;
 }
 function words(file,made,name=sheetName(file),app,aim){
  // The kit ships this sheet already built (handoff-zip.mjs), so the plan says open it, never build it: a second set of

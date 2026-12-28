@@ -168,15 +168,21 @@ const OWNER_ALONE=/^only (?:you|the owner) (?:opens?|can open) (?:the|every|all)
 const notApplied=asked=>({why:'code applies only a change it can tell gives no more access; this one was not applied and the founder was told. Change the other pages to match the record instead',held:`Not applied, the editor asked for it and code cannot tell that it gives no more access: ${asked}`});
 function accessChange(old,e,granted){
  const key=a=>low(a.person)+'\u0000'+low(a.tool),seen=new Set(),notes=[],rows=[],more=[];
+ // 408 later item 8: any change of giver is told to the founder. A name the record does not hold is not taken, the earlier
+ // giver stays, and nothing is held for it.
+ const known=new Set([...granted,...old].map(o=>low(o.person)).concat('you'));
+ const giver=(asked,was,who)=>{if(low(asked)===low(was))return was;
+  if(known.has(low(asked))){notes.push(`${who}: access is now given by ${asked}, it was ${was||'not recorded'}`);return asked;}
+  notes.push(`${who}: access given by "${asked}" was not applied, that person is not in the record (it stays ${was||'not recorded'})`);return was;};
  for(const a of e.value){
   if(seen.has(key(a)))return {why:`access lists ${a.person} on ${a.tool} twice`};
   seen.add(key(a));const was=old.find(o=>key(o)===key(a));
   if(!was){const has=granted.find(o=>key(o)===key(a)&&noMore(a.role,o.role));
    if(!has){more.push(`${a.person} on ${a.tool} as "${a.role}" (new)`);continue;}
-   notes.push(`${has.person} was given access to ${has.tool} as ${a.role}`);rows.push({person:has.person,role:a.role,tool:has.tool,given_by:a.given_by});continue;}
+   notes.push(`${has.person} was given access to ${has.tool} as ${a.role}`);rows.push({person:has.person,role:a.role,tool:has.tool,given_by:giver(a.given_by,has.given_by,`${has.person} on ${has.tool}`)});continue;}
   if(low(was.role)!==low(a.role)){if(!noMore(a.role,was.role)){more.push(`${was.person} on ${was.tool} as "${a.role}" (it stays "${was.role}")`);continue;}
    notes.push(`${was.person} on ${was.tool}: "${was.role}" became "${a.role}"`);}
-  rows.push({...was,role:a.role,given_by:a.given_by});
+  rows.push({...was,role:a.role,given_by:giver(a.given_by,was.given_by,`${was.person} on ${was.tool}`)});
  }
  // One row code cannot take leaves the whole list as it was, so a swapped name never drops the person who had it.
  if(more.length)return notApplied(more.join('; '));

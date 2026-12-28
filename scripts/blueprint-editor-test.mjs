@@ -196,6 +196,12 @@ console.log('editor batches passed.');
  const two={decisions:{...decided.decisions,workflows:[...decided.decisions.workflows,{workflow_id:'W9',access:[{person:'Dana',tool:'Payroll',role:'Editor',given_by:'You'}]}]}};
  assert.equal(access([old,{person:'dana',tool:'payroll',role:'Viewer',given_by:'You'}],two).decided.decisions.workflows[0].access[1].person,'Dana','a grant the record holds is copied');
  assert.equal(access([old,{person:'Dana',tool:'Payroll',role:'Owner',given_by:'You'}],two).applied.length,0,'never at a higher level');
+ // Who gives access: only the earlier giver, "You" or a person in the record; every change is told, none holds.
+ {const by=(name,record=two)=>access([{...old,given_by:name}],record),giverOf=(x,i=0)=>x.decided.decisions.workflows[0].access[i].given_by;
+  const named=by('Dana');assert.equal(giverOf(named),'Dana');assert.match(named.flags.join(' '),/now given by Dana, it was You/);assert.equal(named.held.length,0);
+  const stranger=by('Mallory');assert.equal(giverOf(stranger),'You');assert.match(stranger.flags.join(' '),/"Mallory" was not applied/);assert.equal(stranger.held.length,0);
+  const same=by('you');assert.equal(giverOf(same),'You');assert.doesNotMatch(same.flags.join(' '),/given by/);
+  const added=access([old,{person:'Dana',tool:'Payroll',role:'Viewer',given_by:'Mallory'}],two);assert.equal(giverOf(added,1),'You');assert.match(added.flags.join(' '),/"Mallory" was not applied/);}
  // Taking a row away is taken; a swapped name changes nothing, so the person who had it keeps it.
  assert.equal(access([old,{person:'Dana',tool:'Payroll',role:'Viewer',given_by:'You'}],two).held.length,0);
  assert.deepEqual(access([{...old,person:'Client owner Jr'}]).decided,decided);

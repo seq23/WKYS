@@ -31,6 +31,7 @@ const P='Prioritized opportunities',S='Security and permissions',C='Cost assumpt
  const c6='Do not paste client ledgers into an AI, even with the names out. This workflow uses the sheet instead.';
  assert.ok(s['Executive summary'][0].constraints.startsWith(`Paste rule: ${c1} ${c6.slice(0,-1)}.`),s['Executive summary'][0].constraints);
  assert.ok(!text.includes('Mask names first'),'the model\'s own paste rule is replaced, not added to');
+ assert.equal(d.decisions.redaction_rule,`${c1} ${c6}`,'one copy: the record holds the printed paste rule');
  const rule=s[S].map(r=>r.tool_data_rules);
  assert.ok(!rule[0].includes('Do not paste'),'a workflow whose rows may go in carries no ban');
  assert.ok(rule[1].startsWith(c6),rule[1]);

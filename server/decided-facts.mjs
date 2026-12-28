@@ -23,16 +23,17 @@ const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
 const v2Of=a=>a?.v2&&typeof a.v2==='object'?a.v2:a&&typeof a==='object'&&Array.isArray(a.wf)?a:null;
 const plainText=x=>str(x).toLowerCase().replace(/\s+/g,' ');
-// Whether the intake itself shows these seats are paid for: their software row gives that many seats, or, for one seat, a
-// paid AI plan they ticked or a row with a price. A writer saying so is not enough (buyer read, 28 Dec 2026: seats the plan
-// called "already paid for" with a count the buyer never gave).
+// Whether the intake itself shows these seats are paid for: their software row gives that many seats (or, for one seat, a
+// price), on that plan. The AI ticks (c8) ask what they "already pay for or may use", so a tick alone is never proof; it
+// only says which plan a row with a blank plan means. A writer saying so is not enough (buyer read, 28 Dec 2026: seats the
+// plan called "already paid for" with a count the buyer never gave; 5 free seats proved 5 business seats).
+const planTier=x=>plainText(x).replace(/_/g,' ').match(/\b(free|plus|pro|team|business|enterprise)\b/g)?.pop()||'';
 export function seatsShown(seat,answers){
  const v=v2Of(answers)||answers||{},tool=plainText(seat?.tool).replace(/\s+seats?$/,''),n=num(seat?.count);if(!tool)return false;
- const rows=arr(v.c10).filter(r=>{const t=plainText(r?.tool);return t&&(t===tool||t.includes(tool)||tool.includes(t));});
- if(rows.some(r=>num(r.seats)>=Math.max(n,1)))return true;
- if(n>1)return false;
- const slug=tool.replace(/[^a-z0-9]+/g,'_');
- return rows.some(r=>num(r.usd)>0)||arr(v.c8).some(id=>str(id)===slug&&!/_free$|^none$/.test(slug));
+ const want=planTier(tool),ticked=arr(v.c8).map(str).filter(id=>id!=='none'&&tool.includes(id.split('_')[0])).map(planTier);
+ const samePlan=r=>{const has=planTier(`${str(r.tool)} ${str(r.plan)}`);if(has==='free')return want==='free';if(!want)return true;return has?has===want:!ticked.length||ticked.includes(want);};
+ return arr(v.c10).some(r=>{const t=plainText(r?.tool);
+  return t&&(t===tool||t.includes(tool)||tool.includes(t))&&samePlan(r)&&(num(r.seats)>=Math.max(n,1)||n<=1&&num(r.usd)>0);});
 }
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 

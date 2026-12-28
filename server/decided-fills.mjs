@@ -308,6 +308,9 @@ export function applyOrder(x){
 export function applyFills(sections,decided){
  applyOrder(sections);
  const c=fillContext(decided);if(!c)return sections;
+ // 408 later item 7: one copy of the paste rule. With sheet rows, code writes the record's redaction_rule from them, so the
+ // record, the founder's note and the printed page say the same words.
+ const rule=pasteRule(decided.decisions);if(str(rule))decided.decisions.redaction_rule=rule;
  c.legal=legalChecks(sections);
  moveCheckDates(sections,c.dates,c.blackouts);
  each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,unrepeated(without(r[f.field],value),value)].filter(Boolean).join(' ');});
