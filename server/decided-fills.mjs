@@ -14,6 +14,7 @@ import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} 
 import {voiceFinding} from './assessment-qa.mjs';
 import {designFor,kitNames,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
 import {APPROVER,namedApprover} from './approver.mjs';
+import {CARD} from './card-parts.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -51,7 +52,7 @@ export function fillContext(decided){
  const planned=new Map(arr(decided.planned).map(p=>[p.workflow_id,p]));
  const sheets=kitNames(d.workflows);
  const ws=new Map(d.workflows.map(w=>{for(const k of ['owner','setup_hours','go_live_week','hours_now','hours_freed','client_text_tool'])need(w?.[k]!=null&&w[k]!=='',502,`Decided facts missing: ${w?.workflow_id||'workflow'} ${k}`);
-  const p=planned.get(w.workflow_id)||{};return [w.workflow_id,{...w,sheet_name:sheets.get(w.workflow_id),name:str(p.name)||w.workflow_id,venture:str(p.venture),personal:p.lane==='personal',checker:str(p.checker),consumer_barred:['never','approved'].includes(decided.data?.customer_text)}];}));
+  const p=planned.get(w.workflow_id)||{};return [w.workflow_id,{...w,sheet_name:sheets.get(w.workflow_id),name:str(p.name)||w.workflow_id,venture:str(p.venture),personal:p.lane==='personal',checker:str(p.checker),buyer_metric:str(p.metric),consumer_barred:['never','approved'].includes(decided.data?.customer_text)}];}));
  const dates=planDates(decided.today);need(dates,502,'Decided facts missing: plan dates');
  // Each holiday inside the plan with code's one sentence for it (decisions.holidays): printed in its week row and its 30/60/90 row.
  const holidays=decidedHolidays(decided.today,d);
@@ -115,8 +116,14 @@ function totalLine(c){
  const lines=[one(false),one(true)].filter(Boolean);
  return lines.length?[...lines,'Each workflow is measured against its own starting count.'].join(' '):'';
 }
-const aimLine=(c,w)=>{const a=w.aim,k=num(a?.read_week);if(!str(a?.metric)||!str(a?.where)||!Number.isInteger(k)||k<1)return null;
- const t=s=>str(s).replace(/[.\s]+$/,'');return `Aim: ${t(a.metric)} at ${t(a.where)}, read in week ${k} (${weekLabel(c.dates.start,k).replace(/^Week/,'the week')}). This is a target to measure, not a guarantee.`;};
+// One number per workflow (PE sample read, 27 Dec 2026: page 4 named one number to watch and page 20 another). The
+// buyer's own number when they gave one, else the decided aim's; every place that names a number to watch prints it.
+// A buyer's own number carries no decided place to read it, so none is claimed.
+const trim=s=>str(s).replace(/[.\s]+$/,'');
+const watchNumber=w=>{const own=trim(w.buyer_metric),metric=trim(w.aim?.metric),where=trim(w.aim?.where);
+ const n=own||(metric&&where?`${metric}, read at ${where}`:'');return n?n[0].toUpperCase()+n.slice(1):null;};
+const aimLine=(c,w)=>{const a=w.aim,k=num(a?.read_week),own=trim(w.buyer_metric);if(!str(a?.metric)||!str(a?.where)||!Number.isInteger(k)||k<1)return null;
+ return `Aim: ${own||`${trim(a.metric)} at ${trim(a.where)}`}, read in week ${k} (${weekLabel(c.dates.start,k).replace(/^Week/,'the week')}). This is a target to measure, not a guarantee.`;};
 const one=t=>bare(t).replace(/[;!?]|\.(?=\s)/g,',');
 // "You" takes "give", and reads "you" mid-sentence: a solo buyer's plan printed "You gives" (free run, 27 Dec 2026).
 const isYou=t=>/^you$/i.test(t);
@@ -200,6 +207,7 @@ const own=(_c,w)=>w&&str(w.owner);
 export const FILLS=Object.freeze([
  {section:'Workflow inventory',field:'name',mode:'whole',compose:(_c,w)=>w&&w.name},
  {section:'Prioritized opportunities',field:'owner',mode:'whole',compose:own},
+ {section:CARD,field:'one_number',mode:'whole',compose:(_c,w)=>w&&watchNumber(w)},
  {section:'Build specifications',field:'owner',mode:'whole',compose:own},
  {section:'Acceptance and rollback',field:'owner',mode:'whole',compose:own},
  {section:ROADMAP,field:'owner',mode:'whole',compose:own},

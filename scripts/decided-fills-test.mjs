@@ -3,7 +3,7 @@
 // pool, an individual, a combined buyer, a buyer who allows no customer text in any AI tool.
 import assert from 'node:assert/strict';
 import {FILLS,applyFills,stripFills,shareSetup,fillContext,legalGateIn} from '../server/decided-fills.mjs';
-import {decisionsIssue,decidedFindings,cleanText} from '../server/decided-facts.mjs';
+import {decisionsIssue,decidedFindings,cleanText,DECIDED_RULE} from '../server/decided-facts.mjs';
 import {referenceFinding,voiceFinding} from '../server/assessment-qa.mjs';
 import {growthContext} from '../server/growth-parts.mjs';
 import {SITUATION,parseStructure} from '../server/assessment-structure.mjs';
@@ -242,6 +242,19 @@ console.log('marketing send rule ok');
  assert.equal((a.outcome.match(/Aim: /g)||[]).length,1,'a model\'s own aim sentence is replaced, never printed beside code\'s');assert.match(a.outcome,/Faster replies keep clients\.$/);
  assert.match(b.outcome,/^Aim: .*not a guarantee\. Wrong 99\.$/,'leads whatever the writer wrote');}
 console.log('aim sentence ok');
+// One number per workflow (PE sample read, 27 Dec 2026: page 4 named one number to watch and page 20 another): the card,
+// the plan table's aim and page one carry the buyer's own number when they gave one, else the decided aim's.
+{const d=make(2),s=blank(2);d.planned[1].metric='open claims older than 7 days.';s['Workflow card'].forEach(c=>c.one_number='flags still open at 10:00');applyFills(s,d);
+ const card=Object.fromEntries(s['Workflow card'].map(c=>[c.workflow_id,c.one_number]));
+ assert.equal(card.W1,'Share of items closed on time, read at Weekly log, Status column','the writer\'s own number is replaced by the decided aim');
+ assert.equal(card.W2,'Open claims older than 7 days','the buyer\'s own number wins, and no place to read it is made up');
+ const [a,b]=s[P];
+ assert.ok(a.outcome.startsWith('Aim: share of items closed on time at Weekly log, Status column, read in week 8 '),a.outcome);
+ assert.ok(b.outcome.startsWith('Aim: open claims older than 7 days, read in week 8 '),b.outcome);}
+{const d=make(1,{w:()=>({aim:undefined})}),s=blank(1);s['Workflow card'][0].one_number='replies sent the same day';
+ applyFills(s,d);assert.equal(s['Workflow card'][0].one_number,'replies sent the same day','with nothing decided the writer\'s number stays');}
+assert.match(DECIDED_RULE,/ONE NUMBER RULE: each workflow has exactly one number to watch[^]*No sentence in any field, memo, summary or message names a second or different number/,'the writer is told prose never names a second one');
+console.log('one number per workflow ok');
 // v8 D-N1: a sheet's five edge-row rules are code's one first sentence of that workflow's build steps; no sheet, no sentence.
 {const sheet={file:'Weekly log',no_date:'Status reads Check and the row stays on the list.',no_count:'a blank count reads as 0 and is flagged Missing',recurring:'a done recurring row gets its next due date and stays',closed:'a row marked Delivered leaves the chase list',empty_rows:'rows with no Client are left out of every count'};
  const d=make(2,{w:i=>i===1?{sheet}:{}}),s={'Build specifications':[{workflow_id:'W1',steps:'1. Add the Status formula.'},{workflow_id:'W2',steps:'1. Open the log.'}]};applyFills(s,d);
