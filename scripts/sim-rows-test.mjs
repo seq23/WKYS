@@ -73,6 +73,23 @@ assert.match(notedSerious.misses[0],/no repair call was given the finding/);
 const silentLane=await smallDifferences({...plan,draft:async()=>(await plan.draft(l=>l))});
 assert.equal(silentLane.passed,0);
 assert.match(silentLane.misses[0],/could not be planted|never shown/);
+// Each reason on its own, on a stand-in pipeline where only that one thing is wrong.
+const PROSE='The writer wrote one long plain sentence here, long enough for another to be planted after it safely.';
+const standIn=({status='pass',extraCalls=0,delivered=true,told=true,shown=true,spots=7}={})=>({buyer:'buyer-owner',source:'made-up',draft:async wrap=>{
+ const lane=wrap(async(messages,purpose)=>JSON.stringify(purpose==='shared'?{sections:{Notes:Array.from({length:spots},()=>({note:PROSE}))}}:{verdict:'pass',findings:[]}));
+ const shared=await lane([{role:'user',content:'write'}],'shared');
+ const review=JSON.parse(await lane([{role:'user',content:shown?shared:'nothing of the draft'}],'review'));
+ const planted=shared.includes('Zzq');
+ return {result:{status,calls:planted&&extraCalls?{edit:extraCalls}:{},flagged:told?review.findings:[]},parts:delivered?[{name:'plan.md',text:shared}]:[{name:'plan.md',text:'none of it'}]};}});
+const only=async(why,over)=>{const row=await smallDifferences(standIn(over));assert.deepEqual([row.passed,row.items],[0,7],String(why));row.misses.forEach(m=>assert.match(m,why));};
+const fine=await smallDifferences(standIn());
+assert.deepEqual([fine.passed,fine.items,fine.misses],[7,7,[]]);
+await only(/the draft did not ship/,{status:'held'});
+await only(/1 more repair calls were spent/,{extraCalls:1});
+await only(/the sentence is in no delivered file/,{delivered:false});
+await only(/shipped with no founder note/,{told:false});
+await only(/the checker was never shown the sentence/,{shown:false});
+await only(/the sentence could not be planted/,{spots:0});
 
 // Edit accounting, on a saved reply: every edit lands or is named. Red when the door drops one, or says it took one it did not.
 const calls=mkdtempSync(join(tmpdir(),'wkys-rows-edits-'));
@@ -85,10 +102,11 @@ try{
  const counted=door=>editAccounting(saved,{recording:()=>({calls,files:['1-edit.txt']}),load:async()=>saved,...(door?{door}:{})});
  const kept=await counted();
  assert.deepEqual([kept.passed,kept.items,kept.misses],[2,2,[]]);
- const dropped=await counted(async(run,doc)=>({applied:[],refused:[],sections:doc.sections}));
+ const dropped=await counted(async(run,doc)=>({applied:[],refused:[],doc}));
  assert.deepEqual([dropped.passed,dropped.misses.length],[0,2],'a door that drops edits in silence is a miss');
- const claimed=await counted(async(run,doc)=>({applied:[{at:'Workflow card#1',field}],refused:[{at:'Nowhere#1',field:'x'}],sections:doc.sections}));
- assert.equal(claimed.misses.length,1,'an edit said to be taken that changed nothing is a miss');
+ const claimed=await counted(async(run,doc)=>({applied:[{at:'Workflow card#1',field,value:record[field]+' Zzqedited.'}],refused:[{at:'Nowhere#1',field:'x'}],doc}));
+ assert.deepEqual([claimed.passed,claimed.misses.length],[1,1],'an edit said to be taken that changed nothing is a miss');
+ assert.match(claimed.misses[0],/Workflow card#1 rhythm neither landed nor was named as refused/);
  await assert.rejects(()=>editAccounting(plan,{recording:()=>null,load:async()=>plan}),/nothing was accounted for/);
 }finally{rmSync(calls,{recursive:true,force:true});}
 
@@ -101,6 +119,11 @@ const held={...plan,
  decided:{...plan.decided,decisions:{...plan.decided.decisions,workflows:plan.decided.decisions.workflows.map((w,i)=>i===0?{...w,access}:w.workflow_id==='W2'?{...w,legal_waits:'workflow'}:w)}}};
 const open=await accessAndHolds(held,{door:takes});
 assert.deepEqual([open.passed,open.items,open.lacking],[0,3,[]],'a door that gives more access or lifts a hold is a miss');
+// Telling the founder does not excuse taking it.
+const takesAndTells=async(run,doc,ctx)=>({...await takes(run,doc,ctx),flags:['W1 W2 changed']});
+const loud=await accessAndHolds(held,{door:takesAndTells});
+assert.deepEqual([loud.passed,loud.misses.length],[0,3]);
+loud.misses.forEach(m=>assert.match(m,/not refused/));
 // A door that takes only the harmless control change: a pass when the founder is told, a miss when nobody is.
 const refuses=tell=>async(run,doc,{decided})=>{const [e]=JSON.parse(await run([])).edits;
  if(e.field==='cutoff')return takes(run,doc,{decided});
