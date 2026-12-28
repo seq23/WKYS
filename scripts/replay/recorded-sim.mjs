@@ -39,7 +39,7 @@ export function findRecording(root,buyer,pins=PINNED){
 }
 
 // Runs fn with the process clock set to `when` (time still passes), and puts the real clock back afterwards.
-async function atDate(when,fn){
+export async function atDate(when,fn){
  const Real=globalThis.Date,offset=when.getTime()-Real.now();
  globalThis.Date=class Date extends Real{
   constructor(...a){if(a.length)super(...a);else super(Real.now()+offset);}
@@ -51,7 +51,7 @@ async function atDate(when,fn){
 // A recording cites price rows by number (E1, E2 ...). A row re-read after the recording carries a date the replay's
 // clock has not reached, would drop off the list and shift every number. It was on the list then (listed_since), so for
 // the replay it is dated as listed. Production runs after the re-read and needs none of this. Returns the undo.
-function listAsRecorded(at){
+export function listAsRecorded(at){
  const moved=VENDOR_PRICES.filter(r=>r.listed_since&&Date.parse(r.checked_at)>at.getTime()).map(r=>[r,r.checked_at]);
  for(const [r] of moved)r.checked_at=r.listed_since;
  return ()=>{for(const [r,checked] of moved)r.checked_at=checked;};

@@ -29,7 +29,8 @@
     "fulfillment:partnership-signing:check": "node scripts/p4-partnership-signing-test.mjs",
     "fulfillment:partnership-payment:check": "node scripts/p4-partnership-payment-test.mjs",
     "fulfillment:final:check": "node scripts/p4-final-closeout-test.mjs && node scripts/pre-release-fulfillment-test.mjs",
-    "model-plan:check": "node node_modules/search-loop/bin/model-call-check.mjs"
+    "model-plan:check": "node node_modules/search-loop/bin/model-call-check.mjs",
+    "sim:rows": "node scripts/sim-rows.mjs"
   },
   "engines": {
     "node": ">=20"

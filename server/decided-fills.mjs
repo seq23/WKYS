@@ -221,10 +221,14 @@ function main(c,w,s){
 
 // The table. compose(context, workflow or null, record) -> the sentence or value; null: nothing decided for this record.
 const own=(_c,w)=>w&&str(w.owner);
+// Design 4.1: a workflow's deadline is printed from the record, on its card (the tracker's Refresh column reads the card)
+// and in the week it goes live. Unknown prints nothing: "on demand" is also what code records when the writer gave none.
+const deadlineOf=w=>{const t=str(w?.cutoff).replace(/[.;\s]+$/,'');return /^on demand$/i.test(t)?'':t;};
 export const FILLS=Object.freeze([
  {section:'Workflow inventory',field:'name',mode:'whole',compose:(_c,w)=>w&&w.name},
  {section:'Prioritized opportunities',field:'owner',mode:'whole',compose:own},
  {section:CARD,field:'one_number',mode:'whole',compose:(_c,w)=>w&&watchNumber(w)},
+ {section:CARD,field:'rhythm',mode:'lead',compose:(_c,w)=>deadlineOf(w)?`Deadline: ${deadlineOf(w)}.`:null},
  {section:'Build specifications',field:'owner',mode:'whole',compose:own},
  {section:'Acceptance and rollback',field:'owner',mode:'whole',compose:own},
  {section:ROADMAP,field:'owner',mode:'whole',compose:own},
@@ -247,7 +251,8 @@ export const FILLS=Object.freeze([
  {section:'Cost assumptions',field:'setup_cost',mode:'whole',compose:(_c,w)=>w&&`None: nothing one-time is bought; setup is ${hrs(num(w.setup_hours))} inside the week 1 setup.`},
  {section:'Cost assumptions',field:'recurring_cost',mode:'whole',compose:(c,w)=>w&&recurring(c,w)},
  {section:SITUATION,field:'body',mode:'lead',only:'cost_per_run records when a per-token price is supplied: the price, its date and the worked cost of one run; write only how the real token counts get measured and what would change the cost, with no dollar figure',compose:(c,_w,r)=>r.kind==='cost_per_run'?costPerRun(c):null},
- {section:FIRST_WEEKS,field:'actions',mode:'lead',compose:(c,_w,r)=>{const k=num(r.week),ws=[...c.ws.values()],live=ws.filter(w=>num(w.go_live_week)===k).map(w=>w.name);
+ {section:FIRST_WEEKS,field:'actions',mode:'lead',compose:(c,_w,r)=>{const k=num(r.week),ws=[...c.ws.values()],going=ws.filter(w=>num(w.go_live_week)===k),live=going.map(w=>w.name);
+  const due=going.filter(deadlineOf).map(w=>`${w.name} deadline: ${deadlineOf(w)}.`);
   // The week's own hours can hold more than the setup (timing the old way, sending the approval): say both figures as one.
   const week=planHours(r.hours),more=week>c.setup?` of this week's ${round2(week)}`:'';
   const setup=k===1?`One setup, ${hrs(c.setup)}${more}${ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.setup_hours))}`).join(', '):''}.`:'';
@@ -258,7 +263,7 @@ export const FILLS=Object.freeze([
   // that each went live) says only that it continues.
   const busy=arr(c.blackouts).filter(b=>k>=b.from_week&&k<=b.to_week).map(b=>k===b.from_week?b.sentence:arr(b.holds).length||arr(b.waits).length?`Light week: ${b.name}.`:`${b.name} continues.`);
   const gated=ws.filter(w=>num(w.go_live_week)===k&&c.legal?.has(w.workflow_id)),held=scope=>gated.filter(w=>gateScope(w)===scope).map(w=>w.name),whole=held('workflow'),step=held('ai_step');
-  return [setup,live.length?`Live this week: ${list(live)}.`:'',whole.length?`${list(whole)}: live only with counsel\'s written answer in hand.`:'',
+  return [setup,live.length?`Live this week: ${list(live)}.`:'',...due,whole.length?`${list(whole)}: live only with counsel\'s written answer in hand.`:'',
    step.length?`${list(step)}: the AI step waits for counsel\'s written answer; the rest goes live by hand as planned.`:'',...said,...busy].filter(Boolean).join(' ')||null;}},
  // ...and the 30/60/90 window that covers the holiday's day carries the same sentence once, in the first workflow's row
  // (HVAC, 16 Dec 2026: "which day do we run it MLK week?" had no answer in the 30/60/90 rows).

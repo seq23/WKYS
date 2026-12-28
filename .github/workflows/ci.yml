@@ -91,6 +91,22 @@ jobs:
       - name: Blueprint summary boxes print whole in Chromium (no clipped legal notice)
         run: node scripts/summary-fit-browser-test.mjs
 
+  sim-rows:
+    # The $0 simulation rows (scripts/sim-rows.mjs) prove they can fail, on a made-up buyer: no recorded plan is in git.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: LibreOffice Calc (the finished-files row opens every workbook)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-calc
+      - name: Every simulation row goes red on the fault it is there to catch
+        run: node scripts/sim-rows-test.mjs
+
   sheet-formulas:
     # The spreadsheet formulas a Blueprint hands a buyer are RUN, on filled rows, in LibreOffice Calc (no engine: fails).
     runs-on: ubuntu-latest
