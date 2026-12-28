@@ -392,3 +392,23 @@ console.log('Check dates: never a weekend or holiday; two checks on one date are
  const one=applyFills(fresh(),make(2,{w:()=>({approver:'CFO',go_live_week:1})}));
  assert.match(one[P].find(r=>r.workflow_id==='W1').effort,/due Monday 14 December 2026\)/);}
 console.log('Legal gate: owner, date, question and stop wherever the go-live is printed.');
+
+// The writer's record says what waits for counsel (buyer read, 28 Dec 2026: the code always stopped the whole workflow while
+// the plan said only the AI step waits). Only 'ai_step' narrows it; nothing, or anything else, holds the whole workflow.
+{const {legalGateScope}=await import('../server/decided-fills.mjs');
+ const gated=(a,b)=>{const d=make(2,{w:i=>({approver:'CFO',go_live_week:3,...(i===1?a:b)})}),s=blank(2);
+  s['Workflow inventory']=[{workflow_id:'W1',legal_check:'May the draft make this claim'},{workflow_id:'W2',legal_check:'May the list be sent'}];return applyFills(s,d);};
+ const s=gated({legal_waits:'ai_step'},{}),effort=id=>s[P].find(r=>r.workflow_id===id).effort,week=s['First five weeks'].find(r=>r.week==='3').actions;
+ assert.equal(legalGateScope(effort('W1')),'ai_step');
+ assert.match(effort('W1'),/Legal gate before the AI step goes live .* Only the AI step waits for that answer; until it is in, do that step by hand/);
+ assert.doesNotMatch(effort('W1'),/does not go live until/,'one scope, never both');
+ assert.equal(legalGateScope(effort('W2')),'workflow','a missing value holds the whole workflow');
+ assert.ok(s['Build specifications'].find(r=>r.workflow_id==='W1').steps.startsWith(legalGateIn(effort('W1'))),'every place the gate is printed says the same');
+ assert.match(week,/W1 name: the AI step waits for counsel's written answer|the AI step waits for counsel's written answer/);
+ assert.match(week,/live only with counsel's written answer in hand/);
+ assert.equal(legalGateScope(gated({legal_waits:'the draft'},{})[P][0].effort),'workflow','an unknown value is strict');
+ // The writer's own second gate beside ours is a finding for the repair, never two printed lines left standing.
+ const two=structuredClone(s);two['Build specifications'][0].steps+=' Legal gate before the Gemini step goes live: ask counsel.';
+ assert.ok(decidedFindings(two,{}).some(f=>f.section==='Build specifications'&&/two legal gates/.test(f.issue)));
+ assert.ok(!decidedFindings(s,{}).some(f=>/two legal gates/.test(f.issue)),'one gate per workflow is no finding');}
+console.log('Legal gate scope: the record says what waits, strict when it does not say.');

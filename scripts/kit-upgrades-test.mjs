@@ -105,3 +105,13 @@ for(const t of [aiSearchFile(),legalChecklistFile(),f['your-ai-system/correction
  assert.doesNotMatch(t,/[?&](ref|aff[a-z_]*|via)=|utm_source=|@wekeepyouspry|seq23/i);
 
 console.log('KIT_UPGRADES_TEST_PASS: kit methods routed (business, ads, regulated, household); corrections log, four habits with named owners, a build spec at the end of every workflow, AI search kit, legal checklist in website/ and governance/; household and personal kits get only the first and third');
+
+// A business of one has no team (read, 28 Dec 2026).
+{assert.match(legalChecklistFile(),/by you, your team or an AI/);assert.match(legalChecklistFile({alone:true}),/by you or an AI\./);
+ const {kitUpgrades}=await import('../server/kit-upgrades.mjs');
+ const {files:made}=kitUpgrades({approved:{sections:{}},answers:{c1:'solo'},p:{v:{solo:true}},files:{},ctx:{}});
+ assert.doesNotMatch(made['governance/legal-checklist.md'],/your team/,'the kit passes the buyer\'s own case through');}
+{const {runItFile}=await import('../server/kit-upgrades.mjs');
+ assert.doesNotMatch(runItFile({p:{v:{solo:true}}}),/Your owners:/,'no ranked order: the owner list is left out, never a crash');
+ assert.match(runItFile({p:{order:['W1'],names:{W1:'Client lists'},acceptance:{W1:{owner:'You'}}}}),/Your owners:\n\n- W1 — Client lists\. Owner: You\./);}
+console.log('kit: a business of one is never given a team');

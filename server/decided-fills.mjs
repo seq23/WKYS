@@ -10,6 +10,7 @@
 import {need} from './funnel.mjs';
 import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay,moveCheckDates,TOGETHER,workingDayBefore} from './plan-facts.mjs';
 import {tokenPriceFor} from './decided-facts.mjs';
+import {LEGAL_GATES} from './legal-gate.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
 import {designFor,kitNames,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
@@ -134,15 +135,23 @@ const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // "Ask counsel whether ... before the first live send" sat on one Workbook page with no owner, date or stop, and in no
 // other file). Code adds who owns it (the Approver), the date (the last working day before the go-live week) and the
 // stop, and every file that carries the go-live prints this one sentence.
-const LEGAL_LEAD='Legal gate before this goes live',LEGAL_STOP='It does not go live until that answer is in.';
-export const legalGateIn=text=>{const t=str(text),i=t.indexOf(LEGAL_LEAD),j=i<0?-1:t.indexOf(LEGAL_STOP,i);return j<0?'':t.slice(i,j+LEGAL_STOP.length);};
+// What waits for the answer is the writer's own call, in the decided record (legal_waits): only 'ai_step' narrows the stop
+// (the work goes on by hand). Anything else, or nothing, holds the whole workflow.
+const gateScope=w=>w?.legal_waits==='ai_step'?'ai_step':'workflow';
+const gateIn=text=>{const t=str(text);for(const [scope,{lead,stop}] of Object.entries(LEGAL_GATES)){const i=t.indexOf(lead),j=i<0?-1:t.indexOf(stop,i);if(j>=0)return {scope,text:t.slice(i,j+stop.length)};}return null;};
+export const legalGateIn=text=>gateIn(text)?.text||'';
+export const legalGateScope=text=>gateIn(text)?.scope||'';
 const legalChecks=sections=>new Map(arr(sections?.['Workflow inventory']).filter(r=>str(r?.legal_check)).map(r=>[r.workflow_id,str(r.legal_check)]));
+// The workflows whose printed stop holds this scope, with the question each waits on, read from the draft itself.
+export const legalStops=(sections,scope)=>{const inv=new Map(arr(sections?.['Workflow inventory']).map(r=>[r.workflow_id,r]));
+ const ids=new Set(Object.values(sections||{}).flatMap(arr).filter(r=>r?.workflow_id&&Object.values(r).some(v=>legalGateScope(v)===scope)).map(r=>r.workflow_id));
+ return [...ids].map(id=>({workflow_id:id,name:str(inv.get(id)?.name),question:str(inv.get(id)?.legal_check)}));};
 // A business of one: every decided workflow is both done and signed by the buyer.
 const alone=c=>[...c.ws.values()].every(w=>isYou(str(w.owner))&&isYou(namedApprover(w.approver)||str(w.owner)));
 function legalGate(c,w){
  const asked=w&&c.legal?.get(w.workflow_id);if(!asked)return null;
- const due=Math.max(workingDayBefore(c.dates.week(num(w.go_live_week))),c.dates.start);
- return `${LEGAL_LEAD} (owner: ${alone(c)?'you':APPROVER}, due ${longDate(due)}): get counsel's written answer to this question. ${/[.?!]$/.test(asked)?asked:asked+'.'} ${LEGAL_STOP}`;
+ const due=Math.max(workingDayBefore(c.dates.week(num(w.go_live_week))),c.dates.start),{lead,stop}=LEGAL_GATES[gateScope(w)];
+ return `${lead} (owner: ${alone(c)?'you':APPROVER}, due ${longDate(due)}): get counsel's written answer to this question. ${/[.?!]$/.test(asked)?asked:asked+'.'} ${stop}`;
 }
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
 const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;
@@ -240,8 +249,9 @@ export const FILLS=Object.freeze([
   // a go-live; a period that holds none (HVAC owner run 20 Dec 2026: "Light week: Peak heating season." printed on weeks
   // that each went live) says only that it continues.
   const busy=arr(c.blackouts).filter(b=>k>=b.from_week&&k<=b.to_week).map(b=>k===b.from_week?b.sentence:arr(b.holds).length||arr(b.waits).length?`Light week: ${b.name}.`:`${b.name} continues.`);
-  const gated=ws.filter(w=>num(w.go_live_week)===k&&c.legal?.has(w.workflow_id)).map(w=>w.name);
-  return [setup,live.length?`Live this week: ${list(live)}.`:'',gated.length?`${list(gated)}: live only with counsel\'s written answer in hand.`:'',...said,...busy].filter(Boolean).join(' ')||null;}},
+  const gated=ws.filter(w=>num(w.go_live_week)===k&&c.legal?.has(w.workflow_id)),held=scope=>gated.filter(w=>gateScope(w)===scope).map(w=>w.name),whole=held('workflow'),step=held('ai_step');
+  return [setup,live.length?`Live this week: ${list(live)}.`:'',whole.length?`${list(whole)}: live only with counsel\'s written answer in hand.`:'',
+   step.length?`${list(step)}: the AI step waits for counsel\'s written answer; the rest goes live by hand as planned.`:'',...said,...busy].filter(Boolean).join(' ')||null;}},
  // ...and the 30/60/90 window that covers the holiday's day carries the same sentence once, in the first workflow's row
  // (HVAC, 16 Dec 2026: "which day do we run it MLK week?" had no answer in the 30/60/90 rows).
  {section:ROADMAP,field:'action',mode:'lead',compose:(c,_w,r)=>{if(r.workflow_id&&r.workflow_id!==[...c.ws.keys()][0])return null;const said=[...arr(c.holidays).filter(h=>String(h.window)===String(r.window)).map(h=>h.sentence),...arr(c.blackouts).filter(b=>b.windows.map(String).includes(String(r.window))).map(b=>b.sentence)];return said.length?said.join(' '):null;}},
@@ -253,7 +263,7 @@ export const FILLS=Object.freeze([
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
  // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
- {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name),t=[legalGate(c,w),...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;}},
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name,w.approver),t=[legalGate(c,w),...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
@@ -302,11 +312,13 @@ export function applyFills(sections,decided){
  each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,unrepeated(without(r[f.field],value),value)].filter(Boolean).join(' ');});
  return sections;
 }
-export function stripFills(sections,decided){
+// legalFrom: the sections whose legal_check the printed gates carry, when the sections being stripped already hold a
+// reworded question (an edit rewrote it): the old gate is matched and taken out by the question it was printed with.
+export function stripFills(sections,decided,legalFrom=sections){
  const c=fillContext(decided);if(!c)return sections;
- c.legal=legalChecks(sections);
+ c.legal=legalChecks(legalFrom);
  each(sections,c,(f,r,value)=>{if(value&&f.mode==='lead'&&r[f.field]!==undefined)r[f.field]=without(r[f.field],value);});
  return sections;
 }
 // What the writer is told: which fields code writes, so no reply restates or contradicts them.
-export const FILL_RULE=SHEET_DESIGN_RULE+' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole'&&!f.when).map(f=>f.section+' '+f.field).join('; ')+'. Fields code overwrites only in the case named, and you write them otherwise: '+FILLS.filter(f=>f.when).map(f=>f.section+' '+f.field+' (when '+f.when+')').join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the finished text; the send rule for marketing emails; the Aim sentence). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out.';
+export const FILL_RULE=SHEET_DESIGN_RULE+' CODE FILLS RULE: code writes these facts from decisions and places them itself; never state them in those fields, write only the judgement that follows. Whole fields code overwrites (return a short placeholder-free value; it is replaced): '+FILLS.filter(f=>f.mode==='whole'&&!f.when).map(f=>f.section+' '+f.field).join('; ')+'. Fields code overwrites only in the case named, and you write them otherwise: '+FILLS.filter(f=>f.when).map(f=>f.section+' '+f.field+' (when '+f.when+')').join('; ')+'. Fields whose first sentence code writes: '+FILLS.filter(f=>f.mode==='lead').map(f=>f.section+' '+f.field+(f.only?' ('+f.only+')':'')).join('; ')+' (setup hours and go-live week; the hours arithmetic; which AI tool gets customer text; who the buyer named as checker; the check date; the setup split and what goes live in a week; the pointer to the finished text; the send rule for marketing emails; the Aim sentence). In Security and permissions, Architecture and AI workforce blueprint never name an AI plan decisions does not use for that workflow, not even to forbid it: code states the ban. In a workflow\'s record never state the plan\'s total setup hours. Anywhere else, use the decided figure, tool, owner, seat count or date exactly, or leave it out. Code prints the one legal gate of a workflow: never write a second gate or stop of your own, and never say something different waits than decisions legal_waits says.';

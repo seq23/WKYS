@@ -371,3 +371,15 @@ assert.equal(sheetName('Q1/Q2: close.csv'),'Q1 Q2 close.xlsx');
 if(!process.env.KEEP_SHEETS)rmSync(dir,{recursive:true,force:true});
 else console.log('kept',dir);
 console.log(`sheet designs engine test: ok — ${books.size} workbooks, ${DESIGN_USES.length} designs, ${formulas} formulas run in LibreOffice`);
+
+// A yes column someone other than the named approver fills is their own step and keeps their title (private equity sample,
+// 28 Dec 2026: the claims lead's columns read "the Approver" on one page and were locked to the claims lead on the next).
+{const step=designFor({...claimsSheet,design:{...claimsSheet.design,who:{yes:'Claims lead',yes_at:'Claims lead'},labels:{yes:'Claims lead check',yes_at:'Claims lead check time'}}},undefined,'CFO');
+ assert.deepEqual(step.tabs.flatMap(t=>t.columns||[]).filter(c=>c.key==='yes'||c.key==='yes_at').map(c=>`${c.name} [${c.who}]`),
+  ['Claims lead check [Claims lead]','Claims lead check time [Claims lead]']);}
+// The Time log counts working days, as the plan counts its window: the span over 18 January 2027 (a holiday) is 4.
+{const log=designFor({file:'Time log',design:{use:'time-log',workflows:['Close','Chase'],before:['2027-01-18','2027-01-22'],after:['2027-02-01','2027-02-05']}});
+ const cells=log.tabs.find(t=>t.name==='Summary').cells,at=ref=>cells.find(c=>c.ref===ref);
+ assert.ok(cells.some(c=>/^Before is 4 working days and after is 5 working days:/.test(c.v||'')),'the note says the days the plan has');
+ assert.match(at('F2').f,/\*5\/4\)$/,'a week is worked out from the 4 days');assert.match(at('G2').f,/\*5\/5\)$/);}
+console.log('sheet designs: another person\'s yes column keeps its title; the time log counts working days');
