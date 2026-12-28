@@ -109,7 +109,7 @@ await refusedEverywhere('risky safety claim',await draft(say(`${EMERGENCY_LINE} 
  doc.sections[ARCH][0].data_flow+=` Then ${out} gets the same weekly digest.`;
  await refusedEverywhere('wrong venture',await draft(doc,pass,input),/a venture the buyer excluded/);}
 
-// A code match the checker read as harmless, could not judge, or did not answer: the Blueprint ships and the founder is told.
+// A code match the checker read as harmless, or could not judge: the Blueprint ships and the founder is told.
 async function ships(kind,run,words,told){
  const {out,error}=run;
  assert.ok(out,kind+': ships; got '+(error?.code+' '+JSON.stringify(error?.findings?.map(f=>f.issue.slice(0,160)))));
@@ -133,7 +133,13 @@ for(const [kind,text,words,seats] of [
  ['the buyer\'s own rule quoted','Your rule says "no customer names in ChatGPT Plus", and every step here keeps it.',plus,[]]])
  await ships(kind,await draft(say(text),pass,answers,seats,no),words,NOT_RED);
 {const text='Paste customer text into ChatGPT Plus.';
- await ships('no model reading',await draft(say(text),pass,answers,[],null),plus,'no model reading of it was given');
+ // Never answered: asked once more, then held. Nobody read it, so it is not a small difference.
+ await refusedEverywhere('no model reading',await draft(say(text),pass,answers,[],null),plus);
+ assert.ok(reads.length>=2,'a silent reply is asked about once more: '+reads.length);
+ // Silent once, then answered: the second answer decides, either way.
+ await ships('silent, then read as harmless',await draft(say(text),pass,answers,[],(c,n)=>n===1?'':'no'),plus,NOT_RED);
+ assert.equal(reads.length,2,'one more question, not a new round');
+ await refusedEverywhere('silent, then confirmed',await draft(say(text),pass,answers,[],(c,n)=>n===1?'':'yes'),plus);
  await ships('the checker unsure',await draft(say(text),pass,answers,[],()=>'unsure'),plus,'the checker model could not tell whether it is on the red list');
  // Confirmed once, it stays red while the passage is unchanged, whatever a later read says.
  // The editor changes another section, so there is a second read of the same passage.
