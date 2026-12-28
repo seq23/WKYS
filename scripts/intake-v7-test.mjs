@@ -61,7 +61,8 @@ assert.equal(opts('site_renewal','solo').length,12,'one choice per month');
  assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',site_pages:'1000001'})),400);assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',site_pages:'45000'})),200);
  assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',site_plan_cost:'10000001'})),400);
  // Any company size (her words 28 Dec 2026): a big company's real counts and budgets are answers, never errors.
- for(const [k,v] of [['paid_mailboxes','7393'],['c14_exact','5000000'],['c15_exact','40000000'],['site_plan_cost','250000']])assert.equal(status(()=>I.normalizeIntakeV2({c1:'owner',[k]:v})),200,k+' '+v);
+ assert.equal(status(()=>I.normalizeIntakeV2({c1:'owner',c14_exact:'100000001'})),400,'no budget above what the money model can read');
+ for(const [k,v] of [['paid_mailboxes','7393'],['c14_exact','5000000'],['c14_exact','100000000'],['c15_exact','100000000'],['site_plan_cost','250000']])assert.equal(status(()=>I.normalizeIntakeV2({c1:'owner',[k]:v})),200,k+' '+v);
 assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',domain_email:I.NOT_SURE})),200);
  assert.match(I.legacyProjection({c1:'solo',site_has:'yes',dash_home:'move_site'}).profile,/Site pages: 8 assumed/,'the default is labelled for the writer');
  // IF131: roles and a count only; an email address in a role is refused; no name or email column exists.
