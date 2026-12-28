@@ -1,3 +1,4 @@
+import {reviewRules as peRules} from '../server/assessment-review.mjs';
 import assert from 'node:assert/strict';
 import {parseReview,repairSections,repairTargets,reviewReport} from '../server/assessment-review.mjs';
 import {jobEnv,blueprintJob} from './blueprint-job-harness.mjs';
@@ -229,3 +230,5 @@ assert.equal(repairTargets([]),null);
  await reviewReport(run,answersFixture,'Exact report');await reviewReport(run,answersFixture,'Exact report'+block);
  assert.ok(!seen[0].includes(OUTSIDE_RULE),'no suggestions, no extra rule');assert.ok(seen[1].includes(OUTSIDE_RULE),'the reviewer is told how to read a sourced suggestion');
  console.log('a sourced suggestion block brings its review rule');}
+// A buyer cannot act on 'source 1 does not show it', and 3 setup hours cannot hold 25 steps: the reader flags both.
+{const text=peRules({},'2026-12-27');assert.match(text,/a source, an evidence ID or a vendor page does not show, state or list a fact/);assert.match(text,/a stated number of setup hours that cannot hold the steps listed for it/);}

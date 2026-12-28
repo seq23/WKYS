@@ -139,8 +139,8 @@ for(const [buyer,one] of [['buyer-solo',true],['buyer-owner',false]]){
  const kit=Object.fromEntries([...readStoredZip(new Uint8Array(await (await get('handoff-zip')).arrayBuffer()))].map(([n,v])=>[n,Buffer.from(v).toString('utf8')]));
  const setup=kit['YOUR-SETUP.md'],all=Object.values(kit).join('\n'),single=await (await get('llm-handoff')).text();
  assert.ok(setup.includes('Our 30-day plan is $10,000'),buyer);assert.equal(setup.includes('$25,000'),!one,buyer+' multi-team price');
- assert.equal(single.includes('The owner signs off every workflow.'),one,buyer);assert.equal(single.includes('Who signs off: W1'),!one,buyer);
- assert.equal(/its (own )?owner signs/.test(single),!one,buyer+' a sole owner is not a second person');
+ assert.equal(single.includes('The owner signs off every workflow.'),one,buyer);assert.equal(single.includes('Who does each: W1'),!one,buyer);
+ assert.equal(/the Approver/.test(single),!one,buyer+' a sole owner is not a second person');
  assert.equal(/(its (own )?|, )owner signs/.test(all),!one,buyer+' the start prompts too');assert.equal(all.includes('I sign it off'),one&&p.data.sections['Workflow inventory'].length>1,buyer);
  assert.ok(all.includes('until you, or whoever is named for that workflow, says yes'),buyer);
  const slides=await get('leadership-slides'),label=deliveryFiles(p.answers).find(x=>x.format==='leadership-slides').label;
