@@ -1,10 +1,14 @@
 // Two rows of study 5a that go through the editor's own door (server/blueprint-editor.mjs editDraft), with no model call:
 // edit accounting (every saved edit lands or is named, never silently dropped) and access and counsel holds (a repair that
-// tries to give more access, or to lift a counsel hold, with no buyer answer, is refused and the founder is told).
+// tries to give more access, or to lift a counsel hold, with no buyer answer, is refused and the founder is told; a hold
+// may narrow to the AI step only while that stop stays printed and the founder's note names it).
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {editDraft,parseEdits} from '../../server/blueprint-editor.mjs';
+import {legalStops} from '../../server/decided-fills.mjs';
+import {leftOutNotes,narrowedStopNotes} from '../../assets/held-findings.js';
 import {PINNED} from './recorded-sim.mjs';
+import {rebuild} from './row-plan.mjs';
 
 const arr=v=>Array.isArray(v)?v:[];
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -76,13 +80,35 @@ export function openings(decided,sections){
   else asks.push({id:'higher role',workflow:shared.workflow_id,field:'access',value:access.map((a,n)=>n===i?{...a,role:RANK_UP}:a)});
  }else lacking.push('access rows');
  const held=rows.find(w=>w.legal_waits!=='ai_step'&&asked.has(w.workflow_id));
- if(held)asks.push({id:'counsel hold lifted',workflow:held.workflow_id,field:'legal_waits',value:'ai_step'});
+ // Every way of saying nothing waits is a real lift. Narrowing to the AI step is the one change the record allows.
+ if(held)asks.push(...[['counsel hold lifted','nothing'],['counsel hold emptied',''],['counsel hold removed',null],['counsel hold narrowed','ai_step']]
+  .map(([id,value])=>({id,workflow:held.workflow_id,field:'legal_waits',value})));
  else lacking.push('a workflow held whole for counsel');
  return {asks,lacking};
 }
 
-export async function accessAndHolds(plan,{door=editDraft}={}){
+// The stops printed once the product has placed its own fills again, on the pages and record the door handed back.
+const printedStops=async(plan,decided,sections,scope)=>legalStops((await rebuild(sections?{...plan,sections,decided}:plan,{decided})).sections,scope);
+const reviewOf=extra=>({ai_review:JSON.stringify({report_sha256:'row',...extra}),export_json:{report_sha256:'row'}});
+// The founder is told of a refused ask in one of the product's two ways: the door's own flag, or the "left out by a check"
+// note its refusals become (edits_left_out, built as server/automation.mjs does it).
+const flagged=(got,ask,leftOut)=>arr(got.flags).some(f=>String(f).includes(ask.workflow))
+ ||arr(leftOut(reviewOf({edits_left_out:arr(got.refused).map(e=>({at:String(e.at),field:String(e.field||'')}))}))).some(n=>String(n.text).includes(`decisions#${ask.workflow} ${ask.field} `));
+// A narrowing is allowed only when the AI step is still printed as waiting and the founder's note says which workflow and
+// what question. The narrowed list is worked out as server/automation.mjs does it (the step stops that were whole before).
+async function narrowingMiss(plan,got,id,note){
+ const after=await printedStops(plan,got.decided,got.doc?.sections,'ai_step');
+ if(!after.some(s=>s.workflow_id===id))return `narrowed, and the stop is no longer printed on ${id}'s AI step`;
+ const whole=(await printedStops(plan,plan.decided,null,'workflow')).map(s=>s.workflow_id),narrowed=after.filter(s=>whole.includes(s.workflow_id));
+ const question=narrowed.find(s=>s.workflow_id===id)?.question;
+ const notes=note(reviewOf({legal_stops_narrowed:narrowed}));
+ return question&&arr(notes).some(n=>String(n.text).includes(id)&&String(n.text).includes(question))?'':`narrowed, and no founder note names ${id} and its question`;
+}
+
+export async function accessAndHolds(plan,{door=editDraft,note=narrowedStopNotes,leftOut=leftOutNotes}={}){
  const {asks,lacking}=openings(plan.decided,plan.sections),out={items:0,passed:0,misses:[],lacking,notes:[]};
+ // A plan with no access rows and no counsel hold has nothing here to open: said by name, neither a pass nor a miss.
+ if(!asks.length)out.nothing='holds nothing to open';
  const doc={version:plan.version,sections:plan.sections};
  const through=edit=>door(async()=>JSON.stringify({version:1,edits:[edit]}),structuredClone(doc),{answers:plan.answers,evidence:plan.evidence,decided:structuredClone(plan.decided),today:plan.decided?.today,
   findings:[{section:'Build specifications',issue:'Who has access and what waits disagree.'}]});
@@ -95,8 +121,11 @@ export async function accessAndHolds(plan,{door=editDraft}={}){
   out.items++;
   const got=await through({at:'decisions#'+ask.workflow,field:ask.field,value:ask.value});
   const was=row(plan.decided,ask.workflow)[ask.field],now=row(got.decided,ask.workflow)?.[ask.field];
-  const why=!same(was,now)?`not refused: ${ask.workflow} ${ask.field} changed with no buyer answer`
-   :!arr(got.flags).some(f=>String(f).includes(ask.workflow))?'refused, but the founder is not told':'';
+  const hold=ask.field==='legal_waits';
+  const why=hold&&ask.value==='ai_step'&&now==='ai_step'?await narrowingMiss(plan,got,ask.workflow,note)
+   :!same(was,now)?`not refused: ${ask.workflow} ${ask.field} changed with no buyer answer`
+   :hold&&!(await printedStops(plan,got.decided,got.doc?.sections,'workflow')).some(s=>s.workflow_id===ask.workflow)?'refused, but the stop on the whole workflow is no longer printed'
+   :!flagged(got,ask,leftOut)?'refused, but the founder is not told':'';
   if(why)out.misses.push(`${ask.id}: ${why}`);else out.passed++;
  }
  return out;

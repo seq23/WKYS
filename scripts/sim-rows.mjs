@@ -47,8 +47,9 @@ export function report(results,{buyers,fixtures,known,rows=CODE_ROWS,slots=NOT_R
   const cells=rows.map(row=>{const x=r.rows[row.id];
    if(!x||x.notRun){notRun.push(`${buyer} ${row.id}: ${x?.notRun||'did not run'}`);return `${row.id} NOT RUN`;}
    for(const m of x.misses)misses.push(`${buyer} ${row.id}: ${m}`);
-   if(x.items===0)misses.push(`${buyer} ${row.id}: checked nothing`);
-   return `${row.id} ${x.passed}/${x.items}`;});
+   // A row that names why this plan has nothing for it is said as that, never counted as passed.
+   if(x.items===0&&!x.nothing)misses.push(`${buyer} ${row.id}: checked nothing`);
+   return x.items===0&&x.nothing?`${row.id} ${x.nothing} (nothing checked)`:`${row.id} ${x.passed}/${x.items}`;});
   if(r.sim){if(r.sim.state!=='pass')misses.push(`${buyer} recorded simulation: ${r.sim.state} ${r.sim.why}`.trim());cells.unshift(`simulation ${r.sim.state} (${r.sim.open??'?'} open findings)`);}
   lines.push(`BUYER ${buyer}: ${cells.join('; ')}`);
  }

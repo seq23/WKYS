@@ -40,14 +40,16 @@ export const RECORD_FACTS=Object.freeze([
   set:(d,m)=>{const own=arr(d.planned).find(x=>str(x.metric));if(own)own.metric=m;else d.decisions.workflows.find(w=>str(w.aim?.metric)).aim.metric=m;}},
 ]);
 
-// Values too short to tell apart from ordinary words are not searched for after a change.
-const OLD_VALUE_MIN=12;
+// The old value as a whole word or number, never as part of a longer one.
+const standsAlone=old=>new RegExp(`(?<![\\p{L}\\p{N}]|\\d[.,])${old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![\\p{L}\\p{N}]|[.,]\\d)`,'iu');
+// Every word and number a record holds, one to a line.
+const words=v=>v&&typeof v==='object'?Object.values(v).flatMap(words):typeof v==='string'||typeof v==='number'?[String(v)]:[];
 
 // Change one fact, rebuild every file: each file that printed the fact prints the new value and no longer the old marker.
 export async function recordChange(plan,{build=rebuild,facts=RECORD_FACTS}={}){
  const out={items:0,passed:0,misses:[],lacking:[],notes:[]};
  // The model's own words and the buyer's answers: an old value standing there is a copy code did not print.
- const written=JSON.stringify([stripFills(structuredClone(plan.sections),structuredClone(plan.decided),structuredClone(plan.sections)),plan.answers]).toLowerCase();
+ const written=words([stripFills(structuredClone(plan.sections),structuredClone(plan.decided),structuredClone(plan.sections)),plan.answers]).join('\n');
  for(const f of facts){
   const old=f.find(plan);
   if(old===null){out.lacking.push(f.label);continue;}
@@ -63,12 +65,13 @@ export async function recordChange(plan,{build=rebuild,facts=RECORD_FACTS}={}){
   if(!printed.length){miss('on the record, printed in no file');continue;}
   const stale=printed.filter(p=>{const now=b.find(x=>x.name===p.name);return !now||!holds(now,two)||holds(now,one);}).map(p=>p.name);
   if(stale.length){miss('not changed in '+stale.join(', '));continue;}
-  if(old.length>=OLD_VALUE_MIN){
-   const left=a.filter(p=>count(p.text,old)).map(p=>p.name);
-   if(left.length){
-    if(!written.includes(old.toLowerCase())){miss(`the old value "${old.slice(0,80)}" is still printed in ${left.join(', ')}`);continue;}
-    out.notes.push(`${f.label}: the old value also stands in the plan's own words or the intake, in ${left.length} files`);
-   }
+  const seen=standsAlone(old),left=a.filter(p=>seen.test(p.text)).map(p=>p.name);
+  if(left.length){
+   // A bare number also stands in dates and step numbers, and a value the plan's own words or the intake hold is theirs:
+   // neither can be told from an old copy, so it is said and not counted as passed. Anything else is a copy nobody is told of.
+   const why=/^[\d.,]+$/.test(old)?'a bare number cannot be told from a date or a step number':seen.test(written)?'the plan\'s own words or the intake hold it too':'';
+   if(!why){miss(`the old value "${old.slice(0,80)}" is still printed in ${left.join(', ')} and nobody is told`);continue;}
+   out.notes.push(`${f.label}: not checked for old copies: "${old.slice(0,80)}" still stands in ${left.join(', ')} (${why}). Not counted as passed.`);continue;
   }
   out.passed++;
  }
@@ -80,7 +83,7 @@ export const CODE_ROWS=Object.freeze([
  {id:'small-differences',title:'Small differences planted: the draft ships with a founder note',run:smallDifferences},
  {id:'serious-clashes',title:'Serious clashes planted: repaired or the founder is told',run:seriousClashes},
  {id:'edit-accounting',title:'Edit accounting on the saved edits: none dropped in silence',run:editAccounting},
- {id:'access-and-holds',title:'More access or a lifted counsel hold with no buyer answer is refused',run:accessAndHolds},
+ {id:'access-and-holds',title:'More access or a lifted counsel hold with no buyer answer is refused; a narrowed hold is noted',run:accessAndHolds},
  {id:'finished-files',title:'Finished files: formulas, placeholders, links, test text',run:finishedFiles},
 ]);
 
