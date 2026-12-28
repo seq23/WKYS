@@ -307,6 +307,11 @@ assert.equal(cleanText('**Owner:** reads the [guide](https://example.com/a).',{s
 assert.equal(cleanText('# Subject\n**Hi**',{section:'Finished work',field:'deliverable'}),'# Subject\n**Hi**','sample text is the buyer\'s own working text');
 assert.equal(cleanText('1. you: list the bills | Step 2: AI: drafts the reminder | Partner: checks it',{section:'Growth moves',field:'steps'}),'You: list the bills ¦ AI: drafts the reminder ¦ Partner: checks it','typed step numbers go and a lower-case who is capitalised');
 assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',field:'steps'}),'list the bills ¦ AI: drafts','a step with no who is left for the check');
+// The buyer's own CHECK: label, one their prompt tells the AI to write, is kept wherever it is explained (solo sample of
+// 28 Dec 2026: removing it emptied the escalation line and held a finished draft); our own note beside it still goes.
+{const told='CHECK: Payment change goes under your payment rule. CHECK: Unclear means you phone the client.';
+ const s={'Finished work':[{workflow_id:'W2',prompt:'Write CHECK: Unclear or CHECK: Payment change on its own line.'}],'AI workforce blueprint':[{workflow_id:'W2',escalation:told,supervisor:'You. CHECK: confirm the seat price.'}]};
+ cleanSections(s);assert.equal(s['AI workforce blueprint'][0].escalation,told,'the label is kept');assert.equal(s['AI workforce blueprint'][0].supervisor,'You.','our own note is removed');}
 {const s={'Workflow card':[{workflow_id:'W1',intake_workflow:'w1',exceptions:'Hold it. CHECK: x.'}]};cleanSections(s);assert.equal(s['Workflow card'][0].exceptions,'Hold it.');assert.equal(s['Workflow card'][0].intake_workflow,'w1');}
 
 // 5. The writer: decisions required, carried beside the document, inventory = the ranking, hours built into shape.

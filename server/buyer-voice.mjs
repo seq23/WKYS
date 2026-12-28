@@ -55,3 +55,14 @@ export function maskCellRefs(text){
 }
 // True when position `at` sits inside a double-quoted string that also closes: a formula's own text, never a note of ours.
 export function inQuotes(text,at){const s=String(text);return (s.slice(0,at).match(/"/g)||[]).length%2===1&&s.indexOf('"',at)>=0;}
+
+// The buyer's own CHECK: labels: the first word after each "CHECK:" their AI is told to write in a sample text of these
+// records ("CHECK: Unclear"). The same label in a card or an escalation line tells the buyer what to do when they see it, so
+// it is never our drafting note (solo sample of 28 Dec 2026: removing it emptied an escalation line and held the draft).
+const SAMPLE_TEXT=['prompt','example_input','expected_output','deliverable','input_boundary','output_format'];
+export function buyerChecks(sections){
+ const out=new Set();
+ for(const rows of Object.values(sections||{}))for(const r of Array.isArray(rows)?rows:[])for(const k of SAMPLE_TEXT)if(typeof r?.[k]==='string')for(const m of r[k].matchAll(/\bCHECK:\s*([\p{L}\p{N}'’-]+)/gu))out.add(m[1].toLowerCase());
+ return out;
+}
+export const isBuyerCheck=(text,labels)=>{const m=/^[.;!?\s]*CHECK:\s*([\p{L}\p{N}'’-]+)/u.exec(text);return !!m&&!!labels?.has(m[1].toLowerCase());};

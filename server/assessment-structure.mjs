@@ -305,7 +305,10 @@ export const FINISHED_MAX=Object.freeze({[CARD]:{strategy:4000,mistakes:1500,ste
 // fixtures) and the research appendix.
 export const DRAFT_MAX=REPORT_MAX-10000;
 export const finishedCeilings=()=>Object.entries(FINISHED_MAX).map(([h,o])=>h+' '+Object.entries(o).map(([k,n])=>k+' '+n).join(', ')).join('; ');
-export function fieldMax(heading,key){return key==='fact_quote'?240:FINISHED_MAX[heading]?.[key]??(heading==='Implementation options'&&key==='tradeoff'?Math.max(TRADEOFF_MAX,4000):heading==='Build specifications'&&key==='steps'?STEPS_CEILING+DESIGN_TEXT_MAX:longField(heading,key)?Math.max(APPROACH_MAX,3000):2500);}
+// Code opens a week's actions with its own lines (setup hours by workflow, go-lives, holidays, busy periods: decided-fills.mjs);
+// they never count against the writer's 2,000 (solo sample of 28 Dec 2026: 360 of code's characters held a finished draft).
+export const WEEK_LEAD_MAX=2000;
+export function fieldMax(heading,key){return key==='fact_quote'?240:heading===FIRST_WEEKS&&key==='actions'?FINISHED_MAX[FIRST_WEEKS].actions+WEEK_LEAD_MAX:FINISHED_MAX[heading]?.[key]??(heading==='Implementation options'&&key==='tradeoff'?Math.max(TRADEOFF_MAX,4000):heading==='Build specifications'&&key==='steps'?STEPS_CEILING+DESIGN_TEXT_MAX:longField(heading,key)?Math.max(APPROACH_MAX,3000):2500);}
 // The buyer's family (intake answer buyer_family / automation_scope) decides the records of For your situation.
 // Every buyer perspective has its own dedicated family; one-person business buyers get solo; any other or missing role gets owner.
 const FAMILY_OF=Object.freeze({multi_venture:'multi_venture',combined:'combined',functional:'functional',division:'division',ai_leader:'ai_leader',technology:'technology',pe:'pe',champion:'champion',individual:'personal',personal:'personal'});

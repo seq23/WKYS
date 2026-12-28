@@ -11,7 +11,7 @@
 //  - cleanText / cleanSections / plainHours / weekNumber: mechanical shapes built by code before admission.
 import {rankCards,setupFor} from './blueprint-plan.mjs';
 import {FIRST_WEEKS,planHours} from './assessment-structure.mjs';
-import {maskLicenseSkus,maskCellRefs,inQuotes} from './buyer-voice.mjs';
+import {maskLicenseSkus,maskCellRefs,inQuotes,buyerChecks,isBuyerCheck} from './buyer-voice.mjs';
 import {listItems,joinList,LIST_SEP,LIST_FIELDS,ventureSignoffs,approvalLabels} from './card-parts.mjs';
 import {APPROVER_RULE,namedApprover} from './approver.mjs';
 import {dataRule,typeOf,NOT_SURE} from '../assets/intake-v2.js';
@@ -531,7 +531,7 @@ export function swapLegalWords(t){let s=t;for(const [re,to] of LEGAL_SWAPS)s=s.r
 // unless its own words already say so (an estimate, or an aim the plan measures). Sample text is left as written.
 const SAVED_HOURS=/\b(?:sav(?:e|es|ing|ed)|free(?:s|d|ing)?(?: up)?|reclaim(?:s|ed|ing)?|cut(?:s|ting)?|back)\s+(?:up to |about |around |roughly |~)?\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?:hours?|hrs?)\b(?:\s*(?:a|per|each|\/)\s*(?:week|month|wk|day))?/gi;
 export function labelEstimates(t){return t.replace(SAVED_HOURS,(m,at,all)=>/^\s*\(?(?:estimat|an estimate)/i.test(all.slice(at+m.length,at+m.length+16))||/(?:estimat\w*|aims? to|aiming to|target(?:s|ing)? to)\s*$/i.test(all.slice(Math.max(0,at-16),at))?m:m+' (estimated)');}
-export function cleanText(t,{section='',field='',evidence=[]}={}){
+export function cleanText(t,{section='',field='',evidence=[],checks=null}={}){
  if(typeof t!=='string')return t;
  let s=t;
  // A CHECK: line inside sample text is the buyer's own marker, the line their AI writes (free run of 18 Dec 2026: this
@@ -539,7 +539,7 @@ export function cleanText(t,{section='',field='',evidence=[]}={}){
  // broken four rounds running, and each editor fix was removed again). Outside sample text it is an internal line.
  // A CHECK: inside a formula's quoted text is what the buyer's sheet prints, never an internal line (free run of 26 Dec
  // 2026: the Commentary formula was cut off at ". CHECK:" and could not be pasted).
- for(const re of SAMPLE.has(field)?INTERNAL.slice(1):INTERNAL)s=s.replace(re,(m,at,all)=>inQuotes(all,at)?m:'');
+ for(const re of SAMPLE.has(field)?INTERNAL.slice(1):INTERNAL)s=s.replace(re,(m,at,all)=>inQuotes(all,at)||isBuyerCheck(m,checks)?m:'');
  if(!EVIDENCE_SECTIONS.has(section))s=nameEvidence(s.replace(EVIDENCE_TAG,''),evidence);
  if(!SAMPLE.has(field))for(const [re,to] of MD)s=s.replace(re,to);
  // A card's or move's steps are numbered by code and each opens with who does it: a typed number ("1. ", "Step 2: ")
@@ -581,7 +581,8 @@ export function pointToCostTable(sections){
 }
 // Every string field of every record, in place; returns the sections.
 export function cleanSections(sections,{evidence=[]}={}){
- for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){if(Array.isArray(v)&&LIST_FIELDS.includes(k)&&STEP_SECTIONS.has(section))r[k]=cleanText(joinList(v),{section,field:k,evidence});else if(typeof v==='string'&&!SKIP.has(k))r[k]=cleanText(v,{section,field:k,evidence});}
+ const checks=buyerChecks(sections);
+ for(const [section,rows] of Object.entries(sections||{}))for(const r of arr(rows))if(r&&typeof r==='object')for(const [k,v] of Object.entries(r)){if(Array.isArray(v)&&LIST_FIELDS.includes(k)&&STEP_SECTIONS.has(section))r[k]=cleanText(joinList(v),{section,field:k,evidence,checks});else if(typeof v==='string'&&!SKIP.has(k))r[k]=cleanText(v,{section,field:k,evidence,checks});}
  oneCopyMessages(sections);pointToCostTable(sections);
  return sections;
 }

@@ -86,7 +86,9 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // Admit a draft with its refusals waived one by one (each still named in the flags); null when one cannot be waived.
  // A check that throws a message already waived ignored its waiver (a code fault, not a draft slip): it is named
  // (WAIVER_IGNORED) instead of looping on, so it can never pass for "held after three tries" again (paid run 3e81cc9).
- const admitWaived=(doc,e)=>{let err=e;for(let i=0;i<60;i++){const before=waivedMsgs.length;if(!waive(err))return null;
+ // blocker: the refusal that stopped it. It, not the note waived before it, is repaired next or named on the hold.
+ let blocker=null;
+ const admitWaived=(doc,e)=>{let err=blocker=e;for(let i=0;i<60;i++){blocker=err;const before=waivedMsgs.length;if(!waive(err))return null;
   if(i>0&&waivedMsgs.length===before){const c=admissionCode(err);warnings.add('WAIVER_IGNORED: '+c);console.error('WAIVER_IGNORED',c);return null;}
   try{return underWaiver(()=>validateAssessmentQuality(parseStructure(JSON.stringify(doc),a.answers,{version:CURRENT_VERSION,soft:[]}),a.answers,evidence,502,{soft:[]}));}
   catch(next){if(next instanceof AssessmentJobError)throw next;if(!(next instanceof HttpError))return null;err=next;}}return null;};
@@ -171,7 +173,11 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    // A refusal of a field code writes (owner code) cannot be changed by a model try: it goes straight to the waiver and a
    // founder flag, spending no repair call (root fix 19 Dec 2026).
    const codeOwned=!!written?.decided&&messagesOf(err).every(m=>refusalClass(admissionCode(new HttpError(502,m))).owner==='code'); // code writes these fields only when decisions exist
-   if(codeOwned||seen.includes(rule)||repairs-before>=ADMISSION_REPAIRS_MAX){const w=admitWaived(doc,err);if(w){structured=w;break;}throw heldOn(doc,err);}
+   if(codeOwned||seen.includes(rule)||repairs-before>=ADMISSION_REPAIRS_MAX){const w=admitWaived(doc,err);if(w){structured=w;break;}
+    // A refusal hidden behind a waived note has had no try of its own: it is repaired while tries are left (28 Dec 2026).
+    const hidden=ruleText(blocker.message.replace(/ Correct the indicated field and retry\.$/,''));
+    if(blocker!==err&&hidden&&!seen.includes(hidden)&&repairs-before<ADMISSION_REPAIRS_MAX&&admissible(blocker)){err=blocker;continue;}
+    throw heldOn(doc,blocker);}
    // A refusal that names sections rewrites only those sections; every section that passed is kept as written (paid TEST
    // batches on 401c50e and 76d8e89). A refusal naming no section is not regenerated whole: a many-workflow Blueprint
    // cannot be rewritten inside the lease, and each call's own shape was already admitted (and rewritten once if needed).
@@ -179,7 +185,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    // repair then targets the sections whose records cite evidence (E1:, E2: ...), the only places such a refusal can come from.
    const cites=h=>(doc.sections[h]||[]).some(r=>Object.values(r).some(v=>/\bE[1-9]\d?:/.test(v)));
    const named_=sections.filter(h=>!isFinancialHeading(h)&&rule.includes(h)),targets=named_.length?named_:sections.filter(h=>!isFinancialHeading(h)&&cites(h));
-   if(!targets.length){const w=admitWaived(doc,err);if(w){structured=w;break;}throw heldOn(doc,err);}
+   if(!targets.length){const w=admitWaived(doc,err);if(w){structured=w;break;}throw heldOn(doc,blocker);}
    // The writer's own single-call rewrites ride too: paid TEST p1 on b4cdbc9 (11 Dec 2026) lost a solo draft when the
    // admission repair of For your situation brought back the 3 tonight records the writer's rewrite had just cut to 2.
    const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].map(ruleText).filter(Boolean),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
@@ -192,7 +198,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    // A repair reply that is unusable (no JSON, none of the asked sections) is one failed try, never the end of the job: the
    // draft goes on under the refusal it was meant to fix (replay of 19 Dec 2026, owner).
    catch(next){if(transient(next)||next instanceof AssessmentJobError)throw next;
-    if(!admissible(next)||!next.draft){const w=next.draft?admitWaived(next.draft,next):admitWaived(doc,err);if(w){structured=w;if(next.draft)doc=next.draft;break;}throw heldOn(next.draft||doc,next.draft?next:err);}doc=next.draft;err=next;}
+    if(!admissible(next)||!next.draft){const w=next.draft?admitWaived(next.draft,next):admitWaived(doc,err);if(w){structured=w;if(next.draft)doc=next.draft;break;}throw heldOn(next.draft||doc,blocker);}doc=next.draft;err=next;}
   }
   if(ids(structured)!==ids(original)){const e=new HttpError(502,'Assessment repair changed workflow identities.');throw job?heldOn(original,e,'REPAIR_CHANGED_WORKFLOWS'):e;}
  }
