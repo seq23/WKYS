@@ -47,7 +47,7 @@ const holidaysTab=list=>({name:'Holidays',note:'Holiday dates in column A from r
 // The yes columns are filled by the person who gives the final yes, said the same way everywhere: "the Approver" (approver.mjs).
 // A heading that named them by title takes the word too; a business of one ("You") keeps it. Other columns keep their titles.
 const YES_COLUMNS=new Set(['yes','yes_at']);
-function yesColumn(label,filler,approver){
+function yesColumn(label,filler,{approver,access,owner}={}){
  if(!filler||/^you$/i.test(filler))return {label,filler};
  const split=s=>s.split(/\s+(?:or|and)\s+|\/|,\s*/i).map(x=>x.trim().replace(/^the\s+/i,'')).filter(Boolean);
  const all=split(filler),titles=all.filter(x=>x.toLowerCase()!=='approver');
@@ -58,11 +58,15 @@ function yesColumn(label,filler,approver){
  if(yes.length&&all.length===titles.length&&!titles.some(t=>yes.includes(t.toLowerCase())))return {label,filler};
  let out=label;
  for(const t of titles)out=out.replace(new RegExp('(?<![A-Za-z])'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z])','g'),'Approver');
- return {label:out.replace(/Approver(?:\s*(?:or|\/|,)\s*Approver)+/g,'Approver'),filler:APPROVER};
+ // An approver the access rows never let into this file cannot type in it: the owner records their yes (buyer read,
+ // 28 Dec 2026: the approver was told to fill the yes columns of a tracker they had no access to).
+ const low=v=>String(v||'').trim().toLowerCase(),people=(Array.isArray(access)?access:[]).map(a=>low(a?.person)).filter(Boolean);
+ const shut=yes.length>0&&people.length>0&&!yes.includes('you')&&!yes.includes(low(owner))&&!people.some(p=>p.includes('approver')||yes.some(t=>p.includes(t)||t.includes(p)));
+ return {label:out.replace(/Approver(?:\s*(?:or|\/|,)\s*Approver)+/g,'Approver'),filler:shut?(String(owner||'').trim()||'you'):APPROVER};
 }
 function table(spec,defs){
  const labels=spec.labels||{},who=spec.who||{};
- const named=([key,name,fmt,extra={}])=>{const given={label:str(labels[key]),filler:str(who[key])},x=YES_COLUMNS.has(key)?yesColumn(given.label,given.filler,spec.approver):given;
+ const named=([key,name,fmt,extra={}])=>{const given={label:str(labels[key]),filler:str(who[key])},x=YES_COLUMNS.has(key)?yesColumn(given.label,given.filler,spec):given;
   return {key,name:x.label||name,who:extra.f?'formula':x.filler||'typed',fmt,...extra};};
  // An extra heading the design already carries (a second "Brief line") is that column, not a new one.
  const own=new Set(defs.filter(d=>!/^more\d/.test(d[0])).map(d=>named(d).name.toLowerCase()));
@@ -303,7 +307,13 @@ export const sheetName=file=>`${(str(file).replace(/\.(xlsx|xls|csv)$/i,'').repl
 // upload it to Google Drive (buyer read, 27 Dec 2026). Mixed or not said: no tool is named.
 const OPEN_IN={google:'Upload it to Google Drive and open it in Google Sheets.',microsoft:'Open it in Excel.',apple:'Open it in Numbers.'};
 const openIn=app=>Object.hasOwn(OPEN_IN,app)?OPEN_IN[app]:'Open it in the spreadsheet app you already use.';
-function words(file,made,name=sheetName(file),app){
+// The number the plan says to watch is named by its own cell, so the sheet and the plan point at one figure.
+function readWhere(made,aim){
+ const b=String(aim?.where||'').match(/Summary\W{0,3}B(\d+)/)?.[1],cells=made.tabs.find(t=>t.name==='Summary')?.cells;
+ const label=b&&cells?.find(c=>c.ref==='A'+b)?.v,metric=String(aim?.metric||'').trim().replace(/[.\s]+$/,'');
+ return label&&metric&&cells.some(c=>c.ref==='B'+b)?`The number you watch is Summary B${b} (${label}): ${metric}. Sheet checks: ${made.pass}.`:`Where to read the result: ${made.pass}.`;
+}
+function words(file,made,name=sheetName(file),app,aim){
  // The kit ships this sheet already built (handoff-zip.mjs), so the plan says open it, never build it: a second set of
  // typed steps beside the file read as a second sheet (buyer read, 27 Dec 2026).
  const out=[`Open ${name}, already built, in the workflows folder of your setup kit. ${openIn(app)} It is its own file: the tabs, headings, dropdowns and formulas are already set, so the only typing is your data.`];
@@ -318,19 +328,19 @@ function words(file,made,name=sheetName(file),app){
    else out.push(`${tab.name} tab: ${cells.filter(c=>!c.f).map(c=>`${c.ref} ${c.v}`).join(' | ')}.`);
   }
  }
- out.push(`Kept: ${made.kept}. Where to read the result: ${made.pass}.`);
+ out.push(`Kept: ${made.kept}. ${readWhere(made,aim)}`);
  return out.join(' ');
 }
 
 // The one entry point. A sheet with no design, an unknown one or wrong inputs is NOT an error: the sheet stays the
 // writer's own (marked for the review call), and nothing is ever held for it.
-export function designFor(sheet,name,approver){
+export function designFor(sheet,name,w){
  const spec=sheet?.design;if(!spec)return null;
  try{
-  const made=build({...spec,approver}),file=str(sheet.file)||'the sheet',own=sheetName(file);
+  const made=build({...spec,approver:w?.approver,access:w?.access,owner:w?.owner}),file=str(sheet.file)||'the sheet',own=sheetName(file);
   // The limit is judged on the sheet's own name, so a second sheet of one name never loses its design to the suffix.
-  if(words(file,made,own,sheet.app).length>DESIGN_TEXT_MAX)return null;
-  return {file,name:name||own,...made,text:words(file,made,name||own,sheet.app)};
+  if(words(file,made,own,sheet.app,w?.aim).length>DESIGN_TEXT_MAX)return null;
+  return {file,name:name||own,...made,text:words(file,made,name||own,sheet.app,w?.aim)};
  }catch{return null;}
 }
 // The one name each built sheet has, everywhere it is named (the plan, the workflow file, the kit): two workflows with
@@ -357,7 +367,7 @@ export function stampSheets(workflows,today,suite){
   if(Object.hasOwn(OPEN_IN,suite))sheet.app=suite;
   // The month the plan is made is the first one run from a checklist; code sets it, never the writer.
   if(sheet.design&&typeof sheet.design==='object'){const {from,...design}=sheet.design;sheet.design=design.use==='checklist'&&/^\d{4}-\d\d-\d\d$/.test(today)?{...design,from:today.slice(0,8)+'01'}:design;}
-  const d=designFor(sheet,undefined,w.approver);
+  const d=designFor(sheet,undefined,w);
   if(!d)return {...w,sheet};
   // A built sheet is a file of its own: a name ending "tab" read as one more tab of a workbook the buyer had to build.
   sheet.file=str(sheet.file).replace(/\s+tab$/i,'')||sheet.file;
@@ -411,5 +421,5 @@ export function designFindings(sections,decisions){
 // Ready for the kit builder: one entry per workflow that has a design. `name` is the file name, `tabs` the data.
 export function sheetsOf(decisions){
  const names=kitNames(decisions?.workflows);
- return arr(decisions?.workflows).flatMap(w=>{const d=designFor(w?.sheet,names.get(w?.workflow_id),w?.approver);return d?[{workflow_id:w.workflow_id,...d}]:[];});
+ return arr(decisions?.workflows).flatMap(w=>{const d=designFor(w?.sheet,names.get(w?.workflow_id),w);return d?[{workflow_id:w.workflow_id,...d}]:[];});
 }

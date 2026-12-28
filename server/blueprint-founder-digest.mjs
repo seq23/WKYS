@@ -8,7 +8,7 @@ import {agentReview} from './agent-pack.mjs';
 import {consistencyIssues,allowedFigures,dollarAmounts,MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {FINISHED} from './assessment-structure.mjs';
 import {renderFinancialModel} from './assessment-financial.mjs';
-import {heldFindings,reviewFlags,leftOutNotes,narrowedStopNotes} from '../assets/held-findings.js';
+import {heldFindings,reviewFlags,leftOutNotes,narrowedStopNotes,unconfirmedSeatNotes,recordChangeNotes} from '../assets/held-findings.js';
 import {printedLegalLines} from './render-records.mjs';
 import {maskCellRefs} from './buyer-voice.mjs';
 import {SET_USE} from './line-sets.mjs';
@@ -256,7 +256,7 @@ export function buildDigest(candidate,{now=new Date()}={}){
  // A red flag (the red list, still open after three tries; root fix 19 Dec 2026) is its own kind, listed first, and its
  // clearance needs a reason as long as the override button's (blueprint-founder.mjs digest/clear).
  // Length is information, never a lock (her ruling 21 Dec 2026: petty refusals are stripped at the root): it is shown as a note.
- const notes=[...narrowedStopNotes(candidate),...leftOutNotes(candidate)],INFO_ONLY=/\bMAIN_READ_LONG\b/;
+ const notes=[...narrowedStopNotes(candidate),...unconfirmedSeatNotes(candidate),...recordChangeNotes(candidate),...leftOutNotes(candidate)],INFO_ONLY=/\bMAIN_READ_LONG\b/;
  for(const f of list(rec?.flags))if(!/^RED\b/.test(str(f?.kind))&&INFO_ONLY.test(`${str(f?.kind)} ${str(f?.text)}`))notes.push({where:str(f?.section)||'Blueprint',text:'The main read is longer than the length we aim for. Nothing to do unless you want it shorter.'});
   else block(/^RED\b/.test(str(f?.kind))?'red_flag':'flag',str(f?.section)||'Blueprint',`${str(f?.kind)||'warning'}: ${str(f?.text)}`);
  try{for(const i of consistencyIssues(sections,{...allowedFigures(answers,evidence,fb),eligibleHours:Number(answers?.finance_eligible_hours_week)}))block('check',i.section,i.issue);}

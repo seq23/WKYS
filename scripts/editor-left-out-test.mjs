@@ -14,7 +14,7 @@ assert.match(back[0].issue,/decisions#W1 access .*access keeps the same rows/);
 {const {editRecord}=await import('../server/blueprint-editor.mjs'),{LEGAL_WAITS_RULE}=await import('../server/legal-gate.mjs');
  const decided={decisions:{workflows:[{workflow_id:'W1',legal_waits:'workflow',access:[{person:'You',tool:'Drive',role:'Editor',given_by:'You'}]}]}};
  const why=(field,value)=>editRecord(decided,[{at:'decisions#W1',field,value}]).refused[0].why;
- assert.match(why('access',[]),/only role and given_by change/,'the refusal says what may change');
+ assert.match(why('access',[]),/access is the whole list, and each row has person, role, tool and given_by/,'the refusal says what may change');
  assert.equal(why('legal_waits','nothing'),LEGAL_WAITS_RULE);
  // One rule on what may narrow a legal gate, to the writer, the editor and the checker (review, 28 Dec 2026).
  const {DECISIONS_SHAPE}=await import('../server/decided-facts.mjs'),{PLAN_RULES}=await import('../server/assessment-structure.mjs'),{DECIDED_CHECK}=await import('../server/assessment-review.mjs'),{editorPrompt}=await import('../server/blueprint-editor.mjs');
