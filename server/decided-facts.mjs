@@ -22,13 +22,7 @@ import {LEGAL_GATES,LEGAL_WAITS_RULE} from './legal-gate.mjs';
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
 const v2Of=a=>a?.v2&&typeof a.v2==='object'?a.v2:a&&typeof a==='object'&&Array.isArray(a.wf)?a:null;
-// The buyer's own words: a quote counts only when it is, word for word, part of one answer they gave.
 const plainText=x=>str(x).toLowerCase().replace(/\s+/g,' ');
-export function buyerSaid(quote,answers){
- const q=plainText(quote).replace(/^["'“‘]+|["'”’.]+$/g,'');if(q.length<12)return false;
- const walk=x=>typeof x==='string'?plainText(x).includes(q):!!x&&typeof x==='object'&&Object.values(x).some(walk);
- return walk(answers);
-}
 // Whether the intake itself shows these seats are paid for: their software row gives that many seats, or, for one seat, a
 // paid AI plan they ticked or a row with a price. A writer saying so is not enough (buyer read, 28 Dec 2026: seats the plan
 // called "already paid for" with a count the buyer never gave).

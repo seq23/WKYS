@@ -32,13 +32,13 @@ fault(2);
  assert.equal(r.applied.length,1);assert.equal(r.decided.decisions.workflows[0].sheet.no_date,'Ask the owner');
  assert.equal(decided.decisions.workflows[0].sheet.no_date,'Check','the record passed in is never changed in place');}
 
-// 3: who may see what. More access needs the buyer's own words; the new row is printed by code.
+// 3: who may see what. The writer never gives more access, whatever it quotes; a grant the record holds is printed by code.
 fault(3);
-{const d=make(2,{w:i=>i===1?{access:[dana]}:{}}),answers={c4:'Sam Reyes files the invoices each week.'};
- const more=edit('decisions#W1','access',[dana,{person:'Sam Reyes',role:'edits',tool:'Google Drive',given_by:'Dana'}]);
- assert.equal(editRecord(d,[more],{answers}).applied.length,0,'no quote, no new person');
- assert.equal(editRecord(d,[{...more,quote:'Sam Reyes may see everything'}],{answers}).applied.length,0,'a quote the buyer never wrote');
- const r=editRecord(d,[{...more,quote:'Sam Reyes files the invoices'}],{answers});
+{const d=make(2,{w:i=>i===1?{access:[dana]}:{access:[{person:'Sam Reyes',role:'Editor',tool:'Google Drive',given_by:'Dana'}]}}),answers={c4:'Sam Reyes files the invoices each week.'};
+ const sam=role=>edit('decisions#W1','access',[dana,{person:'Sam Reyes',role,tool:'Google Drive',given_by:'Dana'}]);
+ const more=editRecord(d,[{...sam('Owner'),quote:'Sam Reyes files the invoices'}],{answers});
+ assert.equal(more.applied.length,0,'a quote never widens');assert.deepEqual(more.decided,d);assert.match(more.held[0],/Sam Reyes/,'the founder is told');
+ const r=editRecord(d,[sam('Viewer')],{answers});
  assert.equal(r.applied.length,1);assert.ok(r.flags.some(f=>f.includes('Sam Reyes')),'the founder is told');
  assert.match(JSON.stringify(applyFills(blank(2),r.decided)['Build specifications']),/Sam Reyes/);}
 
@@ -55,20 +55,29 @@ fault(4);
  assert.equal(r.applied.length,0,'an edit code prints over is never counted as applied');
  assert.ok(r.refused.some(x=>x.field===field));}
 
+// 4b: page 1 reads the cost line's own fact, so it never says everything is already paid for beside "check your bill".
+{const {pageOneFor}=await import('../server/blueprint-plan.mjs'),answers={v2:{wf:[{id:'a',name:'Invoices'}]}};
+ const said=shown=>{const d=make(2,{seats:[{...seat,already_paid:true}]});decisionsIssue(d.decisions,['W1','W2'],{answers:shown});const sections=applyFills(blank(2),d);return [pageOneFor(answers,sections).options_line,JSON.stringify(sections['Cost assumptions'])];};
+ const [line,costs]=said({c10:[]});assert.match(costs,/check your bill/);
+ assert.match(line,/check your bill before week 1, the plan counts on .+ seats? /);assert.doesNotMatch(line,/everything uses/);
+ assert.equal(pageOneFor(answers,{}).options_line,'No new tools; everything uses what you already pay for.');}
+// A seat still to be checked takes the one free record ahead of one already shown, so its line is printed.
+{const {seatCarriers}=await import('../server/decided-fills.mjs'),s=(tool,more={})=>({tool,count:1,already_paid:true,...more});
+ assert.equal(seatCarriers({seats:[s('A'),s('B',{paid_check:true})],ws:new Map([['W1',{workflow_id:'W1',client_text_tool:'A',other_ai_tools:['B']}]])}).at.get('W1').tool,'B');}
+
 // 8: the number to watch is the cell the plan names.
 fault(8);
 {const text=designFor(clock,'Claims log.xlsx',{aim:{metric:'share logged to sent in time',where:'Claims log, Summary B11'}}).text;
  assert.match(text,/The number you watch is Summary B11 \([^)]+\): share logged to sent in time\./);
  assert.match(designFor(clock,'Claims log.xlsx',{aim:{metric:'x',where:'the log'}}).text,/Where to read the result: /);}
 
-// 9: the folder rule has one owner: an edit needs "narrows" or the buyer's words, and the new rule is what prints.
+// 9: the folder rule has one owner, the record: the writer's own word never changes it, the founder is told what was asked,
+// and the record's rule is what prints.
 fault(9);
 {const d=make(2),open=edit('decisions#plan','folder_access_rule','Anyone with the link may open the folder.');
- assert.equal(editRecord(d,[open],{answers:{}}).applied.length,0);
- const shut=editRecord(d,[{...open,value:'Only the owner opens the folder.',narrows:true}],{answers:{}});
- assert.equal(shut.applied.length,1);
- const printed=JSON.stringify(applyFills(blank(2),shut.decided)['Executive summary']);
- assert.match(printed,/Only the owner opens the folder/);assert.doesNotMatch(printed,/five seat holders/);}
+ const x=editRecord(d,[{...open,narrows:true}]);assert.equal(x.applied.length,0);assert.deepEqual(x.decided,d);assert.match(x.held[0],/Anyone with the link/);
+ const printed=JSON.stringify(applyFills(blank(2),x.decided)['Executive summary']);
+ assert.ok(printed.includes(d.decisions.folder_access_rule.replace(/\.$/,'')));assert.doesNotMatch(printed,/Anyone with the link/);}
 
 // 10: when only the AI step waits for counsel, the stop says so.
 fault(10);

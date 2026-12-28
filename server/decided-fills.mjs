@@ -16,6 +16,7 @@ import {voiceFinding} from './assessment-qa.mjs';
 import {designFor,kitNames,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
 import {APPROVER,namedApprover} from './approver.mjs';
 import {CARD} from './card-parts.mjs';
+import {billCheckLine} from './assessment-financial.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -173,7 +174,7 @@ export function seatCarriers(c){
  // the tool with the fewest workflows picks first, so a tool one workflow uses keeps that record and a widely used tool
  // takes another (a priced purchase is never pushed off every record by a tool that had somewhere else to go).
  const usersOf=s=>[...c.ws.values()].filter(w=>uses(w,s));
- const order=c.seats.filter(s=>num(s.count)>0).map(s=>[s,usersOf(s)]).sort(([a,x],[b,y])=>(a.already_paid===true)-(b.already_paid===true)||x.length-y.length);
+ const order=c.seats.filter(s=>num(s.count)>0).map(s=>[s,usersOf(s)]).sort(([a,x],[b,y])=>(a.already_paid===true)-(b.already_paid===true)||(b.paid_check===true)-(a.paid_check===true)||x.length-y.length);
  for(const [s,ws] of order){const w=ws.find(w=>!at.has(w.workflow_id));
   if(w){at.set(w.workflow_id,s);continue;}
   if(s.already_paid===true)continue; // adds nothing to any cost
@@ -206,7 +207,7 @@ function main(c,w,s){
  if(!s&&byUse)return `Billed by use: ${byUse.product} use for ${w.name}, with the cost of one run worked out in For your situation`;
  if(!s){const shared=c.seats.find(x=>num(x.count)>0&&uses(w,x));if(!shared)return null;
   const home=[...at].find(([,x])=>x===shared);return home?`None: uses the plan's ${num(shared.count)} ${str(shared.tool)} seat${num(shared.count)===1?'':'s'}, counted once under ${c.ws.get(home[0]).name}`:null;}
- if(s.already_paid===true)return s.paid_check===true?`None: uses ${plainSeat(s)}, taken as already paid for: check your bill covers ${Number(s.count)===1?'it':'all of them'} before week 1`:`None: uses ${plainSeat(s)}, which you already pay for`;
+ if(s.already_paid===true)return s.paid_check===true?billCheckLine(plainSeat(s),Number(s.count)):`None: uses ${plainSeat(s)}, which you already pay for`;
  if(priced(s))return `USD ${usd(round2(num(s.count)*num(s.unit_usd_month)))} a month: ${plainSeat(s)}, the whole plan's seats, at USD ${usd(num(s.unit_usd_month))} per user per month, source ${str(s.evidence_id)}`;
  return `Quote needed: ${plainSeat(s)} (priced on request)`;
 }
