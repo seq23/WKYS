@@ -109,7 +109,8 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
      :{subject:'SPRY founder: '+subject,text:'A business event was recorded: '+subject+'\nRecord: '+(job.target||'summary')+digest+'\nOpen the private founder workspace: https://wekeepyouspry.com/founder\nNo confidential intake or customer contact details are included.'})});
    // Only a first try can bind an assessment exception, so it never waits on an unread record: it says it could not check.
    const current=async()=>mail(await founderVerdict(env,call,{category:job.category,target:job.target,attempts:assessment&&job.attempts===1?3:job.attempts,
-    eventId:job.category==='payment_exception'?/^spry_payment_exceptions:([^:]+):/.exec(String(job.event_key||''))?.[1]:undefined,
+    // The key names Stripe's event, or the order when the event is tied to one: then the target finds it.
+    eventId:job.category==='payment_exception'?/^spry_payment_exceptions:(evt_[A-Za-z0-9]+):/.exec(String(job.event_key||''))?.[1]:undefined,
     owners:[...cfg.recipients,...alertRecipients(env)],label:label2}));
    // Persist the exact payload before sending. Changed settings and unbound
    // legacy retries are ambiguous; fail closed instead of resending.
