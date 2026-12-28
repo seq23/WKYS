@@ -108,9 +108,12 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
     ...(verdict?{subject:verdict.subject,...(verdict.headers?{headers:verdict.headers}:{}),text:verdict.text+'\n\nAlert: '+label2+'\nRecord: '+(job.target||'summary')+'\nNo confidential intake or customer contact details are included.'}
      :{subject:'SPRY founder: '+subject,text:'A business event was recorded: '+subject+'\nRecord: '+(job.target||'summary')+digest+'\nOpen the private founder workspace: https://wekeepyouspry.com/founder\nNo confidential intake or customer contact details are included.'})});
    // Only a first try can bind an assessment exception, so it never waits on an unread record: it says it could not check.
-   const current=async()=>mail(await founderVerdict(env,call,{category:job.category,target:job.target,attempts:assessment&&job.attempts===1?3:job.attempts,
-    eventId:job.category==='payment_exception'?/^spry_payment_exceptions:([^:]+):/.exec(String(job.event_key||''))?.[1]:undefined,
-    owners:[...cfg.recipients,...alertRecipients(env)],label:label2}));
+   // A quiet verdict is read facts that need no mail: the notice is closed as suppressed, never retried or failed.
+   let quiet=false;
+   const current=async()=>{const verdict=await founderVerdict(env,call,{category:job.category,target:job.target,attempts:assessment&&job.attempts===1?3:job.attempts,
+    // The key names Stripe's event, or the order when the event is tied to one: then the target finds it.
+    eventId:job.category==='payment_exception'?/^spry_payment_exceptions:(evt_[A-Za-z0-9]+):/.exec(String(job.event_key||''))?.[1]:undefined,
+    owners:[...cfg.recipients,...alertRecipients(env)],label:label2});quiet=!!verdict?.quiet;return quiet?null:mail(verdict);};
    // Persist the exact payload before sending. Changed settings and unbound
    // legacy retries are ambiguous; fail closed instead of resending.
    const bound=async p=>await rpc(call,'spry_bind_assessment_notice_payload',{p_id:job.id,p_lease:job.lease,p_payload:p})===true;
@@ -119,7 +122,8 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
    // A retry may instead match the could-not-check mail its first try bound: send that same one, never a new one.
    if(!payload&&assessment&&job.attempts>1){const p=mail(unreadVerdict(job.category,label2));if(await bound(p))payload=p;}
    if(!payload&&unread)throw unread;
-   if(!payload)state='failed';
+   if(quiet)state='suppressed';
+   else if(!payload)state='failed';
    else{
     const result=await remote('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_RESEND_KEY,'Content-Type':'application/json','Idempotency-Key':'wkys-notice-'+job.id},body:payload});
     need(typeof result?.id==='string'&&result.id.length>0&&result.id.length<=200,502,'Missing mail receipt.');receipt=result.id;
