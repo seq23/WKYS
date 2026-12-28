@@ -1764,7 +1764,7 @@ why: only the red list holds a finished Blueprint (owner ruling blueprint-never-
 why: these say why a record correction was refused and go back to the editor once, so it can send one that fits (review of PR 405, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
 - access keeps the same rows in the same order with the same person and tool; only role and given_by change
-- this sheet rule is not the buyer's to edit here: code writes a designed sheet's rules, and a rule is never empty
+- this sheet rule is not yours to edit here: code writes a designed sheet's rules, and a rule is never empty
 
 ## Not a prompt
 

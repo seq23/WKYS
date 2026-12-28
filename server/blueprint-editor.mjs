@@ -140,7 +140,7 @@ function recordHolder(row,field,value){
  return Object.hasOwn(row,field)&&sameShape(row[field],value)?row:null;
 }
 const recordRule=field=>field==='access'?'access keeps the same rows in the same order with the same person and tool; only role and given_by change'
- :field==='legal_waits'?LEGAL_WAITS_RULE:SHEET_RULES.includes(field)?'this sheet rule is not the buyer\'s to edit here: code writes a designed sheet\'s rules, and a rule is never empty'
+ :field==='legal_waits'?LEGAL_WAITS_RULE:SHEET_RULES.includes(field)?'this sheet rule is not yours to edit here: code writes a designed sheet\'s rules, and a rule is never empty'
  :'not a descriptive fact of the record';
 export function editRecord(decided,edits){
  const mine=edits.filter(e=>/^decisions#/.test(String(e?.at||''))),rest=edits.filter(e=>!mine.includes(e)),refused=[];if(!mine.length)return {decided,rest,applied:[],refused};
