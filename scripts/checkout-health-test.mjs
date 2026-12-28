@@ -12,6 +12,8 @@ const ENV=Object.freeze({SPRY_FUNNEL_ENABLED:'true',SPRY_CHECKOUT_ENABLED:'true'
 const NOW=new Date('2026-12-18T20:00:00Z');
 const promo=(over={})=>({object:'promotion_code',active:true,livemode:true,expires_at:null,max_redemptions:null,times_redeemed:0,customer:null,restrictions:{first_time_transaction:false},promotion:{type:'coupon',coupon:{valid:true,livemode:true,amount_off:10000,currency:'usd',percent_off:null}},...over});
 const gift=(over={})=>promo({expires_at:null,promotion:{type:'coupon',coupon:{valid:true,livemode:true,amount_off:null,currency:null,percent_off:10}},...over});
+// The same GIFT150 code as a flat $150 coupon, for the states that do not depend on the coupon's shape.
+const flat=(over={},coupon={})=>promo({promotion:{type:'coupon',coupon:{valid:true,livemode:true,amount_off:15000,currency:'usd',percent_off:null,...coupon}},...over});
 // A fake Stripe: answers by promotion id, records what was asked.
 function stripe(answers){const seen=[];const fetcher=async(url,init)=>{seen.push({url,auth:init?.headers?.Authorization,method:init?.method||'GET'});
   const id=decodeURIComponent(new URL(url).pathname.split('/').pop());const a=answers[id];if(a instanceof Error)throw a;
@@ -22,12 +24,12 @@ const run=(env,s,now=NOW,writerGate=OPEN)=>checkoutHealth(env,{fetcher:s.fetcher
 
 // 1. Everything configured and every promotion resolves: 200 OK, 4 checked (2 products + 2 promotions), read-only, no secret out.
 {const s=good();const r=await run(ENV,s);
- assert.equal(r.status,200);assert.equal(r.body.status,'OK');assert.equal(r.body.checked,4);assert.deepEqual(r.body.broken,[]);
- assert.ok(s.seen.length===2&&s.seen.every(x=>x.method==='GET'&&x.auth==='Bearer '+SECRET&&x.url.startsWith('https://api.stripe.com/v1/promotion_codes/promo_')),'two GET reads of promotion codes only');
+ assert.equal(r.status,200);assert.equal(r.body.status,'OK');assert.equal(r.body.checked,3);assert.deepEqual(r.body.broken,[]);
+ assert.ok(s.seen.length===1&&s.seen.every(x=>x.method==='GET'&&x.auth==='Bearer '+SECRET&&x.url.startsWith('https://api.stripe.com/v1/promotion_codes/promo_')),'one GET read of a promotion code only');
  assert.doesNotMatch(JSON.stringify(r.body),/SECRET|rk_live|whsec|sk_|promo_1/,'no secret or Stripe id in the answer');}
-// 2. The Stripe key lost (a deploy wiped it): both products and both promotions BROKEN, Stripe never called.
+// 2. The Stripe key lost (a deploy wiped it): both products and the promotion BROKEN, Stripe never called.
 {const s=good();const {SPRY_STRIPE_SECRET,...env}=ENV;const r=await run(env,s);
- assert.equal(r.status,503);assert.equal(r.body.status,'BROKEN');assert.deepEqual(r.body.broken,['blueprint','implementation','promo-charleston100','promo-gift150']);
+ assert.equal(r.status,503);assert.equal(r.body.status,'BROKEN');assert.deepEqual(r.body.broken,['blueprint','implementation','promo-gift150']);
  assert.equal(r.body.reasons.blueprint,'STRIPE_KEY_NOT_LIVE');assert.equal(s.seen.length,0);}
 // 2b. A TEST key in production is not live: BROKEN, not OK.
 {const r=await run({...ENV,SPRY_STRIPE_SECRET:'sk_test_abc'},good());assert.equal(r.body.status,'BROKEN');assert.equal(r.body.reasons.blueprint,'STRIPE_KEY_NOT_LIVE');}
@@ -40,29 +42,34 @@ for(const k of ['SPRY_CHECKOUT_ENABLED','SPRY_FUNNEL_ENABLED','SPRY_AUTOMATION_E
 // 4. A promotion code that is gone, inactive, in the wrong mode or the wrong amount: that promotion is BROKEN, the products are not.
 const cases={
  gone:[{status:404,body:{error:{code:'resource_missing'}}},'PROMO_NOT_FOUND'],
- inactive:[{body:promo({active:false})},'PROMO_INACTIVE'],
- couponInvalid:[{body:promo({promotion:{type:'coupon',coupon:{valid:false,livemode:true,amount_off:10000,currency:'usd'}}})},'PROMO_INACTIVE'],
- testMode:[{body:promo({livemode:false})},'PROMO_WRONG_MODE'],
- amount:[{body:promo({promotion:{type:'coupon',coupon:{valid:true,livemode:true,amount_off:5000,currency:'usd'}}})},'PROMO_WRONG_AMOUNT'],
- expired:[{body:promo({expires_at:1766000000})},'PROMO_EXPIRED'],
- usedUp:[{body:promo({max_redemptions:3,times_redeemed:3})},'PROMO_USED_UP'],
+ inactive:[{body:flat({active:false})},'PROMO_INACTIVE'],
+ couponInvalid:[{body:flat({},{valid:false})},'PROMO_INACTIVE'],
+ testMode:[{body:flat({livemode:false})},'PROMO_WRONG_MODE'],
+ amount:[{body:flat({},{amount_off:5000})},'PROMO_WRONG_AMOUNT'],
+ expired:[{body:flat({expires_at:1766000000})},'PROMO_EXPIRED'],
+ usedUp:[{body:flat({max_redemptions:3,times_redeemed:3})},'PROMO_USED_UP'],
  keyRefused:[{status:401,body:{error:{type:'authentication_error'}}},'STRIPE_KEY_REFUSED'],
 };
+// The flat coupon itself is good, so each case above breaks exactly one thing.
+assert.equal(judgePromo(flat(),{live:true,off:15000,now:NOW}).state,'ok');
 for(const [name,[ans,reason]] of Object.entries(cases)){
- const s=stripe({[CHARLESTON100_STRIPE_PROMO_LIVE]:ans,[GIFT150_STRIPE_PROMO_LIVE]:{body:gift()}});const r=await run(ENV,s);
- assert.equal(r.status,503,name);assert.equal(r.body.status,'BROKEN',name);assert.deepEqual(r.body.broken,['promo-charleston100'],name);assert.equal(r.body.reasons['promo-charleston100'],reason,name);}
+ const s=stripe({[GIFT150_STRIPE_PROMO_LIVE]:ans});const r=await run(ENV,s);
+ assert.equal(r.status,503,name);assert.equal(r.body.status,'BROKEN',name);assert.deepEqual(r.body.broken,['promo-gift150'],name);assert.equal(r.body.reasons['promo-gift150'],reason,name);}
+// 4a. CHARLESTON100 is retired (28 Dec 2026): it is never read, so Stripe switching it off cannot make checkout BROKEN.
+{const s=stripe({[CHARLESTON100_STRIPE_PROMO_LIVE]:{body:promo({active:false})},[GIFT150_STRIPE_PROMO_LIVE]:{body:gift()}});const r=await run(ENV,s);
+ assert.equal(r.body.status,'OK');assert.ok(!s.seen.some(x=>x.url.includes(CHARLESTON100_STRIPE_PROMO_LIVE)),'the retired code is not read');assert.ok(!JSON.stringify(r.body).includes('charleston'));}
 // 4b. GIFT150's amount is a percent at Stripe (10% of $1,500 = $150): right amount passes, 20% is wrong.
-{const r=await run(ENV,stripe({[CHARLESTON100_STRIPE_PROMO_LIVE]:{body:promo()},[GIFT150_STRIPE_PROMO_LIVE]:{body:gift({promotion:{type:'coupon',coupon:{valid:true,livemode:true,percent_off:20}}})}}));
+{const r=await run(ENV,stripe({[GIFT150_STRIPE_PROMO_LIVE]:{body:gift({promotion:{type:'coupon',coupon:{valid:true,livemode:true,percent_off:20}}})}}));
  assert.deepEqual(r.body.broken,['promo-gift150']);assert.equal(r.body.reasons['promo-gift150'],'PROMO_WRONG_AMOUNT');}
 // 4c. GIFT150 runs permanently (her ask 20 Dec 2026), so in 2027 and later it is still offered and still read.
 {const s=good();const r=await run(ENV,s,new Date('2027-01-02T00:00:00Z'));
- assert.equal(r.body.status,'OK');assert.equal(r.body.checked,4);assert.equal(s.seen.length,2);}
+ assert.equal(r.body.status,'OK');assert.equal(r.body.checked,3);assert.equal(s.seen.length,1);}
 // 5. Stripe cannot be read (offline, 500, 429, a key not allowed to read, not JSON): UNKNOWN 503, never OK.
 for(const [name,a,reason] of [['offline',new TypeError('offline'),'STRIPE_UNREACHABLE'],['500',{status:500},'STRIPE_HTTP_5XX'],['429',{status:429},'STRIPE_HTTP_429'],['403',{status:403},'STRIPE_READ_NOT_PERMITTED'],['html',{body:'<html>'},'STRIPE_NOT_JSON']]){
- const r=await run(ENV,stripe({[CHARLESTON100_STRIPE_PROMO_LIVE]:a,[GIFT150_STRIPE_PROMO_LIVE]:{body:gift()}}));
- assert.equal(r.status,503,name);assert.equal(r.body.status,'UNKNOWN',name);assert.deepEqual(r.body.unknown,['promo-charleston100'],name);assert.equal(r.body.reasons['promo-charleston100'],reason,name);}
+ const r=await run(ENV,stripe({[GIFT150_STRIPE_PROMO_LIVE]:a}));
+ assert.equal(r.status,503,name);assert.equal(r.body.status,'UNKNOWN',name);assert.deepEqual(r.body.unknown,['promo-gift150'],name);assert.equal(r.body.reasons['promo-gift150'],reason,name);}
 // 5b. A broken product beats an unknown read in the headline (BROKEN is the stronger statement).
-{const env={...ENV};delete env.SPRY_AUTOMATION_ENABLED;const r=await run(env,stripe({[CHARLESTON100_STRIPE_PROMO_LIVE]:{status:500},[GIFT150_STRIPE_PROMO_LIVE]:{body:gift()}}));assert.equal(r.body.status,'BROKEN');assert.deepEqual(r.body.unknown,['promo-charleston100']);}
+{const env={...ENV};delete env.SPRY_AUTOMATION_ENABLED;const r=await run(env,stripe({[GIFT150_STRIPE_PROMO_LIVE]:{status:500}}));assert.equal(r.body.status,'BROKEN');assert.deepEqual(r.body.unknown,['promo-gift150']);}
 // 5c. A restriction to one customer or first-time buyers would reject real buyers: BROKEN.
 assert.equal(judgePromo(promo({customer:'cus_1'}),{live:true,off:10000,now:NOW}).reason,'PROMO_RESTRICTED');
 assert.equal(judgePromo(null,{live:true,off:10000,now:NOW}).state,'broken');
@@ -105,7 +112,7 @@ assert.equal(judgePromo(null,{live:true,off:10000,now:NOW}).state,'broken');
 // The owner's pause (writer gate closed: a role off, or the AI budget at $0) is not on sale, never broken or checked;
 // an unreadable gate is UNKNOWN (18 Dec 2026: the Blueprint is held closed until the paid tests pass).
 {const r=await run(ENV,good(),NOW,async()=>({ready:false,gate:'BUDGET_ZERO'}));assert.equal(r.status,200);assert.equal(r.body.status,'OK');
- assert.deepEqual(r.body.not_on_sale,['blueprint']);assert.equal(r.body.reasons.blueprint,'BUDGET_ZERO');assert.equal(r.body.checked,3,'implementation and two promotions checked');
+ assert.deepEqual(r.body.not_on_sale,['blueprint']);assert.equal(r.body.reasons.blueprint,'BUDGET_ZERO');assert.equal(r.body.checked,2,'implementation and one promotion checked');
  const u=await run(ENV,good(),NOW,async()=>{throw new Error('db down');});assert.equal(u.body.status,'UNKNOWN');assert.deepEqual(u.body.unknown,['blueprint']);
  const n=await run(ENV,good(),NOW,null);assert.equal(n.body.status,'UNKNOWN','no gate reader is never OK');}
 console.log('Checkout health PASS: key/switch/promotion loss is BROKEN, Stripe unreadable is UNKNOWN, rollback is OK-closed, no secret out, post-deploy check names CHECKOUT_NOT_CONFIGURED and CHECKOUT_UNKNOWN.');

@@ -17,6 +17,9 @@ export const GIFT150_EXPIRES_AT=null;
 export const GIFT150_STRIPE_PROMO_TEST='promo_1UosOZKA44z1DaYEYDxHzmkW';
 export const GIFT150_STRIPE_PROMO_LIVE='promo_1UosPUK78yHPHllJn25ZYM5y';
 export const gift150StripePromoId=live=>live?GIFT150_STRIPE_PROMO_LIVE:GIFT150_STRIPE_PROMO_TEST;
+// Retired 28 Dec 2026: a one-off tied to a moment on X. Set to false to bring it back; the code, its price and
+// its Stripe ids stay, so an order that already holds it still prices and settles as before.
+export const CHARLESTON100_RETIRED=true;
 export const CHARLESTON100_CODE='CHARLESTON100';
 export const CHARLESTON100_DISCOUNT_CENTS=10000;
 export const CHARLESTON100_BLUEPRINT_AMOUNT_CENTS=140000;
@@ -166,6 +169,7 @@ export function validatePublicPromoCode(code,now=Date.now()){
   if(typeof code!=='string')return {ok:false,reason:'INVALID_FORMAT'};
   const normalized=code.trim().toUpperCase();
   if(normalized===CHARLESTON100_CODE){
+    if(CHARLESTON100_RETIRED)return {ok:false,reason:'RETIRED',message:'The code CHARLESTON100 has ended. Nothing was charged. Remove the code and press the button again, or email hello@wekeepyouspry.com.'};
     return {
       ok:true,
       kind:'public_promo',
