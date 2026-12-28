@@ -80,7 +80,7 @@ export function editorPrompt(answers,today,{decided=null,findings=null}={}){
  +EDITOR_STEPS+FACTS_RULE+(decided?DECIDED_RULE+FILL_RULE:'')+' Cost fields: '+COST_FIELD_RULE+'.'
  +' FIELD SHAPES (each edited value keeps its field\'s shape, limits and rules):'+structurePrompt()+qaPrompt()+scopePolicy(answers)
  +' CHECKER RULES (what the independent checker is told; you do not return its JSON): <<<'+reviewRules(answers,today)+'>>>'
- +' OUTPUT, overriding every other output instruction above: return ONLY minified JSON {"version":1,"edits":[{"at":"<the record\'s at value>","field":"<one existing field of that record>","value":<the complete new value of that field, same type as now>}]'+'}. One edit per field, its value complete and final, never a fragment or a description of the change. Never edit '+LOCKED_FIELDS.join(', ')+' or a field code writes. '+(decided?'When an edit changes a fact that decisions also holds, return the record\'s edit too, so both say the same: "at":"decisions#W1" with field '+RECORD_FIELDS.workflow.join(', ')+', or "at":"decisions#plan" with field '+RECORD_FIELDS.plan.join(' or ')+'; nothing else in decisions may change. Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list of rows (person, role, tool, given_by). Who may see what: code applies only a change that gives no more access: a row taken away, a role written exactly as Viewer, Can view, Commenter, Can comment, Can edit or Editor at the same level or lower, optionally followed by on, in or of, one to three words, then folder, sheet, tab, file or tracker, then only (Editor on the Uploads folder only), or a grant the record already holds for that person and tool. A role that already names a place keeps that same place. A new grant, a higher level, any other wording of a role and any change to the paste rule are not applied, so do not return them: change the pages to match the record. The folder access rule changes only to "Only the owner opens the folders". decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill. '+LEGAL_WAITS_RULE+' ':'')+'Return an edit only where the words must change; "edits":[] when nothing must.';
+ +' OUTPUT, overriding every other output instruction above: return ONLY minified JSON {"version":1,"edits":[{"at":"<the record\'s at value>","field":"<one existing field of that record>","value":<the complete new value of that field, same type as now>}]'+'}. One edit per field, its value complete and final, never a fragment or a description of the change. Never edit '+LOCKED_FIELDS.join(', ')+' or a field code writes. '+(decided?'When an edit changes a fact that decisions also holds, return the record\'s edit too, so both say the same: "at":"decisions#W1" with field '+RECORD_FIELDS.workflow.join(', ')+', or "at":"decisions#plan" with field '+RECORD_FIELDS.plan.join(' or ')+'; nothing else in decisions may change. baseline_week is a whole week from 1 to go-live; '+AIM_RULE+'. Weeks to go live, hours, people and tools are not yours to change. Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list of rows (person, role, tool, given_by). Who may see what: code applies only a change that gives no more access: a row taken away, a role written exactly as Viewer, Can view, Commenter, Can comment, Can edit or Editor at the same level or lower, optionally followed by on, in or of, one to three words, then folder, sheet, tab, file or tracker, then only (Editor on the Uploads folder only), or a grant the record already holds for that person and tool. A role that already names a place keeps that same place. A new grant, a higher level, any other wording of a role and any change to the paste rule are not applied, so do not return them: change the pages to match the record. The folder access rule changes only to "Only the owner opens the folders". decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill. '+LEGAL_WAITS_RULE+' ':'')+'Return an edit only where the words must change; "edits":[] when nothing must.';
 }
 
 export function parseEdits(raw){
@@ -128,12 +128,18 @@ const refusal=(doc,answers,evidence)=>{try{validateAssessmentQuality(structuredC
 // Every record value code prints as a sentence is editable too (both samples of 28 Dec 2026: the editor narrowed an access
 // grant and a no-date row rule in the steps while the record kept the old value and code kept printing it): the access rows'
 // role and giver, a sheet's row rules (a designed sheet's are code's own), and what a legal gate holds.
-export const RECORD_FIELDS=Object.freeze({workflow:Object.freeze(['cutoff','canonical_fields','canonical_files','output_unit','access',...SHEET_RULES,'legal_waits']),plan:Object.freeze(['redaction_rule','folder_access_rule','seat_check'])});
+export const RECORD_FIELDS=Object.freeze({workflow:Object.freeze(['cutoff','canonical_fields','canonical_files','output_unit','baseline_week','baseline_how','aim','access',...SHEET_RULES,'legal_waits']),plan:Object.freeze(['redaction_rule','folder_access_rule','seat_check'])});
 export const LEGAL_WAITS=Object.freeze(['ai_step','workflow']);
 const filled=v=>typeof v==='string'&&v.trim().length>0;
+const AIM_RULE='aim is metric, where (naming one of the canonical_files) and read_week, a whole week after go-live and at most 13';
 // The object that holds the field, or null when the new value is not one it may take.
 function recordHolder(row,field,value){
  if(field==='legal_waits')return LEGAL_WAITS.includes(value)?row:null;
+ // The same rules admission holds these two to (decisionsIssue): a before-number comes before go-live, a result is read
+ // after it and is counted in one of the workflow's own files.
+ if(field==='baseline_week')return Number.isInteger(value)&&value>=1&&value<=Number(row.go_live_week)?row:null;
+ if(field==='aim')return filled(value?.metric)&&filled(value?.where)&&arr(row.canonical_files).some(f=>filled(f)&&low(value.where).includes(low(f)))
+  &&Number.isInteger(value.read_week)&&value.read_week>Number(row.go_live_week)&&value.read_week<=13?row:null;
  if(SHEET_RULES.includes(field))return row.sheet&&typeof row.sheet==='object'&&filled(value)&&!designFor(row.sheet)?row.sheet:null;
  if(field==='access')return Array.isArray(value)&&value.length>0&&value.every(a=>['person','role','tool','given_by'].every(k=>filled(a?.[k])))?row:null;
  if(field==='seat_check')return arr(row.seats).find(x=>x?.already_paid===true&&low(x.tool)===low(value))??null;
@@ -141,6 +147,8 @@ function recordHolder(row,field,value){
 }
 const recordRule=field=>field==='access'?'access is the whole list, and each row has person, role, tool and given_by'
  :field==='seat_check'?'seat_check is the exact tool name of a seats row marked already paid'
+ :field==='baseline_week'?'baseline_week is a whole week from 1 to the go-live week'
+ :field==='aim'?AIM_RULE
  :field==='legal_waits'?LEGAL_WAITS_RULE:SHEET_RULES.includes(field)?'this sheet rule is not yours to edit here: code writes a designed sheet\'s rules, and a rule is never empty'
  :'not a descriptive fact of the record';
 const low=x=>String(x??'').trim().toLowerCase();
@@ -204,7 +212,7 @@ export function editRecord(decided,edits){
  const next=structuredClone(decided),applied=[],words=v=>typeof v==='string'&&v.trim().length>0&&!/<[^>]*>/.test(v);
  for(const e of mine){const id=e.at.slice(10),plan=id==='plan',row=plan?next?.decisions:arr(next?.decisions?.workflows).find(w=>w?.workflow_id===id);
   const holder=row&&RECORD_FIELDS[plan?'plan':'workflow'].includes(e.field)?recordHolder(row,e.field,e.value):null;
-  const texts=!holder||e.field==='legal_waits'||e.field==='seat_check'?[]:e.field==='access'?e.value.flatMap(a=>[a.role,a.given_by]):[].concat(e.value);
+  const texts=!holder||e.field==='legal_waits'||e.field==='seat_check'?[]:e.field==='access'?e.value.flatMap(a=>[a.role,a.given_by]):e.field==='aim'?[e.value.metric,e.value.where]:e.field==='baseline_week'?[]:[].concat(e.value);
   const ok=!!holder&&texts.every(words);
   // 6b free run 18 Dec 2026 (owner): an edited folder access rule said "unlocked" columns; the rule is printed by code into the
   // Executive summary, so the banned word reached only the final publication check and held the whole Blueprint. A record
