@@ -90,6 +90,12 @@ async function expiredCanTakeNoMoney(env,s){
  const pi=await remote('https://api.stripe.com/v1/payment_intents/'+s.payment_intent,{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
  return pi?.id===s.payment_intent&&pi.livemode===true&&pi.status==='canceled'&&pi.amount_received===0;
 }
+// Stripe's own word that a page's payment was sent back in full. Unread counts as not refunded: the page stays paid.
+async function refundedInFull(env,s){
+ if(!/^pi_[A-Za-z0-9_]+$/.test(s.payment_intent||''))return false;
+ try{const pi=await remote('https://api.stripe.com/v1/payment_intents/'+s.payment_intent+'?expand[]=latest_charge',{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});return pi?.id===s.payment_intent&&pi.latest_charge?.refunded===true;}
+ catch(e){console.error('CHECKOUT_REFUND_UNREAD',String(e?.message||'').slice(0,60));return false;}
+}
 export function verifyCheckoutSession(s,order,contact,expectedId=null,live=true){
  const state=checkoutSessionState(s,order,contact,expectedId,live);
  let url;try{url=new URL(s?.url);}catch{}
@@ -105,13 +111,14 @@ function samePurchaser(m={},p){return (m.buying_for??'myself')===p.buying_for&&(
 // The billing-record reads and the switch's metadata write (server/purchase-record.mjs).
 function purchaseDeps(env,call,clientId){const auth={Authorization:'Bearer '+env.SPRY_STRIPE_SECRET};return {one,call,clientId,stripeGet:path=>remote('https://api.stripe.com'+path,{headers:auth}),stripePost:(path,params)=>remote('https://api.stripe.com'+path,{method:'POST',headers:{...auth,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params)})};}
 async function stripe(env,order,contact,origin,idempotencyKey=null,promo=null,purchaser=null){need(checkoutReady(env),503,'Online checkout is not open. Contact your concierge.');const live=checkoutLiveMode(env);need(live||(order.kind==='assessment'||order.kind==='implementation'&&order.amount===UPGRADE_BALANCE_CENTS&&acceptanceSignwellTestMode(env))&&acceptanceEmail(env,contact.email)&&origin===env.WKYS_ACCEPTANCE_ORIGIN,403,'Isolated checkout scope mismatch.');const useStripePromo=order.kind==='assessment'&&!order.blueprint_test_promotion_id&&((promo?.kind==='referral'&&promo.row?.stripe_promo_id)||(promo?.kind==='public_promo'||isPublicPromoCode(order.referral_code)));const unitAmount=useStripePromo?150000:order.amount;const f=new URLSearchParams({mode:'payment',customer_email:contact.email,'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(unitAmount),'line_items[0][price_data][product_data][name]':order.kind==='assessment'?'SPRY AI Blueprint':order.p4_partnership_request_id?'SPRY Partnership':implementationPrice(order).label,'line_items[0][quantity]':'1',success_url:origin+'/assessment-return',cancel_url:origin+(order.kind==='implementation'?'/client':'/blueprint'),client_reference_id:order.id,'metadata[order_id]':order.id});if(order.kind==='assessment')for(const [k,x] of Object.entries(usBillingCheckoutFields()))f.set(k,x);if(order.kind==='assessment'&&purchaser)for(const [k,x] of Object.entries(buyingForMetadata(purchaser))){f.set(`metadata[${k}]`,x);f.set(`payment_intent_data[metadata][${k}]`,x);}if(order.kind==='assessment'&&order.blueprint_test_promotion_id){need(blueprintPromotionEnabled(env)&&order.blueprint_test_promotion_id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID,409,'Discount requires owner review.');f.set('discounts[0][promotion_code]',order.blueprint_test_promotion_id);f.set('metadata[blueprint_test_promotion_id]',order.blueprint_test_promotion_id);}else if(order.kind==='assessment'&&(promo?.kind==='public_promo'||isPublicPromoCode(order.referral_code))){const pCode=promo?.code||order.referral_code;f.set('discounts[0][promotion_code]',publicPromoStripePromoId(pCode,live));f.set('metadata[referral_code]',pCode);f.set('metadata[promo_code]',pCode);}else if(order.kind==='assessment'&&(promo?.kind==='referral'||order.referral_code_id)){if(promo?.row?.stripe_promo_id)f.set('discounts[0][promotion_code]',promo.row.stripe_promo_id);f.set('metadata[referral_code]',order.referral_code||promo?.code||'');}if(!live){f.set('metadata[wkys_acceptance_run]',env.WKYS_ACCEPTANCE_RUN);f.set('allowed_payment_method_types[0]','card');f.set('payment_intent_data[metadata][wkys_acceptance_run]',env.WKYS_ACCEPTANCE_RUN);f.set('payment_intent_data[metadata][order_id]',order.id);}// Stripe answers a repeated Idempotency-Key with its first reply, so the key names the code and price asked for. A session
-// that reply shows as already expired (and unpaid) is followed by one new key, never handed out.
+// that reply shows as already expired (and unpaid), or paid and since refunded in full, is followed by one new key.
  const base=idempotencyKey||(order.referral_code?order.id+':'+order.referral_code+':'+unitAmount:order.id),auth={Authorization:'Bearer '+env.SPRY_STRIPE_SECRET};
  for(let key=base,i=0;;i++){
   const s=await remote('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{...auth,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':key},body:f});
   checkoutSessionState(s,order,contact,null,live);
   const fresh=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(s.id),{headers:auth});
-  if(i<3&&checkoutSessionState(fresh,order,contact,s.id,live)==='expired_reconcile'&&await expiredCanTakeNoMoney(env,fresh)){key=base+':after:'+s.id;continue;}
+  const was=checkoutSessionState(fresh,order,contact,s.id,live);
+  if(i<3&&(was==='expired_reconcile'&&await expiredCanTakeNoMoney(env,fresh)||was==='paid_reconcile'&&order.kind==='assessment'&&await refundedInFull(env,fresh))){key=base+':after:'+s.id;continue;}
   return verifyCheckoutSession(fresh,order,contact,s.id,live);
  }
 }
@@ -156,6 +163,8 @@ async function closeSession(env,order,contact,id,live){
  let now=await read();
  if(now.state==='open'){try{await remote(url+'/expire',{method:'POST',headers});}catch(e){console.error('CHECKOUT_EXPIRE_FAILED',String(e?.message||'').slice(0,60));}now=await read();}
  if(now.state==='open')return 'open';
+ // A Blueprint page paid and then refunded in full owes nothing and can take no more money.
+ if(now.state==='paid_reconcile'&&order.kind==='assessment'&&await refundedInFull(env,now.s))return 'closed';
  return now.state==='expired_reconcile'&&await expiredCanTakeNoMoney(env,now.s)?'closed':'paying';
 }
 // Unbinds the order's page only after it can take no money, so one order never has two payable prices.
@@ -276,6 +285,8 @@ async function checkout(env,call,c,kind,origin,order=null,acceptance=null,guestT
   try{need(await rpc(call,'spry_bind_checkout_rotation',{p_order:o.id,p_attempt:attempt.attempt_id,p_session:replacement.id})===true,409,NEEDS_US);}catch(err){if(await heldCheckout(call,o.id))await expireHeldCheckout(env,o,c,replacement.id);throw err;}
   return settled(o,replacement,0);
  }
+ // Paid: released only if that payment was refunded in full; otherwise refused with "do not pay again".
+ if(state==='paid_reconcile'&&kind==='assessment')return issue(await releaseSession(env,call,o,c,live),0);
  need(!['paid_reconcile','payment_pending','complimentary_reconcile'].includes(state),409,PAYMENT_STARTED);
  need(state==='open',409,NEEDS_US);
  verifyCheckoutSession(s,o,c,o.stripe_session,live);if(purchaser)need(samePurchaser(s.metadata,purchaser),409,OTHER_BUYING_FOR);
@@ -340,8 +351,8 @@ export async function finalizeImplementationCancellation(env,call,body,actor,req
  return result;
 }
 async function heldCheckout(call,orderId){return await one(call,'spry_payment_exceptions',{order_id:'eq.'+orderId,event_type:'eq.checkout.rotation_paid_hold'})
- // A payment at another amount that needs a person: no second page until it is dealt with.
- ||await one(call,'spry_payment_exceptions',{order_id:'eq.'+orderId,event_type:'eq.checkout.amount_mismatch',state:'eq.open'});}
+ // A payment that needs a person (another amount, or refused): no second page until it is dealt with.
+ ||await one(call,'spry_payment_exceptions',{order_id:'eq.'+orderId,event_type:'in.(checkout.amount_mismatch,checkout.paid_refused)',state:'eq.open'});}
 async function expireKnownHeldCheckout(call,env,orderId,paidSession){
  const order=await one(call,'spry_orders',q(orderId));
  if(!order?.stripe_session||order.stripe_session===paidSession)return;
@@ -353,7 +364,7 @@ async function checkedCheckoutReply(call,env,order,contact,session){
  const current=await one(call,'spry_orders',q(order.id));
  need(current?.status==='pending'&&current.stripe_session===session.id&&(order.kind!=='assessment'||current.checkout_recovery_hash===order.checkout_recovery_hash),409,'Checkout changed. Sign in if you already paid, or contact SPRY.');
  const held=await heldCheckout(call,order.id);
- if(held){if(checkoutLiveMode(env))await expireHeldCheckout(env,order,contact,session.id);throw new HttpError(409,held.event_type==='checkout.amount_mismatch'?PAID_CHECKING:'Payment requires reconciliation. Contact SPRY.');}
+ if(held){if(checkoutLiveMode(env))await expireHeldCheckout(env,order,contact,session.id);throw new HttpError(409,['checkout.amount_mismatch','checkout.paid_refused'].includes(held.event_type)?PAID_CHECKING:'Payment requires reconciliation. Contact SPRY.');}
  return reply({url:session.url});
 }
 export async function pendingGuestCheckout(call,email){
@@ -449,7 +460,11 @@ async function paymentWebhook(env,call,raw,signature){
   if(!['checkout.session.completed','checkout.session.async_payment_succeeded','charge.refunded'].includes(e.type)||s.metadata?.wkys_acceptance_run!==env.WKYS_ACCEPTANCE_RUN)return reply({ok:true});
  }
  if(['charge.refunded','charge.dispute.created','charge.dispute.closed','checkout.session.expired','checkout.session.async_payment_failed'].includes(e.type)){
-  need(typeof e.id==='string'&&/^evt_[A-Za-z0-9]+$/.test(e.id)&&typeof s?.id==='string',400,'Invalid event.');await rpc(call,'spry_record_payment_exception',{p_event:e.id,p_type:e.type,p_object:s.id,p_intent:typeof s.payment_intent==='string'?s.payment_intent:null,p_order:uuid.test(s.metadata?.order_id||'')?s.metadata.order_id:null});return reply({ok:true});
+  need(typeof e.id==='string'&&/^evt_[A-Za-z0-9]+$/.test(e.id)&&typeof s?.id==='string',400,'Invalid event.');await rpc(call,'spry_record_payment_exception',{p_event:e.id,p_type:e.type,p_object:s.id,p_intent:typeof s.payment_intent==='string'?s.payment_intent:null,p_order:uuid.test(s.metadata?.order_id||'')?s.metadata.order_id:null});
+  // A full refund (Stripe sets refunded only then) also ends the buyer's "being checked" hold. A database without
+  // that function yet (404) keeps today's behaviour; any other failure is thrown so Stripe sends the event again.
+  if(live&&e.type==='charge.refunded'&&s.refunded===true)try{await rpc(call,'spry_close_refunded_payment',{p_intent:typeof s.payment_intent==='string'?s.payment_intent:null});}catch(error){if(error?.provider?.status!==404)throw error;}
+  return reply({ok:true});
  }
  if(!['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(e.type))return reply({ok:true});
  if(e.type==='checkout.session.completed'&&s?.amount_total===0&&complimentaryPaymentStatus(s)){
@@ -465,6 +480,23 @@ async function paymentWebhook(env,call,raw,signature){
   return reply({ok:true});
  }
  if(e.type==='checkout.session.completed'&&s?.payment_status==='unpaid')return reply({ok:true});
+ // Money taken and then refused for good is recorded once, so a person is told. The refusal is still thrown:
+ // Stripe keeps retrying, and a cause fixed meanwhile still fulfils.
+ try{return await applyPaidSession(env,call,e,s,live);}catch(refused){if(live)await recordRefusedPayment(env,call,s,refused);throw refused;}
+}
+// A refusal that will not change by itself: our own 400 or 409, or the database's (PostgREST answers a raise with
+// 400 and a constraint with 409). A lock, an outage or a failed Stripe read is 5xx: retried, never recorded.
+function refusedForGood(env,error){const provider=error?.provider;if(provider&&provider.host!==new URL(env.SPRY_SUPABASE_URL).hostname)return false;return [400,409].includes(provider?provider.status:error?.status);}
+async function recordRefusedPayment(env,call,s,error){
+ if(!refusedForGood(env,error)||s?.payment_status!=='paid'||!sessionIdMatches(s.id,true)||!Number.isSafeInteger(s.amount_total)||s.amount_total<=0)return;
+ const order=uuid.test(s.metadata?.order_id||'')?s.metadata.order_id:null;
+ try{
+  const state=await rpc(call,'spry_record_refused_payment',{p_order:order,p_session:s.id,p_amount:s.amount_total,p_intent:/^pi_[A-Za-z0-9]+$/.test(s.payment_intent||'')?s.payment_intent:null,p_reason:error.provider?error.provider.reason||'database error '+(error.provider.db||error.provider.status):error.message});
+  if(state==='recorded'&&order)await expireKnownHeldCheckout(call,env,order,s.id);
+ // Not recorded this time: the caller still throws the refusal, so Stripe sends the event again.
+ }catch(failure){console.error('WKYS_PAID_REFUSAL_UNRECORDED',String(failure?.message||'').slice(0,80));}
+}
+async function applyPaidSession(env,call,e,s,live){
  need(s?.livemode===live&&s?.payment_status==='paid'&&s.currency==='usd'&&uuid.test(s.metadata?.order_id||'')&&s.client_reference_id===s.metadata.order_id&&emailOK(s.customer_details?.email)&&sessionIdMatches(s.id,live)&&Number.isSafeInteger(s.amount_total)&&s.amount_total>0&&/^pi_[A-Za-z0-9]+$/.test(s.payment_intent||'')&&/^evt_[A-Za-z0-9]+$/.test(e.id||''),400,'Unverified payment.');
  // Disposable stack only (live===false needs the in-process acceptance capability): Blueprint $1,500, credited upgrade $8,500, direct $10,000.
  if(!live)need(ACCEPTANCE_TEST_AMOUNTS.includes(s.amount_total)&&acceptanceEmail(env,s.customer_details.email),400,'Isolated payment amount mismatch.');

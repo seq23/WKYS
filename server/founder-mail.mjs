@@ -64,10 +64,25 @@ const one=async(call,table,query)=>(await rows(call,table,{...query,limit:'1'}))
 const ORDER_COLS='*';
 const paidFirst={status:'in.(paid,comped,refunded)',order:'paid_at.desc.nullslast'};
 // What matters most first. An order with several payment events is reported by this list, never by which is newest.
-const MOVED=Object.freeze(['checkout.amount_mismatch','checkout.rotation_paid_hold','checkout.canceled_paid_hold','charge.dispute.created','charge.refunded','charge.dispute.closed']);
+const MOVED=Object.freeze(['checkout.paid_refused','checkout.amount_mismatch','checkout.rotation_paid_hold','checkout.canceled_paid_hold','charge.dispute.created','charge.refunded','charge.dispute.closed']);
 const WEIGHT=Object.freeze([...MOVED,'checkout.session.async_payment_failed','checkout.session.expired']);
 // An event type this list does not know ranks above a failed or expired page, so it is never hidden behind one.
-const weight=e=>{const i=WEIGHT.indexOf(e.event_type);return i<0?MOVED.length-0.5:i;};
+const noted=(e,words)=>String(e?.note||'').includes(words);
+// A refusal that a later delivery fulfilled is history: it never outranks anything else on the order.
+const fulfilledLater=e=>e.event_type==='checkout.paid_refused'&&e.state!=='open'&&noted(e,'; fulfilled later');
+const weight=e=>{const i=fulfilledLater(e)?-1:WEIGHT.indexOf(e.event_type);return i<0?MOVED.length-0.5:i;};
+// The database's refusal, in the founder's words. A reason not listed is shown as the system said it.
+const WHY=Object.freeze({
+ 'Blueprint purchaser mismatch':'the email on the payment is not the email on the order',
+ 'payment mismatch':'the email or amount on the payment does not match the order',
+ 'Blueprint payment mismatch':'the amount or checkout does not match the order',
+ 'Blueprint checkout is not bound':'it was paid on a checkout page the order does not know',
+ 'Blueprint purchase agreement required':'the order has no signed purchase agreement',
+ 'Blueprint contact unavailable':'the buyer’s contact is closed',
+ 'unknown order':'no order matches this payment',
+ 'Unverified payment.':'the payment’s details do not match an order (for example a payment link with no order)'
+});
+const HOLD_END='write a short note and press "Mark reviewed" under "Open payment exceptions" at '+CONSOLE;
 const paidState=order=>!!order&&(['paid','refunded'].includes(order.status)||!!order.paid_at);
 // The same dispute, by its own Stripe id: another dispute closing on the order closes nothing here.
 const closedSince=(history,dispute)=>history.some(e=>e.event_type==='charge.dispute.closed'&&e.provider_object===dispute.provider_object);
@@ -182,12 +197,32 @@ function moneyMail(env,{order,contact,exception,history=[],related=null}){
   const also=[refunded&&'a refund',disputed&&'a dispute'].filter(Boolean).join(' and ');
   return problem(where+', and '+also+(refunded&&disputed?' are':' is')+' also on this order','Yes. '+also[0].toUpperCase()+also.slice(1)+(refunded&&disputed?' are':' is')+' also on record.',(disputed?'Open Stripe, check Disputes,':'Open Stripe')+' and see what is still held before you refund anything.');
  }
+ // The buyer is held at "we are checking your payment" while the record is open: the mail says how that ends.
+ const onTheirPage=order?.stripe_session===exception.provider_object;
+  const held=exception.state!=='open'||!exception.order_id?'':onTheirPage
+   ?'\nThey are told not to pay again. Refund it in full in Stripe and they can check out again; if you keep the money, '+HOLD_END+' to close this.'
+   :'\nTheir checkout is on hold until you refund this in full in Stripe, or '+HOLD_END+'.';
+ const returned=noted(exception,'; fully refunded in Stripe');
  // The note is written by spry_settle_checkout_amount: what was paid, what the order showed, and whether it went ahead.
  if(what==='checkout.amount_mismatch'){
   const [,was,showed]=/^paid (\d+) cents; order showed (\d+) cents/.exec(String(exception.note||''))||[];
-  const ahead=String(exception.note||'').includes('order went ahead');
-  return problem(was?'they paid '+money(was)+' on an order that showed '+money(showed):'they paid an amount that was not the order price',was?'Yes: '+money(was)+'. The order showed '+money(showed)+'.':'Yes. Both amounts are in Stripe and on the order.',
-   ahead?'The order went ahead at the amount paid. Check the payment in Stripe and refund the difference if they were overcharged.':'The order was not changed, so nothing is being made. Open Stripe and either refund it or honor the order.');
+  // "Went ahead" is said only when the order really is paid: the second database step can still fail.
+  const planned=noted(exception,'order went ahead'),ahead=planned&&[order,related].some(paidState);
+  const headline=was?'they paid '+money(was)+' on an order that showed '+money(showed):'they paid an amount that was not the order price';
+  const taken=(was?'Yes: '+money(was)+'. The order showed '+money(showed)+'.':'Yes. Both amounts are in Stripe and on the order.')+(returned?' It has since been refunded in full.':'');
+  if(returned)return problem(headline,taken,'Nothing more to refund. Check the order before anything is made for them.');
+  if(ahead)return problem(headline,taken,'The order went ahead at the amount paid. Check the payment in Stripe and refund the difference if they were overcharged.');
+  return problem(headline,taken,(planned?'The order is not marked paid yet, so nothing is being made.':'The order was not changed, so nothing is being made.')+' Open Stripe and either refund it or honor the order.'+held);
+ }
+ // Written by spry_record_refused_payment: money was taken and the database would not fulfil it.
+ if(what==='checkout.paid_refused'){
+  if(fulfilledLater(exception))return {quiet:true};
+  const [,was,reason]=/^paid (\d+) cents; order not fulfilled; reason: ([^;]*)/.exec(String(exception.note||''))||[];
+  const sum=was?money(was):'money',why='Why: '+(WHY[reason]||'the system said "'+(reason||'unknown')+'"')+'.';
+  if(returned)return problem('a refused payment of '+sum+' has been refunded in full','It was taken and has been sent back in full.',why+' Nothing more to refund. Email them if they still want to buy.');
+  const twice=[order,related].some(o=>o?.status==='paid'&&o.stripe_session!==exception.provider_object);
+  return problem(twice?'a second payment of '+sum+' on an order that is already paid':'they paid '+sum+' and the order did not go through','Yes: '+(was?sum:'the amount is in Stripe')+'.',
+   why+(twice?' Nothing extra is being made for this payment.':' Nothing is being made for them.')+' Open Stripe (it shows the paying email) and either refund it or honor the order.'+held);
  }
  if(what==='checkout.stuck')return problem('a buyer cannot get a new checkout link ('+item+')',charged?'Check Stripe, this order has a payment.':'Not on the stuck checkout page. '+unchecked,charged?'Look at this order in Stripe before you send them anything.':'Email them a working checkout link.');
  return problem('a payment problem ('+what+')','Unknown from this event. Check Stripe.','Open Stripe and look at this payment.');
