@@ -138,6 +138,7 @@ console.log('kit: a business of one is never given a team');
   // The desktop steps point a task at a folder, so they carry the approval setting and the folder warning before step 1.
   assert.ok(desk(k),label+': desktop section');
   for(const want of [APPROVAL_LINE,FOLDER_LINE])assert.ok(desk(k).split('\n1. ')[0].includes(want),label+': desktop says it before the steps');
+  assert.match(desk(k),/While the task runs on your computer, a permission prompt/,label);assert.doesNotMatch(desk(k),/will stop the task/,label+": a cloud run does not stop for approval");
   assert.match(APPROVAL_LINE,/Manually approve/);assert.match(FOLDER_LINE,/without asking you, even on Manual/);assert.match(FOLDER_LINE,/copies, never the only original/);
   assert.match(night(k),/pause the scheduled task/,label);assert.doesNotMatch(night(k),/pause or delete/i,label+': switched off, never deleted');};
 

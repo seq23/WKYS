@@ -35,7 +35,7 @@ const web=src=>['### Web: scheduled tasks in your AI chat app',APPROVAL_LINE,
 const desktop=src=>['### Desktop app: scheduled tasks on your computer',APPROVAL_LINE,FOLDER_LINE,
  ['1. Open the Claude desktop app, create a new scheduled task, and point it at your night-shift folder.',
   '2. Give it the same text as step 3 under Web mode, and choose how often it runs and at what time.',
-  '3. Pre-approve only reading and editing inside that folder. Anything it needs that you have not pre-approved will stop the task, which is what you want overnight.',
+  '3. Pre-approve only reading and editing inside that folder. While the task runs on your computer, a permission prompt for anything else leaves the run waiting for you, which is what you want overnight.',
   '4. Your computer must be on, awake and the app open when it runs; a task that is missed waits for you. Run it once now and read the report.'].join('\n'),
  src(['claude_desktop','claude_scheduled','claude_cowork'])].join('\n\n');
 
