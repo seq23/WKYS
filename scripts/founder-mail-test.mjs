@@ -115,7 +115,7 @@ const event=(event_type,order={},extra={})=>mail('payment_exception',facts(order
 // An expired checkout page on an unpaid order moved no money: no mail at all (28 Dec 2026).
 for(const status of ['pending','canceled','comped'])assert.deepEqual(event('checkout.session.expired',{status,paid_at:null}),{quiet:true},status);
 assert.deepEqual(event('checkout.session.expired',{status:'canceled',paid_at:null},{contact:{...BUYER,email:OWNER}}),{quiet:true});
-assert.deepEqual(event('checkout.session.expired',{status:'pending',paid_at:null,stripe_session:'cs_test_1'}),{quiet:true},'an unpaid test page is quiet too');
+assert.deepEqual(event('checkout.session.expired',{status:'pending',paid_at:null,stripe_session:'cs_test_1'},{exception:{event_type:'checkout.session.expired',provider_object:'cs_test_1'}}),{quiet:true},'an unpaid test page is quiet too');
 // Any sign of money on the order, or no order read at all, is still mailed.
 for(const order of [{status:'paid',paid_at:null},{status:'refunded',paid_at:null},{status:'canceled',paid_at:'2026-12-01T00:00:00Z'}])assert.match(event('checkout.session.expired',order).subject,/^Checkout page expired — /,JSON.stringify(order));
 assert.equal(event('checkout.session.expired',null).subject,'Checkout page expired — look in Stripe for any other payment — checkout buyer');
@@ -282,10 +282,17 @@ assert.equal((await alert(heldThenOld,named9)).subject,'Checkout page expired �
 // "Nobody was charged" is said only about the order's current page, on an order that was read.
 const onPage=t=>(t.spry_orders[0].stripe_session='cs_live_9',t);
 const orphanSubject=async(t)=>(await alert(t,named9)).subject;
-// An order that was read and shows no money: its page running out is quiet, the current page or an older one.
-for(const [t,key] of [[onPage(orphan('pending')),named9],[orphan('pending'),named9],[history([GONE]),LIVE_KEY]]){
+// An order that was read and shows no money: its current page running out is quiet.
+for(const [t,key] of [[onPage(orphan('pending')),named9],[history([GONE],{status:'pending',paid_at:null,stripe_session:'cs_live_0'}),LIVE_KEY]]){
  assert.equal(await alert(t,key),null);
  assert.deepEqual([mails,closed],[0,'suppressed']);
+}
+// An older page of the same unpaid order is not quiet: a payment on a later page may not be on the order yet.
+for(const [t,key] of [[orphan('pending'),named9],[history([GONE]),LIVE_KEY]]){
+ const m=await alert(t,key);
+ assert.match(m.subject,/^Checkout page expired — look in Stripe for any other payment — /,key);
+ assert.equal(unpaid(m),false,key);
+ assert.deepEqual([mails,closed],[1,'sent'],key);
 }
 // With a failed try also on the order, the expiry notice still says what it knows: its own page, or look in Stripe.
 const tried=(more={})=>history([GONE,FAILED_PAY],{status:'pending',paid_at:null,...more}),named0='spry_payment_exceptions:evt_0:payment_exception:';
