@@ -45,4 +45,14 @@ fileRead={serious:[{section:'Architecture',issue:'TEST two files disagree.',harm
  seen.length=0;out=await blueprintFounder({path:'admin/blueprints/qa',method:'POST',ownerRpc,serviceRpc:async()=>{throw Error('model must not be reached');},env:{},user:{id:'00000000-0000-4000-8000-0000000000bb'},body:{client_id:client,revision:3},query:new URLSearchParams()});
  assert.equal(out.ok,true);
  assert.deepEqual(out.flagged.map(f=>f.issue),['Serious (workflow broken; at: TEST step 1): TEST two files disagree.','Finished files the check did not read: Plan tracker. Open them before relying on them.']);}
+// The notes are read back from the two receipts after a reload. A read that fails or comes back short is said, never "no notes".
+{const {receiptNotes}=await import('../server/blueprint-founder.mjs');
+ const r1='00000000-0000-4000-8000-000000000001',r2='00000000-0000-4000-8000-000000000002',note={section:'Architecture',issue:'TEST note.'},other={section:'Global',issue:'TEST second note.'};
+ const d={client_id:client,review_id:r1,proposal_review_id:r2};let asked='';
+ const rows=(list)=>async path=>{asked=decodeURIComponent(path);return list;};
+ assert.deepEqual(await receiptNotes(rows([{id:r1,verdict:{flagged:[note]}},{id:r2,verdict:{flagged:[note,other]}}]),d),{qa_flags:[note,other]});
+ assert.ok(asked.includes('client_id=eq.'+client)&&asked.includes(r1)&&asked.includes(r2),'only this client\u2019s two receipts: '+asked);
+ assert.deepEqual(await receiptNotes(rows([{id:r1,verdict:{flagged:[note]}}]),d),{qa_flags:[],qa_flags_unread:true},'a missing receipt is unread');
+ assert.deepEqual(await receiptNotes(async()=>{throw Error('TEST database down');},d),{qa_flags:[],qa_flags_unread:true});
+ assert.deepEqual(await receiptNotes(async()=>{throw Error('not reached');},{client_id:client}),{qa_flags:[]},'never reviewed: nothing to read');}
 console.log('Blueprint QA issue flag PASS: proposal -> both reviews issued; empty or blank -> neither; report-pass + proposal-fail -> report_passed:true, proposal_flagged:true.');

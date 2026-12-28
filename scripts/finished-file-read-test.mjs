@@ -157,7 +157,8 @@ for(const finding of [{section:A,issue:'TEST one page says weekly and another sa
  const r=await run({checker:()=>({version:1,verdict,findings:[finding]})});
  assert.ok(r.out,String(r.error?.message));assert.equal(r.review.verdict,'pass',finding.issue);
  assert.equal(r.checks.length,1,'one read');assert.equal(r.repairs(),0,'no retry');
- assert.ok(r.review.flagged.some(f=>f.issue===finding.issue),'the founder is told');assert.ok(!warned(r.review,'SERIOUS_FINDINGS_OPEN'));}
+ assert.ok(r.review.flagged.some(f=>f.issue.endsWith(finding.issue)),'the founder is told');
+ if(finding.harm==='data_exposed')assert.ok(r.review.flagged.some(f=>f.issue==='(data exposed; step not named) '+finding.issue),'and which harm was named');assert.ok(!warned(r.review,'SERIOUS_FINDINGS_OPEN'));}
 console.log('FINISHED_FILE_READ_NOTE_PASS a small or unnamed difference ships with a note and buys no retry');
 
 // 7. No safe route for the customer's text: nothing is sent to the checker and nothing passes.
@@ -233,6 +234,14 @@ console.log('FINISHED_FILE_READ_PRIVATE_PASS no founder note reaches a buyer fil
  assert.equal(all.verdict,'fail');assert.deepEqual(all.findings.map(f=>f.issue),HOLD_HARMS.map(h=>'TEST '+h),'exposed data, charges and misleading claims hold');
  const held=parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:A,issue:'TEST red list.',class:'hold'},serious]}));
  assert.equal(held.verdict,'fail');assert.deepEqual(held.findings.map(f=>f.issue),['TEST red list.'],'the red list still holds');}
+// What the receipt keeps: cut to the oldest database's verdict size, with the rest counted.
+{const {withReceiptFlags,founderFlags}=await import('../server/finished-file-read.mjs');
+ const base={version:1,verdict:'pass',findings:[]},many=Array.from({length:200},(_,i)=>({section:A,issue:'TEST note '+i+' '+'x'.repeat(200)}));
+ const v=withReceiptFlags(base,many),dropped=many.length-(v.flagged.length-1);
+ assert.ok(new TextEncoder().encode(JSON.stringify(v)).length<=14000,'it fits');assert.ok(v.flagged.length>1&&v.flagged.length<many.length);
+ assert.equal(v.flagged.at(-1).issue,dropped+' more notes did not fit and were not kept.');
+ assert.equal(withReceiptFlags(base,[]),base);
+ assert.match(founderFlags({files_unread:['Plan tracker']})[0].issue,/did not read: Plan tracker\./);}
 // An earlier red-list finding answered both "fixed" and "open" is open, and is filed again.
 {const earlier=[{id:'s1',status:'fixed'},{id:'s1',status:'open'}],asked=[{id:'s1',section:A,issue:'TEST payroll folder.',harm:'data_exposed'}];
  const v=parseReview(JSON.stringify({version:1,verdict:'pass',findings:[],earlier}),{asked});
