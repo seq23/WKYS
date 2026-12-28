@@ -248,8 +248,15 @@ export async function durableReview(env,call,answers,report,evidence,context,pro
  const ask=async messages=>{try{reservation=await assessmentModel(env,call,messages,context);}finally{syncJob(live,context.job);}return reservation.value;};
  const again=e=>e instanceof HttpError&&['Assessment review returned invalid JSON.','Gemini reply incomplete or blocked.','AI reply incomplete or truncated.'].includes(e.message);
  const review=run=>reviewReport(run,answers,report,evidence,{body:proposal,approved,...(corrections?{client_corrections:corrections}:{}),...(context.focus==='proposal'&&context.canonical_proposal?{canonical_derived_proposal:context.canonical_proposal}:{}) ,...(publication?{publication_snapshot:publication}: {})},context.focus==='proposal'?'proposal':'report',undefined,claims);
- let verdict;try{verdict=await review(ask);}catch(e){if(!again(e))throw e;
+ let verdict,asked_again=false;try{verdict=await review(ask);}catch(e){if(!again(e))throw e;asked_again=true;
   verdict=await review(messages=>ask([...messages,{role:'system',content:'Your previous reply was '+(e.message.startsWith('Assessment review')?'not the JSON verdict':'cut off before the verdict')+'. Keep your reasoning short and return only the JSON object {"version":1,"verdict":"pass" or "fail","findings":[...]}, with money_uses and red_claims in it when they were asked for, and nothing before or after it.'}]));}
+ // A place on the red list the reply left unanswered is asked about once more, in the same one-more-call allowance. Only the
+ // missing answers are taken from the second reply; if that call fails or stays silent, it is still "none", which holds.
+ const silent=()=>(verdict.red_read||[]).filter(r=>r.said==='none').map(r=>r.id);
+ if(!asked_again&&silent().length){let more=null;
+  try{more=await review(messages=>ask([...messages,{role:'system',content:`Your previous reply left red_claims unanswered for ${silent().join(', ')}. Return the whole JSON object again, with exactly one red_claims answer ("yes", "no" or "unsure") for every id supplied.`}]));}catch{/* still "none": held */}
+  const answers2=new Map((more?.red_read||[]).map(r=>[r.id,r.said]));
+  verdict.red_read=verdict.red_read.map(r=>r.said==='none'?{...r,said:answers2.get(r.id)||'none'}:r);}
  // Cleanup findings (T5) go back to the caller for the editor; the recorded verdict holds only what holds.
  const cleanup=verdict.cleanup||[],flagged=verdict.flagged||[],red_read=verdict.red_read||[];delete verdict.cleanup;delete verdict.flagged;delete verdict.red_read;
  const record=held=>rpc(call,publication?'spry_record_bound_publication_review':'spry_record_assessment_review',{p_id:reservation.id,p_report_sha256:reportHash,p_proposal_sha256:proposalHash,p_approved:approved,p_verdict:held,...(publication?{p_snapshot:publication.snapshot_id,p_export:publication.export}: {})});
