@@ -169,6 +169,9 @@ jobs:
     concurrency:
       group: wkys-e2e-shared-stripe-test
       cancel-in-progress: false
+      # Without this GitHub keeps one waiting run and cancels the older one when a newer arrives (406's e2e, 28 Dec
+      # 2026). queue: max holds up to 100 waiting runs and takes them in the order they started waiting.
+      queue: max
     # The app's real cs_test session paid in Stripe TEST (decline, then success) through Stripe's
     # payment_pages API (the Stripe CLI fixture path), real signed webhooks via stripe listen, tampered
     # webhooks refused, production refusing the genuine TEST event, into a disposable local Supabase + Mailpit.
