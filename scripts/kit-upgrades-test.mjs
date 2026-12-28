@@ -197,7 +197,7 @@ console.log('kit: a business of one is never given a team');
 // No check refuses a paying customer's kit over ordinary wording: the sentence goes into every plan field and a kit comes out.
 {const phrase='Run one heavy job at a time on the press.';
  for(const buyer of ['buyer-functional','buyer-champion','buyer-division','buyer-ai-leader','buyer-technology','buyer-solo']){let fields=0;
-  const {kits}=await fixtureKits(buyer,{change:d=>{for(const rows of Object.values(d.sections))if(Array.isArray(rows))for(const row of rows)for(const [k,v] of Object.entries(row))if(typeof v==='string'&&v.length>25){row[k]=v+' '+phrase;fields++;}return d;}});
+  const {kits}=await fixtureKits(buyer,{change:d=>{const feed=v=>typeof v==='string'?(v.length>25?(fields++,v+' '+phrase):v):Array.isArray(v)?v.map(feed):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,feed(x)])):v;d.sections=feed(d.sections);return d;}});
   assert.ok(fields>100,buyer+': plan fields fed');
   assert.ok(Object.values(kits[0].files).some(x=>String(x).includes(phrase)),buyer+': the sentence reached the kit');}
  console.log('KIT_PLAN_WORDING_PASS: an ordinary sentence in every plan field never refuses a kit');}
