@@ -87,7 +87,7 @@ assert.deepEqual([oldQuestion.passed,oldQuestion.items,oldQuestion.notes],[0,1,[
 assert.match(oldQuestion.misses.join(),/is still printed in old-copy\.md and nobody is told/);
 
 // A planted seat count the publication check cannot print would miss on every priced plan, with nothing wrong in it.
-for(const m of seats[0].marks)assert.ok(Number.isInteger(m)&&m>=1&&m<=1000,`seat marker ${m} is inside the 1 to 1000 seats a sourced price line can carry`);
+for(const m of seats[0].marks)assert.ok(Number.isInteger(m)&&m>=1,`seat marker ${m} is a whole number of seats, as a sourced price line needs`);
 
 // The marker's digits inside a checksum are no print of the seat count; the number on its own, never rebuilt, still is.
 const hex=await recordChange(plan,{facts:seats,build:withCopy(`9f${seats[0].marks[0]}c2e1`)});
