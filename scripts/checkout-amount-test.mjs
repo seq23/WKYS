@@ -31,7 +31,7 @@ const reset=({code=null,session={},order={}}={})=>{
  const amount=PRICE[code]||150000;
  world={order:{id:ORDER,contact_id:contact.id,kind:'assessment',status:'pending',amount,referral_code:code,referral_code_id:null,blueprint_test_promotion_id:null,stripe_session:session===null?null:OLD,checkout_recovery_hash:recovery,created_at:new Date().toISOString(),...order},
   sessions:new Map(session===null?[]:[[OLD,stripeSession(OLD,amount,{metadata:{order_id:ORDER,...(code?{referral_code:code}:{})},...session})]]),
-  byKey:new Map(),params:new Map(),inFlight:new Set(),hold:{},count:{},attempts:new Map(),creates:[],calls:[],exceptions:new Map(),applied:[],fail:{},n:0};
+  byKey:new Map(),params:new Map(),inFlight:new Set(),hold:{},count:{},attempts:new Map(),creates:[],calls:[],exceptions:new Map(),applied:[],binds:[],fail:{},n:0};
 };
 const json=(v,status=200)=>Response.json(v,{status});
 const original=fetch,originalError=console.error,originalWarn=console.warn;
@@ -77,7 +77,7 @@ globalThis.fetch=async(url,o={})=>{
  if(p==='rpc/spry_capture')return json(contact.id);
  if(p==='spry_contacts')return json([contact]);
  if(p==='spry_orders'){
-  if(m==='PATCH'){await held('bind');if(!matches(world.order,u.searchParams))return json([]);Object.assign(world.order,args);return json([{...world.order}]);}
+  if(m==='PATCH'){await held('bind');if(!matches(world.order,u.searchParams))return json([]);if(args.stripe_session)world.binds.push({page:world.sessions.get(args.stripe_session)?.amount_total,order:world.order.amount});Object.assign(world.order,args);return json([{...world.order}]);}
   return json([{...world.order}]);
  }
  if(p==='rpc/spry_bind_public_promo_code'){
@@ -135,6 +135,7 @@ const link=id=>'https://checkout.stripe.com/c/pay/'+id;
 const openSessions=()=>[...world.sessions.values()].filter(s=>s.status==='open');
 // The one rule: what is handed out is the bound session, at the order's price, and nothing else can still take money.
 const onePage=(t,amount,why)=>{assert.equal(t.status,200,why+': '+JSON.stringify(t.body));
+ assert.deepEqual(world.binds.filter(b=>b.page!==b.order),[],why+': a page at another price was bound to the order');
  const open=openSessions();assert.deepEqual(open.map(s=>s.amount_total),[amount],why+': open Stripe pages');
  assert.equal(world.order.amount,amount,why+': order price');assert.equal(world.order.stripe_session,open[0].id,why+': bound');assert.equal(t.body.url,link(open[0].id),why+': link handed out');};
 const plain=(t,status,words,why)=>{assert.equal(t.status,status,why+': '+JSON.stringify(t.body));assert.ok(!t.body.url,why+': no link');assert.match(t.body.error,words,why);assert.doesNotMatch(t.body.error,/Provider request|Contact your concierge|reconcil/i,why);};
@@ -190,6 +191,7 @@ const cases={
  'Stripe busy or down: plain words, nothing raw':async()=>{
   for(const [status,error] of [[429,{type:'rate_limit_error'}],[500,{type:'api_error'}],[503,{type:'api_error'}],[400,{type:'invalid_request_error',param:'line_items[0]'}],[401,{type:'invalid_request_error'}]]){
    reset({session:null});world.fail.create={status,error};const t=await buy();plain(t,503,EMAIL,'create '+status);assert.match(t.body.error,/try again/);
+   if(status===429||status>=500)assert.match(t.body.error,/payment system is busy\. Nothing was charged/,'create '+status);
   }
   reset();world.fail.read=429;plain(await buy(),503,EMAIL,'read 429');assert.equal(world.creates.length,0);
  },
