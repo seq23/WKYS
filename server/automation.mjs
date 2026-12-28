@@ -3,7 +3,7 @@ import {renderBrandedEmailHtml,DEFAULT_PHYSICAL_ADDRESS,buyerGiftPs} from './ref
 import {scopePolicy} from './assessment-scope.mjs';
 import {AssessmentJobError,admissionCode,executeAssessmentJob,repairableRefusal,ADMISSION_REFUSALS,refusalKey,refusalClass,waivable} from './assessment-jobs.mjs';
 import {repairSections,durableReview,REVIEW_VERSION} from './assessment-review.mjs';
-import {editDraft,editableFindings,stillOpen} from './blueprint-editor.mjs';
+import {editDraft,editableFindings,stillOpen,RECORD_FIELDS} from './blueprint-editor.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
 import {researchAppendix,durableAssessmentResearch} from './assessment-research.mjs';
 import {remote,rest,rpc,need,HttpError,withWaived} from './funnel.mjs';
@@ -31,7 +31,11 @@ import {checkFigures,publishedFigures} from './benchmarks.mjs';
 import {CURRENT_VERSION,buyerFamily,schema,sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
 const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
 // A refused editor edit as a finding for the next round: its section, the field and the check that refused it.
-export const leftOutFindings=refused=>(refused||[]).filter(r=>r&&r.why&&r.at&&!String(r.at).startsWith('decisions#')).map(r=>({section:String(r.at).split('#')[0],issue:`Your edit to ${r.at}${r.field?' '+r.field:''} was left out because it failed a check: ${String(r.why).slice(0,300)}. Write that field again so it keeps the fix and passes the check.`})).slice(0,4);
+// A record edit the editor may send again, filed under the section that prints the field (review, 28 Dec 2026: a refused
+// access or legal_waits correction was dropped here, so no later round ever saw it).
+const recordField=r=>String(r.at).startsWith('decisions#')&&!!RECORD_FIELDS[r.at==='decisions#plan'?'plan':'workflow']?.includes(r.field);
+const printedIn=r=>r.at==='decisions#plan'?'Executive summary':r.field==='legal_waits'?'Prioritized opportunities':'Build specifications';
+export const leftOutFindings=refused=>(refused||[]).filter(r=>r&&r.why&&r.at&&(!String(r.at).startsWith('decisions#')||recordField(r))).map(r=>({section:recordField(r)?printedIn(r):String(r.at).split('#')[0],issue:`Your edit to ${r.at}${r.field?' '+r.field:''} was left out because it failed a check: ${String(r.why).slice(0,600)}. Write that field again so it keeps the fix and passes the check.`})).slice(0,4);
 
 export {sections};
 // The Blueprint is a paid client deliverable: it must read as written by a senior operator for this one business.

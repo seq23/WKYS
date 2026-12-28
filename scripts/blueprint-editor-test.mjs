@@ -159,6 +159,28 @@ console.log('editor batches passed.');
  const e=await editDraft(run,printed,{answers,decided,findings:[{section:'Build specifications',issue:'The role reads two ways.'}]});
  assert.equal(e.decided.decisions.workflows[0].access[0].role,role);assert.match(steps(e.doc),new RegExp(role));assert.doesNotMatch(steps(e.doc),/own client folder only/);}
 console.log('BLUEPRINT_EDITOR_RECORD_PASS a corrected record moves the line code prints from it');
+
+// 10b. A gate narrowed and reworded in one round, and a record fix landing beside prose (review, 28 Dec 2026).
+{const {applyFills}=await import('../server/decided-fills.mjs'),{decidedFindings}=await import('../server/decided-facts.mjs'),{writerReply}=await import('./assessment-structure-fixture.mjs');
+ const made=JSON.parse(writerReply(doc,[{role:'system',content:'SPLIT WRITING, SHARED PART'},{role:'user',content:'{"decided_facts":1}'}])),decided={decisions:made.decisions,today:'2026-12-28'};
+ const was='Does the consent rule apply to the reminder text?',is='May the AI tool read the client list?';
+ const printed=structuredClone(doc);printed.sections['Workflow inventory'][0].legal_check=was;applyFills(printed.sections,decided);
+ const all=d=>JSON.stringify(d.sections),stop='It does not go live until that answer is in.';
+ assert.ok(all(printed).includes(was)&&all(printed).includes(stop),'the gate is printed to start with');
+ const reword=edit('Workflow inventory#1','legal_check',is);
+ const narrowed=editRecord(decided,[edit('decisions#W1','legal_waits','ai_step')]);
+ for(const [label,opts] of [['narrowed',{decided:narrowed.decided,prior:decided}],['reworded only',{decided}]]){
+  const out=applyEdits(printed,[reword],{answers,...opts});assert.equal(out.applied.length,1,label+JSON.stringify(out.refused));
+  assert.ok(!all(out.doc).includes(was),label+': the old question is gone from every page');
+  if(label==='narrowed')assert.ok(!all(out.doc).includes(stop),'no "does not go live" line survives the narrower gate');}
+ const twice={'Build specifications':[{workflow_id:'W1',steps:'Legal gate before the AI step goes live: '+is+' Only the AI step waits for that answer; until it is in, do that step by hand and run the rest as written. '+was+' '+stop}]};
+ assert.ok(decidedFindings(twice,{decisions:narrowed.decided.decisions}).some(f=>/two legal gates/.test(f.issue)),'a leftover stop line is seen as a second gate');
+ // A record fix beside a prose fix is reported as applied, so an earlier refusal of it is cleared.
+ const fix=edit('decisions#W1','canonical_fields',['Item','Status']),prose=edit('Architecture#1','data_flow',printed.sections.Architecture[0].data_flow+' Checked weekly.');
+ const run=async()=>JSON.stringify({version:1,edits:[fix,prose]});
+ const e=await editDraft(run,printed,{answers,decided,findings:[{section:'Build specifications',issue:'The columns read two ways.'}]});
+ assert.deepEqual(e.applied.map(x=>x.at).sort(),['Architecture#1','decisions#W1'],JSON.stringify(e.refused));}
+console.log('BLUEPRINT_EDITOR_GATE_PASS a reworded gate replaces the old one and a record fix beside prose is reported');
 // 11. In the writer itself: an edit left out is named on the review record and handed to the next round, in the cleanup
 //     round after a pass and in a repair round that still has a section open.
 {const {advancedDraft}=await import('../server/automation.mjs'),{jobEnv,blueprintJob}=await import('./blueprint-job-harness.mjs'),{writerReply,isDeskRead,isEditorCall,asEdits}=await import('./assessment-structure-fixture.mjs');

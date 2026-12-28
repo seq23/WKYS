@@ -18,13 +18,20 @@ export function heldFindings(c){
 }
 // The checker's flag findings on this exact draft (three levels, her words 18 Dec 2026): not harmful enough to hold the
 // Blueprint, shown to the founder as flags she clears before approving. Any verdict: a held draft shows them too.
-export function reviewFlags(c){
+// The review record, only when it is about the report on this candidate.
+function boundReview(c){
  const ai=parse(c?.ai_review),sha=c?.export_json?.report_sha256;
- if(!ai||typeof sha!=='string'||!sha||ai.report_sha256!==sha)return [];
- // What the repair rounds could not finish is named here too: a section still out of step, and a correction code refused
- // that never landed (buyer read, 28 Dec 2026: both shipped with only a count in a log).
- const list=v=>Array.isArray(v)?v:[];
+ return ai&&typeof sha==='string'&&sha&&ai.report_sha256===sha?ai:null;
+}
+const list=v=>Array.isArray(v)?v:[];
+export function reviewFlags(c){
+ const ai=boundReview(c);if(!ai)return [];
+ // A section still out of step after the repair rounds is named here too (buyer read, 28 Dec 2026).
  const open=list(ai.sections_left_unrepaired).map(u=>({section:list(u?.sections)[0],sections:u?.sections,issue:'Still out of step after the repair rounds: '+String(u?.issue||'')}));
- const left=list(ai.edits_left_out).map(e=>{const at=String(e?.at||'');return {section:at.startsWith('decisions#')?'Decided record':at.split('#')[0],issue:`A correction to ${at}${e?.field?' '+e.field:''} was left out and never landed: ${String(e?.why||'')}`};});
- const seen=new Set();return [...list(ai.flagged),...open,...left].map(row).filter(f=>{if(!f)return false;const k=f.section+'\u0000'+f.issue;if(seen.has(k))return false;seen.add(k);return true;});
+ const seen=new Set();return [...list(ai.flagged),...open].map(row).filter(f=>{if(!f)return false;const k=f.section+'\u0000'+f.issue;if(seen.has(k))return false;seen.add(k);return true;});
+}
+// A correction a code check left out is told, not held: the earlier text stands, and a fault still there is the checker's
+// own flag.
+export function leftOutNotes(c){
+ return list(boundReview(c)?.edits_left_out).map(e=>{const at=String(e?.at||'');return {where:at.startsWith('decisions#')?'Decided record':at.split('#')[0]||'Blueprint',text:`A correction to ${at}${e?.field?' '+e.field:''} was left out by a check, so the earlier text stands: ${String(e?.why||'')}`};});
 }

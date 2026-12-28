@@ -43,13 +43,13 @@ export function correctionsFile(){
 
 // 2. Four operating habits, with this Blueprint's own owners and files (business kit only).
 export function runItFile({p,dashboard=false}){
- const owners=p.order.map(id=>`- ${id} — ${p.names[id]}. Owner: ${flat(p.acceptance[id]?.owner)||'not named yet; name one before it starts'}.`).join('\n');
+ const owners=(p?.order||[]).map(id=>`- ${id} — ${p.names[id]}. Owner: ${flat(p.acceptance[id]?.owner)||'not named yet; name one before it starts'}.`).join('\n');
  return ['# Run it like a startup',
   'Four habits that keep an AI system getting better instead of drifting. Each one points at a file you already have.',
   '## 1. Close every loop',
   'Every workflow acts, records what happened, and feeds it back. The done-test in each workflow file says what good looks like; your corrections log (your-ai-system/corrections.md) and its weekly check turn what went wrong into rules.',
   '## 2. One named owner per outcome',
-  `One person answers for each workflow's result, even when others help. Your owners:\n\n${owners}`,
+  `One person answers for each workflow's result, even when others help.${owners?` Your owners:\n\n${owners}`:''}`,
   '## 3. Spec and test before any build',
   'Nothing gets built, bought or switched on until its test is written down. Each workflow file ends with a one-page build spec: hand that page to whoever builds it, a person or an AI agent, and accept the work only when the test passes.',
   '## 4. A dashboard that answers questions',

@@ -111,4 +111,7 @@ console.log('KIT_UPGRADES_TEST_PASS: kit methods routed (business, ads, regulate
  const {kitUpgrades}=await import('../server/kit-upgrades.mjs');
  const made=kitUpgrades({approved:{sections:{}},answers:{c1:'solo'},p:{v:{solo:true}},files:{},ctx:{}});
  assert.doesNotMatch(made['governance/legal-checklist.md'],/your team/,'the kit passes the buyer\'s own case through');}
+{const {runItFile}=await import('../server/kit-upgrades.mjs');
+ assert.doesNotMatch(runItFile({p:{v:{solo:true}}}),/Your owners:/,'no ranked order: the owner list is left out, never a crash');
+ assert.match(runItFile({p:{order:['W1'],names:{W1:'Client lists'},acceptance:{W1:{owner:'You'}}}}),/Your owners:\n\n- W1 — Client lists\. Owner: You\./);}
 console.log('kit: a business of one is never given a team');

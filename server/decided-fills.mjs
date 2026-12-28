@@ -10,6 +10,7 @@
 import {need} from './funnel.mjs';
 import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay,moveCheckDates,TOGETHER,workingDayBefore} from './plan-facts.mjs';
 import {tokenPriceFor} from './decided-facts.mjs';
+import {LEGAL_GATES} from './legal-gate.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
 import {designFor,kitNames,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
@@ -136,9 +137,6 @@ const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // stop, and every file that carries the go-live prints this one sentence.
 // What waits for the answer is the writer's own call, in the decided record (legal_waits): only 'ai_step' narrows the stop
 // (the work goes on by hand). Anything else, or nothing, holds the whole workflow.
-const LEGAL_GATES={
- workflow:{lead:'Legal gate before this goes live',stop:'It does not go live until that answer is in.'},
- ai_step:{lead:'Legal gate before the AI step goes live',stop:'Only the AI step waits for that answer; until it is in, do that step by hand and run the rest as written.'}};
 const gateScope=w=>w?.legal_waits==='ai_step'?'ai_step':'workflow';
 const gateIn=text=>{const t=str(text);for(const [scope,{lead,stop}] of Object.entries(LEGAL_GATES)){const i=t.indexOf(lead),j=i<0?-1:t.indexOf(stop,i);if(j>=0)return {scope,text:t.slice(i,j+stop.length)};}return null;};
 export const legalGateIn=text=>gateIn(text)?.text||'';
@@ -310,9 +308,11 @@ export function applyFills(sections,decided){
  each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,unrepeated(without(r[f.field],value),value)].filter(Boolean).join(' ');});
  return sections;
 }
-export function stripFills(sections,decided){
+// legalFrom: the sections whose legal_check the printed gates carry, when the sections being stripped already hold a
+// reworded question (an edit rewrote it): the old gate is matched and taken out by the question it was printed with.
+export function stripFills(sections,decided,legalFrom=sections){
  const c=fillContext(decided);if(!c)return sections;
- c.legal=legalChecks(sections);
+ c.legal=legalChecks(legalFrom);
  each(sections,c,(f,r,value)=>{if(value&&f.mode==='lead'&&r[f.field]!==undefined)r[f.field]=without(r[f.field],value);});
  return sections;
 }
