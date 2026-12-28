@@ -1735,9 +1735,9 @@ why: code prints the one gate from the record, so the writer's own stop line wou
 why: a correction to prose alone left the old sentence code prints from the record beside it (both samples, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
 - Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list with the same people and tools (only role and given_by change); legal_waits is ai_step or workflow.
-- Who may see what: code applies only a change that gives no more access: a row taken away, a lower level (Editor to Viewer), a bare level limited (Editor to Editor on one folder only), or a grant the record already holds for that person and tool.
-- A new grant, a higher or differently worded level, a role naming a second level or folder, and a looser or reworded rule are not applied, so do not return them: change the pages to match the record.
-- A tighter rule is applied when the paste rule keeps its whole remove list and only adds to it, or the folder access rule becomes "Only the owner opens the folders". decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill.
+- Who may see what: code applies only a change that gives no more access: a row taken away, a role written exactly as Viewer, Can view, Commenter, Can comment, Can edit or Editor at the same level or lower, optionally followed by on, in or of, one to three words, then folder, sheet, tab, file or tracker, then only (Editor on the Uploads folder only), or a grant the record already holds for that person and tool.
+- A new grant, a higher level, any other wording of a role and any change to the paste rule are not applied, so do not return them: change the pages to match the record.
+- The folder access rule changes only to "Only the owner opens the folders". decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill.
 
 ### `server/legal-gate.mjs` · LEGAL_GATES
 why: the printed gate says exactly what waits; used only when the writer recorded ai_step, and the whole workflow is held when it did not say (28 Dec 2026) | decided: 2026-12-28 | verdict: keep
@@ -1770,7 +1770,7 @@ why: these say why a record correction was refused and go back to the editor onc
 - this sheet rule is not yours to edit here: code writes a designed sheet's rules, and a rule is never empty
 
 ### `server/blueprint-editor.mjs` · LEVELS
-why: the access levels code can compare, so narrower or wider is worked out from the record and never taken from the writer. A role that starts with none of these words is left as it was and noted to the founder; nothing is held (review of 408, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+why: the access levels code can compare, so narrower or wider is worked out from the record and never taken from the writer. A role that is not one of the closed forms is left as it was and noted to the founder; nothing is held for it (reviews of 408, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
 - view only
 - read only
@@ -1779,6 +1779,7 @@ why: the access levels code can compare, so narrower or wider is worked out from
 why: the owner ruling is that the AI is not choked and a difference goes to the founder: a change that may give more access is not applied, the founder is told what was asked, and the draft ships (review of 408, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
 - code applies only a change it can tell gives no more access; this one was not applied and the founder was told.
+- Not applied, the editor asked for it and code cannot tell that it gives no more access: {}
 
 ## Not a prompt
 
@@ -1989,8 +1990,8 @@ why: the owner ruling is that the AI is not choked and a difference goes to the 
 | `server/assessment-research.mjs` | explicitCapabilityLines | 2 | picks which vendor-page sentence may be quoted as capability; reads no buyer words, and dynamic vendor retrieval is off | no | meaning | keep | 2026-12-27 |
 | `server/assessment-structure.mjs` | RECOMMENDED | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `server/assessment-structure.mjs` | parseStructure | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
-| `server/blueprint-editor.mjs` | REMOVE | 1 | the remove list of a paste rule, so a longer list can be taken; a rule it cannot read is left as it was and noted to the founder | no | safety | keep | 2026-12-28 |
-| `server/blueprint-editor.mjs` | LOOSENS | 1 | words that would loosen a longer paste rule; it only ever refuses the change, which is noted to the founder, and holds nothing | no | safety | keep | 2026-12-28 |
+| `server/blueprint-editor.mjs` | GRANT | 1 | the one closed form a new access role may take; anything else is left as it was and noted to the founder | no | safety | keep | 2026-12-28 |
+| `server/blueprint-editor.mjs` | MORE | 1 | a level or joining word inside the place a role names; it only ever refuses the change, which is noted to the founder, and holds nothing | no | safety | keep | 2026-12-28 |
 | `server/blueprint-editor.mjs` | OWNER_ALONE | 1 | the one folder rule code can prove tighter than any other; anything else is left as it was and noted to the founder | no | safety | keep | 2026-12-28 |
 | `server/blueprint-founder-digest.mjs` | figureRole | 3 | only which percents the founder's internal list shows as unsourced; rewrites, drops and holds nothing, and the fact checker reads every claim with a model, so no second paid call | no | meaning | keep | 2026-12-27 |
 | `server/blueprint-html.mjs` | CRITERION_LEAD | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-13 |
