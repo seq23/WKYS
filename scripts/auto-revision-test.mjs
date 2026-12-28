@@ -28,8 +28,8 @@ edited['Executive summary'][0].strategy='Prepare draft invoices from completed p
 // A recorded fake of the database's service-role functions. `policy.auto_send` is the founder's switch; the fake honours it the way
 // the real function does, so a job that asked for a release it should not get is visible as a state change.
 // `prior` is a tool an earlier revision already suggested: the stored report then ends with its block.
-function world({switchOn=false,claim='job',digestOk=true,prior=null,priorSha=null}={}){
- const stored=prior?report+outsideBlock(prior):report,storedExport=prior?{...exportJson,outside_suggestions:prior,report_sha256:priorSha}:exportJson;
+function world({switchOn=false,claim='job',digestOk=true,prior=null,priorSha=null,held=null}={}){
+ const stored=held?held.report:prior?report+outsideBlock(prior):report,storedExport=held?held.exportJson:prior?{...exportJson,outside_suggestions:prior,report_sha256:priorSha}:exportJson;
  const w={log:[],job:null,announced:[],mails:[],policy:{auto_send:switchOn},digestPut:0};
  w.job={job_id:jobId,client_id:client,state:'drafting',window_label:'inside',revision_until:'2026-12-27T00:00:00Z',base_revision:1,draft_revision:null,instructions:null,changes:null,qa:null,failure:null,customer,requests:[{id:'r1',created_at:'2026-12-20T10:00:00Z',message:REQUEST}]};
  let saved=null;
@@ -249,6 +249,23 @@ await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.c
  assert.throws(()=>applySectionEdits(secs,[{section:'C',find:'Podium',replace:'x'}],editable),/invalid section heading/,'only editable sections');
  assert.throws(()=>applySectionEdits(secs,[],editable),/no usable edits/);
  assert.match(EDIT_RULE,/never a whole section/);}
+// 3b. A counsel stop in a Blueprint sent with nobody looking. Narrowed to the AI step: told to the founder and sent, as a first
+// draft's is. Taken away: the founder decides, because the request behind it is a client's own text.
+{const question='May TEST invoices name a past customer?',P='Prioritized opportunities',{LEGAL_GATES}=await import('../server/legal-gate.mjs');
+ const text=scope=>`${LEGAL_GATES[scope].lead} (owner: the Approver): get counsel's written answer to this question. ${question} ${LEGAL_GATES[scope].stop}`;
+ const secs=structuredClone(blueprint.sections);secs[P][0].effort+=' '+text('workflow');secs['Workflow inventory'][0].legal_check=question;
+ const made=buildEditedBlueprint(secs,answersFixture,[],null),held={report:made.report,exportJson:{...exportJson,sections:made.sections,report_sha256:await hash(made.report)}};
+ assert.ok(made.report.includes(text('workflow')),'the stop is printed before the revision');
+ const revise=async(edits,opts={})=>{const w=world({switchOn:true,held});await autorevTick(env,w.call,deps(w,{reply:JSON.stringify({version:1,edits}),...opts}));return w;};
+ const swap=replace=>[{section:P,find:text('workflow'),replace}];
+ const less=await revise(swap(text('ai_step')));
+ assert.equal(less.job.state,'sent',less.job.failure||'');assert.match(less.mails[0].text,/narrowed the stop on W1 Weekly invoice preparation from the whole workflow to only the AI step\. Question: May TEST invoices name a past customer\?/);
+ const gone=await revise(swap('Start when ready.'));
+ assert.equal(gone.job.state,'ready',gone.job.failure||'');assert.equal(gone.released||0,0,'never sent by itself');assert.match(gone.mails[0].text,/took away the stop on W1 Weekly invoice preparation/);
+ const both=await revise([...swap('Start when ready.'),{section:P,find:'TEST a passage nobody wrote',replace:'x'}]);
+ assert.equal(both.job.state,'held');assert.match(both.mails[0].text,/took away the stop on W1/,'a draft held for another reason names it too');
+ const same=await revise([{section:P,find:'Return to manual preparation',replace:'Go back to manual preparation'}]);
+ assert.equal(same.job.state,'sent',same.job.failure||'');assert.doesNotMatch(same.mails[0].text,/the stop on W1/,'a stop left alone is not mentioned');}
 // The writer is told to mark up, and an edit that did not match holds the draft for the founder instead of sending it.
 {const w=world({switchOn:true}),d=deps(w,{reply:JSON.stringify({version:1,edits:[{section:'Executive summary',find:blueprint.sections['Executive summary'][0].strategy,replace:edited['Executive summary'][0].strategy},{section:'Executive summary',find:'a passage the writer misquoted',replace:'new words'}]})});
  const out=await autorevTick(env,w.call,d);

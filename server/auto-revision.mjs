@@ -18,10 +18,20 @@ import {verifySuggestions,outsideBlock,OUTSIDE_HEADING,MAX_SUGGESTIONS} from './
 import {CLIENT_NOTES_MAX} from '../assets/founder-plain-words.js';
 import {autorevEmail} from './auto-revision-email.mjs';
 import {founderVerdict,leadWith} from './founder-mail.mjs';
+import {legalStops} from './decided-fills.mjs';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTROL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 const MAX_ANNOUNCE_PER_TICK=5;
+// What a revision did to the printed counsel stops. A whole-workflow stop that now holds only the AI step is told to the
+// founder and goes on, as a first draft's is (automation.mjs legal_stops_narrowed). A stop that is gone waits for the founder:
+// the request behind it is a client's own text, and only counsel's answer ends a stop.
+export function stopChanges(before,after){
+ const whole=legalStops(before,'workflow'),part=legalStops(before,'ai_step'),kept=new Set([...legalStops(after,'workflow'),...legalStops(after,'ai_step')].map(w=>w.workflow_id));
+ const stillWhole=new Set(legalStops(after,'workflow').map(w=>w.workflow_id)),name=w=>w.workflow_id+(w.name?' '+w.name:''),note=(w,issue)=>({section:'Legal stop',issue:`${issue} Question: ${w.question}`});
+ const all=[...whole,...part.filter(p=>!whole.some(w=>w.workflow_id===p.workflow_id))];
+ return {narrowed:whole.filter(w=>kept.has(w.workflow_id)&&!stillWhole.has(w.workflow_id)).map(w=>note(w,`This revision narrowed the stop on ${name(w)} from the whole workflow to only the AI step.`)),
+  gone:all.filter(w=>!kept.has(w.workflow_id)).map(w=>note(w,`This revision took away the stop on ${name(w)} that waits for counsel's answer.`))};}
 const DROP_WHY={NO_SOURCE:'not on the price list and no vendor page was given',STALE_PRICE_LIST:'its price list entry is out of date',NO_PRICE_ON_PAGE:'no price is stated on the page',RETRIEVAL_OFF:'not on the price list, and reading vendor pages is switched off',NOT_AN_OFFICIAL_PAGE:'the link is not the vendor\'s own page',PAGE_UNREADABLE:'the vendor page could not be read',OVER_LIMIT:'the list is full'};
 const plain=e=>String(e?.message||e||'unknown').replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,300)||'unknown';
 
@@ -98,6 +108,7 @@ async function draft(env,call,job,deps){
  const note=('Client revision requested: '+cleanNotes.replace(/\s+/g,' ')).slice(0,480);
  const n=await rpc(call,'spry_autorev_save',{p_job:id,p_report:out.generated.report,p_export:exportJson,p_proposal:d0.proposal,p_note:note});
  need(Number.isSafeInteger(n)&&n===started+1,502,'The draft could not be saved.');
+ const stops=stopChanges(d0.export_json.sections,out.generated.sections);
  // 3. Two independent QA reviews of what was saved.
  const d1=await rpc(call,'spry_autorev_draft',{p_job:id});
  need(d1&&d1.revision===n&&d1.state==='needs_qa',502,'The saved draft could not be read back.');
@@ -111,7 +122,7 @@ async function draft(env,call,job,deps){
  // decides, it is never sent by itself.
  const unapplied=out.unapplied||[];
  if(unapplied.length||notMet.length){
-  const findings=[...notMet,...unapplied.map(u=>`Not applied in ${u.section} (${u.why}): "${u.find}" -> "${u.replace}"`)].slice(0,20);
+  const findings=[...[...stops.gone,...stops.narrowed].map(x=>x.issue),...notMet,...unapplied.map(u=>`Not applied in ${u.section} (${u.why}): "${u.find}" -> "${u.replace}"`)].slice(0,20);
   const qa={verdict:'pass',findings,report_passed:true,unapplied:unapplied.length};
   const why=[unapplied.length&&unapplied.length+' of the writer\'s edits did not match the Blueprint text',notMet.length&&notMet.length+' suggested tool(s) had no source and were left out'].filter(Boolean).join('; ');
   need(await rpc(call,'spry_autorev_finish',{p_job:id,p_state:'held',p_qa:qa,p_failure:why+'; check them before approving.'})===true,502,'The hold could not be recorded.');
@@ -119,11 +130,12 @@ async function draft(env,call,job,deps){
  }
  // 4. The digest. A flag alone never stops the send: she gets it by email and the revision goes on (her ruling 28 Dec 2026). It
  // still waits for a red-list finding (held above), a digest hold such as a check that did not run, a digest that cannot be
- // stored (never read as clean), or finished files the check could not read.
+ // stored (never read as clean), finished files the check could not read, or a counsel stop that is gone.
  const digest=(deps.buildDigest||buildDigest)({...d1,client_id:client}),stored=await storeDigest(call,client,d1,digest);
- const oneClick=!!stored&&stored.not_migrated!==true&&digest.one_click===true&&!q.files_unread;
+ const oneClick=!!stored&&stored.not_migrated!==true&&digest.one_click===true&&!q.files_unread&&!stops.gone.length;
  // Sent with nobody looking: the digest's own notes go in the same email.
- const flagged=oneClick?[...q.flagged,...(digest.advisory||[]).map(b=>({section:b.where,issue:b.text}))]:q.flagged;
+ const told=[...stops.gone,...stops.narrowed,...q.flagged];
+ const flagged=oneClick?[...told,...(digest.advisory||[]).map(b=>({section:b.where,issue:b.text}))]:told;
  const qa={verdict:'pass',findings:[],flagged,cleanup:q.cleanup,one_click:oneClick,blocking:digest.blocking.length,noted:digest.advisory?.length||0};
  need(await rpc(call,'spry_autorev_bind',{p_job:id,p_review:q.review_id,p_proposal_review:q.proposal_review_id,p_qa:qa,p_flags_clear:oneClick})===true,502,'The reviews could not be bound to the draft.');
  // 5. Option B. The database is the only judge of the switch, the hold, the refund and every other condition.
