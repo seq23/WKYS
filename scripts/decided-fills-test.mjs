@@ -373,6 +373,8 @@ console.log('Check dates: never a weekend or holiday; two checks on one date are
  assert.equal(JSON.stringify(applyFills(structuredClone(s),d)),JSON.stringify(s),'applying twice changes nothing');
  assert.equal(legalGateIn(stripFills(structuredClone(s),d)[P][0].effort),'','a repair is not asked to retype it');
  assert.ok(!JSON.stringify(applyFills(blank(2),d)).includes('Legal gate'),'no question, no gate anywhere');
+ // A business of one whose approver is "not named" is still "you", never a second person.
+ assert.match(legalGateIn(applyFills(fresh(),make(2,{w:i=>({owner:'You',approver:'not named',go_live_week:3})}))[P].find(r=>r.workflow_id==='W1').effort),/\(owner: you, due /,'not named never invents an Approver for a business of one');
  // Week 1 go-live: the date never falls before the plan starts.
  const one=applyFills(fresh(),make(2,{w:()=>({approver:'CFO',go_live_week:1})}));
  assert.match(one[P].find(r=>r.workflow_id==='W1').effort,/due Monday 14 December 2026\)/);}

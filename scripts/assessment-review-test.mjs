@@ -232,3 +232,4 @@ assert.equal(repairTargets([]),null);
  console.log('a sourced suggestion block brings its review rule');}
 // A buyer cannot act on 'source 1 does not show it', and 3 setup hours cannot hold 25 steps: the reader flags both.
 {const text=peRules({},'2026-12-27');assert.match(text,/a source, an evidence ID or a vendor page does not show, state or list a fact/);assert.match(text,/a stated number of setup hours that cannot hold the steps listed for it/);}
+assert.match(peRules({},"2026-12-27"),/gives the final yes to a job title or a name instead of "the Approver"[^]*never a finding/,"one word for the yes reaches the review prompt");

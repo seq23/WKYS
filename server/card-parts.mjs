@@ -10,7 +10,7 @@
 import {line,expertLens} from './line-sets.mjs';
 import {PACKS,SHARED_EXPERTS,SAFETY_CRITICAL_PACKS,getPack,expertRole} from './packs.mjs';
 import {ROW_TEXT,cardStop} from './money-keep.mjs';
-import {APPROVER,UNNAMED,oneBuyer,approverWord,startSentence} from './approver.mjs';
+import {APPROVER,UNNAMED,oneBuyer,approverWord,startSentence,namedApprover} from './approver.mjs';
 import {ALL_FIELDS,LOCKED_APPROVAL,approvalsOf,optionsFor,typeOf,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 
 export const CARD='Workflow card';
@@ -95,9 +95,9 @@ export function approverList(answers={},{family='owner',decisions=null,ids=[],na
  if(oneBuyer(family,answers))return null;
  const d=decisions||{},decided=arr(d.workflows),order=(ids.length?ids:decided.map(w=>w?.workflow_id)).map(str).filter(Boolean);
  // Several ventures that each said who signs off: the plan-wide approver never stands in for one venture's own answer.
- const ventures=ventureSignoffs(answers,arr(raw(answers).mv3).map(r=>r?.nick)),fallback=ventures.length?'':str(d.c5_approver)||UNNAMED;
- const rows=order.map(id=>({id,name:str(names instanceof Map?names.get(id):names?.[id]),who:str(decided.find(w=>str(w?.workflow_id)===id)?.approver)||fallback})).filter(r=>r.who);
- const kinds=(approvalGroups(answers,d.c5_approvals)||[]).map(g=>({who:g.who,touches:g.touches.map(l=>shownLabel(answers,l,APPROVER))}));
+ const ventures=ventureSignoffs(answers,arr(raw(answers).mv3).map(r=>r?.nick)),fallback=ventures.length?'':namedApprover(d.c5_approver)||UNNAMED;
+ const rows=order.map(id=>({id,name:str(names instanceof Map?names.get(id):names?.[id]),who:namedApprover(decided.find(w=>str(w?.workflow_id)===id)?.approver)||fallback})).filter(r=>r.who);
+ const kinds=(approvalGroups(answers,d.c5_approvals)||[]).map(g=>({who:namedApprover(g.who)||UNNAMED,touches:g.touches.map(l=>shownLabel(answers,l,APPROVER))}));
  return {rows,kinds,ventures};
 }
 export function approverLines(list){

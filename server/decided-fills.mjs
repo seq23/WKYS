@@ -13,7 +13,7 @@ import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
 import {designFor,kitNames,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
-import {APPROVER} from './approver.mjs';
+import {APPROVER,namedApprover} from './approver.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -131,7 +131,7 @@ const LEGAL_LEAD='Legal gate before this goes live',LEGAL_STOP='It does not go l
 export const legalGateIn=text=>{const t=str(text),i=t.indexOf(LEGAL_LEAD),j=i<0?-1:t.indexOf(LEGAL_STOP,i);return j<0?'':t.slice(i,j+LEGAL_STOP.length);};
 const legalChecks=sections=>new Map(arr(sections?.['Workflow inventory']).filter(r=>str(r?.legal_check)).map(r=>[r.workflow_id,str(r.legal_check)]));
 // A business of one: every decided workflow is both done and signed by the buyer.
-const alone=c=>[...c.ws.values()].every(w=>isYou(str(w.owner))&&isYou(str(w.approver)||str(w.owner)));
+const alone=c=>[...c.ws.values()].every(w=>isYou(str(w.owner))&&isYou(namedApprover(w.approver)||str(w.owner)));
 function legalGate(c,w){
  const asked=w&&c.legal?.get(w.workflow_id);if(!asked)return null;
  const due=Math.max(workingDayBefore(c.dates.week(num(w.go_live_week))),c.dates.start);

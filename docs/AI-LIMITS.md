@@ -1703,6 +1703,19 @@ why: a buyer inside a company may put its data only in company-approved tools (o
 
 - , only in tools my company approved
 
+### `server/approver.mjs` · APPROVER_RULE
+why: one word for the person who gives the final yes, so a Blueprint never names two approvers for one workflow or guesses one (her ruling 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- ONE WORD FOR THE YES: in every sentence, message, prompt, step and sheet heading you write, the person who gives the final yes is "the Approver", never a job title or a name ("Nothing is sent until the Approver says yes";
+- Only the yes is renamed: the person who does or checks the work keeps their title, and a title that is not giving a yes stays ("the finance lead reviews margins").
+- Where the intake does not say who gives a yes, write "not named" in that decisions field, never a guess and never the workflow's owner; prose still says "the Approver".
+- A business of one writes "you" and "your yes", never "the Approver".
+
+### `server/assessment-review.mjs` · reviewRules
+why: a job title given the final yes contradicts the one list of who approves (her ruling 27 Dec 2026); a flag, never a hold | decided: 2026-12-27 | verdict: keep
+
+- Flag as a finding a line that gives the final yes to a job title or a name instead of "the Approver" (the person doing or checking the work keeps their title, and a business of one says "you"); the list near the front that names who the Approver is, and decisions that carry the role, are never a finding.
+
 ## Not a prompt
 
 | file | holder | why |
