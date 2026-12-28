@@ -23,6 +23,8 @@ const token='c'.repeat(64),recovery=await checkoutRecoveryHash(contact,token);
 
 const OLD='cs_live_old1',ORDER='66666666-6666-4666-8666-666666666666';
 const PRICE={[GIFT150_CODE]:135000,[CHARLESTON100_CODE]:140000};
+// A referral code: $100 off, so weaker than GIFT150.
+const REF={id:'99999999-9999-4999-8999-999999999999',code:'SPRY-ABC234',active:true,expires_at:'2099-01-01T00:00:00Z',redemptions_used:0,max_redemptions:5,source_email:'friend@example.com',discount_cents:10000};
 const hoursAgo=h=>new Date(Date.now()-h*3600000).toISOString();
 let world;
 const stripeSession=(id,amount,extra={})=>({id,livemode:true,mode:'payment',client_reference_id:ORDER,metadata:{order_id:ORDER},currency:'usd',customer_email:contact.email,amount_total:amount,status:'open',payment_status:'unpaid',payment_intent:null,url:'https://checkout.stripe.com/c/pay/'+id,...extra});
@@ -38,7 +40,7 @@ const original=fetch,originalError=console.error,originalWarn=console.warn;
 const held=async name=>{const n=world.count[name]=(world.count[name]||0)+1,h=world.hold[name];if(h&&h.nth===n){h.arrived();await h.open;}};
 const holdNth=(name,nth)=>{let release,arrived;const open=new Promise(r=>{release=r;}),there=new Promise(r=>{arrived=r;});world.hold[name]={nth,open,arrived};return {release,there};};
 const matches=(row,params)=>[...params].every(([k,v])=>k==='select'||k==='limit'||k==='order'||(v==='is.null'?row[k]===null:v.startsWith('eq.')?String(row[k])===v.slice(3):v.startsWith('lt.')?Date.parse(row[k])<Date.parse(v.slice(3)):true));
-const exception=(row)=>{if(world.exceptions.has(row.event_id))return false;world.exceptions.set(row.event_id,row);return true;};
+const exception=(row)=>{if(world.exceptions.has(row.event_id))return false;world.exceptions.set(row.event_id,{state:'open',...row});return true;};
 globalThis.fetch=async(url,o={})=>{
  const u=new URL(url),m=(o.method||'GET').toUpperCase(),p=u.pathname.replace('/rest/v1/','');
  await new Promise(r=>setImmediate(r));
@@ -73,6 +75,7 @@ globalThis.fetch=async(url,o={})=>{
  if(p==='spry_ai_operations')return json([{paused:false}]);
  if(p==='spry_commercial_settings')return json([{id:true,checkout_terms_required:true}]);
  if(p==='spry_agreement_templates')return json([agreement]);
+ if(p==='spry_referral_codes')return json([REF]);
  if(p==='rpc/spry_public_rate'||p==='rpc/spry_accept_agreement')return json(true);
  if(p==='rpc/spry_capture')return json(contact.id);
  if(p==='spry_contacts')return json([contact]);
@@ -157,7 +160,27 @@ const cases={
   onePage(await buy({discount_code:GIFT150_CODE,amount:1,unit_amount:1}),135000,'same code again, a lying amount ignored');
  },
  'a smaller discount never replaces the price already on the page':async()=>{
-  reset({code:GIFT150_CODE});onePage(await buy({discount_code:CHARLESTON100_CODE}),135000,'keeps the cheaper page');assert.equal(world.creates.length,0);
+  reset({code:GIFT150_CODE});onePage(await buy({discount_code:REF.code}),135000,'keeps the cheaper page');assert.equal(world.creates.length,0);
+ },
+ 'the retired CHARLESTON100: told it has ended, and nothing is closed or reserved':async()=>{
+  reset();plain(await buy({discount_code:' charleston100 '}),400,/CHARLESTON100 has ended\. Nothing was charged\. Remove the code/,'retired');
+  assert.match((await buy({discount_code:CHARLESTON100_CODE})).body.error,EMAIL);
+  assert.equal(world.sessions.get(OLD).status,'open','the $1,500 page stays payable');assert.equal(world.order.amount,150000);assert.equal(world.order.referral_code,null);assert.equal(world.order.stripe_session,OLD);
+  assert.equal(world.creates.length,0);assert.ok(!world.calls.some(x=>/expire|bind_|rotation/.test(x)),'no close, no reservation');
+  onePage(await buy(),150000,'without the code');
+  reset({session:null});plain(await buy({discount_code:CHARLESTON100_CODE}),400,/has ended/,'retired on a new order');assert.equal(world.creates.length,0);assert.equal(world.order.referral_code,null);
+ },
+ 'a payment that needs a person: the other open page is closed and no new one is handed out':async()=>{
+  reset();world.sessions.set('cs_live_other',stripeSession('cs_live_other',123400,{metadata:{order_id:ORDER}}));
+  assert.equal((await pay('cs_live_other')).status,200);
+  assert.equal(world.sessions.get(OLD).status,'expired','the other page can take no money');
+  plain(await buy(),409,/do not pay again/i,'press after paying');assert.match((await buy()).body.error,EMAIL);assert.deepEqual(openSessions(),[],'no open page');
+  [...world.exceptions.values()].forEach(x=>{x.state='reviewed';});onePage(await buy(),150000,'once a person has dealt with it');
+ },
+ 'a page made for a changed order that cannot be closed is logged':async()=>{
+  reset({session:null});const gate=holdNth('create',1),seen=[];console.error=(...a)=>seen.push(a.join(' '));
+  const first=buy();await gate.there;Object.assign(world.order,{amount:135000,referral_code:GIFT150_CODE});world.fail.expire=true;gate.release();await first;
+  assert.ok(seen.some(x=>x.startsWith('CHECKOUT_STALE_PAGE_OPEN '+ORDER)),seen.join('|'));
  },
  'a payment already made: a code opens no second page':async()=>{
   reset({session:{status:'complete',payment_status:'paid',url:null}});

@@ -143,6 +143,7 @@ const PAYMENT_STARTED='A payment was already started or made on your earlier che
 const ORDER_NOT_OPEN='This order is not open for a new checkout. Email hello@wekeepyouspry.com before paying again.';
 const NEEDS_US='We could not open a new checkout page for this order. Please email hello@wekeepyouspry.com before paying again.';
 const ONE_CODE='This order already has a code, and that second code cannot be added. Press the button without it to pay the price shown, or email hello@wekeepyouspry.com.';
+const PAID_CHECKING='We have a payment on this order and are checking it. Please do not pay again. Email hello@wekeepyouspry.com.';
 const CODE_NOT_ADDED='That code could not be added to this order. Please try again, or email hello@wekeepyouspry.com.';
 const STUCK='We could not open a new checkout link for this order. Nothing was charged on this page. Please email hello@wekeepyouspry.com and we will send you a working one.';
 const BUSY='Our payment system is busy. Nothing was charged on this page. Please try again, or email hello@wekeepyouspry.com.';
@@ -249,7 +250,7 @@ async function checkout(env,call,c,kind,origin,order=null,acceptance=null,guestT
   const next={...current,checkout_recovery_hash:o.checkout_recovery_hash};
   if(next.amount!==o.amount||next.referral_code!==o.referral_code){
    // The order changed while this page was being made (a code added by another tap): close it, never hand it out.
-   await closeSession(env,o,c,s.id,live);
+   if(await closeSession(env,o,c,s.id,live)==='open')console.error('CHECKOUT_STALE_PAGE_OPEN',o.id);
    if(!next.stripe_session)return issue(next,depth+1);
   }
   need(next.stripe_session,503,TRY_AGAIN);
@@ -338,7 +339,9 @@ export async function finalizeImplementationCancellation(env,call,body,actor,req
  need(result?.state==='canceled'&&result.order_canceled===true&&result.credit_released===false,409,'Cancellation requires reconciliation.');
  return result;
 }
-async function heldCheckout(call,orderId){return one(call,'spry_payment_exceptions',{order_id:'eq.'+orderId,event_type:'eq.checkout.rotation_paid_hold'});}
+async function heldCheckout(call,orderId){return await one(call,'spry_payment_exceptions',{order_id:'eq.'+orderId,event_type:'eq.checkout.rotation_paid_hold'})
+ // A payment at another amount that needs a person: no second page until it is dealt with.
+ ||await one(call,'spry_payment_exceptions',{order_id:'eq.'+orderId,event_type:'eq.checkout.amount_mismatch',state:'eq.open'});}
 async function expireKnownHeldCheckout(call,env,orderId,paidSession){
  const order=await one(call,'spry_orders',q(orderId));
  if(!order?.stripe_session||order.stripe_session===paidSession)return;
@@ -349,7 +352,8 @@ async function expireKnownHeldCheckout(call,env,orderId,paidSession){
 async function checkedCheckoutReply(call,env,order,contact,session){
  const current=await one(call,'spry_orders',q(order.id));
  need(current?.status==='pending'&&current.stripe_session===session.id&&(order.kind!=='assessment'||current.checkout_recovery_hash===order.checkout_recovery_hash),409,'Checkout changed. Sign in if you already paid, or contact SPRY.');
- if(await heldCheckout(call,order.id)){if(checkoutLiveMode(env))await expireHeldCheckout(env,order,contact,session.id);throw new HttpError(409,'Payment requires reconciliation. Contact SPRY.');}
+ const held=await heldCheckout(call,order.id);
+ if(held){if(checkoutLiveMode(env))await expireHeldCheckout(env,order,contact,session.id);throw new HttpError(409,held.event_type==='checkout.amount_mismatch'?PAID_CHECKING:'Payment requires reconciliation. Contact SPRY.');}
  return reply({url:session.url});
 }
 export async function pendingGuestCheckout(call,email){
@@ -484,7 +488,7 @@ async function paymentWebhook(env,call,raw,signature){
  try{outcome=await apply();}catch(refused){
   const o=live&&s.amount_total<2500000?await one(call,'spry_orders',q(s.metadata.order_id)):null;
   if(o?.kind!=='assessment'||o.amount===s.amount_total)throw refused;
-  if(await rpc(call,'spry_settle_checkout_amount',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_code:s.metadata.referral_code||null,p_intent:s.payment_intent})==='recorded')return reply({ok:true});
+  if(await rpc(call,'spry_settle_checkout_amount',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_code:s.metadata.referral_code||null,p_intent:s.payment_intent})==='recorded'){if(live)await expireKnownHeldCheckout(call,env,s.metadata.order_id,s.id);return reply({ok:true});}
   outcome=await apply();
  }
  if(outcome?.state==='held'){if(live&&outcome.reason!=='canceled_order')await expireKnownHeldCheckout(call,env,s.metadata.order_id,s.id);return reply({ok:true});}
