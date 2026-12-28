@@ -477,12 +477,16 @@ async function paymentWebhook(env,call,raw,signature){
   // US-only billing (PD31): read from Stripe's fresh session, never the event body; refused = refunded in full, never applied.
   if(!billingCountryAllowed(fresh)){await refundOutsideUS(env,fresh,remote);await sendNonUsRefundNotice(env,fresh,remote);return reply({ok:true,refused:'billing_outside_us'});}
  }
- // A payment whose amount is not the order's is never dropped: recorded once (the founder is told), a known price goes ahead.
- if(live&&s.amount_total<2500000){
-  const o=await one(call,'spry_orders',q(s.metadata.order_id));
-  if(o?.kind==='assessment'&&o.amount!==s.amount_total&&await rpc(call,'spry_settle_checkout_amount',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_code:s.metadata.referral_code||null,p_intent:s.payment_intent})==='recorded')return reply({ok:true});
+ // A payment whose amount is not the order's is never dropped: the database refuses it, then it is recorded
+ // once (the founder is told) and a known price goes ahead.
+ const apply=()=>rpc(call,live?'spry_apply_p0_checkout_event':'spry_acceptance_apply_p0_checkout_event',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_email:s.customer_details.email,p_intent:s.payment_intent,p_event:e.id});
+ let outcome;
+ try{outcome=await apply();}catch(refused){
+  const o=live&&s.amount_total<2500000?await one(call,'spry_orders',q(s.metadata.order_id)):null;
+  if(o?.kind!=='assessment'||o.amount===s.amount_total)throw refused;
+  if(await rpc(call,'spry_settle_checkout_amount',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_code:s.metadata.referral_code||null,p_intent:s.payment_intent})==='recorded')return reply({ok:true});
+  outcome=await apply();
  }
- const outcome=await rpc(call,live?'spry_apply_p0_checkout_event':'spry_acceptance_apply_p0_checkout_event',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_email:s.customer_details.email,p_intent:s.payment_intent,p_event:e.id});
  if(outcome?.state==='held'){if(live&&outcome.reason!=='canceled_order')await expireKnownHeldCheckout(call,env,s.metadata.order_id,s.id);return reply({ok:true});}
  need(outcome?.state==='applied'&&uuid.test(outcome.workspace||''),409,'Payment requires reconciliation.');
  const contact=await one(call,'spry_contacts',{client_id:'eq.'+outcome.workspace});if(contact)await invite(env,call,contact);return reply({ok:true});
