@@ -1,8 +1,8 @@
 {
   "property": "sc-domain:wekeepyouspry.com",
-  "collected_at": "2026-12-27T10:19:27.101Z",
-  "startDate": "2026-11-27",
-  "endDate": "2026-12-24",
+  "collected_at": "2026-12-28T10:19:21.442Z",
+  "startDate": "2026-11-28",
+  "endDate": "2026-12-25",
   "queries": [
     {
       "keys": [
@@ -74,9 +74,9 @@
         "https://wekeepyouspry.com/ai-assessment"
       ],
       "clicks": 0,
-      "impressions": 7,
+      "impressions": 8,
       "ctr": 0,
-      "position": 26.285714285714285
+      "position": 23.125
     },
     {
       "keys": [
@@ -182,9 +182,9 @@
         "https://wekeepyouspry.com/ai-for-private-equity-portfolio-operations"
       ],
       "clicks": 0,
-      "impressions": 10,
+      "impressions": 11,
       "ctr": 0,
-      "position": 49.2
+      "position": 45.27272727272727
     },
     {
       "keys": [
@@ -640,15 +640,6 @@
   "days": [
     {
       "keys": [
-        "2026-11-27"
-      ],
-      "clicks": 0,
-      "impressions": 0,
-      "ctr": 0,
-      "position": 0
-    },
-    {
-      "keys": [
         "2026-11-28"
       ],
       "clicks": 0,
@@ -889,25 +880,34 @@
       "impressions": 4,
       "ctr": 0,
       "position": 21.25
+    },
+    {
+      "keys": [
+        "2026-12-25"
+      ],
+      "clicks": 0,
+      "impressions": 2,
+      "ctr": 0,
+      "position": 3.5
     }
   ],
   "sitemap_status": {
     "url": "https://wekeepyouspry.com/sitemap.xml",
     "status": "submitted",
-    "lastDownloaded": "2026-12-26T20:53:51.208Z",
+    "lastDownloaded": "2026-12-27T19:57:45.787Z",
     "errors": "0",
     "warnings": "0"
   },
   "query_history": [
     {
       "query": "ai implementation consultant",
-      "last_observed_window_end": "2026-12-24",
+      "last_observed_window_end": "2026-12-25",
       "clicks": 0,
       "impressions": 292
     },
     {
       "query": "ai readiness assessment",
-      "last_observed_window_end": "2026-12-24",
+      "last_observed_window_end": "2026-12-25",
       "clicks": 0,
       "impressions": 80
     }

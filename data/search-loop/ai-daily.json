@@ -102,6 +102,24 @@
           "PerplexityBot": 3
         }
       }
+    },
+    "2026-12-28": {
+      "ai_visitors": {
+        "total": 0,
+        "by_engine": {},
+        "by_path": {},
+        "source": "web-analytics"
+      },
+      "ai_bot_hits": {
+        "total": 103,
+        "by_bot": {
+          "GPTBot (OpenAI training)": 26,
+          "ChatGPT-User (ChatGPT fetch)": 17,
+          "OAI-SearchBot (ChatGPT search)": 32,
+          "Claude-User": 6,
+          "Meta-ExternalAgent": 22
+        }
+      }
     }
   }
 }

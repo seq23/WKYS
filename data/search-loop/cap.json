@@ -1,9 +1,9 @@
 {
   "schema": "search-loop-cap-v1",
-  "max_live_pages": 38,
+  "max_live_pages": 42,
   "config_value": 15,
-  "reason": "up from 21 to 38: her blitz ask (26 Dec 2026): 17 $0 question pages; the site may lift a page limit for a blitz, the quality bar does not move",
-  "last_eval_week": "2026-W52",
+  "reason": "up from 38 to 42: Google impressions 1184 in the last 28 days beat 0 in the 28 before",
+  "last_eval_week": "2026-W53",
   "history": [
     {
       "at": "2026-11-28T18:17:05.025Z",
@@ -52,11 +52,18 @@
       "from": 21,
       "to": 38,
       "reason": "up from 21 to 38: her blitz ask (26 Dec 2026): 17 $0 question pages; the site may lift a page limit for a blitz, the quality bar does not move"
+    },
+    {
+      "at": "2026-12-28T10:19:21.442Z",
+      "week": "2026-W53",
+      "from": 38,
+      "to": 42,
+      "reason": "up from 38 to 42: Google impressions 1184 in the last 28 days beat 0 in the 28 before"
     }
   ],
   "held": {},
   "impressions": {
-    "last_28": 1165,
+    "last_28": 1184,
     "prev_28": 0
   }
 }
