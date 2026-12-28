@@ -45,6 +45,11 @@ const ids=d=>d.blocking.map(b=>b.kind);
 {const d=buildDigest(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],legal_stops_narrowed:[{workflow_id:'W1',name:'TEST calls',question:'TEST may we text?'}],report_sha256:sha})}));
  assert.equal(d.one_click,true,'a narrowed stop never locks approval');assert.deepEqual(d.notes.map(n=>n.where),['Legal stop']);assert.match(d.notes[0].text,/W1 TEST calls from the whole workflow to only the AI step, so now only the AI step waits\. Question: TEST may we text\?/);}
 
+// A seat taken as paid on no answer, and a repair that changed who sees what, reach the founder's notes, never a lock.
+{const d=buildDigest(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],seats_unconfirmed:[{tool:'TEST Drive',count:2}],record_changes:['TEST Sam was given access to TEST Drive as edits'],report_sha256:sha})}));
+ assert.equal(d.one_click,true,'neither note locks approval');assert.deepEqual(d.notes.map(n=>n.where),['Seats','Decided record']);
+ assert.match(d.notes[0].text,/2 TEST Drive seats as already paid for/);assert.match(d.notes[1].text,/A repair changed it: TEST Sam was given access/);}
+
 // C. Figures: every figure the model wrote has a source, or it is flagged.
 {
  const clean=buildDigest(candidate());
