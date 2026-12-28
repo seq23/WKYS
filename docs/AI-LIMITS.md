@@ -1728,14 +1728,14 @@ why: one legal gate per workflow and one scope of what waits (sample reads, 28 D
 ### `server/assessment-structure.mjs` · PLAN_RULES
 why: code prints the one gate from the record, so the writer's own stop line would be a second, different gate (sample reads, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
-- Say what waits for that answer in that workflow's decisions record, legal_waits (ai_step or workflow), and nowhere else: code writes the one gate into every file, so never write your own gate, stop or "does not go live until" line.
+- ), and nowhere else: code writes the one gate into every file, so never write your own gate, stop or "does not go live until" line.
 
 ### `server/blueprint-editor.mjs` · editorPrompt
 why: a correction to prose alone left the old sentence code prints from the record beside it (both samples, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
 - Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list with the same people and tools (only role and given_by change); legal_waits is ai_step or workflow.
 
-### `server/decided-fills.mjs` · LEGAL_GATES
+### `server/legal-gate.mjs` · LEGAL_GATES
 why: the printed gate says exactly what waits; used only when the writer recorded ai_step, and the whole workflow is held when it did not say (28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
 - Only the AI step waits for that answer; until it is in, do that step by hand and run the rest as written.
@@ -1744,6 +1744,22 @@ why: the printed gate says exactly what waits; used only when the writer recorde
 why: one gate per workflow: the writer never adds a second stop beside the one code prints (28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
 - Code prints the one legal gate of a workflow: never write a second gate or stop of your own, and never say something different waits than decisions legal_waits says.
+
+### `server/legal-gate.mjs` · LEGAL_WAITS_RULE
+why: LEGAL: "run the rest as written" is only true when the open question is about the AI step itself; sending, claims, privacy and licence questions hold the whole workflow, as does any doubt (hostile review of PR 405, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- legal_waits is ai_step ONLY when the one open question is whether the AI tool itself may read or process the material, and the same work done by hand needs no answer.
+
+### `server/assessment-review.mjs` · DECIDED_CHECK
+why: a gate that lets the rest run on a question that holds the whole workflow is the unsafe way to be wrong; the reviewing model flags it and the repair sets the record, never a new hold (28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- A gate that lets the rest run (only the AI step waits) on a question the legal_waits rule gives to the whole workflow is a finding too; set that workflow's decisions legal_waits to workflow.
+
+### `server/blueprint-editor.mjs` · recordRule
+why: these say why a record correction was refused and go back to the editor once, so it can send one that fits (review of PR 405, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- access keeps the same rows in the same order with the same person and tool; only role and given_by change
+- this sheet rule is not the buyer's to edit here: code writes a designed sheet's rules, and a rule is never empty
 
 ## Not a prompt
 
@@ -1799,6 +1815,7 @@ why: one gate per workflow: the writer never adds a second stop beside the one c
 | `server/auto-revision.mjs` | requestsText | 10 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/auto-revision.mjs` | draft | 480 | cuts long text | keeps one line or field inside its page slot | keep |
 | `server/auto-revision.mjs` | draft | 20 | cuts a short label or a list | keeps one line or field inside its page slot | keep |
+| `server/automation.mjs` | leftOutFindings | 600 | cuts long text | bounds the reason one correction was refused, sent back to the editor once; the decided-record rule is longer than 300 | keep |
 | `server/automation.mjs` | leftOutFindings | 4 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | pending |
 | `server/automation.mjs` | leftOutFindings | 300 | cuts long text | keeps one line or field inside its page slot | pending |
 | `server/automation.mjs` | heldText | 20000 | cuts long text | bounds prompt size and cost | pending |
