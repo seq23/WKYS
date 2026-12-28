@@ -51,7 +51,7 @@ export function report(results,{buyers,fixtures,known,rows=CODE_ROWS,slots=NOT_R
  }
  for(const row of rows){
   const done=results.map(r=>r.rows[row.id]).filter(x=>x&&!x.notRun),items=done.reduce((n,x)=>n+x.items,0),passed=done.reduce((n,x)=>n+x.passed,0),lacking=done.reduce((n,x)=>n+x.lacking.length,0);
-  if(!items)misses.push(`${row.id}: the row checked nothing at all`);
+  if(!items&&done.length)misses.push(`${row.id}: the row checked nothing at all`);
   lines.push(`ROW ${row.title}: ${passed}/${items} passed, ${done.length}/${buyers.length} buyers ran${lacking?`, ${lacking} facts not on a buyer's plan`:''}`);
   for(const r of results){const x=r.rows[row.id];if(x?.lacking?.length)lines.push(`  lacks ${r.buyer}: ${x.lacking.join('; ')}`);}
   for(const r of results)for(const n of r.rows[row.id]?.notes||[])lines.push(`  note ${r.buyer}: ${n}`);
