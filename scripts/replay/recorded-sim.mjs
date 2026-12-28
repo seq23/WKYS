@@ -19,6 +19,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {freeRun} from '../free-run-v7.mjs';
 import {BUYERS} from './saved-drafts.mjs';
 import {localRender} from './local-render.mjs';
+import {VENDOR_PRICES} from '../../server/vendor-prices.mjs';
 
 const REPO=fileURLToPath(new URL('../..',import.meta.url));
 const CALL=/^(\d+)-(.+)\.txt$/;
@@ -43,6 +44,15 @@ async function atDate(when,fn){
   static now(){return Real.now()+offset;}
  };
  try{return await fn();}finally{globalThis.Date=Real;}
+}
+
+// A recording cites price rows by number (E1, E2 ...). A row re-read after the recording carries a date the replay's
+// clock has not reached, would drop off the list and shift every number. It was on the list then (listed_since), so for
+// the replay it is dated as listed. Production runs after the re-read and needs none of this. Returns the undo.
+function listAsRecorded(at){
+ const moved=VENDOR_PRICES.filter(r=>r.listed_since&&Date.parse(r.checked_at)>at.getTime()).map(r=>[r,r.checked_at]);
+ for(const [r] of moved)r.checked_at=r.listed_since;
+ return ()=>{for(const [r,checked] of moved)r.checked_at=checked;};
 }
 
 // The recorded replies as a writer lane: in order per call kind, the last one again when the code asks more often.
@@ -72,12 +82,14 @@ export async function recordedSim({root,out,buyers=BUYERS,markPass=false,render=
   if(!recording){report.buyers[buyer]={state:'NO_RECORDING'};log(buyer+' NO_RECORDING');continue;}
   const used={},gaps=new Set();
   let state;
+  const unlist=listAsRecorded(recording.at);
   try{
    const r=await atDate(recording.at,()=>run({buyers:[buyer],lane:recordedLane(recording,used,gaps),render,out,concurrency:1,log:()=>{}}));
    const result=r.results?.[0];
    state=result?.status||'error: no result';
    report.buyers[buyer]={state,files:(result?.files||[]).length,findings:result?.findings||[],why:result?.code?result.code+' '+(result.message||''):''};
   }catch(e){report.buyers[buyer]={state:'error: '+String(e.message||e).slice(0,200)};state=report.buyers[buyer].state;}
+  finally{unlist();}
   Object.assign(report.buyers[buyer],{recorded:recording.at.toISOString(),run:recording.run,calls:used,gaps:[...gaps]});
   log(`${buyer} ${state} (recorded ${recording.run}, ${recording.at.toISOString().slice(0,10)})`);
  }

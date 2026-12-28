@@ -16,7 +16,7 @@ const BY='read on the vendor pricing page';
 
 const HAND_ROWS=Object.freeze([
  // --- 1. AI Assistants & APIs ---
- {product:'ChatGPT Business',category:'ai',source_url:'https://help.openai.com/en/articles/8792828-what-is-chatgpt-business',checked_at:'2026-12-27T00:00:00.000Z',checked_by:BY,paid_relationship:false,
+ {product:'ChatGPT Business',category:'ai',source_url:'https://help.openai.com/en/articles/8792828-what-is-chatgpt-business',checked_at:'2026-12-27T00:00:00.000Z',listed_since:D,checked_by:BY,paid_relationship:false,
   page_words:['You can start a new ChatGPT Business workspace with 1 paid Standard or Premium seat','$25 per user per month if billed monthly and $20 per user per month if billed annually'],
   price_lines:['ChatGPT Business standard seat on the annual plan: USD 20 per user per month','ChatGPT Business standard seat on the monthly plan: USD 25 per user per month'],
   note:'Seats: a new workspace can start with 1 paid seat. Seats are billed monthly or annually, as the buyer chooses.'},

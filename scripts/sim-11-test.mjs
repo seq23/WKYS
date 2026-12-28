@@ -12,6 +12,7 @@ import {BUYERS,PASS_VERDICT} from './replay/saved-drafts.mjs';
 import {answersFixture,structureFixtureV3,NO_FAULTS,asEdits} from './assessment-structure-fixture.mjs';
 import {sharedSections,PART_SECTIONS,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {UNPLANNED} from '../server/assessment-structure.mjs';
+import {VENDOR_PRICES,fresh} from '../server/vendor-prices.mjs';
 
 assert.deepEqual(Object.keys(PINNED).sort(),[...BUYERS].sort(),'every buyer type has a pinned recording, and no other');
 for(const run of Object.values(PINNED))assert.ok(!/^replay|-failed$/.test(run),run+' is not a recording');
@@ -61,6 +62,15 @@ try{
  // S1 the recording replays to a pass.
  {const r=await sim('pass');assert.equal(r.code,0,JSON.stringify(r.report));assert.equal(r.report.buyers['buyer-solo'].state,'pass');
   assert.ok(existsSync(join(out('pass'),'replay-report.json')));}
+
+ // S1b a price row re-read after the recording stays on the list while it replays (the recorded replies cite rows by
+ // number), and has its real read date again afterwards.
+ {const row=VENDOR_PRICES.find(r=>r.product==='ChatGPT Business'),read=row.checked_at;
+  assert.ok(Date.parse(read)>recordedAt.getTime(),'the row was re-read after this recording');
+  let listed;
+  await sim('reread',{run:async a=>{listed=fresh(row,Date.now());return fixtureRun(a);}});
+  assert.equal(listed,true,'the re-read row is on the list during the replay');
+  assert.equal(row.checked_at,read);}
 
  // S2 the buyer is replayed at the moment its recording was written, and the real clock comes back.
  {const seen=[];const before=Date.now();
