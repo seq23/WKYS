@@ -63,17 +63,46 @@ const rows=async(call,table,query)=>{const out=await rest(call,table,query);if(!
 const one=async(call,table,query)=>(await rows(call,table,{...query,limit:'1'}))[0]||null;
 const ORDER_COLS='*';
 const paidFirst={status:'in.(paid,comped,refunded)',order:'paid_at.desc.nullslast'};
+// What matters most first. An order with several payment events is reported by this list, never by which is newest.
+const MOVED=Object.freeze(['checkout.rotation_paid_hold','checkout.canceled_paid_hold','charge.dispute.created','charge.refunded','charge.dispute.closed']);
+const WEIGHT=Object.freeze([...MOVED,'checkout.session.async_payment_failed','checkout.session.expired']);
+// An event type this list does not know ranks above a failed or expired page, so it is never hidden behind one.
+const weight=e=>{const i=WEIGHT.indexOf(e.event_type);return i<0?MOVED.length-0.5:i;};
+const paidState=order=>!!order&&(['paid','refunded'].includes(order.status)||!!order.paid_at);
+// The same dispute, by its own Stripe id: another dispute closing on the order closes nothing here.
+const closedSince=(history,dispute)=>history.some(e=>e.event_type==='charge.dispute.closed'&&e.provider_object===dispute.provider_object);
 
 // Reads the order (by order id, else by client id), its buyer, any payment event and any founder flags.
 // Throws when a read fails: "could not look" is never "no order".
 export async function founderFacts(call,{orderId,clientId,eventId,target,category}={}){
- let order=null,contact=null,exception=null,assessment=null,id=orderId,client=clientId,contactId=null;
+ let order=null,contact=null,exception=null,assessment=null,id=orderId,client=clientId,contactId=null,history=[],related=null;
  if(category===MONEY){
-  // The notice names its own event when it can; an order can hold several.
-  const q=eventId?{event_id:eq(eventId)}:uuid.test(id||target||'')?{order_id:eq(id||target),order:'created_at.desc'}:null;
-  if(q)exception=await one(call,'spry_payment_exceptions',{...q,select:'event_id,event_type,provider_object,order_id,state'});
+  const select='event_id,event_type,provider_object,payment_intent,order_id,state',ofOrder=oid=>rows(call,'spry_payment_exceptions',{order_id:eq(oid),select});
+  let oid=null;
+  // The notice names its own event when it can, and that event is the one reported. The order's other events are
+  // read all the same: they decide what may be said about money.
+  if(eventId){
+   exception=await one(call,'spry_payment_exceptions',{event_id:eq(eventId),select});
+   // An old checkout page's event can carry no order. The order id Stripe sent with it is only used to claim less.
+   if(exception){
+    oid=exception.order_id||(await one(call,'spry_checkout_exception_receipts',{event_id:eq(eventId),select:'supplied_order'}))?.supplied_order||null;
+    if(oid)history=await ofOrder(oid);
+   }
+  }else if(uuid.test(id||target||'')){
+   oid=id||target;history=await ofOrder(oid);
+  }
+  // Stripe puts no order on a refund or dispute of a held payment. The payment id is what joins them.
+  const intents=[...new Set([exception,...history].map(e=>e?.payment_intent).filter(x=>/^pi_[A-Za-z0-9_]+$/.test(x||'')))];
+  if(intents.length){
+   const twins=await rows(call,'spry_payment_exceptions',{payment_intent:'in.('+intents.join(',')+')',select});
+   if(!oid){oid=twins.find(e=>e.order_id)?.order_id||null;if(oid)history=await ofOrder(oid);}
+   history=[...history,...twins.filter(t=>!history.some(e=>e.event_id===t.event_id))];
+  }
+  // The order's notice reports its heaviest event, and an open dispute before a closed one.
+  if(!eventId)exception=[...history].sort((a,b)=>weight(a)-weight(b)||closedSince(history,a)-closedSince(history,b))[0]||null;
   if(!exception)throw new Error('FOUNDER_FACTS_UNREAD');
-  id=exception.order_id||null;
+  id=exception.order_id||(eventId?null:oid);
+  if(!id&&oid)related=await one(call,'spry_orders',{id:eq(oid),select:ORDER_COLS});
  }else if(uuid.test(target||'')){
   // These notices point at their own row, not at an order or a buyer.
   if(category==='assessment_exception')client=(await one(call,'spry_assessment_exceptions',{id:eq(target),select:'client_id'}))?.client_id||client;
@@ -92,7 +121,7 @@ export async function founderFacts(call,{orderId,clientId,eventId,target,categor
  if(contact?.client_id&&category!==MONEY){
   assessment=await one(call,'spry_assessments',{client_id:eq(contact.client_id),select:'status,draft_status,ai_review'});
  }
- return {order,contact,exception,assessment};
+ return {order,contact,exception,assessment,history,related};
 }
 
 // 'live' real money, 'comp' $0, 'test' not real, 'none' no order, 'unknown' cannot tell.
@@ -120,24 +149,50 @@ const threadRoot=order=>({References:threadId(order)});
 const threadReply=order=>({'In-Reply-To':threadId(order),References:threadId(order)});
 
 const EXPIRED='checkout.session.expired';
-function moneyMail(env,{order,contact,exception},owners){
- const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase(),own=!!buyer&&owners.map(x=>x.toLowerCase()).includes(buyer);
+function moneyMail(env,{order,contact,exception,history=[],related=null},owners){
+ const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase(),own=!!buyer&&(owners.map(x=>x.toLowerCase()).includes(buyer)||buyer.endsWith('@wekeepyouspry.com'));
+ // A checkout page ran out, and the order that was read shows no payment, hold, refund or dispute: no money did
+ // anything, so there is no mail. No order read, or any other event on it, is doubt, and doubt is still mailed.
+ if(what===EXPIRED&&(order||related)&&![order,related].some(paidState)&&history.every(e=>e.event_type===EXPIRED))return {quiet:true};
  const mode=isLocalAcceptance(env)||/@example\.invalid$/.test(buyer)||sessionIdMatches(exception.provider_object,false)||sessionIdMatches(order?.stripe_session,false)?'test':'live';
  const amount=order?money(order.amount):'the payment',item=order?product(order):'checkout';
  // Named without claiming how much moved: a refund or dispute can be for part of the order.
  const charge=order?'a '+amount+' charge':'a charge',ref=order?'their '+amount+' '+item+' order':'a payment';
  if(mode==='test')return {subject:'TEST — NOT A SALE — test payment event ('+what+')',text:'This came from a test. No real money moved. Nothing to do.'};
+ const seen=type=>history.some(e=>e.event_type===type);
+ // Any hold, refund, dispute or paid state on the order: nothing below may say that nobody was charged.
+ const moved=history.some(e=>MOVED.includes(e.event_type)),charged=moved||[order,related].some(paidState);
+ const paid=!moved&&[order,related].some(o=>o?.status==='paid'),standing=paid?'their order is paid':'check Stripe, this order has a payment';
+ // An older page, or an order not read, says nothing about the buyer: they may have paid on another page.
+ const current=[order,related].some(o=>!!o?.stripe_session&&o.stripe_session===exception.provider_object);
+ const unchecked='Any other payment by this buyer was not checked: look in Stripe.';
  if(what===EXPIRED){
-  const paid=order?.status==='paid';
-  return {subject:'Checkout expired — no money taken — '+(own?'your own test':item+' buyer'),
-   text:[...(paid?['A checkout page for '+item+' ('+amount+') expired without a charge.','The order was paid on a later checkout page, so there is nothing to do.']:['Someone opened a checkout'+(order?' for '+item+' ('+amount+')':'')+' and did not pay. It has now expired.','Nobody was charged.',own?'It was your own email address. Nothing to do.':'Nothing you have to do. If you want the sale, you can follow up from the console.']),link(contact)].join('\n')};
+  const who=own?'your own test':item+' buyer';
+  if(charged){
+   return {subject:'Checkout page expired — '+standing+' — '+who,
+    text:['A checkout page'+(order?' for '+item+' ('+amount+')':'')+' expired without a charge.',paid?'This order is paid, so there is nothing to do.':'This order has a payment, a refund or a dispute on record. Look in Stripe before you tell them anything about money.',link(contact)].join('\n')};
+  }
+  if(!current)return {subject:'Checkout page expired — look in Stripe for any other payment — '+who,
+   text:['This checkout page took no payment. '+unchecked,link(contact)].join('\n')};
+  return {subject:'Checkout expired — no money taken — '+who,
+   text:['Someone opened a checkout'+(order?' for '+item+' ('+amount+')':'')+' and did not pay. It has now expired.','Nobody was charged.',own?'It was your own email address. Nothing to do.':'Nothing you have to do. If you want the sale, you can follow up from the console.',link(contact)].join('\n')};
  }
  const problem=(headline,taken,action)=>({subject:'⚠️ REAL CUSTOMER — '+headline,text:[headline+'.','Money taken: '+taken,'What to do: '+action,link(contact)].join('\n')});
- if(what==='checkout.session.async_payment_failed')return problem('their payment did not go through ('+item+')','No. Nothing was collected.','Nothing today. Follow up if you want the sale.');
+ if(what==='checkout.session.async_payment_failed'){
+  if(charged)return problem('one payment try failed — '+standing+' ('+item+')','Not by this attempt. Stripe shows the rest of this order.','Look at this order in Stripe before you follow up.');
+  if(!current)return problem('one payment try failed — look in Stripe ('+item+')','Not by this attempt. '+unchecked,'Look in Stripe before you follow up.');
+  return problem('their payment did not go through ('+item+')','No. Nothing was collected.','Nothing today. Follow up if you want the sale.');
+ }
  if(what==='charge.refunded')return problem('a refund on '+ref,'It was taken and has been sent back (fully or partly; Stripe shows which).','Check the refund in Stripe and stop any work you do not owe them.');
- if(what==='charge.dispute.created')return problem('they disputed '+charge,'Yes, and their bank is holding it back.','Open Stripe, Disputes, and answer before the deadline shown there.');
+ if(what==='charge.dispute.created')return closedSince(history,exception)?problem('they disputed '+charge,'This dispute has since closed. Stripe shows whether you kept the money or lost it.','Open Stripe, Disputes, and check the result.'):problem('they disputed '+charge,'Yes, and their bank is holding it back.'+(seen('charge.refunded')?' A refund is also on record, so check Stripe before you refund anything.':''),'Open Stripe, Disputes, and answer before the deadline shown there.');
  if(what==='charge.dispute.closed')return problem('the dispute on '+charge+' is closed','Stripe shows whether you kept it or lost it.','Open Stripe, Disputes, and check the result.');
- if(what==='checkout.rotation_paid_hold')return problem('they paid on an old checkout page and the money is on hold','Yes.','Open Stripe and either refund it or honor the order.');
+ if(what==='checkout.rotation_paid_hold'||what==='checkout.canceled_paid_hold'){
+  const where=what==='checkout.canceled_paid_hold'?'they paid for a canceled order':'they paid on an old checkout page';
+  const refunded=seen('charge.refunded'),disputed=seen('charge.dispute.created')||seen('charge.dispute.closed');
+  if(!refunded&&!disputed)return problem(where+' and the money is on hold','Yes.','Open Stripe and either refund it or honor the order.');
+  const also=[refunded&&'a refund',disputed&&'a dispute'].filter(Boolean).join(' and ');
+  return problem(where+', and '+also+(refunded&&disputed?' are':' is')+' also on this order','Yes. '+also[0].toUpperCase()+also.slice(1)+(refunded&&disputed?' are':' is')+' also on record.',(disputed?'Open Stripe, check Disputes,':'Open Stripe')+' and see what is still held before you refund anything.');
+ }
  return problem('a payment problem ('+what+')','Unknown from this event. Check Stripe.','Open Stripe and look at this payment.');
 }
 
