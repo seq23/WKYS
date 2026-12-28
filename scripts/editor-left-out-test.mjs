@@ -9,6 +9,6 @@ assert.equal(f[0].section,'For your situation');assert.match(f[0].issue,/For you
 assert.equal(leftOutFindings(Array.from({length:9},(_,i)=>({at:'Architecture#'+i,field:'x',why:'y'}))).length,4,'at most four, so the checker\'s own findings still fit');
 // Wiring: the round-0 and every repair round's refusals feed the next repair round's findings.
 const src=readFileSync(new URL('../server/automation.mjs',import.meta.url),'utf8');
-assert.match(src,/\[\.\.\.leftOut,\.\.\.review\.findings/,'the repair round reads leftOut');
+assert.match(src,/\[\.\.\.leftOut,\.\.\.\(pending\?\.findings\|\|\[\.\.\.review\.findings/,'the repair round reads leftOut first, ahead of pending or review findings');
 assert.equal((src.match(/leftOut=leftOutFindings\(out\.refused\)/g)||[]).length,2,'round 0 and each repair round record their refusals');
 console.log('EDITOR_LEFT_OUT_PASS refused edits go back to the editor with their reason');
