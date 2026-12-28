@@ -307,6 +307,11 @@ const cases={
   assert.equal((await refund(false)).status,200);plain(await buy(),409,/do not pay again/i,'after a part refund');
   assert.equal((await refund()).status,200);onePage(await buy(),150000,'after the full refund');
  },
+ 'the money came in on a page that is not the order\'s own: the open page is held and closed, not handed out':async()=>{
+  reset();world.sessions.set('cs_live_side1',stripeSession('cs_live_side1',150000));
+  assert.ok((await pay('cs_live_side1')).status>=400);assert.match(refusals()[0].note,/Blueprint checkout is not bound/);
+  plain(await buy(),409,/do not pay again/i,'press with the money already taken');assert.deepEqual(openSessions(),[],'the order page is closed');
+ },
  'the page the buyer paid on was their own: after a full refund the same tap key replays it, and a fresh page is made':async()=>{
   reset({session:null});onePage(await buy(),150000,'first page');const paid=world.order.stripe_session;
   assert.ok((await pay(paid,'evt_test1',OTHER)).status>=400);assert.equal(world.order.status,'pending');
