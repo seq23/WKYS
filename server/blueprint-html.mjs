@@ -23,11 +23,12 @@ import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessm
 import {CARD,cardFrames,numberedSteps,listItems,rowStop,approverList,approverLines} from './card-parts.mjs';
 import {LIST_TITLE} from './approver.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
-import {localCodeTrade,notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
+import {localCodeTrade,healthWordsFor,notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
 import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,UPGRADE_BALANCE_CENTS,usd as usdCents} from './prices.mjs';
 import {line,pinnedSetsFor} from './line-sets.mjs';
+import {healthSignal} from '../assets/intake-v2.js';
 import {PACKS} from './packs.mjs';
 import {REPLY_TO} from './contact.mjs';
 import {buyerSourceCitations,soloBuyer} from './buyer-voice.mjs';
@@ -436,7 +437,7 @@ export function pinnedWords(answers={},printedHtml=''){
  const pack=PACKS[packOf(answers)];if(!pack)return '';
  const n=answers?.v2?.trade?.normaliser&&typeof answers.v2.trade.normaliser==='object'?answers.v2.trade.normaliser:{};
  const seen=unhtml(printedHtml),groups=[];
- for(const g of pinnedSetsFor(pack,{normaliserSets:Array.isArray(n.line_sets)?n.line_sets:[],safetyFlag:n.safety_flag===true})){
+ for(const g of pinnedSetsFor(pack,{normaliserSets:Array.isArray(n.line_sets)?n.line_sets:[],safetyFlag:n.safety_flag===true,hipaaTick:pack.lane!=='personal'&&healthSignal(answers?.v2)})){
   const fresh=g.lines.filter(t=>!seen.includes(t.replace(/\s+/g,' ')));if(fresh.length)groups.push({...g,lines:fresh});
  }
  if(!groups.length)return '';
@@ -461,7 +462,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const family=buyerFamily(answers),household=family==='personal',nm=names(data);
  const cards=arr(data.sections[CARD]),frames=framesFor(data,answers);
  const customer=str(preparedFor)||(household?'you':'the customer named at checkout');
- const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,preview:data.preview===true,contact:REPLY_TO,household,localCodeOnly:data.wording_edition>=2&&localCodeTrade(allAnswers)});
+ const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,preview:data.preview===true,contact:REPLY_TO,household,localCodeOnly:data.wording_edition>=2&&localCodeTrade(allAnswers),healthWords:healthWordsFor(allAnswers,data.wording_edition||1)});
  const coverLine=line('r4b_cover_line');
  const id=blueprintIdText(data.blueprint_id,{preview:data.preview===true});
 
