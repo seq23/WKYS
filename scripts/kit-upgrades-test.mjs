@@ -9,7 +9,7 @@ import {KIT_METHODS} from '../data/kit-methods/index.mjs';
 import {readdirSync} from 'node:fs';
 import {fixturePublication} from './render-fixture-data.mjs';
 import {fixtureKits} from './kit-fixture-kits.mjs';
-import {PLAN_OR_KEY,APPROVAL_LINE,IT_JOB_LINE,ONE_HEAVY_RULE,setupFindings} from '../server/your-setup.mjs';
+import {PLAN_OR_KEY,APPROVAL_LINE,FOLDER_LINE,IT_JOB_LINE,ONE_HEAVY_RULE} from '../server/your-setup.mjs';
 
 const {data,answers}=await fixturePublication();
 const owner={...answers,daily_how:['own_site']};
@@ -126,6 +126,7 @@ console.log('kit: a business of one is never given a team');
  const rules=k=>['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-system/GEMINI.md'].map(n=>k[n]);
  const boxes=k=>['your-ai-system/chatgpt-instructions.txt','your-ai-system/gemini-gem.txt'].map(n=>k[n]);
  const night=k=>k['your-ai-system/skills/night-shift/SKILL.md'];
+ const desk=k=>night(k).split('### Desktop app: scheduled tasks on your computer')[1]?.split('\n### ')[0];
  const SLOW=/If your computer slows down/,HEAVY=/one heavy job at a time/i,TEST_ROW=/Tests code you are building \| GitHub/,GUARD=/\*\*Guard any job on (your company's )?GitHub Actions/;
  // Every kit that offers a scheduled task says how to stop it acting alone, and the two pages share one plan-or-key sentence.
  const safe=(k,label,{plan=true}={})=>{
@@ -134,6 +135,10 @@ console.log('kit: a business of one is never given a team');
   assert.equal(lean(k).includes(PLAN_OR_KEY),plan,label+': plan-or-key in RUN-LEAN');
   assert.ok(night(k).includes('### Web: scheduled tasks')&&night(k).includes(APPROVAL_LINE),label+': approval line in night shift');
   assert.ok(night(k).indexOf(APPROVAL_LINE)<night(k).indexOf('\n1. ',night(k).indexOf('### Web: scheduled tasks')),label+': the line comes before the steps');
+  // The desktop steps point a task at a folder, so they carry the approval setting and the folder warning before step 1.
+  assert.ok(desk(k),label+': desktop section');
+  for(const want of [APPROVAL_LINE,FOLDER_LINE])assert.ok(desk(k).split('\n1. ')[0].includes(want),label+': desktop says it before the steps');
+  assert.match(APPROVAL_LINE,/Manually approve/);assert.match(FOLDER_LINE,/without asking you, even on Manual/);assert.match(FOLDER_LINE,/copies, never the only original/);
   assert.match(night(k),/pause the scheduled task/,label);assert.doesNotMatch(night(k),/pause or delete/i,label+': switched off, never deleted');};
 
  // A solo on a Mac: the Mac check only, the table, the rule in every platform file and both short boxes.
@@ -145,6 +150,11 @@ console.log('kit: a business of one is never given a team');
   assert.doesNotMatch(lean(k),GUARD);assert.match(where(k),/checked 28 December 2026/);assert.match(where(k),/concurrency group/);assert.doesNotMatch(where(k),/2,000/);
   assert.match(where(k),/docs\.github\.com\/en\/billing/);
   for(const t of rules(k))assert.ok(t.includes(ONE_HEAVY_RULE),'the rule reaches the platform file');
+  assert.ok(where(k).includes(FOLDER_LINE),'the folder warning sits under the table');
+  assert.ok(where(k).indexOf(FOLDER_LINE)>where(k).indexOf('| The job |'));
+  assert.match(where(k),/\| Needs no private files, email or records,/);assert.match(where(k),/family, employee, investor or portfolio-company records \|/);
+  assert.match(where(k),/turn on "Keep computer awake"/);assert.match(where(k),/code\.claude\.com\/docs\/en\/desktop-scheduled-tasks/);
+  assert.match(where(k),/After your yes, say: "Set up the jobs on my computer\."/);
   for(const t of boxes(k)){assert.match(t,/One heavy job at a time\./);assert.match(t,/Each reply:/,'the reply rule is not pushed out');assert.ok(t.length<=1500);}
   safe(k,'solo mac');}
  // A PC owner: the PC check only.
@@ -157,7 +167,8 @@ console.log('kit: a business of one is never given a team');
   assert.match(lean(k),/on a Mac/,buyer);assert.match(lean(k),/on a PC/,buyer);assert.match(lean(k),/monthly spending limit/,buyer);
   assert.match(lean(k),/If a job runs on an API key, set these before its first run/,buyer+': the guards a job needs before its first run');safe(k,buyer);}
  // A buyer who builds with code: the test row and the GitHub guards, unless their records keep them off hosted runners.
- {const k=await kitOf('buyer-solo',{...open,ai_mode:'terminal'});assert.match(where(k),TEST_ROW);assert.match(lean(k),/\*\*Guard any job on GitHub Actions\.\*\*/);assert.match(lean(k),/--max-turns/);
+ {const k=await kitOf('buyer-solo',{...open,ai_mode:'terminal',c14:'zero',c14_exact:''});assert.match(where(k),TEST_ROW);assert.doesNotMatch(where(k),/## Only if no computer stays on/);
+  assert.match(lean(k),/Stop usage when budget limit is reached/,'the test row never prints without a spending stop');assert.match(lean(k),/\*\*Guard any job on GitHub Actions\.\*\*/);assert.match(lean(k),/--max-turns/);
   const locked=await kitOf('buyer-solo',{ai_mode:'terminal'});assert.doesNotMatch(where(locked),TEST_ROW,'locked records: no hosted runner for tests');
   const pe=await kitOf('buyer-pe',{ai_mode:'terminal'});assert.doesNotMatch(where(pe),TEST_ROW,'a portfolio company\'s files stay in its own system');}
  // Inside a company: a line for IT, no computer advice anywhere, no table.
@@ -166,8 +177,13 @@ console.log('kit: a business of one is never given a team');
   assert.ok(lean(k).includes(PLAN_OR_KEY)&&where(k).includes(PLAN_OR_KEY),buyer+': the same sentence in both pages');}
  {const k=await kitOf('buyer-technology');assert.match(lean(k),/\*\*Guard any job on your company's GitHub Actions\.\*\*/);assert.doesNotMatch(where(k),TEST_ROW);}
  // A phone or a Chromebook: scheduled tasks and the approval setting, nothing about a computer.
+ // Their scheduled tasks run in the vendor's cloud, so a buyer with regulated or personal records reads the limit on the page.
+ const RECORDS=/Regulated and personal records never go into a scheduled task/;
  for(const o of [{i2_computer:'none'},{device:'chromebook'}]){const k=await kitOf('buyer-solo',o),label=JSON.stringify(o);
-  assert.doesNotMatch(all(k),SLOW,label);assert.doesNotMatch(all(k),HEAVY,label);assert.doesNotMatch(where(k),/\| The job \|/,label);safe(k,label);}
+  assert.doesNotMatch(all(k),SLOW,label);assert.doesNotMatch(all(k),HEAVY,label);assert.doesNotMatch(where(k),/\| The job \|/,label);safe(k,label);
+  assert.match(where(k),RECORDS,label);assert.match(where(k),/turn on its notification/,label);assert.doesNotMatch(where(k),/email to you each morning/,label);
+  assert.match(where(k),/https:\/\/claude\.ai\/scheduled-task/,label);
+  assert.doesNotMatch(where(await kitOf('buyer-solo',{...open,...o})),RECORDS,label+': no records, no records line');}
  // Personal: the short version, no business words.
  for(const [buyer,lane] of [['buyer-individual',''],['buyer-combined','personal']]){const k=await kitOf(buyer,{},lane);
   assert.match(lean(k),SLOW,buyer);assert.doesNotMatch(lean(k),/\*\*If your computer slows down|Activity Monitor|API key/,buyer+': the short version');
@@ -177,13 +193,10 @@ console.log('kit: a business of one is never given a team');
  {assert.ok(where(await kitOf('buyer-pe')).includes(IT_JOB_LINE),'pe: the IT line');assert.ok(!where(await kitOf('buyer-owner')).includes(IT_JOB_LINE),'an owner has no IT team');}
  console.log('KIT_SETUP_GROUPS_PASS: own Mac, own PC, computer not said, builds with code, inside company, phone, Chromebook, personal');}
 
-// The kit refuses itself when the approval line goes missing, or computer advice reaches a company machine.
-{const phone=handoffZipFiles(data,{...answers,i2_computer:'none'},{});
- const bare=(files,n)=>({...files,[n]:files[n].split(APPROVAL_LINE).join('')});
- for(const n of ['RUN-WHERE.md','your-ai-system/skills/night-shift/SKILL.md'])
-  assert.ok(setupFindings(bare(phone.files,n),phone.setup).includes(n+' offers scheduled tasks without the approval-setting line'),n);
- assert.deepEqual(setupFindings(phone.files,phone.setup),[]);
- const inside=handoffZipFiles(data,{...answers,buyer_family:'functional'},{});
- assert.equal(inside.setup.inside,true);assert.deepEqual(setupFindings(inside.files,inside.setup),[]);
- assert.ok(setupFindings({...inside.files,'RUN-LEAN.md':inside.files['RUN-LEAN.md']+'\nRun one heavy job at a time.\n'},inside.setup).includes('RUN-LEAN.md gives computer advice to someone on a company machine'));
- console.log('kit: a missing approval line, or computer advice on a company machine, refuses the kit');}
+// No check refuses a paying customer's kit over ordinary wording: the sentence goes into every plan field and a kit comes out.
+{const phrase='Run one heavy job at a time on the press.';
+ for(const buyer of ['buyer-functional','buyer-champion','buyer-division','buyer-ai-leader','buyer-technology','buyer-solo']){let fields=0;
+  const {kits}=await fixtureKits(buyer,{change:d=>{for(const rows of Object.values(d.sections))if(Array.isArray(rows))for(const row of rows)for(const [k,v] of Object.entries(row))if(typeof v==='string'&&v.length>25){row[k]=v+' '+phrase;fields++;}return d;}});
+  assert.ok(fields>100,buyer+': plan fields fed');
+  assert.ok(Object.values(kits[0].files).some(x=>String(x).includes(phrase)),buyer+': the sentence reached the kit');}
+ console.log('KIT_PLAN_WORDING_PASS: an ordinary sentence in every plan field never refuses a kit');}

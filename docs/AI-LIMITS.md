@@ -1535,6 +1535,8 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 - They never go to a hosted runner.
 - Set a concurrency group so two runs never overlap, `timeout-minutes` on the job, and `--max-turns` in `claude_args`.
 - Do not retry after a spending limit.
+- Regulated and personal records never go into a scheduled task, because it runs in the AI company's cloud.
+- Use them only in a tool already approved for them.
 
 ### `server/your-setup.mjs` · compactRules
 why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-27 | verdict: keep
@@ -1792,7 +1794,12 @@ why: the kit's own guard rails on jobs that run unwatched and on a slow or priva
 ### `server/your-setup.mjs` · jobTable
 why: the kit's own guard rails on jobs that run unwatched and on a slow or private computer: no overlap, a time and spending limit, private records stay off hosted runners (panel, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
-- | Uses client, patient, tenant or family records | Only on your computer or in a tool already approved for them |
+- | Uses client, patient, tenant, family, employee, investor or portfolio-company records | Only on your computer or in a tool already approved for them |
+
+### `server/your-setup.mjs` · FOLDER_LINE
+why: a task moved to the cloud can change the files in its folders without asking, and regulated and personal records never move to a cloud task on our advice (panel, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- So give a task only a folder you could afford to have changed: copies, never the only original, and no client, patient, tenant, family, employee, investor, health or money records.
 
 ## Not a prompt
 

@@ -23,13 +23,16 @@ export const SWAP_TOOLS=Object.keys(SOURCES);
 // Where a job runs and what to do on a slow computer (panel, 28 Dec 2026). The vendor pages read for these lines, one date.
 export const RUN_SOURCES=Object.freeze({checked:'28 December 2026',
  claude_tasks:'https://claude.com/docs/cowork/scheduled-tasks',
+ claude_desktop:'https://code.claude.com/docs/en/desktop-scheduled-tasks',
  mac_memory:'https://support.apple.com/guide/activity-monitor/check-if-your-mac-needs-more-ram-actmntr34865/mac',
  pc_slow:'https://support.microsoft.com/en-us/windows/experience/performance-optimization/tips-to-improve-pc-performance-in-windows',
  github_billing:'https://docs.github.com/en/billing/concepts/product-billing/github-actions'});
 // Printed in both RUN-LEAN.md and RUN-WHERE.md, so the two pages cannot disagree (14 Dec 2026 ruling: the plan for
 // hands-on work, a spend-capped key for unattended jobs).
 export const PLAN_OR_KEY='Use your AI plan for the work you do yourself and for its own scheduled tasks that draft from things like public news; a job you build or run with code, with nobody watching, uses an API key with a spending limit.';
-export const APPROVAL_LINE='Before you save a scheduled task, look at its approval setting. In Claude, choose Manual: a task Claude makes for you may start in Auto, which uses its tools without asking. In any app, leave sending, paying and deleting tools off. The task writes the draft. You send it.';
+export const APPROVAL_LINE='Before you save a scheduled task, look at its approval setting. In Claude, choose Manual (older screens call it Manually approve): a task Claude makes for you may start in Auto, which uses its tools without asking. In any app, leave sending, paying and deleting tools off. The task writes the draft. You send it.';
+// Manual does not cover a task's folder once the task moves to the cloud, and the desktop app can move it by itself.
+export const FOLDER_LINE='If a task uses a folder: the Claude desktop app can move the task to the cloud, by itself while the app is open or when you choose Move to cloud. After that, its runs can read, change and run commands on the files in that folder without asking you, even on Manual. So give a task only a folder you could afford to have changed: copies, never the only original, and no client, patient, tenant, family, employee, investor, health or money records.';
 export const IT_JOB_LINE='For your IT team: each scheduled job needs a named owner, one run at a time, a time limit, a spending limit, and a person\'s approval before anything is sent.';
 // The slow-computer part is for the buyer's own computer: never a company's machine, a phone or a Chromebook.
 export const ownComputer=f=>f.runner==='computer';
@@ -45,7 +48,7 @@ export function slowComputer(f){
    '- Close the AI windows, tabs and apps you are not using, then restart if it is still slow.',
    ...(mac?['- To see the cause on a Mac, open Activity Monitor and choose Memory. A red graph means it is short of memory.']:[]),
    ...(pc?['- To see the cause on a PC, press Ctrl+Shift+Esc and sort by Memory.']:[]),
-   '- Still slow? Move the jobs that need no private files to a scheduled task. RUN-WHERE.md shows which.'].join('\n'),
+   '- Still slow? Move the jobs that need no private files, email or records to a scheduled task. RUN-WHERE.md shows which.'].join('\n'),
   `Checked on ${RUN_SOURCES.checked}: ${[...(mac?[RUN_SOURCES.mac_memory]:[]),...(pc?[RUN_SOURCES.pc_slow]:[])].join(' and ')}`];
 }
 
@@ -360,8 +363,8 @@ export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,a
 // with code and whose work may live in GitHub.
 const jobTable=(f,builds)=>['| The job | Where it runs |','|---|---|',
  '| Needs files on your computer | On your computer, while it is on, awake and the AI app is open |',
- '| Needs no private files, such as a morning summary of public news | A scheduled task in your AI plan, if your plan has them. Many run with your computer off |',
- '| Uses client, patient, tenant or family records | Only on your computer or in a tool already approved for them |',
+ '| Needs no private files, email or records, such as a morning summary of public news | A scheduled task in your AI plan, if your plan has them. Many run with your computer off |',
+ '| Uses client, patient, tenant, family, employee, investor or portfolio-company records | Only on your computer or in a tool already approved for them |',
  ...(builds&&usesGitHub(f)&&!f.locked?['| Tests code you are building | GitHub, not your computer |']:[])].join('\n');
 
 // The default for where jobs run, plus only the one swap this buyer can pick. Never a menu of options.
@@ -369,8 +372,13 @@ export function runWherePage(f,{builds=false}={}){
  const head=['# Where your jobs run'];
  const plan=f.personal?[]:[PLAN_OR_KEY],approval=[APPROVAL_LINE,`Checked on ${RUN_SOURCES.checked}: ${RUN_SOURCES.claude_tasks}`];
  if(f.runner==='company')head.push('Your jobs run in your company\'s approved tools. Ask your IT team which scheduler they allow, and use the IT request in this kit. Nothing goes to a personal GitHub or Cloudflare account.',...plan,IT_JOB_LINE);
- else if(f.runner==='phone'||f.runner==='chromebook')head.push('Your jobs run as scheduled tasks inside your AI plan, with one email to you each morning. Nothing needs a computer left on.',...approval,...plan,'Tell your AI: "Set up my scheduled tasks from RUN-WHERE.md."');
- else head.push(jobTable(f,builds),'Tell your AI: "Sort my jobs with the table in RUN-WHERE.md, show me the list, and wait for my yes."',...approval,...plan);
+ else if(f.runner==='phone'||f.runner==='chromebook')head.push('Your jobs run as scheduled tasks inside your AI plan. Each result waits in your AI app, so turn on its notification. Nothing needs a computer left on.',
+  ...(f.locked?['Regulated and personal records never go into a scheduled task, because it runs in the AI company\'s cloud. Use them only in a tool already approved for them.']:[]),
+  APPROVAL_LINE,'To change that setting on a task you already saved, use the Claude website: https://claude.ai/scheduled-task',approval[1],...plan,'Tell your AI: "Set up my scheduled tasks from RUN-WHERE.md."');
+ else head.push(jobTable(f,builds),FOLDER_LINE,
+  'For a job that runs while you are away, leave the computer plugged in. In the Claude desktop app, turn on "Keep computer awake" in Settings. A closed laptop lid still puts it to sleep.',
+  'Tell your AI: "Sort my jobs with the table in RUN-WHERE.md, show me the list, and wait for my yes." After your yes, say: "Set up the jobs on my computer." Night shift is switched on in step A.',
+  APPROVAL_LINE,`${approval[1]} and ${RUN_SOURCES.claude_desktop}`,...plan);
  if(f.family==='pe'&&f.runner!=='company')head.push(IT_JOB_LINE);
  if(f.runnerSwap)head.push('## Only if no computer stays on',
   '**About $5 to 12 a month**, from a $20 credit you load once. Jobs run 4 times a day on GitHub\'s runners.',
@@ -390,10 +398,6 @@ export function setupFindings(files,f){
  if(!text('YOUR-SETUP.md'))out.push('YOUR-SETUP.md is missing');
  if(!text('GATHER-FIRST.md'))out.push('GATHER-FIRST.md is missing');
  if(f.locked&&/GitHub's runners|ANTHROPIC_API_KEY/.test(text('RUN-WHERE.md')+text('YOUR-SETUP.md')+text('GATHER-FIRST.md')))out.push('a regulated or personal-records buyer is routed to GitHub runners');
- // A kit that sends the buyer to a scheduled task says how to stop it acting alone; a company machine gets no computer advice.
- const night=Object.keys(files).filter(n=>/night-shift\/SKILL\.md$/.test(n)&&text(n).includes('### Web: scheduled tasks'));
- for(const n of [...(!f.inside&&/scheduled task/i.test(text('RUN-WHERE.md'))?['RUN-WHERE.md']:[]),...night])if(!text(n).includes(APPROVAL_LINE))out.push(`${n} offers scheduled tasks without the approval-setting line`);
- if(f.inside)for(const n of Object.keys(files).filter(n=>/\.(md|mdc|txt)$/.test(n)))if(/If your computer slows down|one heavy job at a time/i.test(text(n)))out.push(`${n} gives computer advice to someone on a company machine`);
  const table=text('YOUR-SETUP.md').split('\n').filter(l=>/^\| How you take payment \|/.test(l));
  for(const line of table)if(!SWAP_TOOLS.some(t=>line.includes(`| ${t}:`)))out.push('a payment tool has no dated source');
  const aiFiles=Object.keys(files).filter(n=>/(^|\/)(CLAUDE|AGENTS|GEMINI)\.md$|(chatgpt-instructions|gemini-gem)\.txt$/.test(n));

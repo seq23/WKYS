@@ -4,7 +4,7 @@
 // server/handoff-zip.mjs (modes = the setup modes their IT allows, recommended first), askFirst = the one ask-first list
 // (server/assessment-llm-handoff.mjs ASK_FIRST_LIST, passed in so it is never retyped). Built in code: no model call, no new question.
 import {ASK_FIRST_LIST} from '../../server/assessment-llm-handoff.mjs';
-import {APPROVAL_LINE} from '../../server/your-setup.mjs';
+import {APPROVAL_LINE,FOLDER_LINE} from '../../server/your-setup.mjs';
 
 // Vendor pages read for the sources line, and the date they were read. Names, limits and menus change: the skill says so.
 export const NIGHT_SHIFT_SOURCES=Object.freeze({checked:'2026-12-23',sources:Object.freeze({
@@ -32,12 +32,12 @@ const web=src=>['### Web: scheduled tasks in your AI chat app',APPROVAL_LINE,
  'What to know first: ChatGPT limits how many scheduled tasks can be active at once by plan (3 on Free and Go, 5 on Plus, 10 on Business and Edu, 15 on Pro and Enterprise) and starts a task within a few minutes of its time. Claude\'s cloud scheduled tasks run even when your computer is off, at most once an hour, and a repeating task expires after 30 days (7 on older versions), so renew it each month.',
  src(['chatgpt_tasks','claude_scheduled','claude_cowork'])].join('\n\n');
 
-const desktop=src=>['### Desktop app: scheduled tasks on your computer',
+const desktop=src=>['### Desktop app: scheduled tasks on your computer',APPROVAL_LINE,FOLDER_LINE,
  ['1. Open the Claude desktop app, create a new scheduled task, and point it at your night-shift folder.',
   '2. Give it the same text as step 3 under Web mode, and choose how often it runs and at what time.',
   '3. Pre-approve only reading and editing inside that folder. Anything it needs that you have not pre-approved will stop the task, which is what you want overnight.',
   '4. Your computer must be on, awake and the app open when it runs; a task that is missed waits for you. Run it once now and read the report.'].join('\n'),
- src(['claude_desktop','claude_scheduled'])].join('\n\n');
+ src(['claude_desktop','claude_scheduled','claude_cowork'])].join('\n\n');
 
 const terminal=src=>['### Terminal (optional): one short script and an allowlist file',
  'Only if you already work in a terminal. Put both files in your night-shift folder and start the script from there, by hand or from your computer\'s own scheduler.',
