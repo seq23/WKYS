@@ -72,7 +72,7 @@ console.log('Review storage: 40 findings kept with the migration, cut to the old
  assert.deepEqual(notes.map(n=>n.where),['Build specifications','Decided record']);
  assert.match(notes[0].text,/A correction to Build specifications#2 steps was left out by a check, so the earlier text stands: UNSAFE_CLAIM/);
  assert.deepEqual(leftOutNotes({ai_review:JSON.stringify(ai),export_json:{report_sha256:'b'.repeat(64)}}),[],'another report\'s notes are not shown');
- const big={...ai,edits_left_out:Array.from({length:20},(_,i)=>({stage:'repair',at:'Architecture#'+(i+1),field:'data_flow',why:'w'.repeat(200)})),sections_left_unrepaired:Array.from({length:9},(_,i)=>({sections:['Architecture'],issue:'open '+i}))};
+ const big={...ai,edits_left_out:Array.from({length:20},(_,i)=>({stage:'repair',at:'Architecture#'+(i+1),field:'data_flow',why:'w'.repeat(200)})),sections_left_unrepaired:Array.from({length:9},(_,i)=>({sections:['Architecture'],issue:'open '+i+' '+'x'.repeat(300)}))};
  const cut=JSON.parse(fitReview(JSON.stringify({verdict:'pass',findings:[],...big}),{...FULL,chars:3000}));
  assert.equal(cut.edits_left_out.length,8);assert.equal(cut.edits_left_out.at(-1).at,'Architecture#20','the latest are kept');
  assert.equal(cut.edits_left_out[0].why.length,80);assert.equal(cut.sections_left_unrepaired.length,5);}

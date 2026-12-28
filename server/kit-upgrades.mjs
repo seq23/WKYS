@@ -189,7 +189,7 @@ export function kitUpgrades({approved,answers={},p,files,personal=false,dashboar
  for(const m of methods)out[`your-ai-system/skills/${m.id}/SKILL.md`]=methodSkill(m,answers,{...ctx,personal});
  if(methods.length)for(const f of ['CLAUDE.md','AGENTS.md','GEMINI.md'])if(files[`your-ai-system/${f}`])out[`your-ai-system/${f}`]=files[`your-ai-system/${f}`].trimEnd()+'\n\n'+methodsBlock(methods)+'\n';
  // Each workflow file ends with its one-page build spec.
- for(const id of p.order){const f=p.wfFile(id);if(files[f])out[f]=files[f].trimEnd()+'\n\n'+buildSpec(approved,id,p)+'\n';}
+ for(const id of p.order||[]){const f=p.wfFile(id);if(files[f])out[f]=files[f].trimEnd()+'\n\n'+buildSpec(approved,id,p)+'\n';}
  const index=[
   '- your-ai-system/corrections.md — your corrections log and the weekly check that turns repeated corrections into rules.',
   ...(business?['- governance/run-it-like-a-startup.md and governance/legal-checklist.md — four operating habits, and six legal checks.']:[]),

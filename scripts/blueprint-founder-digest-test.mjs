@@ -37,6 +37,10 @@ const ids=d=>d.blocking.map(b=>b.kind);
  assert.deepEqual(pd.blocking.filter(b=>b.kind==='review_flag').map(b=>[b.where,b.text]),[[minor.section,minor.issue]],'the digest lists the flag');
  assert.deepEqual(reviewFlags(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],flagged:[minor],report_sha256:'b'.repeat(64)})})),[],'a flag from another draft adds nothing');}
 
+// A correction a check left out is a note to the founder, never a lock (read, 28 Dec 2026).
+{const d=buildDigest(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],edits_left_out:[{stage:'repair',at:'Architecture#1',field:'data_flow',why:'TEST reason'}],report_sha256:sha})}));
+ assert.equal(d.one_click,true,'a left-out correction never locks approval');assert.deepEqual(d.notes.map(n=>n.where),['Architecture']);assert.match(d.notes[0].text,/Architecture#1 data_flow was left out by a check, so the earlier text stands: TEST reason/);}
+
 // C. Figures: every figure the model wrote has a source, or it is flagged.
 {
  const clean=buildDigest(candidate());

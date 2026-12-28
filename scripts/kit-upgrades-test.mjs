@@ -109,7 +109,7 @@ console.log('KIT_UPGRADES_TEST_PASS: kit methods routed (business, ads, regulate
 // A business of one has no team (read, 28 Dec 2026).
 {assert.match(legalChecklistFile(),/by you, your team or an AI/);assert.match(legalChecklistFile({alone:true}),/by you or an AI\./);
  const {kitUpgrades}=await import('../server/kit-upgrades.mjs');
- const made=kitUpgrades({approved:{sections:{}},answers:{c1:'solo'},p:{v:{solo:true}},files:{},ctx:{}});
+ const {files:made}=kitUpgrades({approved:{sections:{}},answers:{c1:'solo'},p:{v:{solo:true}},files:{},ctx:{}});
  assert.doesNotMatch(made['governance/legal-checklist.md'],/your team/,'the kit passes the buyer\'s own case through');}
 {const {runItFile}=await import('../server/kit-upgrades.mjs');
  assert.doesNotMatch(runItFile({p:{v:{solo:true}}}),/Your owners:/,'no ranked order: the owner list is left out, never a crash');
