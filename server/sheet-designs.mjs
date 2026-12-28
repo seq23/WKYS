@@ -14,7 +14,8 @@ export const DESIGN_USES=Object.freeze(['periodic-report','clock-log','follow-up
 export const DESIGN_TEXT_MAX=5200;
 // Formulas are filled to FILL_ROWS in the supplied file; summaries read to LAST_ROW and count any row typed past the
 // formulas, so a log that outgrows them says so instead of dropping rows from its figures.
-import {APPROVER} from './approver.mjs';
+import {APPROVER,namedApprover} from './approver.mjs';
+import {offDay} from './plan-facts.mjs';
 const FILL_ROWS=500,LAST_ROW=5000;
 
 const str=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/gu,' ').trim():'';
@@ -46,16 +47,22 @@ const holidaysTab=list=>({name:'Holidays',note:'Holiday dates in column A from r
 // The yes columns are filled by the person who gives the final yes, said the same way everywhere: "the Approver" (approver.mjs).
 // A heading that named them by title takes the word too; a business of one ("You") keeps it. Other columns keep their titles.
 const YES_COLUMNS=new Set(['yes','yes_at']);
-function yesColumn(label,filler){
+function yesColumn(label,filler,approver){
  if(!filler||/^you$/i.test(filler))return {label,filler};
- const titles=filler.split(/\s+or\s+|\/|,\s*/i).map(x=>x.trim().replace(/^the\s+/i,'')).filter(x=>x&&x.toLowerCase()!=='approver');
+ const split=s=>s.split(/\s+(?:or|and)\s+|\/|,\s*/i).map(x=>x.trim().replace(/^the\s+/i,'')).filter(Boolean);
+ const all=split(filler),titles=all.filter(x=>x.toLowerCase()!=='approver');
+ // A yes column someone other than the approver fills records their own step, not the final yes, so it keeps their title
+ // (private equity sample 28 Dec 2026: the claims lead's two columns read "the Approver" on one page and were locked to the
+ // claims lead on the next).
+ const yes=split(namedApprover(approver)).map(x=>x.toLowerCase()).filter(x=>x!=='approver');
+ if(yes.length&&all.length===titles.length&&!titles.some(t=>yes.includes(t.toLowerCase())))return {label,filler};
  let out=label;
  for(const t of titles)out=out.replace(new RegExp('(?<![A-Za-z])'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z])','g'),'Approver');
  return {label:out.replace(/Approver(?:\s*(?:or|\/|,)\s*Approver)+/g,'Approver'),filler:APPROVER};
 }
 function table(spec,defs){
  const labels=spec.labels||{},who=spec.who||{};
- const named=([key,name,fmt,extra={}])=>{const given={label:str(labels[key]),filler:str(who[key])},x=YES_COLUMNS.has(key)?yesColumn(given.label,given.filler):given;
+ const named=([key,name,fmt,extra={}])=>{const given={label:str(labels[key]),filler:str(who[key])},x=YES_COLUMNS.has(key)?yesColumn(given.label,given.filler,spec.approver):given;
   return {key,name:x.label||name,who:extra.f?'formula':x.filler||'typed',fmt,...extra};};
  // An extra heading the design already carries (a second "Brief line") is that column, not a new one.
  const own=new Set(defs.filter(d=>!/^more\d/.test(d[0])).map(d=>named(d).name.toLowerCase()));
@@ -263,13 +270,15 @@ function timeLog(spec){
  const col=k=>range('Time',t.at(k));
  const sum=(k,row,word)=>`SUMPRODUCT((${col('workflow')}=A${row})*(${col('span')}=${q(word)})*(${col('check')}=""),${col(k)})`;
  const rows=(row,word)=>`SUMPRODUCT((${col('workflow')}=A${row})*(${col('span')}=${q(word)})*(${col('check')}=""))`;
- const days={Before:before[1]-before[0]+1,After:after[1]-after[0]+1};
+ // Working days, as the plan counts its window: a span with a holiday in it is 4 days, not 5, and a week is 5 of them.
+ const working=([from,to])=>Array.from({length:to-from+1},(_,i)=>(from+i-25569)*864e5).filter(t=>!offDay(t)).length;
+ const days={Before:working(before)||1,After:working(after)||1},said=n=>`${n} working day${n===1?'':'s'}`;
  const cells=['Workflow','Rows before','Rows after','Minutes per item before','Minutes per item after','Minutes per week before','Minutes per week after'].map((v,i)=>({ref:colLetter(i)+'1',v}));
  flows.forEach((name,i)=>{const r=i+2;cells.push({ref:'A'+r,v:name},
   {ref:'B'+r,f:rows(r,'Before'),fmt:'number'},{ref:'C'+r,f:rows(r,'After'),fmt:'number'},
   ...[['D','B','Before'],['E','C','After']].map(([x,n,word])=>({ref:x+r,f:`IF(OR(${n}${r}=0,${sum('items',r,word)}=0),"",${sum('minutes',r,word)}/${sum('items',r,word)})`,fmt:'ratio'})),
-  ...[['F','B','Before'],['G','C','After']].map(([x,n,word])=>({ref:x+r,f:`IF(${n}${r}=0,"",${sum('minutes',r,word)}*7/${days[word]})`,fmt:'ratio'})));});
- cells.push({ref:'A'+(flows.length+3),v:`Before is ${days.Before} days and after is ${days.After} days: compare per item and per week, both already worked to the same basis.`},
+  ...[['F','B','Before'],['G','C','After']].map(([x,n,word])=>({ref:x+r,f:`IF(${n}${r}=0,"",${sum('minutes',r,word)}*5/${days[word]})`,fmt:'ratio'})));});
+ cells.push({ref:'A'+(flows.length+3),v:`Before is ${said(days.Before)} and after is ${said(days.After)}: compare per item and per week, both already worked to the same basis.`},
   {ref:'A'+(flows.length+4),v:PAST},{ref:'B'+(flows.length+4),f:past('Time',t.at('date'),t.at('span')),fmt:'number'});
  return {tabs:[logTab('Time',t.columns),{name:'Summary',cells}],
   kept:'before and after rows stay in the one tab',
@@ -315,10 +324,10 @@ function words(file,made,name=sheetName(file),app){
 
 // The one entry point. A sheet with no design, an unknown one or wrong inputs is NOT an error: the sheet stays the
 // writer's own (marked for the review call), and nothing is ever held for it.
-export function designFor(sheet,name){
+export function designFor(sheet,name,approver){
  const spec=sheet?.design;if(!spec)return null;
  try{
-  const made=build(spec),file=str(sheet.file)||'the sheet',own=sheetName(file);
+  const made=build({...spec,approver}),file=str(sheet.file)||'the sheet',own=sheetName(file);
   // The limit is judged on the sheet's own name, so a second sheet of one name never loses its design to the suffix.
   if(words(file,made,own,sheet.app).length>DESIGN_TEXT_MAX)return null;
   return {file,name:name||own,...made,text:words(file,made,name||own,sheet.app)};
@@ -348,7 +357,7 @@ export function stampSheets(workflows,today,suite){
   if(Object.hasOwn(OPEN_IN,suite))sheet.app=suite;
   // The month the plan is made is the first one run from a checklist; code sets it, never the writer.
   if(sheet.design&&typeof sheet.design==='object'){const {from,...design}=sheet.design;sheet.design=design.use==='checklist'&&/^\d{4}-\d\d-\d\d$/.test(today)?{...design,from:today.slice(0,8)+'01'}:design;}
-  const d=designFor(sheet);
+  const d=designFor(sheet,undefined,w.approver);
   if(!d)return {...w,sheet};
   // A built sheet is a file of its own: a name ending "tab" read as one more tab of a workbook the buyer had to build.
   sheet.file=str(sheet.file).replace(/\s+tab$/i,'')||sheet.file;
@@ -402,5 +411,5 @@ export function designFindings(sections,decisions){
 // Ready for the kit builder: one entry per workflow that has a design. `name` is the file name, `tabs` the data.
 export function sheetsOf(decisions){
  const names=kitNames(decisions?.workflows);
- return arr(decisions?.workflows).flatMap(w=>{const d=designFor(w?.sheet,names.get(w?.workflow_id));return d?[{workflow_id:w.workflow_id,...d}]:[];});
+ return arr(decisions?.workflows).flatMap(w=>{const d=designFor(w?.sheet,names.get(w?.workflow_id),w?.approver);return d?[{workflow_id:w.workflow_id,...d}]:[];});
 }

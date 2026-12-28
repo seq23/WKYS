@@ -74,6 +74,8 @@ const install=()=>{if(installed)return;installed=true;const refuse=async u=>{thr
 const countingLane=(lane,calls,keep=null)=>async(messages,purpose)=>{calls[purpose]=(calls[purpose]||0)+1;const n=Object.values(calls).reduce((a,b)=>a+b,0);
  const raw=await lane(messages,purpose);if(keep)keep(`calls/${String(n).padStart(2,'0')}-${purpose}.txt`,typeof raw==='string'?raw:JSON.stringify(raw));return raw;};
 
+const reviewOf=text=>{try{return JSON.parse(text)||{};}catch{return {};}};
+
 // One buyer, end to end. Returns {buyer,status:'pass'|'held'|'held_incomplete'|'refused'|'lane_stop',...}; files go to dir when given.
 export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoReads=false,now=Date.now(),write=writeFileSync}){
  const result={buyer,status:null,calls:{},files:[],findings:[],research:RESEARCH_NOT_RUN,evidence:'dated price list (no live search)'};
@@ -95,6 +97,9 @@ export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoR
   // A draft held before it could be published (a writer part out of tries) is saved as held_incomplete: nothing to render.
   result.status=held?(out.publication?'held':'held_incomplete'):'pass';
   if(held)result.findings=(held.findings||[]).map(f=>`${f.section}: ${String(f.issue)}`);
+  // What the editor could not land, and what the checker still lists on a passing draft: ours to read, never the buyer's.
+  const review=reviewOf(held?held.review:out.review);
+  for(const k of ['edits_left_out','sections_left_unrepaired','flagged','cleanup'])if(review[k]?.length)result[k]=review[k];
   save('draft.md',out.report);
   if(!out.publication)return result;
   save('export.json',JSON.stringify(out.publication.export));

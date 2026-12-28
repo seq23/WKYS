@@ -10,7 +10,7 @@ import {leadershipDeck,sentences} from './assessment-leadership-deck.mjs';
 import {cardFrames} from './card-parts.mjs';
 import {line} from './line-sets.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
-import {legalGateIn} from './decided-fills.mjs';
+import {legalGateIn,legalGateScope} from './decided-fills.mjs';
 import {offerCopy} from './blueprint-html.mjs';
 import {IMPLEMENTATION_TOTAL_CENTS,usd as usdCents} from './prices.mjs';
 import {citeIds} from '../assets/blueprint-view.js';
@@ -31,8 +31,9 @@ function goLive(row,week){
  const effort=str(row.effort),end=effort.indexOf(`(week ${week})`),start=end<0?-1:effort.lastIndexOf('live in ',end);
  const when=start<0?'':effort.slice(start+8,end).trim();
  const said=when?`${when[0].toUpperCase()}${when.slice(1)} (week ${week})`:`Week ${week}`;
- // A workflow that waits on counsel never prints a bare go-live date.
- return legalGateIn(effort)?`${said}, only with counsel's written answer in hand`:said;
+ // A workflow that waits on counsel, or whose AI step does, never prints a bare go-live date.
+ const scope=legalGateScope(effort);
+ return scope==='ai_step'?`${said}; the AI step only with counsel's written answer in hand`:scope?`${said}, only with counsel's written answer in hand`:said;
 }
 // "What it waits on": one row per workflow, never the same wait twice. A later roadmap wait already said in an earlier
 // column is left out, and so is a column that only says none.

@@ -61,3 +61,19 @@ assert.match(code,new RegExp(`octet_length\\(verdict::text\\)<=${FULL.bytes}\\)`
 for(const n of [`>${FULL.max}`,`>${FULL.bytes}`,`>${FULL.chars}`,`between 2 and ${FULL.chars}`])assert.ok(code.includes(n),'database limit '+n+' matches server/review-storage.mjs');
 assert.ok(additiveMigrations.some(m=>m[1]==='review-findings-40.sql')&&smokeFixtures.includes('review-findings-40-smoke.sql')&&schemaProbeSQL.includes(' as review_findings_40'),'registered for CI and activation');
 console.log('Review storage: 40 findings kept with the migration, cut to the old limits only when the database refuses, migration additive and pinned');
+
+// What the repair rounds could not finish reaches the founder's flags, and survives the storage cut (read, 28 Dec 2026).
+{const {reviewFlags,leftOutNotes}=await import('../assets/held-findings.js'),sha='a'.repeat(64);
+ const ai={report_sha256:sha,sections_left_unrepaired:[{sections:['Learning curriculum'],issue:'two pass bars'}],edits_left_out:[{stage:'repair',at:'Build specifications#2',field:'steps',why:'UNSAFE_CLAIM'},{stage:'desk',at:'decisions#W1',field:'access',why:'refused in code'}]};
+ const flags=reviewFlags({ai_review:JSON.stringify(ai),export_json:{report_sha256:sha}});
+ assert.deepEqual(flags.map(f=>f.section),['Learning curriculum'],'a left-out correction never locks approval by itself');
+ assert.match(flags[0].issue,/Still out of step after the repair rounds: two pass bars/);
+ const notes=leftOutNotes({ai_review:JSON.stringify(ai),export_json:{report_sha256:sha}});
+ assert.deepEqual(notes.map(n=>n.where),['Build specifications','Decided record']);
+ assert.match(notes[0].text,/A correction to Build specifications#2 steps was left out by a check, so the earlier text stands: UNSAFE_CLAIM/);
+ assert.deepEqual(leftOutNotes({ai_review:JSON.stringify(ai),export_json:{report_sha256:'b'.repeat(64)}}),[],'another report\'s notes are not shown');
+ const big={...ai,edits_left_out:Array.from({length:20},(_,i)=>({stage:'repair',at:'Architecture#'+(i+1),field:'data_flow',why:'w'.repeat(200)})),sections_left_unrepaired:Array.from({length:9},(_,i)=>({sections:['Architecture'],issue:'open '+i+' '+'x'.repeat(300)}))};
+ const cut=JSON.parse(fitReview(JSON.stringify({verdict:'pass',findings:[],...big}),{...FULL,chars:3000}));
+ assert.equal(cut.edits_left_out.length,8);assert.equal(cut.edits_left_out.at(-1).at,'Architecture#20','the latest are kept');
+ assert.equal(cut.edits_left_out[0].why.length,80);assert.equal(cut.sections_left_unrepaired.length,5);}
+console.log('Review record: open sections reach the founder flags, lost corrections are notes, and both fit storage');

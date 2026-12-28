@@ -103,7 +103,7 @@ export function planBlackouts(today,decisions,names=new Map()){
 const joinAnd=xs=>xs.length<2?xs.join(''):xs.slice(0,-1).join(', ')+' and '+xs.at(-1);
 // A check never falls on a weekend or a US public holiday; day 60 and day 90 also move past a busy period that holds
 // them (§C3: for a busy period both dates print).
-const offDay=t=>[0,6].includes(new Date(t).getUTCDay())||HOLIDAYS.some(h=>h.on(new Date(t).getUTCFullYear())===t);
+export const offDay=t=>[0,6].includes(new Date(t).getUTCDay())||HOLIDAYS.some(h=>h.on(new Date(t).getUTCFullYear())===t);
 export function checkDay(n,dates,blackouts=[]){
  if(n!==30&&n!==60&&n!==90)return {t:dates.day(n),moved:null};
  const b=n===30?null:arr(blackouts).find(x=>x.first_day<=n&&n<=x.last_day);
