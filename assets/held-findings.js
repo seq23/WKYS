@@ -21,5 +21,10 @@ export function heldFindings(c){
 export function reviewFlags(c){
  const ai=parse(c?.ai_review),sha=c?.export_json?.report_sha256;
  if(!ai||typeof sha!=='string'||!sha||ai.report_sha256!==sha)return [];
- const seen=new Set();return (Array.isArray(ai.flagged)?ai.flagged:[]).map(row).filter(f=>{if(!f)return false;const k=f.section+'\u0000'+f.issue;if(seen.has(k))return false;seen.add(k);return true;});
+ // What the repair rounds could not finish is named here too: a section still out of step, and a correction code refused
+ // that never landed (buyer read, 28 Dec 2026: both shipped with only a count in a log).
+ const list=v=>Array.isArray(v)?v:[];
+ const open=list(ai.sections_left_unrepaired).map(u=>({section:list(u?.sections)[0],sections:u?.sections,issue:'Still out of step after the repair rounds: '+String(u?.issue||'')}));
+ const left=list(ai.edits_left_out).map(e=>{const at=String(e?.at||'');return {section:at.startsWith('decisions#')?'Decided record':at.split('#')[0],issue:`A correction to ${at}${e?.field?' '+e.field:''} was left out and never landed: ${String(e?.why||'')}`};});
+ const seen=new Set();return [...list(ai.flagged),...open,...left].map(row).filter(f=>{if(!f)return false;const k=f.section+'\u0000'+f.issue;if(seen.has(k))return false;seen.add(k);return true;});
 }

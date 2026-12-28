@@ -16,7 +16,7 @@ import {laneData,laneAnswers} from './blueprint-lanes.mjs';
 import {oneCheckRows} from './plan-facts.mjs';
 import {unsurePick,UNSURE_DASH_LINES,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 import {understandBusiness,SUGGESTED_MARK} from './understand-business.mjs';
-import {moneyKeep,moneySourceLabel} from './money-keep.mjs';
+import {moneyKeep,moneySourceLabel,openerFor} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
@@ -265,7 +265,7 @@ export function moneyFor(answers={},lane,now,sections={},edition=2){
  const a=answers?.v2&&typeof answers.v2==='object'?answers.v2:{};
  const m=moneyKeep({answers:a,pack:packOf(answers),new_tools:newToolsFromSections(sections,()=>lane),edition,...(Number.isFinite(now)?{now}:{})});
  const rows=m.rows.filter(r=>r.lane===lane&&str(r.what));
- return rows.length?{opener:m.opener,rows,lane:m.lanes[lane]||null}:null;
+ return rows.length?{opener:openerFor(m.opener,rows),rows,lane:m.lanes[lane]||null}:null;
 }
 const WHERE=Object.freeze({'setup step 1':'Setup step 1','setup step 3':'Setup step 2',check:'A check you run on your bills',waiting:'Waiting on others',renewal:'At the renewal','renewal calendar':'Your renewal calendar',plan:'Your plan','pass on':'An idea to pass on'});
 function moneyHtml(m,{full}){

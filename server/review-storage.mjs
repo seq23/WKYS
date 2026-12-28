@@ -28,6 +28,9 @@ export function fitReview(review,limits=FULL){
  if(review.length<=limits.chars&&!(Array.isArray(v.findings)&&v.findings.length>limits.max))return review;
  const size=x=>JSON.stringify(x).length;
  if(Array.isArray(v.writer_flags)&&size(v)>limits.chars)v={...v,writer_flags:v.writer_flags.slice(0,3)};
+ // What was left open is kept as long as it fits: the reasons are shortened before anything is cut.
+ if(Array.isArray(v.edits_left_out)&&size(v)>limits.chars)v={...v,edits_left_out:v.edits_left_out.slice(-8).map(e=>({...e,why:String(e?.why||'').slice(0,80)}))};
+ if(Array.isArray(v.sections_left_unrepaired)&&size(v)>limits.chars)v={...v,sections_left_unrepaired:v.sections_left_unrepaired.slice(0,5)};
  if(Array.isArray(v.findings))v={...v,findings:shorten(v.findings.slice(0,limits.max),l=>size({...v,findings:l})>limits.chars)};
  return JSON.stringify(v);
 }

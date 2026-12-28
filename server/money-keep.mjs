@@ -155,19 +155,19 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
   // Deposits, late fees and the MEP are owner-business moves: a division or team inside a company sets none of them (paid run
   // 3e81cc9, 20 Dec 2026: a corporate packaging division was told to take deposits and apply to its state MEP).
   if(!inside&&(!fresh||!fund&&!individual&&depositWork))add({kind:'deposits',what:ROW_TEXT.deposit_check,from:'industry',where:'check',lines:[...(DEPOSIT_PACKS.includes(pack)?[line('deposits_line')]:[]),line('late_fee_line')]});
-  if(['solo','owner','combined'].includes(type))add({kind:'separate',what:ROW_TEXT.separate_accounts,from:'buyer type',where:'check'});
+  if(['solo','owner','combined'].includes(type))add({kind:'separate',what:pack==='accounting'?ROW_TEXT.separate_accounts.replace('ask your accountant whether to','decide whether to'):ROW_TEXT.separate_accounts,from:'buyer type',where:'check'});
   // PD135: phones and renewals.
   if(owns('phones')&&arr(v.phone_setup).some(p=>['landline','multi_line'].includes(p)))add({kind:'phones',what:ROW_TEXT.phones,from:'phone_setup',where:'check'});
   if(!inside&&str(v.insurance_renewal)&&v.insurance_renewal!=='not_sure')add({kind:'insurance',what:line('insurance_renewal_line'),from:'insurance_renewal',where:'renewal calendar'});
   // PD137: own your accounts, and an exit on every tool.
-  if(!inside)add({kind:'own_accounts',what:!fresh||local?ROW_TEXT.own_accounts:ROW_TEXT.own_accounts.replace(' Google Business Profile,',''),from:'buyer type',where:'check'});
+  if(!inside)add({kind:'own_accounts',what:ownAccounts(!fresh||local,type==='solo'&&v.domain_login!=='former_staff'),from:'buyer type',where:'check'});
   if(arr(new_tools).length)add({kind:'exit',what:ROW_TEXT.exit_check,from:'§8 tools',where:'check'});
   // PD133: eligibility checks, never a promised outcome.
   if(!inside&&['nonprofit','school'].includes(v.org_status))add({kind:'eligibility',what:ROW_TEXT.nonprofit,from:'org_status',where:'check',lines:[line('eligibility_line')]});
   if(!inside&&(!fresh||smallFirm&&pack!=='accounting'))add({kind:'eligibility',what:ROW_TEXT.sbdc,from:'buyer type',where:'check',lines:[line('eligibility_line')]});
   if(pack==='manufacturing'&&!inside)add({kind:'eligibility',what:ROW_TEXT.mep,from:'industry',where:'check',lines:[line('eligibility_line')]});
   // PD138: alternatives to hiring.
-  if(hire_card)add({kind:'hiring',what:ROW_TEXT.hire_alternatives,from:'otherwise',where:'check',lines:[line('worker_classification_line')]});
+  if(hire_card)add({kind:'hiring',what:ROW_TEXT.hire_alternatives,from:'otherwise',where:'check',lines:[pack==='accounting'?line('worker_classification_line').replace('your accountant or employment lawyer','an employment lawyer'):line('worker_classification_line')]});
  }
  for(const r of renewals){const tool=str(r?.tool),month=str(r?.month);if(tool&&month&&month!=='not_sure'&&!cutTools.has(tool.toLowerCase()))add({kind:'renewal',what:ROW_TEXT.renewal(tool,month),from:'renewals',tool,where:'renewal calendar'});}
  // PD136: the $0 budget path and inside-company buyers with no budget.
@@ -251,8 +251,15 @@ export function c21Findings(text,answers={}){
 }
 // A §8b with no rows is flagged before release (PD127 cockpit; PD85).
 export const moneyKeepFlags=m=>m.row_count?[]:[{check:'money_rows',issue:'§8b has no rows: flag before release.'}];
+// The opener promises "list prices dated below" only when a printed row carries one (the math line is the only dated price).
+export const openerFor=(opener,rows)=>rows.some(r=>r.math)?opener:opener.replace(' and list prices dated below','');
+// A business of one has had no staff to hold a login, unless they said a former one does.
+function ownAccounts(local,alone){
+ const text=local?ROW_TEXT.own_accounts:ROW_TEXT.own_accounts.replace(' Google Business Profile,','');
+ return alone?text.replace('a designer, agency or former staff member','a designer or agency'):text;
+}
 // The text a §8b renders to, for the checks above and for the writer's facts sheet.
 export function moneyKeepText(m,{lane=null}={}){
  const rows=m.rows.filter(r=>!lane||r.lane===lane);
- return [m.opener,...rows.map(r=>[r.what,r.math,...r.lines].filter(Boolean).join(' ')),...Object.entries(m.lanes).filter(([k])=>!lane||k===lane).map(([,l])=>l.net_line)].join('\n');
+ return [openerFor(m.opener,rows),...rows.map(r=>[r.what,r.math,...r.lines].filter(Boolean).join(' ')),...Object.entries(m.lanes).filter(([k])=>!lane||k===lane).map(([,l])=>l.net_line)].join('\n');
 }

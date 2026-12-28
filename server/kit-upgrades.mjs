@@ -97,9 +97,9 @@ export function aiSearchFile(){
 }
 
 // 5. The short legal checklist (business buyers): website/ and governance/ carry the same text.
-export function legalChecklistFile(){
+export function legalChecklistFile({alone=false}={}){
  return ['# Legal checklist for your website and emails',
-  'Six checks that are easy to miss when a site or app is built quickly, by you, your team or an AI. Each says when it applies. This is a reminder list for the United States, not legal advice: have your lawyer confirm what applies to you, and add your own industry\'s rules.',
+  'Six checks that are easy to miss when a site or app is built quickly, by you'+(alone?'':', your team')+' or an AI. Each says when it applies. This is a reminder list for the United States, not legal advice: have your lawyer confirm what applies to you, and add your own industry\'s rules.',
   '- [ ] **Age check where children may sign up.** If anyone under 13 could create an account or send you their details, US law (COPPA) requires a parent\'s consent first. If your site is not for children, say so, ask for age at sign-up, and stop the sign-up of anyone under 13.',
   '- [ ] **Fonts served from your own site.** Loading fonts from Google\'s servers sends each visitor\'s internet address to Google; a German court found that broke EU privacy law (GDPR) in 2022. If you have EU visitors, download the font files and serve them from your own site.',
   '- [ ] **Session recording said out loud and masked.** If a tool records visitors\' clicks and screens (session replay, heatmaps), name it in your privacy policy, ask for consent where your visitors\' laws require it, mask every form field, and keep it off pages where people enter health, money or legal details.',
@@ -183,8 +183,8 @@ const methodsBlock=ms=>['## Your methods','Each method\'s full steps are in your
 export function kitUpgrades({approved,answers={},p,files,personal=false,dashboard=false,ctx={}}){
  const out={},business=!personal,site=business&&!!websiteFrame(answers);
  out['your-ai-system/corrections.md']=correctionsFile();
- if(business){out['governance/run-it-like-a-startup.md']=runItFile({p,dashboard});out['governance/legal-checklist.md']=legalChecklistFile();}
- if(site){out['website/ai-search.md']=aiSearchFile();out['website/legal-checklist.md']=legalChecklistFile();out['website/website-skill/SKILL.md']=websiteSkillFile(answers);}
+ if(business){out['governance/run-it-like-a-startup.md']=runItFile({p,dashboard});out['governance/legal-checklist.md']=legalChecklistFile({alone:!!p?.v?.solo});}
+ if(site){out['website/ai-search.md']=aiSearchFile();out['website/legal-checklist.md']=legalChecklistFile({alone:!!p?.v?.solo});out['website/website-skill/SKILL.md']=websiteSkillFile(answers);}
  const methods=kitMethods(answers,personal);
  for(const m of methods)out[`your-ai-system/skills/${m.id}/SKILL.md`]=methodSkill(m,answers,{...ctx,personal});
  if(methods.length)for(const f of ['CLAUDE.md','AGENTS.md','GEMINI.md'])if(files[`your-ai-system/${f}`])out[`your-ai-system/${f}`]=files[`your-ai-system/${f}`].trimEnd()+'\n\n'+methodsBlock(methods)+'\n';
