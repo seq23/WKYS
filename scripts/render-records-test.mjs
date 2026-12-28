@@ -27,7 +27,7 @@ async function publish(answers){
 //    (not "records missing").
 {const answers={...v2({wf:[{id:'w1',name:'Dispatch calls'},{id:'w9',name:'TEST ask nobody planned'}]}),workflows:answersFixture.workflows+'; monthly client status reports'};
  const {pub,job,reserved}=await publish(answers),rec=pub.export.render_records;
- assert.equal(pub.export.wording_edition,2,'a new publication carries the wording edition, so published files keep their words');
+ assert.equal(pub.export.wording_edition,3,'a new publication carries the wording edition, so published files keep their words');
  // The job row mirrors every reservation, the independent review's included (its frozen copy syncs back), so the
  // ceiling check before the next call sees the whole spend so far.
  assert.equal(job.ai_calls,reserved,'every reservation is on the row');assert.ok(job.reserved_microusd>0);

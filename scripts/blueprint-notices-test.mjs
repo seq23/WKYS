@@ -85,3 +85,88 @@ console.log('Notices: the 11 notices print word for word, in order, filled by co
  assert.deepEqual(printedNoticeFindings(all({localCodeOnly:true}),{localCodeOnly:true}),[]);
  assert.deepEqual(printedNoticeFindings(all({localCodeOnly:true})).map(f=>f.id),['notice_7'],'a safety-critical trade must print the full line');}
 console.log('blueprint-notices-test: notice 7 by trade ok');
+
+// Notice 7's health sentence (legal call, the owner's yes 27 Dec 2026). The words are a safety text, pinned verbatim.
+{const {HEALTH_WORDS,PUBLISHED_HEALTH_WORDS,healthWordsFor}=await import('../server/blueprint-notices.mjs');
+ const {legacyProjection}=await import('../assets/intake-v2.js');
+ const {legalLines,printedLegalLines,renderRecords}=await import('../server/render-records.mjs');
+ const {WORDS_TITLE}=await import('../server/blueprint-html.mjs');
+ const {GROWTH}=await import('../server/growth-parts.mjs');
+ const {readFileSync}=await import('node:fs');
+ const APPROVED="If patients can message you, keep a line on every automated reply saying the inbox is not monitored around the clock and is not for emergencies, and to call 911 in a medical emergency (a veterinary practice names its nearest emergency animal hospital instead). Never put a person's health information, including a pasted patient message, into ChatGPT or any other AI tool unless a signed business associate agreement (BAA) with that vendor covers the exact product and plan you use and your practice has approved that use. Taking the name out is not enough.";
+ const OLD='Health practices get a fixed line saying the inbox is not monitored for emergencies; keep it on every automated reply.';
+ assert.equal(HEALTH_WORDS,APPROVED);assert.equal(PUBLISHED_HEALTH_WORDS,OLD);
+ assert.ok(line('notice_7').includes(' '+APPROVED+' Every automated reply opens with'),'the approved words sit where the old sentence sat');
+ assert.ok(!line('notice_7').includes(OLD));
+
+ // Who sees it, from the structured intake answers only.
+ const who=(v,want,why,edition=3)=>assert.equal(healthWordsFor({v2:v},edition),want,why);
+ who({c1:'owner',c1b:'other',c7b:['hipaa']},'new','a dentist who ticked HIPAA');
+ who({c1:'owner',c1b:'other',c7b:'not_sure'},'new','"other" without the tick');
+ who({c1:'owner'},'new','no trade');
+ who({c1:'owner',c1b:'a_trade_nobody_listed'},'new','a trade the intake does not know');
+ who({c1:'owner',c1b:'health_practice'},'new','the health-practice trade');
+ who({c1:'pe',c1b:'freight',p1_sector:'healthcare'},'new','private equity, healthcare company');
+ who({c1:'pe',c1b:'freight',p1_sector:'logistics'},'none','private equity, another sector');
+ who({c1:'owner',c1b:'home_services',c7b:'not_sure'},'none','a plumber');
+ who({c1:'owner',c1b:'home_services',c7b:['hipaa']},'new','a plumber who ticked HIPAA');
+ who({c1:'multi_venture',mv1:[{industry:'accounting'},{industry:'fitness'}]},'none','every venture known');
+ who({c1:'multi_venture',mv1:[{industry:'accounting'},{industry:'other'}]},'new','one venture unknown');
+ who({c1:'multi_venture',mv1:[]},'new','no venture listed');
+ who({c1:'owner',c1b:'other'},'published','an edition 2 publication',2);
+ who({c1:'owner',c1b:'home_services'},'published','a publication with no edition',1);
+
+ // The six buyers, through the renderer and the publication check.
+ const {data,pub}=await fixturePublication(),noGrowth={...data,growth_frames:undefined,sections:{...data.sections,[GROWTH]:[]}};
+ const buyer=(name,over={})=>{const v2={...JSON.parse(readFileSync(new URL(`./fixtures/intake-v2/${name}-v2.json`,import.meta.url))).v2,...over};return {...legacyProjection(v2),v2};};
+ const read=(a,edition)=>{const v=blueprintVolumes({...noGrowth,wording_edition:edition},{answers:a,preparedFor:'Fixture Holdings LLC'});
+  return {v,b:shownText(v.blueprint.html),w:shownText(v.workbook.html),kept:shownText(v.workbook.html.split('id="workbook-words-to-keep"')[1]||'')};};
+ const times=(t,s)=>t.split(s).length-1,flat=s=>s.replace(/\s+/g,' ');
+ const BAA=line('health_privacy_baa'),REMIND=line('health_privacy_reminders');
+ const CASES=[
+  ['dentist, HIPAA ticked',buyer('buyer-owner',{c1b:'other',c7b:['hipaa']}),'new',true],
+  ['"other", unticked',buyer('buyer-owner',{c1b:'other'}),'new',false],
+  ['private equity, healthcare',buyer('buyer-pe',{p1_sector:'healthcare'}),'new',false],
+  ['plumber, unticked',buyer('buyer-owner'),'none',false],
+  ['plumber, HIPAA ticked',buyer('buyer-owner',{c7b:['hipaa']}),'new',true],
+  ['individual',buyer('buyer-individual'),'household',false],
+  ['individual, HIPAA ticked',buyer('buyer-individual',{c7b:['hipaa']}),'household',false],
+ ];
+ for(const [name,a,want,ticked] of CASES){
+  const fresh=read(a,3),old=read(a,2),seven=fresh.v.notices[6].text;
+  assert.equal(flat(seven).includes(APPROVED),want==='new',name+': the new sentence');
+  assert.ok(!seven.includes(OLD),name+': the old sentence is gone from a new file');
+  if(want==='household')assert.equal(seven,'7. Customer messages and emergencies. '+line('notice_7_household'),name+': household notice unchanged');
+  for(const [vol,t] of [['Blueprint',fresh.b],['Workbook',fresh.w]]){
+   assert.deepEqual(noticeFindings(t,fresh.v.notices),[],`${name}: ${vol} passes the publication check`);
+   assert.equal(times(flat(t),APPROVED),want==='new'?1:0,`${name}: ${vol} prints it once or not at all`);}
+  // The HIPAA tick reaches the Words to keep, and the digest expects what prints.
+  for(const l of [BAA,REMIND])assert.equal(times(flat(fresh.kept),l),ticked?1:0,`${name}: "${l.slice(0,30)}" under ${WORDS_TITLE}`);
+  const ll=legalLines(fresh.b+' '+fresh.w,a,null,3);
+  assert.equal(ll.expected.includes('health_privacy'),ticked,name+': the digest expects health lines only when ticked');
+  if(ticked)assert.equal(ll.fired.health_privacy,2,name+': both printed');
+  assert.equal(ll.fired.notices,11,name+': the digest counts all 11');
+  // A file published before keeps its words and still passes; the same words in a new file are refused.
+  if(want!=='household'){
+   assert.ok(flat(old.v.notices[6].text).includes(OLD),name+': a published file keeps the old sentence');
+   assert.deepEqual(noticeFindings(old.b,old.v.notices),[],name+': published file passes the publication check');
+   assert.ok(noticeFindings(old.b,fresh.v.notices).some(f=>f.id==='notice_7'),name+': a new file with the old words is refused');
+  }
+  for(const edition of [2,3]){
+   const ex={...noGrowth,wording_edition:edition},report=pub.report;
+   assert.equal(printedLegalLines({export_json:ex,intake:a,report}).fired.notices,11,`${name}: digest reprint, edition ${edition}`);
+   assert.equal(renderRecords({answers:a,ex,report}).legal_lines.fired.notices,11,`${name}: record at sealing, edition ${edition}`);}
+ }
+ // A health buyer's file that lost the sentence is caught, and so are old words under the new check.
+ const sent={customer:'Fixture Co',releaseDate:'27 December 2026',version:'1',contact:'x@example.com'};
+ const page=o=>[...notices({...sent,...o}).map(n=>n.text),...neverRelaxLines().map(l=>l.text)].join(' ');
+ const ids=(o,check)=>printedNoticeFindings(page(o),check).map(f=>f.id);
+ assert.deepEqual(ids({healthWords:'none'},{}),['notice_7'],'a new health file with no sentence');
+ assert.deepEqual(ids({healthWords:'published'},{}),['notice_7'],'a new health file with the old words');
+ assert.deepEqual(ids({healthWords:'published'},{healthWords:'none'}),['notice_7'],'a new non-health file with the old words');
+ assert.deepEqual(ids({healthWords:'published'},{healthWords:'published'}),[],'a published file');
+ assert.deepEqual(ids({healthWords:'published'},{healthWords:'published',localCodeOnly:true}),[],'a published local-code trade file with the gas words');
+ assert.deepEqual(ids({healthWords:'none',localCodeOnly:true},{healthWords:'none',localCodeOnly:true}),[],'a new non-health local-code file');
+ assert.equal(notices({...sent,healthWords:'none'})[6].text,notices(sent)[6].text.replace(APPROVED+' ',''),'only that sentence drops');
+ assert.equal(notices({...sent,healthWords:'published'})[6].text,notices(sent)[6].text.replace(APPROVED,OLD),'only that sentence differs');}
+console.log('blueprint-notices-test: notice 7 health words ok');

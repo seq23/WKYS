@@ -8,8 +8,9 @@
 //  - A record that cannot be built is recorded as unread with a flag, never left out quietly or filled with a pass.
 import {MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {blueprintVolumes} from './blueprint-html.mjs';
-import {printedNoticeFindings,localCodeTrade,NOTICE_IDS} from './blueprint-notices.mjs';
+import {printedNoticeFindings,localCodeTrade,healthWordsFor,HEALTH_EDITION,NOTICE_IDS} from './blueprint-notices.mjs';
 import {pinnedSetsFor} from './line-sets.mjs';
+import {healthSignal} from '../assets/intake-v2.js';
 import {PACKS} from './packs.mjs';
 import {cardPackId,CARD} from './card-parts.mjs';
 import {numberFindings} from './blueprint-prose.mjs';
@@ -75,14 +76,14 @@ function asksHeard(sections,answers){
 
 // The line sets this buyer's plan should print: the notices for everyone, the pack's A3 sets, and the sets the trade
 // normaliser switched on that A3 allows. fired: how many of each set's lines the rendered volumes print.
-export function legalLines(text,answers,trade){
+export function legalLines(text,answers,trade,edition=HEALTH_EDITION){
  // Expected = the sets the Workbook prints for this order (line-sets.mjs pinnedSetsFor, the same call the renderer makes).
  const pack=PACKS[cardPackId(answers)]||PACKS.other,n=trade?.normaliser&&typeof trade.normaliser==='object'?trade.normaliser:{};
- const groups=pinnedSetsFor(pack,{normaliserSets:arr(n.line_sets),safetyFlag:n.safety_flag===true});
+ const groups=pinnedSetsFor(pack,{normaliserSets:arr(n.line_sets),safetyFlag:n.safety_flag===true,hipaaTick:pack.lane!=='personal'&&healthSignal(answers?.v2)});
  const expected=['notices',...groups.map(g=>g.set)];
  const fired={};
  if(text===null)return {fired,expected};
- const missing=new Set(printedNoticeFindings(text,{household:buyerFamily(answers)==='personal',localCodeOnly:localCodeTrade(answers)}).filter(f=>f.issue.endsWith('missing or altered')).map(f=>f.id));
+ const missing=new Set(printedNoticeFindings(text,{household:buyerFamily(answers)==='personal',localCodeOnly:localCodeTrade(answers),healthWords:healthWordsFor(answers,edition)}).filter(f=>f.issue.endsWith('missing or altered')).map(f=>f.id));
  fired.notices=NOTICE_IDS.filter(id=>!missing.has(id)).length;
  const squash=s=>s.replace(/\s+/g,' ').trim(),flat=squash(text);
  for(const g of groups)fired[g.set]=g.lines.filter(t=>flat.includes(squash(t))).length;
@@ -93,7 +94,7 @@ export function legalLines(text,answers,trade){
 // were wired says they never fired, though the volumes she approves now print them. null when the volumes cannot render.
 export function printedLegalLines(candidate){
  const ex=candidate?.export_json&&typeof candidate.export_json==='object'?candidate.export_json:{},answers=candidate?.intake&&typeof candidate.intake==='object'?candidate.intake:{};
- try{const vol=blueprintVolumes({...ex,report:candidate?.report},{answers});return legalLines(shownText(vol.blueprint.html)+' '+shownText(vol.workbook.html),answers,ex.render_records?.trade||null);}
+ try{const vol=blueprintVolumes({...ex,report:candidate?.report},{answers});return legalLines(shownText(vol.blueprint.html)+' '+shownText(vol.workbook.html),answers,ex.render_records?.trade||null,ex.wording_edition||1);}
  catch{return null;}
 }
 
@@ -144,7 +145,7 @@ export function renderRecords({answers={},ex={},report='',structure={findings:[]
  return {
   flags,contradictions,held,
   asks_heard:asksHeard(sections,answers),
-  legal_lines:legalLines(text,answers,trade),
+  legal_lines:legalLines(text,answers,trade,ex.wording_edition||1),
   legal_calls:[],
   money_rows:money,
   trade,
