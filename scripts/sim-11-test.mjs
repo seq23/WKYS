@@ -121,5 +121,41 @@ try{
  // S8 the real run marks its review as read, so S7 is not every run.
  {const made=await freeRunBuyer({buyer:'buyer-solo',lane:recordedLane(findRecording(root,'buyer-solo',pins)),render,answers});
   assert.equal(made.checked,true,'free-run marks a read review: '+made.status+' '+(made.message||''));}
+
+ // S9 the real route: every check the pipeline ships a draft past leaves that buyer not checked. Each recording below is
+ // run-a with one thing changed, replayed through the real free run and the real job.
+ {const calls=join(dir,'calls'),names=readdirSync(calls);
+  const variant=(run,change)=>{const d=join(root,run,'buyer-solo','calls');mkdirSync(d,{recursive:true});
+   const files=Object.fromEntries(names.map(f=>[f,readFileSync(join(calls,f),'utf8')]));change(files);
+   for(const [f,body] of Object.entries(files)){writeFileSync(join(d,f),body);utimesSync(join(d,f),recordedAt,recordedAt);}};
+  const of=(files,kind)=>Object.keys(files).filter(f=>f.replace(/^\d+-/,'')===kind+'.txt');
+  const check=async(run,why,label)=>{const r=await sim(run,{pins:{'buyer-solo':run}});const b=r.report.buyers['buyer-solo'];
+   assert.equal(b.state,'not_checked',label+': '+JSON.stringify([b.state,b.skipped,b.why]));assert.ok(b.skipped.some(s=>why.test(s)),label+': '+JSON.stringify(b.skipped));assert.equal(r.code,1,label);return b;};
+  assert.equal(of(Object.fromEntries(names.map(f=>[f,1])),'desk').length,3,'the recording holds the three desk reads');
+  variant('run-nodesk',f=>{for(const k of of(f,'desk'))delete f[k];});
+  {const r=await sim('nodesk',{pins:{'buyer-solo':'run-nodesk'}}),b=r.report.buyers['buyer-solo'];
+   assert.notEqual(b.state,'pass','no desk reply recorded');assert.ok(b.gaps.includes('desk'),JSON.stringify(b));assert.equal(r.code,1);}
+  variant('run-onedesk',f=>{f[of(f,'desk')[0]]='cut off';});
+  await check('run-onedesk',/DESK_READ_NOT_USED/,'one unreadable desk read');
+  const fault=JSON.stringify({faults:[{where:['Architecture#1'],fault:'the folder owner is not named',fix:'name the owner'}]});
+  variant('run-noedit',f=>{f[of(f,'desk')[0]]=fault;f['90-edit.txt']='cut off';});
+  {const b=await check('run-noedit',/EDITOR_NOT_APPLIED/,'the desk editor could not be read');
+   assert.ok(b.open.some(o=>o.list==='not_done'&&o.issue==='EDITOR_NOT_APPLIED'),'and it is listed as open: '+JSON.stringify(b.open));}
+  const tidy=JSON.stringify({version:1,verdict:'pass',findings:[{section:'Prioritized opportunities',issue:'Tidy the effort line.',class:'cleanup'}]});
+  const edit=asEdits(doc,{sections:{Architecture:doc.sections.Architecture.map(r=>({...r,data_flow:r.data_flow+' The owner reads it first.'}))}});
+  variant('run-norecheck',f=>{for(const k of of(f,'review'))f[k]=tidy;f['90-edit_repair.txt']=edit;f['91-review.txt']='cut off';});
+  await check('run-norecheck',/CLEANUP_CHECK_NOT_RUN/,'the re-check of the cleanup edit could not be read');
+ }
+
+ // S10 a gap or a skipped check never earns the marker, however the run came out.
+ {rmSync(marker,{force:true});
+  const swallow=async({lane})=>{await lane([],'desk').catch(()=>{});return {results:[{status:'pass',files:[],checked:true}]};};
+  const r=await sim('swallowed',{...all,run:swallow});assert.equal(r.code,1);assert.ok(!existsSync(marker),'a swallowed gap writes no pass');
+  assert.ok(Object.values(r.report.buyers).every(b=>b.state==='not_checked'&&/no recorded reply for desk/.test(b.skipped.join())),JSON.stringify(r.report.buyers['buyer-solo']));
+  for(const extra of [{warnings:['DESK_READ_NOT_USED']},{warnings:['EDITOR_NOT_APPLIED']},{warnings:['CLEANUP_CHECK_NOT_RUN']},{repair_error:'MODEL_CUT_OFF'}]){
+   const s=await sim('skipped',{...all,run:async()=>({results:[{status:'pass',files:[],checked:true,...extra}]})});assert.equal(s.code,1,JSON.stringify(extra));assert.ok(!existsSync(marker),JSON.stringify(extra));}
+  const ran=await sim('answered',{...all,run:async()=>({results:[{status:'pass',files:[],checked:true,warnings:['CLEANUP_EDIT_NOT_KEPT','CODE_FINDINGS_FLAGGED'],repair_error:'EDITOR_CHANGED_NOTHING'}]})});
+  assert.equal(ran.code,0,'an editor that answered is not a missed check');assert.deepEqual(JSON.parse(readFileSync(marker,'utf8')).gaps,[]);
+  assert.ok(ran.report.buyers['buyer-solo'].open.some(o=>o.issue==='repair_error EDITOR_CHANGED_NOTHING'),'still listed as open');}
 }finally{rmSync(tmp,{recursive:true,force:true});}
 console.log('sim-11: the pinned recordings replay at their own date; nothing unrecorded passes');

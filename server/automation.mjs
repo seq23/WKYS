@@ -141,7 +141,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const noteChanges=list=>{if(list?.length)written.record_changes=[...new Set([...(written.record_changes||[]),...list.map(x=>String(x).slice(0,300))])].slice(-20);};
  const noteLost=(stage,out)=>{const at=e=>e.at+'\u0000'+e.field,landed=new Set(out.applied.map(at)),again=new Set(out.refused.map(at));
   lost=[...lost.filter(e=>!landed.has(at(e))&&!again.has(at(e))),...out.refused.map(e=>({stage,at:String(e.at),field:String(e.field||''),why:String(e.why||'').slice(0,200)}))].slice(-20);};
- const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(written.whole?.length?{whole:written.whole}:{}),...(lost.length?{lost}:{})}}):null;
+ const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(warnings.has('DESK_READ_NOT_USED')?{desk_read_not_used:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(written.whole?.length?{whole:written.whole}:{}),...(lost.length?{lost}:{})}}):null;
  // Held, never failed (her words 16 Dec 2026: "fix all of this and then just re-run all 11"; three strikes, 15 Dec): a draft
  // refusal still standing after its rewrites never ends a job. The latest draft is filed for the founder exactly as an
  // unresolved review is (REVIEW_UNRESOLVED: the draft and its findings saved privately, never sent), with the refusal as a
@@ -155,7 +155,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   catch{report=heldText(doc);}
   const review=JSON.stringify({version:REVIEW_VERSION,verdict:'fail',findings:[finding],held:code,founder_flags:[{section:'Global',kind:'held after three tries',text:issue}],repairs:repairs+(written?.repairs||0),writer_calls:written?.calls??null,...(written?.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
   return new AssessmentJobError('REVIEW_UNRESOLVED','Assessment held for the founder after three tries; founder resolution required.',{findings:[finding],report,review,structured:doc});};
- if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];names.restore(written.names);lost=written.lost||[];if(resumed[1].editor_not_applied===true)warnings.add('EDITOR_NOT_APPLIED');}
+ if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];names.restore(written.names);lost=written.lost||[];if(resumed[1].editor_not_applied===true)warnings.add('EDITOR_NOT_APPLIED');if(resumed[1].desk_read_not_used===true)warnings.add('DESK_READ_NOT_USED');}
  else{
  // A writer call still refused after its three tries is held with what it wrote, marked incomplete: the founder runs it
  // again (a held draft's review fails, and publishing needs a passing receipt, so it can never go out as is).
@@ -221,7 +221,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // The managing editor (blueprint-editor.mjs): the desk readers and the editor go over the whole admitted draft before anyone judges it. An answer
  // that cannot be used leaves the admitted draft as it was, says so on the review record, and the check still decides.
  const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
- const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:prose(),underWaiver,notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);},keepBatch:findings?null:async(d,rest,dec,so)=>{structured=d;desk_notes=rest;if(dec)written.decided=dec;if(so){noteLost('desk',so);noteChanges(so.flags);}await keep(0,structured);}});
+ const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:prose(),underWaiver,notes:findings?null:desk_notes,keepNotes:async(n,unread=[])=>{desk_notes=n;if(unread.length)warnings.add('DESK_READ_NOT_USED');await keep(0,structured);},keepBatch:findings?null:async(d,rest,dec,so)=>{structured=d;desk_notes=rest;if(dec)written.decided=dec;if(so){noteLost('desk',so);noteChanges(so.flags);}await keep(0,structured);}}).then(out=>{noteChanges(out.held);return out;});
  // An edit the admission checks left out goes back to the editor with the reason, in the next round (individual free run,
  // 18 Dec 2026: the same step-7 fix was refused in four rounds, unseen, and the blank step shipped to the checker each time).
  // A repair that narrows a counsel stop to the AI step alone is named on the review record for the founder: a note, never
@@ -243,14 +243,15 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // Bounded repair: the editor answers the checker's findings with field edits (blueprint-editor.mjs), at most
  // REVIEW_REPAIRS_MAX rounds and never past the database's 'repair' cap; the checker then reads the whole again. A finding
  // in a section no earlier check named, or named before for another reason, is answered like any other (paid TESTs p3, p4
- // and p10, 10 and 11 Dec 2026). A round that changes nothing stops: the same draft would be checked again for nothing.
+ // and p10, 10 and 11 Dec 2026). A round that changes nothing is not checked again; it stops
+ // unless an edit was left out, which goes back to the editor with the reason in the next try.
  // A contradiction finding (one Global finding naming every section involved) is repaired in every section it names, or
  // the half-repaired draft is never checked: it goes back to the editor with what is still open (pending), inside the same
  // rounds and repair cap. Rounds that run out with it still open hold the last checked draft under its own verdict.
  let pending=null;
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',[...leftOut,...(pending?.findings||review.findings)].slice(0,40),pending?.doc||structured);repairs++;round++;noteLost('repair',out);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;noteChanges(out.flags);if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',[...leftOut,...(pending?.findings||review.findings)].slice(0,40),pending?.doc||structured);repairs++;round++;noteLost('repair',out);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';if(leftOut.length)continue;break;}next=out.doc;noteChanges(out.flags);if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}

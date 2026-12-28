@@ -1734,7 +1734,8 @@ why: code prints the one gate from the record, so the writer's own stop line wou
 why: a correction to prose alone left the old sentence code prints from the record beside it (both samples, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
 - Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list with the same people and tools (only role and given_by change); legal_waits is ai_step or workflow.
-- Who may see what: taking access away is free, and a change that only takes away says "narrows":true in the edit; a new person, or a role, folder rule or redaction rule that opens more, needs "quote" in the edit: the buyer's own words copied from their answers, naming that person for a new one. decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill.
+- Who may see what: code applies only a change that gives no more access: a row taken away, a lower level (Editor to Viewer), a bare level limited (Editor to Editor on one folder only), or a grant the record already holds for that person and tool.
+- A new grant, a higher or differently worded level, a changed folder access rule and a changed paste rule that is not none are not applied, so do not return them: change the pages to match the record. decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill.
 
 ### `server/legal-gate.mjs` · LEGAL_GATES
 why: the printed gate says exactly what waits; used only when the writer recorded ai_step, and the whole workflow is held when it did not say (28 Dec 2026) | decided: 2026-12-28 | verdict: keep
@@ -1766,15 +1767,16 @@ why: these say why a record correction was refused and go back to the editor onc
 
 - this sheet rule is not yours to edit here: code writes a designed sheet's rules, and a rule is never empty
 
-### `server/blueprint-editor.mjs` · accessChange
-why: who sees what may narrow freely but opens only on the buyer's own words; anything else stays as strict as it was (one source of truth, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+### `server/blueprint-editor.mjs` · LEVELS
+why: the access levels code can compare, so narrower or wider is worked out from the record and never taken from the writer. A role that starts with none of these words is left as it was and noted to the founder; nothing is held (review of 408, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
-- changing what {} may do needs "narrows":true when it only takes away, or "quote": the buyer's own words that give more
+- view only
+- read only
 
-### `server/blueprint-editor.mjs` · recordChange
-why: who sees what may narrow freely but opens only on the buyer's own words; anything else stays as strict as it was (one source of truth, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+### `server/blueprint-editor.mjs` · notApplied
+why: the owner ruling is that the AI is not choked and a difference goes to the founder: a change that may give more access is not applied, the founder is told what was asked, and the draft ships (review of 408, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
-- changing {} needs "narrows":true when it only tightens, or "quote": the buyer's own words that open it
+- code applies only a change it can tell gives no more access; this one was not applied and the founder was told.
 
 ## Not a prompt
 

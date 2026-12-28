@@ -57,6 +57,8 @@ try{
   await queue([contra,half,half,half]);await assert.rejects(draft(),e=>/EDITOR_LEFT_SECTIONS_UNREPAIRED/.test(e.review)&&!e.report.includes('Route approved inputs through a restricted workspace')&&/^[0-9a-f]{64}$/.test(JSON.parse(e.review).report_sha256)&&JSON.parse(e.review).report_sha256===e.publication.export.report_sha256);assert.equal(h.vendors.filter(v=>v==='gemini').length,1,'never checked while half repaired');}
  // An editor that changes nothing stops the rounds: the same draft is never checked twice.
  await queue([fail,{version:1,sections:{}}]);await assert.rejects(draft(),e=>/EDITOR_CHANGED_NOTHING/.test(e.review));assert.equal(h.vendors.length,9);
+ // One whose only edit was left out is told why and gets the next try (review of 408, 28 Dec 2026).
+ await queue([fail,{version:1,edits:[{at:'Nowhere#1',field:'x',value:'y'}]},{version:1,sections:{}}]);await assert.rejects(draft(),e=>/EDITOR_CHANGED_NOTHING/.test(e.review));assert.equal(h.vendors.length,10,'the editor is asked again, and the unchanged draft is not checked again');
  await queue([pass]);await assert.rejects(draft(async(path,method,body)=>path.endsWith('/spry_reserve_assessment_provider')?null:h.call(path,method,body)),/budget|reserv/i);assert.equal(h.vendors.length,0);
  await queue([{...pass,findings:[{...fail.findings[0],class:'hold'}]}]);await assert.rejects(draft(),/Inconsistent/);assert.equal(h.vendors.length,8);
 }finally{globalThis.fetch=original;}

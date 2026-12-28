@@ -455,6 +455,11 @@ export function quotedToolsFromSections(sections,keep=()=>true){
     if(!what||seen.has(k))continue;seen.add(k);out.push({what,byUse});}}}
  return out;
 }
+// A seat taken as already paid that the answers never showed (decisions paid_check): the cost line says to check the bill,
+// and page 1 reads that same line, so it can never say "you already pay for it" beside it (review of 408, 28 Dec 2026).
+export const billCheckLine=(seat,count)=>`None: uses ${seat}, taken as already paid for: check your bill covers ${count===1?'it':'all of them'} before week 1`;
+export const billCheckSeats=sections=>[...new Set((Array.isArray(sections?.['Cost assumptions'])?sections['Cost assumptions']:[])
+ .map(r=>/^None: uses (.+?), taken as already paid for: check your bill/.exec(String(r?.recurring_cost||''))?.[1]).filter(Boolean))];
 export function newToolsFromSections(sections,laneOf=()=>'business'){
  const out=[],seen=new Set();
  for(const r of Array.isArray(sections?.['Cost assumptions'])?sections['Cost assumptions']:[]){

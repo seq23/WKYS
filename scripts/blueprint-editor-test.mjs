@@ -47,8 +47,13 @@ for(const s of ['Costs and capacity','Implementation proposal'])assert.ok(!edita
 {const decided={decisions:{c5_approver:'Owner',redaction_rule:'none',folder_access_rule:'none',seats:[],workflows:[{workflow_id:'W1',owner:'Owner',setup_hours:2,cutoff:'on demand',canonical_fields:['Item'],canonical_files:['Log'],output_unit:'one per week'}]}};
  const rec=x=>editRecord(decided,x),field=edit('decisions#W1','canonical_fields',['Item','Status']);
  assert.deepEqual(rec([field]).decided.decisions.workflows[0].canonical_fields,['Item','Status']);assert.deepEqual(decided.decisions.workflows[0].canonical_fields,['Item'],'the record given in is never changed');
- assert.equal(rec([{...edit('decisions#plan','redaction_rule','Remove card numbers.'),narrows:true}]).decided.decisions.redaction_rule,'Remove card numbers.');
- assert.equal(rec([edit('decisions#plan','redaction_rule','Remove card numbers.')]).applied.length,0,'a privacy rule is never changed without saying it tightens, or the buyer\'s words');
+ // Nothing is looser than no paste rule, so one can be written; a rule that is already there is never changed by the writer.
+ assert.equal(rec([edit('decisions#plan','redaction_rule','Remove card numbers.')]).decided.decisions.redaction_rule,'Remove card numbers.');
+ {const kept={decisions:{...decided.decisions,redaction_rule:'Remove card numbers.',folder_access_rule:'Only the owner opens the folder.'}};
+  for(const [field,value] of [['redaction_rule','Paste everything.'],['folder_access_rule','Anyone with the link may open the folder.']])for(const claim of [{},{narrows:true},{quote:'anyone with the link may open the folder'}]){
+   const x=editRecord(kept,[{...edit('decisions#plan',field,value),...claim}],{answers:{wf:'anyone with the link may open the folder'}});
+   assert.deepEqual(x.decided,kept,'the writer\'s own claim opens nothing: '+field+JSON.stringify(claim));assert.equal(x.applied.length,0);
+   assert.ok(x.held.length===1&&x.held[0].startsWith('Not applied')&&x.held[0].includes(value)&&x.held[0].includes(kept.decisions[field]),'the founder is told what was asked and what stays: '+x.held[0]);}}
  for(const bad of [edit('decisions#W1','setup_hours',9),edit('decisions#W1','owner','Someone'),edit('decisions#plan','c5_approver','Someone'),edit('decisions#plan','seats',[]),edit('decisions#W9','cutoff','Friday'),edit('decisions#W1','canonical_fields',[]),edit('decisions#W1','canonical_fields',['']),edit('decisions#W1','cutoff','<when>')]){const x=rec([bad]);assert.deepEqual(x.decided,decided,JSON.stringify(bad));assert.equal(x.refused.length,1);}
  assert.equal(rec([field,edit(A+'#1','data_flow','x')]).rest.length,1,'the document\'s own edits go on');
  // 6b free run 18 Dec 2026 (owner): "unlocked" columns in an edited folder rule reached only the publication check.
@@ -146,20 +151,37 @@ console.log('editor batches passed.');
  const printed=structuredClone(doc);applyFills(printed.sections,decided);
  const steps=d=>d.sections['Build specifications'].map(r=>r.steps).join(' ');
  assert.match(steps(printed),/Editor on their own client folder only/);
- const role='Editor on the Uploads subfolder only',fix={...edit('decisions#W1','access',[{...old,role}]),narrows:true};
- assert.equal(editRecord(decided,[edit('decisions#W1','access',[{...old,role}])]).applied.length,0,'a role change that is not said to take away, with no words of the buyer, is refused');
- const moved=editRecord(decided,[fix]);
- assert.equal(moved.applied.length,1,JSON.stringify(moved.refused));
- const out=applyEdits(printed,[],{answers,decided:moved.decided,prior:decided});
- assert.match(steps(out.doc),new RegExp(role));assert.doesNotMatch(steps(out.doc),/own client folder only/,'the old line is gone, not printed beside its correction');
- // Only what the role is and who gives it: never who gets access, to which tool, or how many people.
- for(const bad of [[{...old,person:'Someone else'}],[{...old,tool:'Dropbox'}],[old,old],[]])assert.equal(editRecord(decided,[edit('decisions#W1','access',bad)]).applied.length,0,JSON.stringify(bad));
+ const access=(rows,record=decided)=>editRecord(record,[edit('decisions#W1','access',rows)]);
+ // A level code can tell is lower, or a bare level limited, is taken; it needs no claim from the writer.
+ const bare={...old,role:'Editor'},wide={decisions:{...decided.decisions,workflows:decided.decisions.workflows.map((w,i)=>i?w:{...w,access:[bare]})}};
+ for(const role of ['Viewer','Commenter','Editor on the Uploads subfolder only'])assert.equal(access([{...bare,role}],wide).decided.decisions.workflows[0].access[0].role,role,role);
+ // Wider, the same level somewhere else, or a role that is no level: the earlier row stays and the founder is told what was asked.
+ for(const [was,asked] of [['Viewer','Owner with full control'],['Viewer','Editor'],['Editor on their own client folder only','Editor on every client folder only'],['Editor on their own client folder only','Editor'],['Editor on their own client folder only','Viewer'],['Viewer','Viewer and can share publicly'],['Editor','Dispatcher'],['Editor','<the role or permission level>']]){
+  const record={decisions:{...decided.decisions,workflows:decided.decisions.workflows.map((w,i)=>i?w:{...w,access:[{...old,role:was}]})}};
+  const x=editRecord(record,[{...edit('decisions#W1','access',[{...old,role:asked}]),narrows:true,quote:'give them everything they ask for'}],{answers:{a:'give them everything they ask for'}});
+  assert.deepEqual(x.decided,record,`"${was}" must not become "${asked}"`);assert.equal(x.applied.length,0);
+  if(!asked.startsWith('<'))assert.ok(x.held[0]?.startsWith('W1 Not applied')&&x.held[0].includes(asked)&&x.held[0].includes(was),JSON.stringify(x.held));}
+ // A new grant applies only when the record already gives that person that tool: never a stranger, never a placeholder.
+ for(const row of [{...old,person:'Al',role:'Editor'},{...old,tool:'<tool name>'},{...old,tool:'Payroll',role:'Editor'},{...old,person:'Someone else'},{...old,tool:'Dropbox'}]){
+  const x=editRecord(decided,[{...edit('decisions#W1','access',[old,row]),quote:'also never share payroll with staff'}],{answers:{a:'also never share payroll with staff'}});
+  assert.deepEqual(x.decided,decided,JSON.stringify(row));assert.equal(x.applied.length,0);assert.ok(x.held[0].includes(row.person)&&x.held[0].includes(row.tool),x.held[0]);}
+ const two={decisions:{...decided.decisions,workflows:[...decided.decisions.workflows,{workflow_id:'W9',access:[{person:'Dana',tool:'Payroll',role:'Editor',given_by:'You'}]}]}};
+ assert.equal(access([old,{person:'dana',tool:'payroll',role:'Viewer',given_by:'You'}],two).decided.decisions.workflows[0].access[1].person,'Dana','a grant the record holds is copied');
+ assert.equal(access([old,{person:'Dana',tool:'Payroll',role:'Owner',given_by:'You'}],two).applied.length,0,'never at a higher level');
+ // Taking a row away is taken; a swapped name changes nothing, so the person who had it keeps it.
+ assert.equal(access([old,{person:'Dana',tool:'Payroll',role:'Viewer',given_by:'You'}],two).held.length,0);
+ assert.deepEqual(access([{...old,person:'Client owner Jr'}]).decided,decided);
+ assert.equal(access([old,old]).applied.length,0);assert.equal(access([]).applied.length,0);
+ const moved=access([{...bare,role:'Editor on the Uploads subfolder only'}],wide),was=structuredClone(doc);applyFills(was.sections,wide);
+ const out=applyEdits(was,[],{answers,decided:moved.decided,prior:wide});
+ assert.match(steps(out.doc),/Editor on the Uploads subfolder only/);assert.doesNotMatch(steps(out.doc),/Google Drive[^.]*\bas Editor\b(?! on)/,'the old line is gone, not printed beside its correction');
+ // What was not applied reaches the founder even when the whole answer changed nothing else.
+ {const run=async m=>isEditorRepair(sys(m))?JSON.stringify({version:1,edits:[edit('decisions#W1','access',[{...old,role:'Owner'}])]}):good;
+  const r=await editDraft(run,printed,{...ctx,decided,findings:[{section:'Global',issue:'Access is described two ways.'}]});
+  assert.equal(r.applied.length,0);assert.ok(r.held?.[0]?.includes('"Owner"'),JSON.stringify(r.held));assert.ok(r.flags.includes(r.held[0]));
+  assert.ok(r.refused.some(x=>x.field==='access'&&!x.final),'sent back once more with the reason');}
  assert.equal(editRecord(decided,[edit('decisions#W1','legal_waits','ai_step')]).applied.length,1);
- assert.equal(editRecord(decided,[edit('decisions#W1','legal_waits','nothing')]).applied.length,0,'only the two scopes');
- // Through the editor, a correction that touches the record alone still lands: record and printed line change together.
- const run=async()=>JSON.stringify({version:1,edits:[fix]});
- const e=await editDraft(run,printed,{answers,decided,findings:[{section:'Build specifications',issue:'The role reads two ways.'}]});
- assert.equal(e.decided.decisions.workflows[0].access[0].role,role);assert.match(steps(e.doc),new RegExp(role));assert.doesNotMatch(steps(e.doc),/own client folder only/);}
+ assert.equal(editRecord(decided,[edit('decisions#W1','legal_waits','nothing')]).applied.length,0,'only the two scopes');}
 console.log('BLUEPRINT_EDITOR_RECORD_PASS a corrected record moves the line code prints from it');
 
 // 10b. A gate narrowed and reworded in one round, and a record fix landing beside prose (review, 28 Dec 2026).
