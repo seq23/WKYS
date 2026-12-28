@@ -251,7 +251,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let pending=null;
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',[...leftOut,...(pending?.findings||[...review.findings,...flagged,...cleanup])].slice(0,40),pending?.doc||structured);repairs++;round++;noteLost('repair',out);noteChanges(out.held);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';if(leftOut.length)continue;break;}next=out.doc;noteChanges(out.flags);if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',[...leftOut,...(pending?.findings||[...review.findings,...flagged,...cleanup])].slice(0,40),pending?.doc||structured);repairs++;round++;noteLost('repair',out);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';if(leftOut.length)continue;break;}next=out.doc;noteChanges(out.flags);if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
@@ -267,7 +267,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  if(job&&review.verdict==='pass'&&light.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(light)){
   // The refused edits still open ride along; one the editor leaves open again never throws away the rest of this round.
   let unnamed=null;
-  try{const out=await editWith('repair',[...leftOut,...light].slice(0,40),structured);repairs++;round++;unnamed=out;noteChanges(out.held);
+  try{const out=await editWith('repair',[...leftOut,...light].slice(0,40),structured);repairs++;round++;unnamed=out;
    const open=(out.unrepaired||[]).filter(u=>!leftOut.includes(u.finding));
    let kept=false;
    if(out.applied.length&&!open.length){const nextReport=render(out.doc),c=await runReview(nextReport,'repair_review');
