@@ -151,6 +151,9 @@ const threadReply=order=>({'In-Reply-To':threadId(order),References:threadId(ord
 const EXPIRED='checkout.session.expired';
 function moneyMail(env,{order,contact,exception,history=[],related=null},owners){
  const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase(),own=!!buyer&&(owners.map(x=>x.toLowerCase()).includes(buyer)||buyer.endsWith('@wekeepyouspry.com'));
+ // A checkout page ran out, and the order that was read shows no payment, hold, refund or dispute: no money did
+ // anything, so there is no mail. No order read, or any other event on it, is doubt, and doubt is still mailed.
+ if(what===EXPIRED&&(order||related)&&![order,related].some(paidState)&&history.every(e=>e.event_type===EXPIRED))return {quiet:true};
  const mode=isLocalAcceptance(env)||/@example\.invalid$/.test(buyer)||sessionIdMatches(exception.provider_object,false)||sessionIdMatches(order?.stripe_session,false)?'test':'live';
  const amount=order?money(order.amount):'the payment',item=order?product(order):'checkout';
  // Named without claiming how much moved: a refund or dispute can be for part of the order.
