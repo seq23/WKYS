@@ -10,6 +10,7 @@
 //  - decisionsIssue / decidedFindings: the shared call's decisions obey the data rules; every section agrees with them;
 //  - cleanText / cleanSections / plainHours / weekNumber: mechanical shapes built by code before admission.
 import {rankCards,setupFor} from './blueprint-plan.mjs';
+import {COUNT,countValue} from './blueprint-consistency.mjs';
 import {FIRST_WEEKS,planHours} from './assessment-structure.mjs';
 import {maskLicenseSkus,maskCellRefs,inQuotes,buyerChecks,isBuyerCheck} from './buyer-voice.mjs';
 import {listItems,joinList,LIST_SEP,LIST_FIELDS,ventureSignoffs,approvalLabels} from './card-parts.mjs';
@@ -488,9 +489,9 @@ export function decidedFindings(sections={},{decisions=null,ventures=null,data=n
  const setupTotal=[...ws.values()].reduce((a,w)=>a+(num(w.setup_hours)||0),0),w1=arr(sections[FIRST_WEEKS]).find(r=>String(r?.week)==='1');
  if(w1&&setupTotal>0&&planHours(w1.hours)<0.75*setupTotal)add(FIRST_WEEKS,`week 1 plans ${w1.hours} hours, but the decided setup is ${setupTotal} hours across the workflows: all configuration is done in the one setup in week 1; later weeks hold use, review and tuning only.`,true);
  for(const seat of arr(decisions?.seats)){const tool=str(seat.tool),n=num(seat.count);if(!tool)continue;const re=new RegExp(`(?<![\\w-])${esc(tool)}(?![\\w-])`,'i');
-  for(const s of all)for(const m of s.text.matchAll(/\b(\d{1,4})\s+(?:(?:named|paid|user|new|monthly|annual|business|team)\s+){0,2}(?:seats?|licen[cs]es?)\b/gi)){
+  for(const s of all)for(const m of s.text.matchAll(new RegExp(COUNT+String.raw`\s+(?:(?:named|paid|user|new|monthly|annual|business|team)\s+){0,2}(?:seats?|licen[cs]es?)\b`,'gi'))){
    const near=s.text.slice(Math.max(0,m.index-60),m.index+m[0].length+60);
-   if(re.test(near)&&Number(m[1])!==n&&!/\b(?:of|out of)\s+$/.test(s.text.slice(Math.max(0,m.index-8),m.index)))add(s.section,`${s.id?s.id+' ':''}${s.field} says "${m[0]}" for ${tool}, but the plan decided ${n}: use the decided seat count everywhere.`,false,true);}}
+   if(re.test(near)&&countValue(m[1])!==n&&!/\b(?:of|out of)\s+$/.test(s.text.slice(Math.max(0,m.index-8),m.index)))add(s.section,`${s.id?s.id+' ':''}${s.field} says "${m[0]}" for ${tool}, but the plan decided ${n}: use the decided seat count everywhere.`,false,true);}}
  out.push(...planRuleFindings(sections,decisions,evidence,today).filter(f=>!out.some(x=>x.section===f.section&&x.issue===f.issue)));
  return out;
 }

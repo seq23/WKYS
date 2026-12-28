@@ -72,6 +72,9 @@ const ids=d=>d.blocking.map(b=>b.kind),noted=d=>d.advisory.map(b=>b.kind);
  assert.equal(by('› b')[0].sources[0].ref,'ev1');assert.equal(by('› c')[0].sources[0].kind,'computed');
  assert.deepEqual(by('› d').map(f=>f.status),['sourced','sourced','sourced']);assert.equal(by('› d')[2].sources[0].kind,'arithmetic');
  assert.deepEqual(by('› e').map(f=>f.status),['unsourced','unsourced','unsourced'],'arithmetic on unsourced operands is not a source');
+ // A seat total is sourced at any company size, with or without the comma in the count.
+ for(const line of ['7,393 ChatGPT seats at USD 20 each: USD 147,860 a month','12500 ChatGPT seats at USD 20 each: USD 250,000 a month'])assert.deepEqual(traceFigures({S:[{a:line}]},{},[{id:'ev1',price_lines:['Plan: USD 20 per seat']}],'').map(f=>f.status),['sourced','sourced'],line);
+ assert.equal(traceFigures({S:[{a:'Source E7 for ChatGPT seats at USD 20 each: USD 140'}]},{},[{id:'ev1',price_lines:['Plan: USD 20 per seat']}],'').at(-1).status,'unsourced','an evidence number is not a seat count');
  // A percentage with no source, and a writer-named field that does not hold the figure (mismatch), are flagged.
  assert.equal(traceFigures({S:[{x:'grows 40%'}]},{})[0].status,'unsourced');
  // A workflow's own pass bar, said again as "under 90%" in its stop rule, is not a new claim; another percent still is.

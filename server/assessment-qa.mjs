@@ -119,7 +119,8 @@ const AMOUNT_ANY=new RegExp(AMOUNT,'gi');
 // months), is that source's figure, as a buyer's limit is theirs. Whether the multiple is the right count is the review's call.
 const citedUnits=(row,evidence)=>{const ids=new Set(Object.values(row).filter(v=>typeof v==='string').flatMap(v=>v.match(/\bE[1-9]\d?\b/g)||[]));
  return evidence.filter(e=>ids.has(e?.id)).flatMap(e=>(e.price_lines||[]).flatMap(l=>String(l).match(AMOUNT_ANY)||[]).map(a=>Number(amountKey(a)))).filter(u=>u>0);};
-const multipleOf=(v,u)=>{const n=v/u;return n>=1&&n<=1000&&Math.abs(n-Math.round(n))<1e-6;};
+// Compared in 1/10000 dollars, so a price of a fraction of a cent is held as exactly as a price of USD 20.
+const multipleOf=(v,u)=>v>=u&&Math.round(v*1e4)%Math.round(u*1e4)===0;
 export const withoutCitedPrices=(value,row,evidence)=>{const units=citedUnits(row,evidence);return units.length?value.replace(AMOUNT_ANY,all=>units.some(u=>multipleOf(Number(amountKey(all)),u))?'the cited price':all):value;};
 const withoutLimits=(value,limits)=>limits.size?value.replace(AMOUNT_ANY,all=>limits.has(amountKey(all))?'the limit you set':all):value;
 // A Finished work example_input is a realistic MADE-UP input by the schema (an invented ticket, order or invoice), so a

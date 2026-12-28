@@ -274,6 +274,10 @@ assert.match(find({'Implementation options':[{workflow_id:'W1',scope:'About 4 to
 assert.match(find({'30/60/90 roadmap':[{workflow_id:'W2',action:'W2 goes live in week 4.'}]}).join(),/decided week 3/,'a different go-live week is named');
 assert.match(find({'Security and permissions':[{workflow_id:'W1',tool_data_rules:'Client rows go into ChatGPT Plus.'}]}).join(),/ChatGPT Plus/,'a consumer plan in a data path the plan did not decide is named');
 assert.match(find({'Cost assumptions':[{workflow_id:'W1',recurring_cost:'ChatGPT Business at 20 seats.',verification:'20 seats of ChatGPT Business'}]}).join(),/decided 2/,'a different seat count is named');
+// Any company size: a count is read whole, with or without its comma ("7,393" was read as 393).
+{const big={...decided,decisions:{...ok,seats:ok.seats.map(s=>({...s,count:7393}))}},seats=t=>decidedFindings({'Cost assumptions':[{workflow_id:'W1',recurring_cost:t}]},big).map(f=>f.issue).filter(i=>/seat count/.test(i));
+ for(const t of ['7,393 paid seats of ChatGPT Business.','7393 paid seats of ChatGPT Business.'])assert.deepEqual(seats(t),[],t);
+ for(const t of ['12,500 paid seats of ChatGPT Business.','99000 seats of ChatGPT Business.'])assert.equal(seats(t).length,1,t+' is still named');}
 assert.match(find({'Growth moves':[{move_id:'from_answers',steps:'You: check in with Tidewater Capital Partners members.'}]}).join(),/excluded/,'an excluded venture planned is named');
 assert.deepEqual(find({'What we would skip':[{item:'Tidewater Capital Partners',why:'You excluded it.'}]}),[],'naming the excluded venture as skipped is fine');
 assert.match(find({'First five weeks':[{week:'1',hours:'1',actions:'Open the plan.'},{week:'4',hours:'4',actions:'Set up W1 and W2.'}]}).join(),/one setup in week 1/,'configuration staged after week 1 is named');
