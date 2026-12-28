@@ -89,5 +89,6 @@ console.log('Build walk, figure false alarms and price claims: passed.');
  for(const tradeoff of ['Time to go live: past day 45, given the 30-60 day buying cycle.','A 30-60 day buying cycle comes first. Review the pack after day 90.','Time to go live: past day 90, after two month-end closes.','Run a 30-60 day parallel test and review it after day 90.'])
   assert.deepEqual(dayCountFindings({'Implementation options':[{workflow_id:'W1',tradeoff}]}),[],tradeoff);
  assert.ok(writerFindings(wrong).some(f=>/30-60 day/.test(f.issue)),'the writer pass hands it back');
- assert.ok(structureFindings({},wrong).findings.some(f=>/30-60 day/.test(f.issue)),'the code layer hands it back');
+ const layer=structureFindings({},wrong);assert.ok(layer.shape.some(f=>/30-60 day/.test(f.issue)),'the code layer notes it');
+ assert.ok(!layer.findings.some(f=>/30-60 day/.test(f.issue)),'a day count never holds');assert.equal(writerFindings(wrong).find(f=>/30-60 day/.test(f.issue)).note,true,'nor buys a rewrite');
  assert.match(planCalendar('2026-12-27'),/60 days on is 26 February 2027/);}

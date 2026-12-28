@@ -43,14 +43,14 @@ try{
  // to the editor with only those sections and code's words, and the check reads it once code re-checks them clean.
  {const contra={version:1,verdict:'fail',findings:[{section:'Global',issue:'The pass bar reads all 5 of 5 in Architecture but at least 4 of 5 in Learning curriculum.'}]};
   const lc=structuredClone(doc3.sections['Learning curriculum']);lc[0].success='All 5 of 5 test rows match, the same pass bar as Architecture.';
-  const lcBad=structuredClone(lc);lcBad[0].success='See Finished work item for W1.';const half={version:1,sections:{Architecture:changed3,'Learning curriculum':lcBad}};
+  const lcBad=structuredClone(lc);lcBad[0].success='Legal gate before X. Legal gate before Y.';const half={version:1,sections:{Architecture:changed3,'Learning curriculum':lcBad}};
   let second=null;
   await queue([contra,half,m=>{second=JSON.parse(m.find(x=>x.role==='user').content).checker_findings;return asEdits(doc3,{sections:{'Learning curriculum':lc}});},pass]);
   const result=await draft();
   assert.deepEqual(h.vendors,[...Array(7).fill('anthropic'),'gemini','anthropic','anthropic','gemini'],'the half repair is never checked: editor, editor again, then one check');
   assert.deepEqual(second.map(f=>f.sections),[['Learning curriculum']],'the second round is told only the section still open');
   assert.equal(result.structured.sections['Learning curriculum'][0].success,lc[0].success);assert.deepEqual(result.structured.sections.Architecture,changed3,'the first round\'s edit is kept');
-  assert.match(second[0].issue,/Code still finds in Learning curriculum: .*Finished work item/,'told in code\'s own words');
+  assert.match(second[0].issue,/Code still finds in Learning curriculum: .*two legal gates/,'told in code\'s own words');
   // A section the editor leaves alone that code re-checks clean is answered: the check reads the draft at once.
   {await queue([contra,replacement3,pass]);await draft();assert.deepEqual(h.vendors,[...Array(7).fill('anthropic'),'gemini','anthropic','gemini'],'code clean: editor, then one check');}
   // Rounds that run out with a section still open hold the last CHECKED draft under its own verdict, and say why.

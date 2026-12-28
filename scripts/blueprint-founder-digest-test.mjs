@@ -50,6 +50,13 @@ const ids=d=>d.blocking.map(b=>b.kind),noted=d=>d.advisory.map(b=>b.kind);
  assert.equal(d.one_click,true,'neither note locks approval');assert.deepEqual(d.notes.map(n=>n.where),['Seats','Decided record']);
  assert.match(d.notes[0].text,/2 TEST Drive seats as already paid for/);assert.match(d.notes[1].text,/A repair changed it: TEST Sam was given access/);}
 
+// Small differences the checks let ship reach the founder's notes, one a section, never a lock.
+{const small=[{section:'Architecture',issue:'TEST first small difference here.',note:true},{section:'Architecture',issue:'TEST second small difference here.'},{section:'Architecture',issue:'TEST third small difference here.'},{section:'Notes',issue:'TEST other section difference.'}];
+ const d=buildDigest(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],cleanup:small,report_sha256:sha})}));
+ assert.equal(d.one_click,true,'a small difference never locks approval');assert.deepEqual(d.notes.map(n=>n.where),['Architecture','Notes']);
+ assert.match(d.notes[0].text,/TEST first small difference here\. \| TEST second small difference here\. and 1 more$/);
+ assert.deepEqual(buildDigest(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],cleanup:small,report_sha256:'b'.repeat(64)})})).notes,[],'another report\'s differences are not shown');}
+
 // C. Figures: every figure the model wrote has a source, or it is flagged.
 {
  const clean=buildDigest(candidate());

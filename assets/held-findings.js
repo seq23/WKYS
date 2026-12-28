@@ -44,6 +44,13 @@ export function recordChangeNotes(c){
 }
 // A correction a code check left out is told, not held: the earlier text stands, and a fault still there is the checker's
 // own flag.
+// Small differences the checks noted and let ship (her words 28 Dec 2026: flag for founder and move on). One note a
+// section, the first two in full and the rest counted, so the list is short enough to read. Nothing here holds.
+export function smallNotes(c){
+ const by=new Map();
+ for(const f of list(boundReview(c)?.cleanup)){const issue=String(f?.issue||'').trim(),section=String(f?.section||'Blueprint');if(issue)by.set(section,(by.get(section)||new Set()).add(issue));}
+ return [...by].map(([where,set])=>{const all=[...set],more=all.length-2;return {where,text:`Noted, nothing held: ${all.slice(0,2).map(t=>t.slice(0,240)).join(' | ')}${more>0?` and ${more} more`:''}`};});
+}
 export function leftOutNotes(c){
  return list(boundReview(c)?.edits_left_out).map(e=>{const at=String(e?.at||'');return {where:at.startsWith('decisions#')?'Decided record':at.split('#')[0]||'Blueprint',text:`A correction to ${at}${e?.field?' '+e.field:''} was left out by a check, so the earlier text stands: ${String(e?.why||'')}`};});
 }

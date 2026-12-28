@@ -95,12 +95,15 @@ console.log('BLUEPRINT_EDITOR_WRITER_PASS an unusable editor answer leaves the d
  assert.match(editorPrompt(answersFixture,'2026-12-14',{findings:[f]}),/code re-checks every named section on the edited draft/);
  assert.match(editorPrompt(answersFixture,'2026-12-14',{findings:[f]}),/plan_rules never change here/,'a plan rule is settled in the rule\'s own words');}
 // P5 wiring: editDraft re-runs the code checks on the patched draft itself.
-{const pasted=structuredClone(doc);pasted.sections[A][0].data_flow=flow+' Paste it in under the paste rule.';
- const f=[{section:'Global',sections:[A],issue:'The paste rule is used before it is defined.'}];
- const left=await editDraft(async()=>JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',flow+' Paste it in under the paste rule, as before.')]}),pasted,{...ctx,findings:f});
+{const pasted=structuredClone(doc);pasted.sections[A][0].data_flow=flow+' Legal gate before X. Legal gate before Y.';
+ const f=[{section:'Global',sections:[A],issue:'Two legal gates on one row.'}];
+ const left=await editDraft(async()=>JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',flow+' Legal gate before X. Legal gate before Y, as before.')]}),pasted,{...ctx,findings:f});
  assert.deepEqual(left.unrepaired.map(u=>u.sections),[[A]],'an edit code still finds fault in leaves the section open');
  const fixed=await editDraft(async()=>good,pasted,{...ctx,findings:f});
- assert.deepEqual(fixed.unrepaired,[],'a section code re-checks clean is answered');}
+ assert.deepEqual(fixed.unrepaired,[],'a section code re-checks clean is answered');
+  // A small difference code notes never keeps a section open (her words 28 Dec 2026).
+  const small=await editDraft(async()=>JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',flow+' Paste it in under the paste rule.')]}),pasted,{...ctx,findings:f});
+  assert.deepEqual(small.unrepaired,[],'a noted slip does not leave the section open');}
 console.log('BLUEPRINT_EDITOR_CONTRADICTION_PASS a contradiction is repaired in every section it names, or stays open');
 
 // 6b re-run 19 Dec 2026 (owner): the editor's repair named Microsoft 365 Copilot in Technology alternatives, a tool in no
@@ -225,7 +228,7 @@ console.log('BLUEPRINT_EDITOR_GATE_PASS a reworded gate replaces the old one and
   assert.deepEqual([cleanup.review.cleanup?.map(f=>f.issue),cleanup.review.flagged?.map(f=>f.issue)],[['Tidy the data flow line.'],['One line could read shorter.']],'both are noted for the founder');
   assert.deepEqual(cleanup.review.edits_left_out.map(e=>[e.stage,e.at,e.field]),[['desk',A+'#1','workflow_id']]);assert.match(cleanup.review.edits_left_out[0].why,/names no editable field/);
   const lc=structuredClone(doc.sections['Learning curriculum']);lc[0].success='All 5 of 5 test rows match, the same pass bar as Architecture.';
-  const bad=structuredClone(lc);bad[0].success='See Finished work item for W1.';
+  const bad=structuredClone(lc);bad[0].success='Legal gate before X. Legal gate before Y.';
   const arch=structuredClone(doc.sections[A]);arch[0].data_flow+=' Route approved inputs through a restricted workspace.';
   const half=JSON.parse(asEdits(doc,{sections:{[A]:arch,'Learning curriculum':bad}}));half.edits.push(refusedEdit);
   const contra={version:1,verdict:'fail',findings:[{section:'Global',issue:'The pass bar reads all 5 of 5 in Architecture but at least 4 of 5 in Learning curriculum.'}]};
