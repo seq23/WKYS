@@ -29,8 +29,9 @@ export const RECORD_FACTS=Object.freeze([
   find:p=>arr(p.decided.decisions.workflows.find(w=>arr(w.rows?.columns).length)?.rows.columns).join(', ')||null,
   set:(d,m)=>{const w=d.decisions.workflows.find(w=>arr(w.rows?.columns).length);w.rows.columns=[m,...w.rows.columns.slice(1)];}},
  // The seat count, which code prints with the price and the total (a price itself must match its sourced price line, so a
- // made-up price is refused by the publication check). The marker is a count no plan would hold.
- {id:'seats',label:'seats, prices and total cost',marks:[7393,8467],
+ // made-up price is refused by the publication check). The marker is a count no plan would hold, inside the 1 to 1000
+ // whole seats a sourced price line can carry (server/assessment-research.mjs, priceLineOf).
+ {id:'seats',label:'seats, prices and total cost',marks:[739,847],
   find:p=>{const x=arr(p.decided.decisions.seats)[0];return x&&x.count>0&&(x.already_paid===true||str(x.evidence_id))?String(x.count):null;},
   set:(d,m)=>{d.decisions.seats[0].count=m;},says:m=>[String(m),m.toLocaleString('en-US')]},
  {id:'cutoff',label:'deadlines, start and check dates',marks:['Zzqcutoffone','Zzqcutofftwo'],
@@ -54,7 +55,8 @@ export async function recordChange(plan,{build=rebuild,facts=RECORD_FACTS}={}){
   if(old===null){out.lacking.push(f.label);continue;}
   out.items++;
   const miss=why=>out.misses.push(`${f.label}: ${why}`);
-  const [one,two]=f.marks,says=f.says||(m=>[m]),holds=(part,m)=>says(m).some(x=>count(part.text,x));
+  // A numeric mark counts only as a whole number: the same digits inside a file's checksum are no print of it.
+  const [one,two]=f.marks,says=f.says||(m=>[m]),holds=(part,m)=>says(m).some(x=>typeof m==='number'?standsAlone(x).test(part.text):count(part.text,x));
   // The model's own words, as they read once the fact is changed, and the buyer's answers: an old value standing there
   // is a copy code did not print. The field the change rewrites is not one of them.
   const prose=structuredClone(own);f.set(structuredClone(plan.decided),one,prose);

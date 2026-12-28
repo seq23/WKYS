@@ -86,6 +86,15 @@ const oldQuestion=await recordChange(plan,{facts:legal,build:withCopy(legal[0].f
 assert.deepEqual([oldQuestion.passed,oldQuestion.items,oldQuestion.notes],[0,1,[]]);
 assert.match(oldQuestion.misses.join(),/is still printed in old-copy\.md and nobody is told/);
 
+// A planted seat count the publication check cannot print would miss on every priced plan, with nothing wrong in it.
+for(const m of seats[0].marks)assert.ok(Number.isInteger(m)&&m>=1&&m<=1000,`seat marker ${m} is inside the 1 to 1000 seats a sourced price line can carry`);
+
+// The marker's digits inside a checksum are no print of the seat count; the number on its own, never rebuilt, still is.
+const hex=await recordChange(plan,{facts:seats,build:withCopy(`9f${seats[0].marks[0]}c2e1`)});
+assert.deepEqual([hex.items,hex.misses],[1,[]]);
+const staleCount=await recordChange(plan,{facts:seats,build:withCopy(`${seats[0].marks[0]} seats`)});
+assert.match(staleCount.misses.join(),/not changed in old-copy\.md/);
+
 // Small differences: each planted sentence ships with a founder note. Red when the finding holds the draft instead.
 const small=await smallDifferences(plan);
 assert.deepEqual([small.passed,small.items,small.misses],[7,7,[]]);
