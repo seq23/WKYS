@@ -1755,6 +1755,11 @@ why: a gate that lets the rest run on a question that holds the whole workflow i
 
 - A gate that lets the rest run (only the AI step waits) on a question the legal_waits rule gives to the whole workflow is a finding too; set that workflow's decisions legal_waits to workflow.
 
+### `server/assessment-review.mjs` · DECIDED_CHECK
+why: only the red list holds a finished Blueprint (owner ruling blueprint-never-held), so a legal gate finding must not be classed as a hold unless what would run first is on it (review of PR 405, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- Class it by the class rules: hold only when what would run before the answer is itself on the red list; where that is doubtful, flag.
+
 ### `server/blueprint-editor.mjs` · recordRule
 why: these say why a record correction was refused and go back to the editor once, so it can send one that fits (review of PR 405, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 

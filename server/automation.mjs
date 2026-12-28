@@ -20,6 +20,7 @@ import {cardContext,cardFrames,CARD} from './card-parts.mjs';
 import {growthContext,growthFrames,sponsorContext,sponsorFrame,GROWTH,SPONSOR} from './growth-parts.mjs';
 import {writerSteps,stepSha,RUN_WINDOW_MS} from './writer-steps.mjs';
 import {decidedInput} from './decided-facts.mjs';
+import {legalStops} from './decided-fills.mjs';
 import {structureFindings,withStructure,frameFindings} from './blueprint-buyer-read.mjs';
 import {wordCheck,splitCtx} from './blueprint-prose.mjs';
 import {confirmWords} from './tool-name-reader.mjs';
@@ -35,7 +36,7 @@ const editable=new Set(schema.filter(s=>s.min).map(s=>s.heading));
 // access or legal_waits correction was dropped here, so no later round ever saw it).
 const recordField=r=>String(r.at).startsWith('decisions#')&&!!RECORD_FIELDS[r.at==='decisions#plan'?'plan':'workflow']?.includes(r.field);
 const printedIn=r=>r.at==='decisions#plan'?'Executive summary':r.field==='legal_waits'?'Prioritized opportunities':'Build specifications';
-export const leftOutFindings=refused=>(refused||[]).filter(r=>r&&r.why&&r.at&&(!String(r.at).startsWith('decisions#')||recordField(r))).map(r=>({section:recordField(r)?printedIn(r):String(r.at).split('#')[0],issue:`Your edit to ${r.at}${r.field?' '+r.field:''} was left out because it failed a check: ${String(r.why).slice(0,600)}. Write that field again so it keeps the fix and passes the check.`})).slice(0,4);
+export const leftOutFindings=refused=>(refused||[]).filter(r=>r&&r.why&&r.at&&!r.final&&(!String(r.at).startsWith('decisions#')||recordField(r))).map(r=>({section:recordField(r)?printedIn(r):String(r.at).split('#')[0],issue:`Your edit to ${r.at}${r.field?' '+r.field:''} was left out because it failed a check: ${String(r.why).slice(0,600)}. Write that field again so it keeps the fix and passes the check.`})).slice(0,4);
 
 export {sections};
 // The Blueprint is a paid client deliverable: it must read as written by a senior operator for this one business.
@@ -138,7 +139,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let lost=[];
  const noteLost=(stage,out)=>{const at=e=>e.at+'\u0000'+e.field,landed=new Set(out.applied.map(at));
   lost=[...lost.filter(e=>!landed.has(at(e))),...out.refused.map(e=>({stage,at:String(e.at),field:String(e.field||''),why:String(e.why||'').slice(0,200)}))].slice(-20);};
- const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(lost.length?{lost}:{})}}):null;
+ const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(written.whole?.length?{whole:written.whole}:{}),...(lost.length?{lost}:{})}}):null;
  // Held, never failed (her words 16 Dec 2026: "fix all of this and then just re-run all 11"; three strikes, 15 Dec): a draft
  // refusal still standing after its rewrites never ends a job. The latest draft is filed for the founder exactly as an
  // unresolved review is (REVIEW_UNRESOLVED: the draft and its findings saved privately, never sent), with the refusal as a
@@ -221,6 +222,9 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:prose(),underWaiver,notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);},keepBatch:findings?null:async(d,rest,dec)=>{structured=d;desk_notes=rest;if(dec)written.decided=dec;await keep(0,structured);}});
  // An edit the admission checks left out goes back to the editor with the reason, in the next round (individual free run,
  // 18 Dec 2026: the same step-7 fix was refused in four rounds, unseen, and the blank step shipped to the checker each time).
+ // A repair that narrows a counsel stop to the AI step alone is named on the review record for the founder: a note, never
+ // a hold. Read from the draft that is kept, so a round set aside says nothing.
+ written.whole||=legalStops(structured.sections,'workflow').map(w=>w.workflow_id);
  let leftOut=[];
  if(!edited&&round===0){
   try{const out=await editWith('generation_part');structured=out.doc;edited=true;noteLost('desk',out);if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);leftOut=leftOutFindings(out.refused);}
@@ -260,7 +264,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  if(job&&review.verdict==='pass'&&light.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(light)){
   // The refused edits still open ride along; one the editor leaves open again never throws away the rest of this round.
   try{const out=await editWith('repair',[...leftOut,...light].slice(0,40),structured);repairs++;round++;
-   const open=arr(out.unrepaired).filter(u=>!leftOut.includes(u.finding));
+   const open=(out.unrepaired||[]).filter(u=>!leftOut.includes(u.finding));
    let kept=false;
    if(out.applied.length&&!open.length){const nextReport=render(out.doc),c=await runReview(nextReport,'repair_review');
     if(c.verdict.verdict==='pass'){kept=true;structured=out.doc;report=nextReport;review=c.verdict;cleanup=c.cleanup;flagged=c.flagged;({publication,receipt}=c);if(out.decided)written.decided=out.decided;}
@@ -274,7 +278,8 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // is the checker's own, so nothing is published past a failing check.
  // A banned claim in a code-printed frame (a guarantee, a payback promise) is the red list: it still holds for her override.
  if(review.verdict!=='pass'&&job&&checked?.modelPass&&review.findings.length&&!review.findings.some(f=>checked.red?.has(f.section+'\u0000'+f.issue))){flagged=[...flagged,...review.findings];review={...review,verdict:'pass',findings:[]};warnings.add('CODE_FINDINGS_FLAGGED');}
- const reviewJson=JSON.stringify({...review,...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(lost.length?{edits_left_out:lost}:{}),...(pending||cleanupOpen?{sections_left_unrepaired:(pending?.findings||cleanupOpen).map(f=>({sections:f.sections,issue:String(f.issue).slice(0,300)}))}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
+ const narrowed=legalStops(structured.sections,'ai_step').filter(w=>written.whole.includes(w.workflow_id));
+ const reviewJson=JSON.stringify({...review,...(narrowed.length?{legal_stops_narrowed:narrowed}:{}),...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(lost.length?{edits_left_out:lost}:{}),...(pending||cleanupOpen?{sections_left_unrepaired:(pending?.findings||cleanupOpen).map(f=>({sections:f.sections,issue:String(f.issue).slice(0,300)}))}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt,pause:pausedBy});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};

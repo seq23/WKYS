@@ -142,6 +142,10 @@ const gateIn=text=>{const t=str(text);for(const [scope,{lead,stop}] of Object.en
 export const legalGateIn=text=>gateIn(text)?.text||'';
 export const legalGateScope=text=>gateIn(text)?.scope||'';
 const legalChecks=sections=>new Map(arr(sections?.['Workflow inventory']).filter(r=>str(r?.legal_check)).map(r=>[r.workflow_id,str(r.legal_check)]));
+// The workflows whose printed stop holds this scope, with the question each waits on, read from the draft itself.
+export const legalStops=(sections,scope)=>{const inv=new Map(arr(sections?.['Workflow inventory']).map(r=>[r.workflow_id,r]));
+ const ids=new Set(Object.values(sections||{}).flatMap(arr).filter(r=>r?.workflow_id&&Object.values(r).some(v=>legalGateScope(v)===scope)).map(r=>r.workflow_id));
+ return [...ids].map(id=>({workflow_id:id,name:str(inv.get(id)?.name),question:str(inv.get(id)?.legal_check)}));};
 // A business of one: every decided workflow is both done and signed by the buyer.
 const alone=c=>[...c.ws.values()].every(w=>isYou(str(w.owner))&&isYou(namedApprover(w.approver)||str(w.owner)));
 function legalGate(c,w){

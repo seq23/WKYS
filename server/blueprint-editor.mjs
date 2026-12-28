@@ -154,7 +154,8 @@ export function editRecord(decided,edits){
   // value meets the same voice and claim rules as any field before it is taken; refused, the earlier value stays.
   const voice=ok?texts.map(v=>voiceFinding(v,{})||(claimFindings(v)[0]??null)).find(Boolean):null;
   if(ok&&!voice){holder[e.field]=e.field==='access'?row.access.map((a,i)=>({...a,role:e.value[i].role,given_by:e.value[i].given_by})):structuredClone(e.value);applied.push(e);}
-  else refused.push({at:String(e.at),field:String(e.field),why:voice?'refused in code ('+voice+'); say it without it':holder?'not a descriptive fact of the record':recordRule(e.field)});}
+  // A designed sheet's rule can never be edited, so it is not asked for again.
+  else refused.push({at:String(e.at),field:String(e.field),...(SHEET_RULES.includes(e.field)&&row?.sheet&&designFor(row.sheet)?{final:true}:{}),why:voice?'refused in code ('+voice+'); say it without it':holder?'not a descriptive fact of the record':recordRule(e.field)});}
  return {decided:next,rest,applied,refused};
 }
 

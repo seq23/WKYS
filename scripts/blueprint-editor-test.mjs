@@ -209,3 +209,30 @@ console.log('BLUEPRINT_EDITOR_GATE_PASS a reworded gate replaces the old one and
   assert.ok(open.seen[1].some(f=>lostLine.test(f.issue)),'and the edit that was refused in the same round: '+JSON.stringify(open.seen[1]));}
  finally{globalThis.fetch=original;}}
 console.log('BLUEPRINT_EDITOR_LEFT_OUT_PASS a lost edit is named on the review record and handed to the next round');
+
+// 12. A kept round that narrows a counsel stop to the AI step tells the founder, once; a round set aside tells nothing.
+{const {advancedDraft}=await import('../server/automation.mjs'),{jobEnv,blueprintJob}=await import('./blueprint-job-harness.mjs'),{writerReply,isDeskRead,isEditorCall,structureFixtureV3}=await import('./assessment-structure-fixture.mjs'),{narrowedStopNotes}=await import('../assets/held-findings.js');
+ // Answers with a listed workflow, so the writer makes the decided record the stop is printed from.
+ const v={...answers,intake_version:2,v2:{c1:'owner',c1b:'home_services',o1_size:'6_15',c2:'TEST Heating',wf:[{id:'w1',name:'Dispatch calls'}]}};
+ const d=structureFixtureV3(v,{n:1}),row=d.sections['Workflow inventory'][0],question='Does counsel allow TEST texts to past customers?';row.legal_check=question;
+ const narrow=JSON.stringify({version:1,edits:[{at:'decisions#'+row.workflow_id,field:'legal_waits',value:'ai_step'}]}),none='{"version":1,"edits":[]}';
+ const original=globalThis.fetch;
+ const runJob=async(checks,{desk=none,repair=none}={})=>{const env=await jobEnv();let c=0;
+  const h=await blueprintJob(env,messages=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
+   if(isDeskRead(sys))return JSON.stringify({version:1,faults:[{where:[A+'#1'],fault:'two dates',fix:'pick one'}]});
+   if(isEditorCall(sys))return /filed checker_findings/.test(sys)?repair:desk;
+   const w=writerReply(d,messages);if(w!==undefined)return w;assert.ok(c<checks.length);return JSON.stringify(checks[c++]);});
+  const out=await advancedDraft(env,{answers:v},[],h.call,h.job),review=JSON.parse(out.review);
+  return {review,notes:narrowedStopNotes({ai_review:out.review,export_json:{report_sha256:review.report_sha256}})};};
+ const clean={version:1,verdict:'pass',findings:[]},tidy={version:1,verdict:'pass',findings:[{section:'Prioritized opportunities',issue:'Tidy the effort line.',class:'cleanup'}]};
+ const fail={version:1,verdict:'fail',findings:[{section:'Prioritized opportunities',issue:'The counsel stop holds more than the question needs.'}]};
+ try{
+  for(const [round,checks,replies] of [['desk',[clean],{desk:narrow}],['repair',[fail,clean],{repair:narrow}],['cleanup',[tidy,clean],{repair:narrow}]]){
+   const got=await runJob(checks,replies);assert.equal(got.review.verdict,'pass',round+' never holds');
+   assert.deepEqual(got.review.legal_stops_narrowed?.map(w=>[w.workflow_id,w.question]),[[row.workflow_id,question]],round);
+   assert.equal(got.notes.length,1,round);assert.match(got.notes[0].text,/only the AI step waits\. Question: Does counsel allow TEST texts/);}
+  const aside=await runJob([tidy,fail],{repair:narrow});
+  assert.ok(aside.review.warnings?.includes('CLEANUP_EDIT_NOT_KEPT'));assert.ok(aside.review.edits_left_out?.some(e=>/re-check did not pass/.test(e.why)),'set aside by its own check, not by a crash');assert.equal(aside.review.legal_stops_narrowed,undefined,'a set-aside round says nothing');assert.deepEqual(aside.notes,[]);
+  const untouched=await runJob([clean]);assert.equal(untouched.review.legal_stops_narrowed,undefined,'no repair, no flag');}
+ finally{globalThis.fetch=original;}}
+console.log('BLUEPRINT_EDITOR_NARROWED_STOP_PASS a kept round that narrows a counsel stop is flagged to the founder, never held');

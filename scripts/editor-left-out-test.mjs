@@ -20,9 +20,16 @@ assert.match(back[0].issue,/decisions#W1 access .*access keeps the same rows/);
  const {DECISIONS_SHAPE}=await import('../server/decided-facts.mjs'),{PLAN_RULES}=await import('../server/assessment-structure.mjs'),{DECIDED_CHECK}=await import('../server/assessment-review.mjs'),{editorPrompt}=await import('../server/blueprint-editor.mjs');
  for(const [who,text] of [['writer decisions',DECISIONS_SHAPE],['writer plan rules',PLAN_RULES],['checker',DECIDED_CHECK],['editor',editorPrompt({},'2026-12-28',{decided:{decisions:{}}})]])
   assert.ok(text.includes(LEGAL_WAITS_RULE),who+' is told what may hold only the AI step');
- assert.match(LEGAL_WAITS_RULE,/any case you are not sure of/);}
+ assert.match(LEGAL_WAITS_RULE,/any case you are not sure of/);
+ assert.doesNotMatch(PLAN_RULES,/keeps the workflow from going live/,'the writer is not also told every counsel step holds the whole workflow');}
 // Wiring: the round-0 and every repair round's refusals feed the next repair round's findings.
 const src=readFileSync(new URL('../server/automation.mjs',import.meta.url),'utf8');
 assert.match(src,/\[\.\.\.leftOut,\.\.\.\(pending\?\.findings\|\|\[\.\.\.review\.findings/,'the repair round reads leftOut first, ahead of pending or review findings');
 assert.equal((src.match(/leftOut=leftOutFindings\(out\.refused\)/g)||[]).length,2,'round 0 and each repair round record their refusals');
+// A designed sheet's rule can never be edited, so its refusal is not sent back to be written again; on any other sheet it is.
+{const {editRecord}=await import('../server/blueprint-editor.mjs'),{designFor}=await import('../server/sheet-designs.mjs');
+ const designed={file:'Claims',design:{use:'follow-up',item:'Client'}},plain={file:'Claims'};assert.ok(designFor(designed),'the sample sheet is a designed one');
+ const sent=(sheet,value)=>leftOutFindings(editRecord({decisions:{workflows:[{workflow_id:'W1',sheet}]}},[{at:'decisions#W1',field:'no_date',value}]).refused).length;
+ assert.equal(sent(designed,'a new rule'),0,'a designed sheet rule is never asked for again');
+ assert.equal(sent(plain,''),1,'an empty value on another sheet is asked for again');}
 console.log('EDITOR_LEFT_OUT_PASS refused edits go back to the editor with their reason');
