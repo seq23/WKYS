@@ -40,7 +40,9 @@ export function unconfirmedSeatNotes(c){
 }
 // What a repair changed in who sees what, or in a folder or paste rule, old and new: told to the founder.
 export function recordChangeNotes(c){
- return list(boundReview(c)?.record_changes).map(t=>({where:'Decided record',text:`A repair changed it: ${String(t||'')}`}));
+ const ai=boundReview(c),more=Number(ai?.record_changes_more)||0;
+ return [...list(ai?.record_changes).map(t=>({where:'Decided record',text:`A repair changed it: ${String(t||'')}`})),
+  ...(more>0?[{where:'Decided record',text:`and ${more} more, not listed here`}]:[])];
 }
 // A correction a code check left out is told, not held: the earlier text stands, and a fault still there is the checker's
 // own flag.
