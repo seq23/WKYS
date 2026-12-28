@@ -112,16 +112,11 @@ assert.equal(needsOrder('inquiry'),false);
 
 // Payment events.
 const event=(event_type,order={},extra={})=>mail('payment_exception',facts(order,{exception:{event_type,provider_object:ORDER.stripe_session},...extra}));
-// An expired checkout page on an unpaid order moved no money: no mail at all (28 Dec 2026).
+// An expired checkout page took no money, whatever the order shows: no mail at all (28 Dec 2026).
 for(const status of ['pending','canceled','comped'])assert.deepEqual(event('checkout.session.expired',{status,paid_at:null}),{quiet:true},status);
 assert.deepEqual(event('checkout.session.expired',{status:'canceled',paid_at:null},{contact:{...BUYER,email:OWNER}}),{quiet:true});
 assert.deepEqual(event('checkout.session.expired',{status:'pending',paid_at:null,stripe_session:'cs_test_1'},{exception:{event_type:'checkout.session.expired',provider_object:'cs_test_1'}}),{quiet:true},'an unpaid test page is quiet too');
-// Any sign of money on the order, or no order read at all, is still mailed.
-for(const order of [{status:'paid',paid_at:null},{status:'refunded',paid_at:null},{status:'canceled',paid_at:'2026-12-01T00:00:00Z'}])assert.match(event('checkout.session.expired',order).subject,/^Checkout page expired — /,JSON.stringify(order));
-assert.equal(event('checkout.session.expired',null).subject,'Checkout page expired — look in Stripe for any other payment — checkout buyer');
-m=event('checkout.session.expired');
-assert.match(m.text,/This order is paid, so there is nothing to do\./);
-assert.doesNotMatch(m.text,/Nobody was charged|follow up/,'a paid order is never told nobody paid');
+for(const order of [null,{},{status:'paid',paid_at:null},{status:'refunded',paid_at:null},{status:'canceled',paid_at:'2026-12-01T00:00:00Z'}])assert.deepEqual(event('checkout.session.expired',order),{quiet:true},JSON.stringify(order));
 // A failed try on an order that was never paid; on a paid order the same event must not say that.
 assert.equal(event('checkout.session.async_payment_failed',{status:'pending',paid_at:null}).subject,'⚠️ REAL CUSTOMER — their payment did not go through (Blueprint)');
 m=event('checkout.session.async_payment_failed');
@@ -141,7 +136,7 @@ assert.match(event('charge.refunded').text,/fully or partly/);
 for(const f of [
  event('charge.refunded',{stripe_session:'cs_test_a'}),
  event('charge.refunded',{},{exception:{event_type:'charge.refunded',provider_object:'cs_test_b'}}),
- event('checkout.session.expired',{},{contact:{...BUYER,email:'a@example.invalid'}})
+ event('charge.refunded',{},{contact:{...BUYER,email:'a@example.invalid'}})
 ])assert.match(f.subject,/^TEST — NOT A SALE — test payment event/);
 
 // Reading the facts: the right row for each kind of notice, and an unreadable record is never a sale or a test.
@@ -211,10 +206,10 @@ for(const event_key of ['spry_payment_exceptions:evt_1:x','spry_payment_exceptio
  assert.equal(await notice('payment_exception',{event_key,t:expired({status})}),null,event_key+' '+status);
  assert.deepEqual([mails,closed],[0,'suppressed'],event_key+' '+status);
 }
-// The same page on an order with money on it is one mail.
+// The same page on an order with money on it is quiet too: that money sent its own notice.
 for(const order of [{status:'paid'},{status:'refunded'},{status:'canceled',paid_at:'2026-12-01T00:00:00Z'}]){
- assert.match((await notice('payment_exception',{t:expired(order)})).subject,/^Checkout page expired — /);
- assert.deepEqual([mails,closed],[1,'sent'],JSON.stringify(order));
+ assert.equal(await notice('payment_exception',{t:expired(order)}),null);
+ assert.deepEqual([mails,closed],[0,'suppressed'],JSON.stringify(order));
 }
 
 // An order with several payment events: reported by weight in either order, and money is never denied.
@@ -251,11 +246,13 @@ for(const pair of [[DISPUTE,REFUND],[REFUND,DISPUTE]])assert.match((await alert(
 const canceledHold=await alert(history([CANCELED],{status:'canceled',paid_at:null}));
 assert.equal(canceledHold.subject,'⚠️ REAL CUSTOMER — they paid for a canceled order and the money is on hold');
 assert.match(canceledHold.text,/Money taken: Yes\./);
-// The key names its event: that one is reported, and it still may not deny the money the order holds.
+// The key names its event: an expiry is quiet and the money event beside it still mails; a failed try may not deny the money.
 for(const money of [HOLD,CANCELED,DISPUTE,REFUND,CLOSED])for(const n of [0,1]){
- const pair=n?[money,GONE]:[GONE,money],named='spry_payment_exceptions:evt_'+pair.indexOf(GONE)+':payment_exception:';
- const got=await alert(history(pair),named);
- assert.equal(got.subject,'Checkout page expired — check Stripe, this order has a payment — Blueprint buyer',money);
+ const pair=n?[money,GONE]:[GONE,money],key=type=>'spry_payment_exceptions:evt_'+pair.indexOf(type)+':payment_exception:',named=key(GONE);
+ assert.equal(await alert(history(pair),named),null,money);
+ assert.deepEqual([mails,closed],[0,'suppressed'],money);
+ const got=await alert(history(pair),key(money));
+ assert.match(got.subject,/^⚠️ REAL CUSTOMER — /,money);
  assert.equal(unpaid(got),false,money);
  const tried=pair.map(type=>type===GONE?FAILED_PAY:type),failedPay=await alert(history(tried),named);
  assert.equal(failedPay.subject,'⚠️ REAL CUSTOMER — one payment try failed — check Stripe, this order has a payment (Blueprint)',money);
@@ -263,59 +260,28 @@ for(const money of [HOLD,CANCELED,DISPUTE,REFUND,CLOSED])for(const n of [0,1]){
 }
 // A paid state alone, with no other event, is enough, even for the order's current page.
 for(const state of [{status:'paid',paid_at:null},{status:'refunded',paid_at:null},{status:'canceled',paid_at:'2026-12-01T00:00:00Z'}]){
- for(const type of [GONE,FAILED_PAY]){
-  const got=await alert(history([type],{...state,stripe_session:'cs_live_0'}));
-  assert.equal(unpaid(got),false,type+' '+JSON.stringify(state));
- }
+  const got=await alert(history([FAILED_PAY],{...state,stripe_session:'cs_live_0'}));
+  assert.equal(unpaid(got),false,JSON.stringify(state));
 }
-assert.equal((await alert(history([GONE],{status:'paid',paid_at:null}))).subject,'Checkout page expired — their order is paid — Blueprint buyer');
-// An older page's expiry is stored with no order. The order id Stripe sent with it still stops the denial.
+// Every expired page is quiet and its notice closed: current or older, order paid or not, order missing or never named.
 const orphan=(status,paid_at=null)=>{const t=history([],{status,paid_at});t.spry_payment_exceptions=[ev(GONE,9,null)];t.spry_checkout_exception_receipts=[{event_id:'evt_9',supplied_order:ID}];return t;};
-const named9='spry_payment_exceptions:evt_9:payment_exception:';
-const old=await alert(orphan('paid'),named9);
-assert.equal(old.subject,'Checkout page expired — their order is paid — checkout buyer');
-assert.equal(unpaid(old),false);
-assert.match(old.text,/This order is paid, so there is nothing to do\./);
-assert.doesNotMatch(old.text,/later checkout page/,'an invoice paid order had no later page');
+const named9='spry_payment_exceptions:evt_9:payment_exception:',named0='spry_payment_exceptions:evt_0:payment_exception:';
 const heldThenOld=orphan('pending');heldThenOld.spry_payment_exceptions.push(ev(HOLD,8));
-assert.equal((await alert(heldThenOld,named9)).subject,'Checkout page expired — check Stripe, this order has a payment — checkout buyer');
-// "Nobody was charged" is said only about the order's current page, on an order that was read.
-const onPage=t=>(t.spry_orders[0].stripe_session='cs_live_9',t);
-const orphanSubject=async(t)=>(await alert(t,named9)).subject;
-// An order that was read and shows no money: its current page running out is quiet.
-for(const [t,key] of [[onPage(orphan('pending')),named9],[history([GONE],{status:'pending',paid_at:null,stripe_session:'cs_live_0'}),LIVE_KEY]]){
- assert.equal(await alert(t,key),null);
- assert.deepEqual([mails,closed],[0,'suppressed']);
-}
-// An older page of the same unpaid order is not quiet: a payment on a later page may not be on the order yet.
-for(const [t,key] of [[orphan('pending'),named9],[history([GONE]),LIVE_KEY]]){
- const m=await alert(t,key);
- assert.match(m.subject,/^Checkout page expired — look in Stripe for any other payment — /,key);
- assert.equal(unpaid(m),false,key);
- assert.deepEqual([mails,closed],[1,'sent'],key);
-}
-// With a failed try also on the order, the expiry notice still says what it knows: its own page, or look in Stripe.
-const tried=(more={})=>history([GONE,FAILED_PAY],{status:'pending',paid_at:null,...more}),named0='spry_payment_exceptions:evt_0:payment_exception:';
-const onCurrent=await alert(tried({stripe_session:'cs_live_0'}),named0);
-assert.equal(onCurrent.subject,'Checkout expired — no money taken — Blueprint buyer','the current page, order read');
-assert.match(onCurrent.text,/Nobody was charged/);
-const ours=tried({stripe_session:'cs_live_0'});ours.spry_contacts[0].email=OWNER;
-const own=await alert(ours,named0);
-assert.equal(own.subject,'Checkout expired — no money taken — your own test');
-assert.match(own.text,/It was your own email address\. Nothing to do\./);
-const older=await alert(tried(),named0);
-assert.equal(older.subject,'Checkout page expired — look in Stripe for any other payment — Blueprint buyer','an older page of an order still pending');
-assert.match(older.text,/Any other payment by this buyer was not checked: look in Stripe\./);
-assert.equal(unpaid(older),false);
 const gone=orphan('pending');gone.spry_orders=[];
-assert.equal(await orphanSubject(gone),'Checkout page expired — look in Stripe for any other payment — checkout buyer','an order that cannot be found');
 const noOrder=orphan('paid');noOrder.spry_checkout_exception_receipts=[];
-assert.equal(await orphanSubject(noOrder),'Checkout page expired — look in Stripe for any other payment — checkout buyer','an event with no order at all');
+for(const [name,t,key] of [
+ ['paid',history([GONE],{status:'paid',paid_at:null}),LIVE_KEY],['older page, paid',orphan('paid'),named9],['older page, unpaid',orphan('pending'),named9],
+ ['older page, by order',history([GONE]),LIVE_KEY],['current page',history([GONE],{status:'pending',paid_at:null,stripe_session:'cs_live_0'}),LIVE_KEY],
+ ['beside a hold',heldThenOld,named9],['beside a failed try',history([GONE,FAILED_PAY]),named0],['order missing',gone,named9],['no order named',noOrder,named9]
+]){
+ assert.equal(await alert(t,key),null,name);
+ assert.deepEqual([mails,closed],[0,'suppressed'],name);
+}
 const oldTry=await alert(history([FAILED_PAY]));
 assert.equal(oldTry.subject,'⚠️ REAL CUSTOMER — one payment try failed — look in Stripe (Blueprint)');
 assert.equal(unpaid(oldTry),false);
-// A page running out beside any money event is one mail, whether the notice names the order or the expiry itself.
-for(const moneyEvent of [HOLD,CANCELED,DISPUTE,REFUND,CLOSED,FAILED_PAY])for(const key of [LIVE_KEY,named0]){
+// A page running out never hides the money event beside it, whether the notice names the order or that event.
+for(const moneyEvent of [HOLD,CANCELED,DISPUTE,REFUND,CLOSED,FAILED_PAY])for(const key of [LIVE_KEY,'spry_payment_exceptions:evt_1:payment_exception:']){
  assert.ok(await alert(history([GONE,moneyEvent]),key),moneyEvent+' '+key);
  assert.deepEqual([mails,closed],[1,'sent'],moneyEvent+' '+key);
 }
@@ -327,8 +293,8 @@ for(const down of ['spry_payment_exceptions','spry_orders','spry_contacts']){
  assert.match((await notice('payment_exception',{event_key:LIVE_KEY,t,down,attempts:3})).subject,/^CHECK — could not confirm whether money moved/,down);
  assert.deepEqual([mails,closed],[1,'sent'],down);
 }
-// Nor is an order that is not there.
-const missing=history([GONE]);missing.spry_orders=[];
+// Nor is a money event whose order is not there.
+const missing=history([REFUND]);missing.spry_orders=[];
 assert.ok(await alert(missing));
 assert.deepEqual([mails,closed],[1,'sent']);
 // Two disputes on one order: the first closed, the second open, keeps its deadline.

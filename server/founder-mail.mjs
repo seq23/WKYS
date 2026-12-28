@@ -149,13 +149,13 @@ const threadRoot=order=>({References:threadId(order)});
 const threadReply=order=>({'In-Reply-To':threadId(order),References:threadId(order)});
 
 const EXPIRED='checkout.session.expired';
-function moneyMail(env,{order,contact,exception,history=[],related=null},owners){
- const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase(),own=!!buyer&&(owners.map(x=>x.toLowerCase()).includes(buyer)||buyer.endsWith('@wekeepyouspry.com'));
+function moneyMail(env,{order,contact,exception,history=[],related=null}){
+ const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase();
  // An older page, or an order not read, says nothing about the buyer: they may have paid on another page.
  const current=[order,related].some(o=>!!o?.stripe_session&&o.stripe_session===exception.provider_object);
- // The order's current checkout page ran out, and the order shows no payment, hold, refund or dispute: no money did
- // anything, so there is no mail. An older page, no order read, or any other event on it is doubt, and is mailed.
- if(what===EXPIRED&&current&&![order,related].some(paidState)&&history.every(e=>e.event_type===EXPIRED))return {quiet:true};
+ // An expired checkout page took no money, whatever else is on the order: never a mail (28 Dec 2026). A payment, hold,
+ // refund or dispute sends its own event. A record that cannot be read never gets here: founderFacts throws.
+ if(what===EXPIRED)return {quiet:true};
  const mode=isLocalAcceptance(env)||/@example\.invalid$/.test(buyer)||sessionIdMatches(exception.provider_object,false)||sessionIdMatches(order?.stripe_session,false)?'test':'live';
  const amount=order?money(order.amount):'the payment',item=order?product(order):'checkout';
  // Named without claiming how much moved: a refund or dispute can be for part of the order.
@@ -166,17 +166,6 @@ function moneyMail(env,{order,contact,exception,history=[],related=null},owners)
  const moved=history.some(e=>MOVED.includes(e.event_type)),charged=moved||[order,related].some(paidState);
  const paid=!moved&&[order,related].some(o=>o?.status==='paid'),standing=paid?'their order is paid':'check Stripe, this order has a payment';
  const unchecked='Any other payment by this buyer was not checked: look in Stripe.';
- if(what===EXPIRED){
-  const who=own?'your own test':item+' buyer';
-  if(charged){
-   return {subject:'Checkout page expired — '+standing+' — '+who,
-    text:['A checkout page'+(order?' for '+item+' ('+amount+')':'')+' expired without a charge.',paid?'This order is paid, so there is nothing to do.':'This order has a payment, a refund or a dispute on record. Look in Stripe before you tell them anything about money.',link(contact)].join('\n')};
-  }
-  if(!current)return {subject:'Checkout page expired — look in Stripe for any other payment — '+who,
-   text:['This checkout page took no payment. '+unchecked,link(contact)].join('\n')};
-  return {subject:'Checkout expired — no money taken — '+who,
-   text:['Someone opened a checkout'+(order?' for '+item+' ('+amount+')':'')+' and did not pay. It has now expired.','Nobody was charged.',own?'It was your own email address. Nothing to do.':'Nothing you have to do. If you want the sale, you can follow up from the console.',link(contact)].join('\n')};
- }
  const problem=(headline,taken,action)=>({subject:'⚠️ REAL CUSTOMER — '+headline,text:[headline+'.','Money taken: '+taken,'What to do: '+action,link(contact)].join('\n')});
  if(what==='checkout.session.async_payment_failed'){
   if(charged)return problem('one payment try failed — '+standing+' ('+item+')','Not by this attempt. Stripe shows the rest of this order.','Look at this order in Stripe before you follow up.');
@@ -200,7 +189,7 @@ function moneyMail(env,{order,contact,exception,history=[],related=null},owners)
 // category: a notice category, an urgent event or autorev-<kind>. Returns null when this mail keeps its own subject.
 export function founderMail(env,{category,facts,owners=[],label=''}){
  const {order,contact,assessment}=facts,plain=label||String(category).replaceAll('_',' ');
- if(category===MONEY)return moneyMail(env,facts,owners);
+ if(category===MONEY)return moneyMail(env,facts);
  if(!needsOrder(category))return OTHER[category]||(OWN_SUBJECT.has(category)?null:{subject:'Not a sale — '+plain,text:'No money moved with this event.'});
  const mode=orderMode(env,order,contact),flags=reviewFlags(assessment);
  if(SALE.has(category)){

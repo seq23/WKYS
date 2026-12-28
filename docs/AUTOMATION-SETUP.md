@@ -39,5 +39,5 @@ Founder emails: SALE / REAL CUSTOMER / TEST NOT A SALE, readable from the subjec
 - `💰 SALE: $X — product` only for paid money on a live checkout.
 - `⚠️ REAL CUSTOMER — …` only for a failed or disputed payment, a refund, a failed delivery or a stuck customer.
 - Founder-console review flags go in the sale email's thread (`Re: 💰 SALE: …`) and say whether they wait on the founder. A held Blueprint with flags is a review, not a customer problem.
-- `Checkout expired — no money taken`, `TEST — NOT A SALE — $0 code used`, and `CHECK — …` when a stored fact could not be read.
+- `TEST — NOT A SALE — $0 code used`, and `CHECK — …` when a stored fact could not be read.
 - Gmail threads the follow-up by its `In-Reply-To`/`References` and the unchanged `Re:` subject, so never add words to that subject.
