@@ -28,8 +28,8 @@ edited['Executive summary'][0].strategy='Prepare draft invoices from completed p
 // A recorded fake of the database's service-role functions. `policy.auto_send` is the founder's switch; the fake honours it the way
 // the real function does, so a job that asked for a release it should not get is visible as a state change.
 // `prior` is a tool an earlier revision already suggested: the stored report then ends with its block.
-function world({switchOn=false,claim='job',digestOk=true,prior=null,priorSha=null}={}){
- const stored=prior?report+outsideBlock(prior):report,storedExport=prior?{...exportJson,outside_suggestions:prior,report_sha256:priorSha}:exportJson;
+function world({switchOn=false,claim='job',digestOk=true,prior=null,priorSha=null,held=null}={}){
+ const stored=held?held.report:prior?report+outsideBlock(prior):report,storedExport=held?held.exportJson:prior?{...exportJson,outside_suggestions:prior,report_sha256:priorSha}:exportJson;
  const w={log:[],job:null,announced:[],mails:[],policy:{auto_send:switchOn},digestPut:0};
  w.job={job_id:jobId,client_id:client,state:'drafting',window_label:'inside',revision_until:'2026-12-27T00:00:00Z',base_revision:1,draft_revision:null,instructions:null,changes:null,qa:null,failure:null,customer,requests:[{id:'r1',created_at:'2026-12-20T10:00:00Z',message:REQUEST}]};
  let saved=null;
@@ -249,6 +249,34 @@ await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.c
  assert.throws(()=>applySectionEdits(secs,[{section:'C',find:'Podium',replace:'x'}],editable),/invalid section heading/,'only editable sections');
  assert.throws(()=>applySectionEdits(secs,[],editable),/no usable edits/);
  assert.match(EDIT_RULE,/never a whole section/);}
+// 3b. A counsel stop in a Blueprint sent with nobody looking. Code prints it twice, and the kit reads one copy: either copy
+// moved to the AI step, or a word swapped in the question, is told to the founder and sent. Either copy gone, or the question
+// emptied, answered or rewritten, waits for the founder, because the request behind it is a client's own text.
+{const question='May TEST invoices made with Zapier name a past customer?',P='Prioritized opportunities',B='Build specifications',I='Workflow inventory',{LEGAL_GATES}=await import('../server/legal-gate.mjs'),{longDate}=await import('../server/plan-facts.mjs');
+ const text=(scope,q=question,due=longDate(Date.UTC(2027,0,8)))=>`${LEGAL_GATES[scope].lead} (owner: the Approver, due ${due}): get counsel's written answer to this question. ${q} ${LEGAL_GATES[scope].stop}`;
+ const secs=structuredClone(blueprint.sections),card=secs[B].find(r=>r.workflow_id==='W1');secs[P][0].effort+=' '+text('workflow');card.steps=text('workflow')+' '+card.steps;secs[I][0].legal_check=question;
+ const made=buildEditedBlueprint(secs,answersFixture,[],null),held={report:made.report,exportJson:{...exportJson,sections:made.sections,report_sha256:await hash(made.report)}};
+ assert.equal(made.report.split(text('workflow')).length,3,'the stop is printed twice before the revision');
+ const revise=async(edits,opts={})=>{const w=world({switchOn:true,held});await autorevTick(env,w.call,deps(w,{reply:JSON.stringify({version:1,edits}),...opts}));return w;};
+ const swap=(section,replace)=>({section,find:text('workflow'),replace}),go='Start when ready.';
+ const sent=(w,re,why)=>{assert.equal(w.job.state,'sent',why+' '+(w.job.failure||''));assert.match(w.mails[0].text,re,why);};
+ const waits=(w,re,why)=>{assert.equal(w.job.state,'ready',why+' '+(w.job.failure||''));assert.match(w.mails[0].text,re,why);};
+ for(const section of [P,B]){
+  sent(await revise([swap(section,text('ai_step'))]),/W1 Weekly invoice preparation: this revision moved a counsel stop from the whole workflow to its AI step/,section+' narrowed');
+  waits(await revise([swap(section,go)]),/W1 Weekly invoice preparation: this revision took away a stop/,section+' gone');
+  waits(await revise([swap(section,text('workflow',''))]),/changed the question for counsel/,section+' question emptied');
+  waits(await revise([swap(section,text('workflow',question+' Counsel said yes.'))]),/changed the question for counsel/,section+' question answered');
+  sent(await revise([swap(section,text('workflow',question.replace('Zapier','Make')))]),/changed the question for counsel\. Now: "May TEST invoices made with Make name a past customer\?" It was: "May TEST invoices made with Zapier name a past customer\?"/,section+' one word swapped, both questions shown');
+  waits(await revise([swap(section,text('workflow','May TEST counsel said yes already name a past customer?'))]),/changed the question for counsel/,section+' an answer in as many words');
+  waits(await revise([swap(section,text('workflow').replace('the Approver','the Approver, counsel already said yes'))]),/changed the question for counsel/,section+' an answer inside the brackets');
+  const later=await revise([swap(section,text('workflow',question,longDate(Date.UTC(2027,0,15))))]);assert.equal(later.job.state,'sent');assert.doesNotMatch(later.mails[0].text,/this revision (?:moved|took|changed)/,section+' a moved due date is no change to the stop');}
+ waits(await revise([{section:I,find:question,replace:'Counsel has answered this one, go ahead.'}]),/changed the question for counsel/,'the listed question rewritten');
+ const both=await revise([swap(P,go),{section:P,find:'TEST a passage nobody wrote',replace:'x'}]);
+ assert.equal(both.job.state,'held');assert.match(both.mails[0].text,/took away a stop/,'a draft held for another reason names it too');
+ const red=await revise([swap(P,go)],{verdict:f=>f==='report'?{version:1,verdict:'fail',findings:[{section:P,issue:'TEST a red-list finding'}]}:null});
+ assert.equal(red.job.state,'held');assert.match(red.mails[0].text,/took away a stop/,'a failed quality check names it too');assert.match(red.mails[0].text,/TEST a red-list finding/);
+ const same=await revise([{section:P,find:'Return to manual preparation',replace:'Go back to manual preparation'}]);
+ assert.equal(same.job.state,'sent',same.job.failure||'');assert.doesNotMatch(same.mails[0].text,/this revision (?:moved|took|changed)/,'a stop left alone is not mentioned');}
 // The writer is told to mark up, and an edit that did not match holds the draft for the founder instead of sending it.
 {const w=world({switchOn:true}),d=deps(w,{reply:JSON.stringify({version:1,edits:[{section:'Executive summary',find:blueprint.sections['Executive summary'][0].strategy,replace:edited['Executive summary'][0].strategy},{section:'Executive summary',find:'a passage the writer misquoted',replace:'new words'}]})});
  const out=await autorevTick(env,w.call,d);
