@@ -270,7 +270,10 @@ console.log('BLUEPRINT_EDITOR_GATE_PASS a reworded gate replaces the old one and
   assert.equal(ride.review.cleanup,undefined,'the last check is the record of what is still noted');
   assert.match(open.seen[1][0].issue,/Your edit to Architecture#1 workflow_id|Code still finds in Learning curriculum/);
   assert.ok(open.seen[1].some(f=>/Code still finds in Learning curriculum/.test(f.issue)),'the open section');
-  assert.ok(open.seen[1].some(f=>lostLine.test(f.issue)),'and the edit that was refused in the same round: '+JSON.stringify(open.seen[1]));}
+  assert.ok(open.seen[1].some(f=>lostLine.test(f.issue)),'and the edit that was refused in the same round: '+JSON.stringify(open.seen[1]));
+  // Review item 10: a round whose every edit is refused does not end the repairs; the reason goes to the next try.
+  const again=await runJob([contra,{version:1,verdict:'pass',findings:[]}],[JSON.stringify({version:1,edits:[refusedEdit]}),asEdits(doc,{sections:{'Learning curriculum':lc}})]);
+  assert.equal(again.seen.length,2,'the next try is used');assert.ok(again.seen[1].some(f=>lostLine.test(f.issue)),'with the reason');assert.equal(again.review.verdict,'pass');}
  finally{globalThis.fetch=original;}}
 console.log('BLUEPRINT_EDITOR_LEFT_OUT_PASS a lost edit is named on the review record and handed to the next round');
 
