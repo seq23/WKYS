@@ -20,7 +20,8 @@ import {moneyKeep,moneySourceLabel} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
-import {CARD,cardFrames,numberedSteps,listItems,rowStop} from './card-parts.mjs';
+import {CARD,cardFrames,numberedSteps,listItems,rowStop,approverList,approverLines} from './card-parts.mjs';
+import {LIST_TITLE} from './approver.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
 import {localCodeTrade,notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
@@ -402,6 +403,7 @@ table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12
 .money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}
 /* New Blueprints only (edition 2): tables set a little tighter and a week or a table tail never strands on its own page. */
 .e2 #blueprint-finished-work+.section{break-before:auto;margin-top:22pt}
+#blueprint-your-agent{break-before:auto;break-inside:avoid;margin-top:22pt}
 .e2 #blueprint-executive-summary table.fields{font-size:9pt;line-height:12pt}.e2 #blueprint-executive-summary table.fields th,.e2 #blueprint-executive-summary table.fields td{padding-top:3pt;padding-bottom:3pt}.e2 #blueprint-executive-summary>p.intro:last-child{font-size:9pt;line-height:12pt;margin:0}.e2 .week{break-inside:avoid}.e2 .spec tr:nth-last-child(-n+3){break-before:avoid}`;
 
 function contents(entries){
@@ -482,7 +484,10 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p>${id?`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>`:''}${tilesHtml}<p class="intro">${para(exec.outcome)}</p><div class="callout r4b"><p>${esc(coverLine)}</p></div>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}`);
  // The dashboard we picked for an unsure buyer is named here: page 1 is full, and one more row prints it on two sheets.
  const dash=unsurePick(answers?.v2||answers),dashHtml=dash?`<p class="dashboard-line"><b>Your dashboard:</b> ${esc(UNSURE_DASH_LINES[dash.home])}</p>`:'';
- addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
+ // Who says yes, once, near the front (owner ruling 27 Dec 2026): every page after it says "the Approver".
+ const who=approverList(answers,{family,decisions:data.decisions||null,ids:arr(data.sections['Workflow inventory']).map(r=>r.workflow_id),names:nm});
+ const whoHtml=who?`<div class="callout approval who-says-yes"><p class="callout-label">${esc(LIST_TITLE)}</p><p>Where these pages say “the Approver”, this is who that is.</p><ul>${approverLines(who).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
+ addB('First five weeks',whoHtml+weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
  if(figures.length){bOut.push({kind:'section',title:FIGURES_TITLE,id:'blueprint-figures'});bBody.push(figuresHtml(figures,'blueprint-figures'));}
  const finished=arr(data.sections['Finished work']);
  if(finished.length){bOut.push({kind:'section',title:'Finished work',id:'blueprint-finished-work'});

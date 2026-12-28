@@ -173,7 +173,7 @@ for(const c1b of ['home_services','property_mgmt']){
 // 12. The five client-record trades: a named approver comes before the first connect step, new agent or kept one.
 for(const c1b of RECORD_TRADES)for(const agent_choice of ['custom','keep']){
  const card=(await one('solo',{...custom,c1b,agent_choice,agents_keep:[{nick:'Juniper',does:'Chases letters',runs:'Dot',keep:'must_keep'}]}))[AGENT_FILE];
- const approve=card.search(/named approver/i),connect=card.search(/Connect that one mailbox|\bconnect (the|your|a|that)\b[^.]*mail/i);
+ const approve=card.search(/named person at your firm approves/i),connect=card.search(/Connect that one mailbox|\bconnect (the|your|a|that)\b[^.]*mail/i);
  assert.ok(approve>0,`12: ${c1b} ${agent_choice} has no approval step`);
  assert.ok(connect<0||approve<connect,`12: ${c1b} ${agent_choice} connects before approval`);
  if(agent_choice==='custom')assert.ok(connect>0,`12: ${c1b} has no connect step to order against`);

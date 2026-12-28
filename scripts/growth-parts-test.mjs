@@ -74,7 +74,7 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.match(f.approval.line,/spending over \$500/);
  const own=growthFrame({...move,move_id:FROM_ANSWERS},a);assert.equal(own.opportunity,null);assert.equal(own.worth,worthSentence(''),'a move from their answers carries the tracked number, no figure');
  assert.throws(()=>growthFrame({...move,expert_kind:'wizard'},a),/not one of this pack's kinds/);
- const g=growthFrames({[GROWTH]:growthFixture(a)},a);assert.equal(g.full.length,ctx.full.length);assert.ok(growthFrames({[GROWTH]:growthFixture(a)},a,'pe',{c5_approver:'COO or CFO'}).full.every(f=>f.approval.who==='COO or CFO'),'growth moves print the decided approver');assert.equal(g.rest.length,ctx.rest.length);
+ const g=growthFrames({[GROWTH]:growthFixture(a)},a);assert.equal(g.full.length,ctx.full.length);assert.ok(growthFrames({[GROWTH]:growthFixture(a)},a,'pe',{c5_approver:'COO or CFO'}).full.every(f=>f.approval.who==='The Approver'),'no growth move prints a title');
  const text=growthFramesText(g);assert.ok(text.includes(f.lens)&&text.includes(lib.at(-1).opportunity),'the frames text carries the lens and the ranked rest for the checks');
  // The move's own title (19 Dec 2026 rerun): printed instead of the library name when the writer gives one; a bad title is
  // refused (or, softly, dropped with a flag so the library name prints).
@@ -94,12 +94,7 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
 {const raw=JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-multi-venture-v2.json',import.meta.url),'utf8')),a={...answersFixture,intake_version:2,...raw},ctx=growthContext(a);
  const moves=growthFixture(a).map((m,i)=>({...m,expert_kind:ctx.kinds[0],move_id:ctx.full[i]?.id||m.move_id}));
  const g=growthFrames({[GROWTH]:moves},a,'multi_venture',{c5_approver:'Founder and COO'});
- const by=Object.fromEntries(g.full.map(f=>[f.for,f.approval]));
- assert.ok(g.full.every(f=>!/Founder and COO/.test(f.approval.line)),'no move prints the plan-wide joint approver');
- assert.match(by.Fieldnote.line,/^You approve before .* For Fieldnote you answered: "Me \(every sponsor reply and sponsor pricing\)"\.$/,'a Fieldnote move: the buyer alone, in their own words');
- assert.match(by['Loop Labs'].line,/For Loop Labs you answered: "COO approves anything sent to investors"\.$/,'a Loop Labs move: the COO only for what the buyer named');
- assert.ok(!/Fieldnote/.test(by['Loop Labs'].line)&&!/Loop Labs/.test(by.Fieldnote.line),'a venture\'s move never carries another venture\'s answer');
- assert.ok(/Loop Labs/.test(by['all ventures'].line)&&/Fieldnote/.test(by['all ventures'].line),'a shared move carries each venture\'s answer');}
+ assert.ok(g.full.length&&g.full.every(f=>f.approval.line.startsWith('The Approver must approve before')&&!/you answered/.test(f.approval.line)),'a move says the Approver; each venture\'s own answer stands in the one list');}
 
 // 4. Sponsor: only the D1 types; the role and metric come from their own answers; personal time-back never reaches it.
 {assert.deepEqual(SPONSOR_TYPES,['champion','functional','division','pe']);
@@ -168,7 +163,7 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
   // One record of shared facts, end to end: the approver decided once is the one every card and growth move prints, and
   // the checker reads the same record.
   const who=doc.sections['Prioritized opportunities'][0].owner;assert.equal(pub.export.decisions.c5_approver,who);
-  assert.ok([...pub.export.card_frames,...pub.export.growth_frames.full].every(f=>f.approval.who===who),'printed approvers: '+[...pub.export.card_frames,...pub.export.growth_frames.full].map(f=>f.approval.who));
+  assert.ok([...pub.export.card_frames,...pub.export.growth_frames.full].every(f=>f.approval.who==='The Approver'),'printed approvers: '+[...pub.export.card_frames,...pub.export.growth_frames.full].map(f=>f.approval.who));
   assert.ok(checked.length&&checked.every(t=>t.includes('"c5_approver":"'+who+'"')&&t.includes('"folder_access_rule"')),'the checker is given the record');
   assert.deepEqual(pub.export.module_frames,moduleFrames(ch),'the job stores the code-built module frames (Part G, F, E, I) in the export');}
  finally{globalThis.fetch=original;}}

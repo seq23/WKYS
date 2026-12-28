@@ -2,7 +2,7 @@
 // the approval point and the per-card line. Every new key is admitted by the checker that owns it.
 import assert from 'node:assert/strict';
 import {cleanSections} from '../server/decided-facts.mjs';
-import {CARD,LIST_SEP,listItems,joinList,cardFrame,cardFrames,cardIssue,cardContext,cardKinds,cardAreas,perCardLine,approvalPoint,numberedSteps,NO_INTAKE_WORKFLOW} from '../server/card-parts.mjs';
+import {approverList,approverLines,CARD,LIST_SEP,listItems,joinList,cardFrame,cardFrames,cardIssue,cardContext,cardKinds,cardAreas,perCardLine,approvalPoint,numberedSteps,NO_INTAKE_WORKFLOW} from '../server/card-parts.mjs';
 import {ROW_TEXT} from '../server/money-keep.mjs';
 import {line} from '../server/line-sets.mjs';
 import {schema,writtenSections,parseStructure,structurePrompt,inferVersion,CURRENT_VERSION} from '../server/assessment-structure.mjs';
@@ -83,32 +83,36 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.equal(st('e5'),ROW_TEXT.stop_ask('Lead replies'),'an internal sheet-to-document job still gets the check question');
  assert.equal(st('e6'),ROW_TEXT.stop_merge('the CRM'),'the buyer\'s own answer wins over the row\'s picks');}
 // The APPROVAL POINT: the buyer's C5 picks (bank and payment changes always on), their limit, the trade's person-only
-// acts and who signs off.
-{const p=approvalPoint(v2({trade:{regulated_acts:['write_bond','not_a_real_act']}}),{family:'owner',approver:'Office manager'});
- assert.equal(p.who,'Office manager');
- assert.ok(p.line.startsWith('Office manager must approve')&&p.line.includes('Messages to customers')&&p.line.includes('spending over $750')&&p.line.includes('Changes to bank or payment details'),p.line);
+// acts. One word for who says yes (owner ruling 27 Dec 2026): "the Approver", never a title; a business of one is "you".
+{const p=approvalPoint(v2({trade:{regulated_acts:['write_bond','not_a_real_act']}}),{family:'owner'});
+ assert.equal(p.who,'The Approver');
+ assert.ok(p.line.startsWith('The Approver must approve before')&&p.line.includes('Messages to customers')&&p.line.includes('spending over $750')&&p.line.includes('Changes to bank or payment details'),p.line);
  assert.deepEqual(p.acts,[line('act_write_bond')],'unknown act ids are dropped, never printed');
- const none=approvalPoint({intake_version:2,v2:{c1:'solo',c1b:'accounting'}},{family:'solo',approver:'Bookkeeper'});
+ const none=approvalPoint({intake_version:2,v2:{c1:'solo',c1b:'accounting'}},{family:'solo'});
  assert.ok(none.line.startsWith('You approve before')&&none.line.includes('Changes to bank or payment details'),'a solo plan: the buyer signs off, and pay changes are locked on: '+none.line);
- assert.equal(approvalPoint(v2(),{family:'owner'}).who,'The owner');
- // Free run 27 Dec 2026: the slide read "Team leads approves". Whoever signs off, the verb agrees.
- assert.ok(approvalPoint(v2(),{family:'owner',approver:'Team leads'}).line.startsWith('Team leads must approve before'));
- // Who approves each kind (free run of 18 Dec 2026: the Team lead printed for customer messages and spend the buyer gave
- // the COO): groups that cover every label print one sentence each; groups that leave a label out never print.
- const labels=['Messages to customers','Spending over an amount','Changes to bank or payment details'];
- const split=approvalPoint(v2(),{family:'owner',approver:'Team lead',approvals:[{who:'COO',touches:labels.slice(0,2)},{who:'Office manager',touches:[labels[2]]}]});
- assert.equal(split.line,'COO must approve before any step goes ahead that touches: Messages to customers; spending over $750. Office manager must approve before any step goes ahead that touches: Changes to bank or payment details.',split.line);
- assert.ok(!split.line.includes('Team lead'),'the per-workflow approver never replaces the buyer\'s split');
- const partial=approvalPoint(v2(),{family:'owner',approver:'Office manager',approvals:[{who:'COO',touches:labels.slice(0,1)}]});
- assert.ok(partial.line.startsWith('Office manager must approve')&&partial.line.includes('spending over $750'),'a split that leaves a label out falls back to one approver: '+partial.line);
  // No amount answered (free run 27 Dec 2026, "Spending over an amount"): the line says who sets the limit.
  const open=v2({c5_spend_over:''});
  assert.match(approvalPoint(open,{family:'solo'}).line,/^You approve before any step goes ahead that touches: .*spending over a limit you set/);
- assert.match(approvalPoint(open,{family:'owner',approver:'Team lead',approvals:[{who:'COO',touches:labels.slice(0,2)},{who:'Office manager',touches:[labels[2]]}]}).line,/spending over a limit set by COO\./);
- assert.doesNotMatch(approvalPoint(open,{family:'pe',approver:'CFO'}).line,/an amount/);
- assert.equal(approvalPoint(v2(),{family:'pe'}).who,'The designated approver','no decision: no role is guessed');
- assert.equal(approvalPoint(v2(),{family:'multi_venture'}).who,'The founder');
- assert.equal(approvalPoint(v2(),{family:'pe',approver:'COO or CFO'}).line.split(' must approve')[0],'COO or CFO','the decided approver prints as decided');}
+ assert.match(approvalPoint(open,{family:'owner'}).line,/spending over a limit set by the Approver/);
+ assert.equal(approvalPoint(v2(),{family:'pe'}).who,'The Approver');
+ assert.equal(approvalPoint(v2(),{family:'multi_venture'}).who,'The Approver');}
+// Who that is stands in ONE list: per workflow from the plan's decided approver, never from the workflow's owner; no
+// answer leaves a blank; two approvers print as said; the buyer's split by kind of item sits in the same list.
+{const ws=[{workflow_id:'W1',owner:'Analyst',approver:'CFO'},{workflow_id:'W2',owner:'Office manager',approver:'CFO or COO'}],names={W1:'Weekly board report',W2:'Vendor pay'};
+ assert.deepEqual(approverLines(approverList(v2(),{family:'pe',decisions:{workflows:ws},names})),['W1 Weekly board report: CFO','W2 Vendor pay: CFO or COO']);
+ assert.deepEqual(approverLines(approverList(v2(),{family:'pe',decisions:{workflows:ws},names:new Map(Object.entries(names))})),['W1 Weekly board report: CFO','W2 Vendor pay: CFO or COO']);
+ const bare=[{workflow_id:'W1',owner:'Analyst'}];
+ assert.deepEqual(approverLines(approverList(v2(),{family:'pe',decisions:{workflows:bare},names})),['Approver: you choose ______'],'the owner is never shown as the Approver');
+ assert.deepEqual(approverLines(approverList(v2(),{family:'owner'})),['Approver: you choose ______']);
+ const labels=['Messages to customers','Spending over an amount','Changes to bank or payment details'];
+ const split=approverList(v2(),{family:'owner',decisions:{workflows:ws,c5_approvals:[{who:'COO',touches:labels.slice(0,2)},{who:'Office manager',touches:[labels[2]]}]},names});
+ const said=approverLines(split);
+ assert.ok(said.includes('Messages to customers; spending over $750: COO')&&said.includes('Changes to bank or payment details: Office manager'),said.join('\n'));
+ const partial=approverList(v2(),{family:'owner',decisions:{workflows:ws,c5_approvals:[{who:'COO',touches:labels.slice(0,1)}]},names});
+ assert.deepEqual(partial.kinds,[],'a split that leaves a label out never prints');
+ assert.equal(approverList({intake_version:2,v2:{c1:'solo',c1b:'accounting'}},{family:'solo',decisions:{workflows:ws},names}),null,'a business of one has no list');
+ assert.equal(approverList(v2(),{family:'personal'}),null);
+ assert.deepEqual(approverLines(null),[]);}
 // The R4b per-card line: regulated areas only, bracket picked by code, the rest of the line word for word.
 {assert.deepEqual(cardAreas('accounting','season capacity'),['tax','accounting']);
  assert.deepEqual(cardAreas('pro_services','outreach'),[]);
@@ -122,13 +126,8 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
 {const a=multiAnswersFixture,d=structureFixtureV3(a,{n:3});const frames=cardFrames(d.sections,a,'owner');
  assert.deepEqual(frames.map(f=>f.workflow_id),['W1','W2','W3']);
  assert.ok(frames.every(f=>f.lens.startsWith('EXPERT LENS: ')&&f.stop&&f.approval.line&&f.per_card_line),'every card carries all four code parts');
- // The card prints the plan's one decided approver for its workflow, never the role that checks the AI's daily work
- // (free runs of 14 Dec 2026: an analyst and an editor were printed as approving spend the buyer kept for a C-level role).
- const ws=['W1','W2','W3'].map((workflow_id,i)=>({workflow_id,approver:i===1?'Founder and COO':''}));
- const by=cardFrames(d.sections,a,'pe',{c5_approver:'COO or CFO',workflows:ws});
- assert.deepEqual(by.map(f=>f.approval.who),['COO or CFO','Founder and COO','COO or CFO']);
- const supervisors=d.sections['AI workforce blueprint'].map(r=>r.supervisor);
- assert.ok(cardFrames(d.sections,a,'pe').every(f=>!supervisors.includes(f.approval.who)),'the daily checker is never read as the approver');}
+ // No card names a person or the role that checks the AI's daily work: every one says the Approver, who is named in the list.
+ assert.deepEqual([...new Set(cardFrames(d.sections,a,'pe').map(f=>f.approval.who))],['The Approver']);}
 
 // 5. The split writer writes, admits and merges a card for every workflow, at version 5, and passes the buyer's own
 // workflow rows to the part calls.
@@ -156,8 +155,8 @@ console.log('card parts: ok');
  const a={...answersFixture,intake_version:2,...JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-multi-venture-v2.json',import.meta.url),'utf8'))},kind=cardKinds(cardPackId(a))[0];
  const fieldnote=a.v2.wf.find(w=>w.venture==='Fieldnote').id,loop=a.v2.wf.find(w=>w.venture==='Loop Labs').id;
  const frames=cardFrames({[CARD]:[{workflow_id:'W1',intake_workflow:loop,expert_kind:kind},{workflow_id:'W2',intake_workflow:fieldnote,expert_kind:kind}]},a,'multi_venture',{c5_approver:'Founder and COO',workflows:[]});
- assert.match(frames[0].approval.line,/For Loop Labs you answered: "COO approves anything sent to investors"\.$/);
- assert.match(frames[1].approval.line,/^You approve .* For Fieldnote you answered: "Me \(every sponsor reply and sponsor pricing\)"\.$/);
- assert.ok(frames.every(f=>!/Founder and COO/.test(f.approval.line)),'the plan-wide joint approver is never printed on a venture card');
- assert.equal(approvalPoint(answersFixture,{family:'owner',approver:'Owner'}).who,'Owner','a single business keeps its decided approver');}
+ // No card prints a name or one venture's answer: each says the Approver, and every venture's own answer stands in the list.
+ assert.ok(frames.every(f=>f.approval.line.startsWith('The Approver must approve before')&&!/you answered|Founder and COO/.test(f.approval.line)));
+ assert.deepEqual(approverLines(approverList(a,{family:'multi_venture',decisions:{c5_approver:'Founder and COO',workflows:[]},ids:['W1']})),
+  ['Loop Labs, in your words: "COO approves anything sent to investors"','Fieldnote, in your words: "Me (every sponsor reply and sponsor pricing)"'],'the plan-wide joint approver never stands in for a venture\'s answer');}
 console.log('card parts: venture sign-off ok');

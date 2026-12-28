@@ -364,7 +364,7 @@ console.log('Check dates: never a weekend or holiday; two checks on one date are
 // is printed (buyer read, 27 Dec 2026: it sat on one Workbook page with no owner, date or stop).
 {const d=make(2,{w:i=>({approver:'CFO',go_live_week:3})}),fresh=()=>{const s=blank(2);s['Workflow inventory']=[{workflow_id:'W1',legal_check:'Does the Carmack Amendment apply to what this sends'},{workflow_id:'W2'}];return s;};
  const s=applyFills(fresh(),d),row=(k,id)=>s[k].find(r=>r.workflow_id===id);
- const gate="Legal gate before this goes live (owner: CFO, due Thursday 24 December 2026): get counsel's written answer to this question. Does the Carmack Amendment apply to what this sends. It does not go live until that answer is in.";
+ const gate="Legal gate before this goes live (owner: the Approver, due Thursday 24 December 2026): get counsel's written answer to this question. Does the Carmack Amendment apply to what this sends. It does not go live until that answer is in.";
  assert.equal(legalGateIn(row(P,'W1').effort),gate,'the plan row carries owner, date, question and stop');
  assert.ok(row('Build specifications','W1').steps.startsWith(gate),'the build steps open with the gate');
  assert.match(s['First five weeks'].find(r=>r.week==='3').actions,/W1 name|live only with counsel's written answer in hand/);

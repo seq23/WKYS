@@ -1,18 +1,18 @@
-// The one-page note to the person who says yes (panel D4, 27 Dec 2026). No model call and no new words about the plan:
+// The one-page note to the Approver (panel D4, 27 Dec 2026). No model call and no new words about the plan:
 //  - a functional lead's note is the sponsor memo the Blueprint already carries;
 //  - a technology or AI leader has no sponsor memo, so code lays out the approved plan's own rows: the order, the owners,
 //    what a person still decides, the costs, and for the first piece of work what comes out, how it is judged and the way
 //    back. The outcome and baseline fields, which carry the hours estimates, are never read here.
-// Who says yes is the sender's to name: the intake of these two types does not ask it.
+// The Approver is the sender's to name on the To line: the intake of these two types does not ask it.
 import {line} from './line-sets.mjs';
 import {typeOf} from '../assets/intake-v2.js';
 
-export const BOSS_NOTE_FILE='ready-to-send/a-note-to-the-person-who-says-yes.md';
+export const BOSS_NOTE_FILE='ready-to-send/a-note-to-the-approver.md';
 export const BOSS_NOTE_TYPES=Object.freeze(['functional','technology','ai_leader']);
 const str=v=>typeof v==='string'?v.trim():'';
 // The plan's long fields mark their paragraphs with ¶.
 const blocks=v=>String(v||'').split(/\s*¶\s*|\n+/).map(t=>t.trim()).filter(Boolean).join('\n\n');
-const HEAD=['# A note to the person who says yes','To: [their name]. Check it, then send it with your Blueprint PDF.'];
+const HEAD=['# A note to the Approver','To: [their name]. Check it, then send it with your Blueprint PDF.'];
 
 function memoNote(sections,company){
  const memo=(sections['Sponsor memo']||[])[0];

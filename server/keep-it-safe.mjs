@@ -2,6 +2,7 @@
 // buyer's safety pick, email system, home or work, and whether an IT team controls the accounts. Strict recommendation
 // first, then what each level may relax (owner's ruling 11 Dec 2026). It never promises protection and never blocks.
 // Every step below was read on the linked official page on the CHECKED date; re-open them before changing a word.
+import {yesOf} from './approver.mjs';
 export const SAFE_FILE='KEEP-IT-SAFE.md';
 export const CHECKED='27 Dec 2026';
 
@@ -107,7 +108,7 @@ const AI_PICK={
 function relaxTable(f){
  const home=f.personal,off=shut(f);
  return ['| Your level | What you may relax | What that costs you |','| --- | --- | --- |',
-  `| Strict | Nothing on this page | Setup time, and more waiting for your yes${home?'':'. A separate work address can cost a paid seat'} |`,
+  `| Strict | Nothing on this page | Setup time, and more waiting for ${yesOf(f.family,f.a)}${home?'':'. A separate work address can cost a paid seat'} |`,
   `| Balanced | Use your own account instead of a separate one | ${off?'Whatever a connection to that account can open, the AI can open':'The connection can open your whole mailbox, not only the mail for the task'} |`,
   off?'| Convenience-first | No separate account. Your data rules still keep your mail unconnected | The AI works only from what you give it, so you paste more in by hand |'
   :'| Convenience-first | Connect your real email and calendar from the start | The AI reads what is in them, private mail included, and a misleading message in your inbox can steer what it drafts |'].join('\n');
@@ -115,7 +116,7 @@ function relaxTable(f){
 
 const neverRelax=f=>list(['Two-step sign-in on your main email.',
  'Your main account’s password never goes to an AI, and no password or code goes into a chat.',
- 'Nothing is sent, paid or deleted without your yes.',
+ `Nothing is sent, paid or deleted without ${yesOf(f.family,f.a)}.`,
  'When a task ends, its access ends.',
  f.inside?'No personal account or personal card is used for company data.'
   :f.personal?'Mail about other people stays private wherever you copy it.'

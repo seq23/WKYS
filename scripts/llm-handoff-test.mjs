@@ -35,7 +35,7 @@ for(const k of ['business_scope','data','security','approval_boundary','customer
 assert.ok(txt.includes('Organization: Brightline Studio'));
 assert.ok(!/Not specified/.test(txt),'handoff prints Not specified');
 assert.ok(txt.includes('Report fingerprint (SHA-256): '+digest));assert.doesNotMatch(txt,/Blueprint ID \(SHA/,'the report fingerprint is never called the Blueprint ID');
-assert.ok(txt.includes('Ready-to-send texts (sent only after the approver\'s yes): Ready-to-send text "Invoice reminder"'),'a workflow\'s texts reach the kit (v8 P4)');
+assert.ok(txt.includes('Ready-to-send texts (sent only after the Approver\'s yes): Ready-to-send text "Invoice reminder"'),'a workflow\'s texts reach the kit (v8 P4)');
 assert.equal((txt.match(/Ready-to-send texts \(/g)||[]).length,1,'a workflow with no texts prints no empty line');
 assert.ok(txt.includes('Roles in this plan (use these names exactly): '),'roles line');
 // H2 how to work with this team (a 14-person studio reads "team"): start, order, ask-first list, sign-off owners, done = acceptance test.
@@ -45,7 +45,7 @@ assert.match(txt,/^Order: W\d[^\n]+→/m);for(const id of ids)assert.ok(new RegE
 const rulesOf=t=>t.split('. YOUR RULES (part A, always on)\n')[1].split('\n\n')[0];
 {const r=rulesOf(txt);for(const a of ['live data','sending, posting or publishing','spending money','deleting or overwriting','changing accounts, permissions'])assert.match(r,new RegExp('^\\d+\\. Ask you[^\\n]* first, every time, before: .*'+a,'m'),'ask-first: '+a);}
 assert.ok(txt.includes(`"${answers.approval_boundary}"`),'their own approval words quoted');
-assert.match(txt,/^Who signs off: W1 [^;\n]+;/m);
+assert.match(txt,/^Who does each: W1 [^;\n]+;/m);
 assert.match(txt,/Done means: the workflow's acceptance test, run as written[^\n]+gives its expected result, and its owner signs it off/);assert.match(rulesOf(txt),/^\d+\. Made-up examples only, unless the "what may go into each tool" rule below names this chat's own tool and plan/m);
 assert.match(txt,/ASSUMPTION/);
 // H3 every planned workflow carries its acceptance test and its ready prompts.
@@ -183,7 +183,7 @@ assert.match(solo,/the Blueprint's figure\): 1 hour\/week$/m);assert.ok(!/\b1 ho
   // H19 the interview: at most 6 questions, the intake facts it depends on, the skip path, a setup by buyer type.
   const iv=part(t,'OPENING INTERVIEW'),qs=iv.match(/^Q\d\. /gm);assert.ok(qs.length>=3&&qs.length<=6,f+': '+qs.length+' questions');
   assert.ok((iv.match(/^Q\d\. [^\n]*\bstill\b/gm)||[]).length>=2,f+': fewer than 2 intake-fact confirmations');
-  assert.match(iv,f==='solo'?/^Q\d\. Is this still how you approve: "I approve every email to a client/m:/^Q\d\. Does [^\n]+ still sign off W1 /m,f+': no confirmation of who approves');
+  assert.match(iv,f==='solo'?/^Q\d\. Is this still how you approve: "I approve every email to a client/m:/^Q\d\. Is the Approver for W1 [^\n]+ still the one your "Who says yes" list names/m,f+': no confirmation of who approves');
   assert.match(iv,/your AI's first reply is this interview and nothing else/);assert.match(iv,/It asks each one once only/);
   assert.match(iv,/^"Skip the setup": only YOUR RULES \(part A, which includes the status line\) is switched on, and W1 starts at once/m);
   assert.match(iv,/^Q1\. My recommended setup for [^\n]+ Reply "yes", the letters you want, or "skip the setup"\.\n   A\. YOUR RULES[^\n]+\(always on\)\n   B\. WHEN YOU ASK/m);

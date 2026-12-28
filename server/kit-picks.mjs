@@ -1,6 +1,7 @@
 // The build/buy switch (her ask, 26 Dec 2026: "if we give a cusotmer a recommendation to build and they want to buy
 // or vice versa ---the handoff kit should handle that"). Kit-only: it reads the approved Blueprint's own option rows,
 // ticks the recommended one, and gives each other listed option its own steps. It never names a product itself.
+import {yesOf} from './approver.mjs';
 import {APPROACHES,recommendedApproach} from './assessment-structure.mjs';
 import {VENDOR_LIBRARY,vendorFact} from './vendor-prices.mjs';
 import {capLine} from './your-setup.mjs';
@@ -30,7 +31,7 @@ const switchable=row=>row.listed.length>1&&!!row.rec;
 // The money and safety floor, the same on every way.
 function floor(f){
  return ['Card details, passwords and keys are typed only on the maker\'s own site. Never paste one into your AI or into a file in this folder.',
-  `Nothing is bought, sent or booked without your yes. ${capLine(f.money)}`,
+  `Nothing is bought, sent or booked without ${yesOf(f.family,f.a)}. ${capLine(f.money)}`,
   ...(f.inside?['Use only tools your company has approved. Ask IT first (ready-to-send/it-security-request.md), and never use a personal account for company work.']:[]),
   ...(f.locked?['Before any real record goes into a tool, read its data terms and get the agreement your rules require. Practise on made-up records until then.']:[]),
   ...(f.family==='technology'?['Turn on single sign-on where the plan offers it, create keys in the maker\'s admin screen with the least access that works, and note who can rotate them.']:[]),
@@ -54,7 +55,7 @@ function steps(way,row,f,id){
  if(way==='BUILD')return [
   ...(f.runner==='phone'?['You can build on your phone: ask your AI which parts can run as scheduled tasks.']:[]),
   `Say to your AI: "Build ${id} the BUILD way, one step at a time."`,
-  f.inside?'It builds only in your company\'s approved tools, using what you already have.':f.runner==='phone'?'It builds on free tools you already have: a spreadsheet and the scheduled tasks in your AI plan.':'It builds on free tools you already have: a spreadsheet and its built-in scripts, or a small script on your own computer. No new monthly bill without your yes.',
+  f.inside?'It builds only in your company\'s approved tools, using what you already have.':f.runner==='phone'?'It builds on free tools you already have: a spreadsheet and the scheduled tasks in your AI plan.':`It builds on free tools you already have: a spreadsheet and its built-in scripts, or a small script on your own computer. No new monthly bill without ${yesOf(f.family,f.a)}.`,
   `It connects to what this job already uses${uses}, on a test copy with made-up examples first.${data}`,
   'If a step needs a key, create it on the maker\'s own site and save it in that tool\'s own secrets box, never in chat.',
   test,

@@ -13,6 +13,7 @@ import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
 import {designFor,kitNames,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
+import {APPROVER} from './approver.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -124,15 +125,17 @@ const accessLine=(c,a)=>{const by=isYou(one(a.given_by))?'you give':`${one(a.giv
 const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // A counsel question the writer says must be answered before go-live is a step, not a note (buyer read, 27 Dec 2026:
 // "Ask counsel whether ... before the first live send" sat on one Workbook page with no owner, date or stop, and in no
-// other file). Code adds who owns it (the approver), the date (the last working day before the go-live week) and the
+// other file). Code adds who owns it (the Approver), the date (the last working day before the go-live week) and the
 // stop, and every file that carries the go-live prints this one sentence.
 const LEGAL_LEAD='Legal gate before this goes live',LEGAL_STOP='It does not go live until that answer is in.';
 export const legalGateIn=text=>{const t=str(text),i=t.indexOf(LEGAL_LEAD),j=i<0?-1:t.indexOf(LEGAL_STOP,i);return j<0?'':t.slice(i,j+LEGAL_STOP.length);};
 const legalChecks=sections=>new Map(arr(sections?.['Workflow inventory']).filter(r=>str(r?.legal_check)).map(r=>[r.workflow_id,str(r.legal_check)]));
+// A business of one: every decided workflow is both done and signed by the buyer.
+const alone=c=>[...c.ws.values()].every(w=>isYou(str(w.owner))&&isYou(str(w.approver)||str(w.owner)));
 function legalGate(c,w){
  const asked=w&&c.legal?.get(w.workflow_id);if(!asked)return null;
  const due=Math.max(workingDayBefore(c.dates.week(num(w.go_live_week))),c.dates.start);
- return `${LEGAL_LEAD} (owner: ${str(w.approver)||str(w.owner)}, due ${longDate(due)}): get counsel's written answer to this question. ${/[.?!]$/.test(asked)?asked:asked+'.'} ${LEGAL_STOP}`;
+ return `${LEGAL_LEAD} (owner: ${alone(c)?'you':APPROVER}, due ${longDate(due)}): get counsel's written answer to this question. ${/[.?!]$/.test(asked)?asked:asked+'.'} ${LEGAL_STOP}`;
 }
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
 const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;

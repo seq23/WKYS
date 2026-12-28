@@ -13,10 +13,11 @@ import {buyerFamily} from './assessment-structure.mjs';
 import {newToolsFromSections} from './assessment-financial.mjs';
 import {line} from './line-sets.mjs';
 import {buyerSourceCitations} from './buyer-voice.mjs';
+import {APPROVER,LIST_TITLE} from './approver.mjs';
 import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness,PERSONAL_ANSWER} from './blueprint-lanes.mjs';
 import {dashboardPage} from './module-frames.mjs';
-import {listItems} from './card-parts.mjs';
+import {listItems,approverList,approverLines} from './card-parts.mjs';
 import {kitUpgrades,kitMethods} from './kit-upgrades.mjs';
 import {agentPick} from './agent-type.mjs';
 import {agentPack,AGENT_FILE,HELPER_FILE} from './agent-pack.mjs';
@@ -159,12 +160,12 @@ function guides(p){
  const first=`Start with ${p.start}.`,label=`${p.company||'Our'} AI Blueprint${p.lane?` (${p.lane})`:''}`;
  // A combined buyer's two kits go into two accounts (PD87, PD88): each guide says which one.
  const who=p.lane==='personal'?' with your personal account, not the one you use for work':p.lane==='business'?' with your work account, not your personal one':'';
- const check=`Check it works. Ask it: "What is my first workflow, who signs it off, and what will you never do without a yes first?" A good answer names ${p.start} — ${p.startName}, names ${p.ownerStart} for sign-off, and lists asking first before live data, sending anything, spending money, deleting anything and changing accounts or settings.`;
+ const check=`Check it works. Ask it: "What is my first workflow, who signs it off, and what will you never do without a yes first?" A good answer names ${p.start} — ${p.startName}, says ${p.solo?'you sign':'the Approver signs'} it off, and lists asking first before live data, sending anything, spending money, deleting anything and changing accounts or settings.`;
  const fix=mode=>mode==='terminal'?`If it says it cannot see the Blueprint, it did not start inside the ${AI} folder: go into that folder and start it again.`:'If it says it cannot see the Blueprint, the file did not upload: repeat the upload step.';
  const unzip=`Unzip your kit (Mac: double-click it. Windows: right-click it and choose Extract All. Chromebook: open it in the Files app and copy the folder out). Keep the folder somewhere you can find it, such as Documents. The files below are in its ${AI} folder.`;
  const folder=`Unzip your kit into a folder of its own, for example Documents/${p.folder}. Its ${AI} folder already holds CLAUDE.md, AGENTS.md and GEMINI.md, so the tool reads your setup the moment it starts there.`;
  const cd=`In the terminal, go into that folder. Mac or Linux: cd ~/Documents/${p.folder}/${AI} — Windows PowerShell: cd $HOME\\Documents\\${p.folder}\\${AI}`;
- const firstPrompt=`Type your first prompt: "${first} Read ${ONE_FILE} and ../START-HERE.md first, then follow the three steps in START-HERE.md." It asks a few setup questions first. Nothing is sent, bought or connected without your yes.`;
+ const firstPrompt=`Type your first prompt: "${first} Read ${ONE_FILE} and ../START-HERE.md first, then follow the three steps in START-HERE.md." It asks a few setup questions first. Nothing is sent, bought or connected without ${p.solo?'your':"the Approver's"} yes.`;
  const g=(file,who,needs,list,keys,extra='')=>{const [,mode,title,time]=SETUP_PATHS.find(x=>x[0]===file);
   return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode)}${extra?`\n\n${extra}`:''}\n\n---\n\n${sources(keys)}\n`];};
  return Object.fromEntries([
@@ -423,7 +424,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const readyFile=r=>`ready-to-send/${slug(READY[r.kind])}.md`;
  const startRow=p.roadmapRows.find(r=>r.workflow_id===p.start),startName=p.names[p.start];
  const files={};
- for(const [name,text] of Object.entries(guides({start:p.start,startName,ownerStart:p.ownerStart,company:p.company,folder,lane})))files[`${AI}/${name}.md`]=text;
+ for(const [name,text] of Object.entries(guides({start:p.start,startName,solo:p.v.solo,company:p.company,folder,lane})))files[`${AI}/${name}.md`]=text;
  files[`${AI}/SETUP.md`]=modeGuide('Set up your AI system',`Your AI system is the rules file, skills and prompts in this folder, loaded into the AI you use. Pick one tool in the mode you choose; every tool reads the same rules.${rec.inside?' Use only the AI your company has approved.':''}`,rec,{
   web:`Nothing to install. Pick your AI:\n\n${toolList('web')}`,
   desktop:`Install the app once, then use it like the website. Pick your AI:\n\n${toolList('desktop')}`,
@@ -446,13 +447,10 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  files[`${AI}/${ONE_FILE}`]=p.text;
  // governance/: the rules the AI works under, per workflow, and what not to do yet.
  const sec=approved.sections?.['Security and permissions']||[],gate=approved.sections?.['Automation inventory']||[];
- files['governance/rules.md']=['# Rules your AI works under','Every workflow keeps a person at its approval point. Nothing is sent, bought, deleted or changed on an account without a yes.',
-  ...p.order.map(id=>{const s=sec.find(r=>r.workflow_id===id),g=gate.find(r=>r.workflow_id===id);// Who says yes is the approver the plan decided (the same one the slides and cards print), never the person who
-// runs the work: the kit named the Finance analyst where the CFO signs (buyer read, 27 Dec 2026). With none decided,
-// the line says who owns it and claims no approval.
-const yes=(decisions?.workflows||[]).find(w=>w?.workflow_id===id)?.approver||decisions?.c5_approver;
+ files['governance/rules.md']=['# Rules your AI works under','Every workflow keeps a person at its approval point. Nothing is sent, bought, deleted or changed on an account without '+(p.v.solo?'your yes.':`the Approver's yes. Who that is: YOUR-SETUP.md, "${LIST_TITLE}".`),
+  ...p.order.map(id=>{const s=sec.find(r=>r.workflow_id===id),g=gate.find(r=>r.workflow_id===id);// The person who does the work keeps their title; who says yes stands once, in YOUR-SETUP.md.
 const legal=legalGateIn((approved.sections?.['Prioritized opportunities']||[]).find(r=>r.workflow_id===id)?.effort);
-return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- ${yes?`Who says yes: ${yes}`:`Owner: ${p.acceptance[id].owner}`}${g?`\n- Human gate: ${g.human_gate}`:''}${s?`\n- Data: ${s.data_classification}\n- Permission: ${s.permission}\n- Kept for: ${s.retention}\n- Tool data rules: ${s.tool_data_rules||'as in your Blueprint'}`:''}`;}),
+return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.acceptance[id].owner}\n- Who says yes: ${p.v.solo?'you':APPROVER}${g?`\n- Human gate: ${g.human_gate}`:''}${s?`\n- Data: ${s.data_classification}\n- Permission: ${s.permission}\n- Kept for: ${s.retention}\n- Tool data rules: ${s.tool_data_rules||'as in your Blueprint'}`:''}`;}),
   ...(p.skips.length?['## What not to do yet',p.skips.join('\n')]:[])].join('\n\n')+'\n';
  // grow/: the growth moves, when the Blueprint has them (business buyers).
  const moves=approved.sections?.['Growth moves']||[];
@@ -498,12 +496,12 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- ${yes?`Who sa
   for(const n of [AGENT_FILE,HELPER_FILE])if(files[n])files[n]=`${files[n].trimEnd()}\n\n${safe.agent}\n`;
  }
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,interviewParts(setup),...(agent?[agent.interview]:[]),
-  '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, who signs off on my first workflow, and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
+  '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, '+(p.v.solo?'':'who the Approver is for my first workflow, ')+'and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labeled with today\'s date, and paste each one over the old one.',...(team?[team.interview.trim()]:[])].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
- files['YOUR-SETUP.md']=yourSetupPage(setup,{one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
+ files['YOUR-SETUP.md']=yourSetupPage(setup,{approvers:p.v.solo?[]:approverLines(approverList(answers,{family,decisions,ids:p.order,names:p.names})),one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  if(agent)files['YOUR-SETUP.md']=`${files['YOUR-SETUP.md'].trimEnd()}\n\n${agent.setup}\n`;
  files['RUN-WHERE.md']=runWherePage(setup);
  files['RUN-LEAN.md']=leanGuide(lean);
@@ -525,7 +523,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- ${yes?`Who sa
   ...firstStepBlock(startRow,decisions),
   `Done when the check in ${p.wfFile(p.start)} passes.`,
   '## Nothing gets left behind',
-  `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat. You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without your yes.`,
+  `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat. You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without ${p.v.solo?'your':"the Approver's"} yes.`,
   '## Reference',
   `The three steps above are all you need to start. Everything else in this folder waits until a step names it.${onPhone(answers)?` The desktop-app and terminal steps in ${AI}/ are for a computer: skip them on your phone.`:''}`,
   [onPhone(answers)?`- ${AI}/ — your AI system: the web steps, the rules files, skills and prompts.`:`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
@@ -548,7 +546,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- ${yes?`Who sa
 function openWorkList(p,family){
  const cell=v=>String(v||'').replace(/\s+/g,' ').replace(/\|/g,'/').trim();
  const owner=id=>p.v.solo?'you':cell(p.owner(id))||'the owner';
- const waits=id=>workflowWaits({id,start:p.start,order:p.order,roadmapRows:p.roadmapRows});
+ const waits=id=>workflowWaits({id,start:p.start,order:p.order,roadmapRows:p.roadmapRows,solo:p.v.solo});
  return [`# Open work${p.company?` — ${p.company}`:''}`,
   `The one list of what is not finished. Your AI reads it first, says what is still open, adds anything it skips the same turn, and takes a line off only when the work is really done. "waits: none" means your AI can work on it now, on a test copy; the ask-first list in your rules still applies.`,
   `No files in your chat? Copy this list and paste it at the start of your next chat.`,

@@ -33,6 +33,11 @@ function book(name,design,typed){
 // ---- (b) the private equity claims log: 8 working hours, Monday to Friday 09:00-17:00, New Year's Day closed ------
 const claimsSheet={file:'Claims log',design:{use:'clock-log',item:'Claim',day_start:'09:00',day_end:'17:00',holidays:['2027-01-01'],target_hours:8,who:{logged:'Customer service',drafted:'Claims lead'}}};
 const claims=designFor(claimsSheet);
+// The yes columns name the Approver, never a title (owner ruling 27 Dec 2026); a business of one keeps "You".
+{const made=(yes,label)=>designFor({...claimsSheet,design:{...claimsSheet.design,who:{yes,yes_at:yes},labels:{yes:label,yes_at:'CFO sign-off time'}}}).tabs.flatMap(t=>t.columns||[]).filter(c=>c.key==='yes'||c.key==='yes_at').map(c=>`${c.name} [${c.who}]`);
+ assert.deepEqual(made('CFO or COO','CFO or COO yes'),['Approver yes [the Approver]','Approver sign-off time [the Approver]']);
+ assert.deepEqual(made('CFO','CFO sign-off'),['Approver sign-off [the Approver]','Approver sign-off time [the Approver]']);
+ assert.deepEqual(made('You','Your yes'),['Your yes [You]','CFO sign-off time [You]']);}
 const full=(logged,extra={})=>({item:'TEST claim',logged:at(logged),...extra});
 // A response drafted, agreed and sent in the same minute.
 const sentAt=t=>({drafted:at(t),yes:'Yes',yes_at:at(t),sent:at(t)});

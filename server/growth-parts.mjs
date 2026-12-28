@@ -134,7 +134,7 @@ function movedWorth(move,row,title){
 }
 // One full move's code parts: the expert lens, the worth unit from the library row (none for a move from their answers:
 // its worth is the tracked number), the approval point and the per-card line.
-export function growthFrame(move,answers={},{family='owner',approver='',approvals=null}={}){
+export function growthFrame(move,answers={},{family='owner'}={}){
  const packId=growthPackId(answers),kind=str(move?.expert_kind),id=str(move?.move_id);
  if(!cardKinds(packId).includes(kind))throw new Error(`${GROWTH} ${id} names expert_kind "${kind.slice(0,60)}", not one of this pack's kinds`);
  const role=expertRole(packId,kind,{inside:INSIDE_COMPANY_TYPES.includes(typeOf(raw(answers)))});if(!role)throw new Error('No expert for kind '+kind);
@@ -142,12 +142,12 @@ export function growthFrame(move,answers={},{family='owner',approver='',approval
  const title=typeof move?.title==='string'&&move.title.trim()?move.title.trim():null;
  return {move_id:id,pack:packId,...(owner?{for:owner}:{}),expert_kind:kind,opportunity:row?.opportunity||null,...(title?{title}:{}),from_answers:id===FROM_ANSWERS,
   lens:expertLens(role.role,role.process_only),worth:movedWorth(move,row,title),
-  approval:approvalPoint(answers,{family,approver,approvals,venture:owner?(owner==='all ventures'?growthContext(answers).owners.filter(o=>o!=='all ventures'):owner):null}),areas,per_card_line:perCardLine(areas)};
+  approval:approvalPoint(answers,{family}),areas,per_card_line:perCardLine(areas)};
 }
 // Every growth part of a written document: the full moves (model + code) and the ranked rest (code only, one line each).
-export function growthFrames(sections={},answers={},family='owner',decisions=null){
+export function growthFrames(sections={},answers={},family='owner'){
  const ctx=growthContext(answers);
- return {full:arr(sections[GROWTH]).map(m=>growthFrame(m,answers,{family,approver:decisions?.c5_approver,approvals:decisions?.c5_approvals})),
+ return {full:arr(sections[GROWTH]).map(m=>growthFrame(m,answers,{family})),
   // The ranked rest is an owner's growth library ("Reviews and referrals", "A packaged offer"): a team inside a company gets
   // only its full moves, each written for its own work (AI-leader paid run c222a69, 20 Dec 2026).
   rest:INSIDE_COMPANY_TYPES.includes(typeOf(raw(answers)))?[]:ctx.rest.map(m=>({move_id:m.id,opportunity:m.opportunity}))};
