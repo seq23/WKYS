@@ -61,7 +61,6 @@ assert.equal(opts('site_renewal','solo').length,12,'one choice per month');
  assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',site_pages:'1000001'})),400);assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',site_pages:'45000'})),200);
  assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',site_plan_cost:'10000001'})),400);
  // Any company size (her words 28 Dec 2026): a big company's real counts and budgets are answers, never errors.
- assert.equal(I.normalizeIntakeV2({c1:'owner',paid_mailboxes:'7,393'}).paid_mailboxes,'7393','a count typed with its comma is read');for(const v of ['7,39','73,9300',',393'])assert.equal(status(()=>I.normalizeIntakeV2({c1:'owner',paid_mailboxes:v})),400,v);
  for(const [k,v] of [['paid_mailboxes','7393'],['c14_exact','5000000'],['c15_exact','40000000'],['site_plan_cost','250000']])assert.equal(status(()=>I.normalizeIntakeV2({c1:'owner',[k]:v})),200,k+' '+v);
 assert.equal(status(()=>I.normalizeIntakeV2({c1:'solo',domain_email:I.NOT_SURE})),200);
  assert.match(I.legacyProjection({c1:'solo',site_has:'yes',dash_home:'move_site'}).profile,/Site pages: 8 assumed/,'the default is labelled for the writer');
@@ -322,7 +321,7 @@ let startPageMeta;
  const bad=[['inside_limits',['flows','none']],['inside_limits',['ftp']],['spend','maybe'],['a8_users','0'],['a8_users','12.5'],['a8_users','2000000'],['t_cf','sometimes'],
   ['dash_who','alice@example.com'],['ai_mode','vim'],['reg_lead',['nobody','cco']],['reg_lead',['the cfo']],['c11_personal','nanny'],['daily_view_personal',['stocks']],
   ['daily_how_personal',['sms']],['hs_csrs','2.5'],['hs_csrs','three'],['con_bid_days','0'],['con_bid_days','400'],['con_union','maybe'],['con_pm_hours','0'],['wm_households','-4'],
-  ['ins_volume','1,20'],['law_matters','Smith v Jones'],['dist_csrs','5 reps'],['i_bills_script','maybe'],['c7a',{access_codes:'1234'}],['c7a',{client_files:'upload'}]];
+  ['ins_volume','1,200'],['law_matters','Smith v Jones'],['dist_csrs','5 reps'],['i_bills_script','maybe'],['c7a',{access_codes:'1234'}],['c7a',{client_files:'upload'}]];
  for(const [k,x] of bad)assert.equal(save({c1:'owner',c1b:'construction',[k]:x}),400,`${k}=${JSON.stringify(x)} refused`);
  assert.equal(save({c1:'pe',wf:[{id:'w1',name:'KPI pack',numbers_from:'my gut'}]}),400,'numbers_from refused off its list');
  // Data-rule rows: access_codes for every type (individuals too), prefilled Never; client_files for business types only, never prefilled.

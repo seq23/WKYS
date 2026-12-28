@@ -88,7 +88,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  function input(f,get,set,{list}={}){
   const n=fk(f.kind==='text'?el('textarea'):el('input'),'in');
   if(f.kind==='text')n.rows=f.note?4:3;else n.type=f.kind==='number'?'text':f.kind==='date'?'date':'text';
-  if(f.kind==='number')n.inputMode='decimal';
+  if(f.kind==='number'){n.inputMode='decimal';n.placeholder='Numbers only, no commas';}
   if(f.max)n.maxLength=f.max;
   const cur=get();n.value=cur===NOT_SURE||cur===undefined?'':String(cur);n.disabled=cur===NOT_SURE;
   if(list){const id='iv2l-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const s of list)dl.append(Object.assign(el('option'),{value:s}));n.setAttribute('list',id);n._dl=dl;}
