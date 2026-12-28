@@ -41,7 +41,10 @@ export function unconfirmedSeatNotes(c){
 // What a repair changed in who sees what, or in a folder or paste rule, old and new: told to the founder.
 export function recordChangeNotes(c){
  const ai=boundReview(c),more=Number(ai?.record_changes_more)||0;
- return [...list(ai?.record_changes).map(t=>({where:'Decided record',text:`A repair changed it: ${String(t||'')}`})),
+ const kept=String(ai?.paste_rule_kept||'');
+ // A change code refused says so itself ("Not applied, ..."): it is never also called a change.
+ return [...(kept?[{where:'Paste rule',text:`The plan's own rule is printed word for word beside the sheet's column rule, and the stricter applies. Check they read together: ${kept}`}]:[]),
+  ...list(ai?.record_changes).map(t=>String(t||'')).map(t=>({where:'Decided record',text:t.startsWith('Not applied')?t:`A repair changed it: ${t}`})),
   ...(more>0?[{where:'Decided record',text:`and ${more} more, not listed here`}]:[])];
 }
 // A correction a code check left out is told, not held: the earlier text stands, and a fault still there is the checker's

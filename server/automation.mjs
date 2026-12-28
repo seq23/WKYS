@@ -120,7 +120,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  openSerious=carrySerious(openSerious,result);if(openSerious.length)warnings.add('SERIOUS_FINDINGS_OPEN');else warnings.delete('SERIOUS_FINDINGS_OPEN');
  const unread=result.files_unread?[{section:'Global',issue:`Finished files the last check did not read: ${result.files_unread.join(', ')}. Open them before relying on them.`}]:[];if(unread.length)warnings.add('FINISHED_FILES_UNREAD'); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
  const own=openSerious.map(seriousFinding),carried=new Set(openSerious.map(f=>f.section+'\u0000'+f.issue)),checkedVerdict=withStructure(result.verdict,structure);
- return {verdict:own.length?{...checkedVerdict,verdict:'fail',findings:[...own,...checkedVerdict.findings.filter(f=>!carried.has(f.section+'\u0000'+f.issue))]}:checkedVerdict,modelPass:result.verdict?.verdict==='pass',red:new Set([...frames,...structure.findings.filter(f=>/carries the emergency line/.test(f.issue))].map(f=>f.section+'\u0000'+f.issue)),cleanup:[...(result.cleanup||[]),...structure.shape],flagged:[...(result.flagged||[]),...unread],publication:pub,receipt:result.receipt};};
+ return {verdict:own.length?{...checkedVerdict,verdict:'fail',findings:[...own,...checkedVerdict.findings.filter(f=>!carried.has(f.section+'\u0000'+f.issue))]}:checkedVerdict,modelPass:result.verdict?.verdict==='pass',red:new Set([...frames,...structure.findings].filter(f=>f.red).map(f=>f.section+'\u0000'+f.issue)),cleanup:[...(result.cleanup||[]),...structure.shape],flagged:[...(result.flagged||[]),...unread],publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
  // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).
@@ -275,14 +275,18 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // A passing draft is finished: its flag and cleanup findings are noted to the founder and never buy another editor round
  // or ride along in a serious one (her words 28 Dec 2026: "we cant be petty if the ai diverges a little we have to flag
  // for founder and move on"). Only a finding that holds is repaired.
- // Code-layer findings still open after the rounds (structure, frames, buyer-read layout) are never the red list: when the
- // checker itself passed, they ride to founder review as flags and the draft finishes (root fix 19 Dec 2026). The receipt
- // is the checker's own, so nothing is published past a failing check.
- // A banned claim in a code-printed frame (a guarantee, a payback promise) is the red list: it still holds for her override.
- if(review.verdict!=='pass'&&job&&checked?.modelPass&&review.findings.length&&!review.findings.some(f=>checked.red?.has(f.section+'\u0000'+f.issue))){flagged=[...flagged,...review.findings];review={...review,verdict:'pass',findings:[]};warnings.add('CODE_FINDINGS_FLAGGED');}
+  // Code-layer findings still open after the rounds: the small ones ride to founder review as flags and the draft finishes
+ // (root fix 19 Dec 2026). The red ones (code's own red:true mark: exposed data, a risky legal or safety claim, the wrong
+ // venture, money wrong, a banned claim in a code-printed frame) stay findings whatever the checker said: the draft is
+ // held for her own override on that one Blueprint. The receipt is the checker's own, so nothing passes a failing check.
+ if(review.verdict!=='pass'&&job&&checked?.modelPass&&review.findings.length){
+  const red=review.findings.filter(f=>checked.red?.has(f.section+'\u0000'+f.issue)),small=review.findings.filter(f=>!red.includes(f));
+  if(small.length){flagged=[...flagged,...small];warnings.add('CODE_FINDINGS_FLAGGED');}
+  review=red.length?{...review,findings:red}:{...review,verdict:'pass',findings:[]};
+ }
  const narrowed=legalStops(structured.sections,'ai_step').filter(w=>written.whole.includes(w.workflow_id));
  const unconfirmed=(written.decided?.decisions?.seats||[]).filter(x=>x?.paid_check===true).map(x=>({tool:String(x.tool||''),count:Number(x.count)||0}));
- const reviewJson=JSON.stringify({...review,...(narrowed.length?{legal_stops_narrowed:narrowed}:{}),...(unconfirmed.length?{seats_unconfirmed:unconfirmed}:{}),...(written.record_changes?.length?cutNotes({record_changes:written.record_changes},20):{}),...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(lost.length?{edits_left_out:lost}:{}),...(pending?{sections_left_unrepaired:pending.findings.map(f=>({sections:f.sections,issue:String(f.issue).slice(0,300)}))}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
+ const reviewJson=JSON.stringify({...review,...(written.decided?.decisions?.stated_redaction_rule?{paste_rule_kept:String(written.decided.decisions.stated_redaction_rule).slice(0,300)}:{}),...(narrowed.length?{legal_stops_narrowed:narrowed}:{}),...(unconfirmed.length?{seats_unconfirmed:unconfirmed}:{}),...(written.record_changes?.length?cutNotes({record_changes:written.record_changes},20):{}),...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(lost.length?{edits_left_out:lost}:{}),...(pending?{sections_left_unrepaired:pending.findings.map(f=>({sections:f.sections,issue:String(f.issue).slice(0,300)}))}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt,pause:pausedBy});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};
