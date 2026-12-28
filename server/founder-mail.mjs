@@ -64,7 +64,7 @@ const one=async(call,table,query)=>(await rows(call,table,{...query,limit:'1'}))
 const ORDER_COLS='*';
 const paidFirst={status:'in.(paid,comped,refunded)',order:'paid_at.desc.nullslast'};
 // What matters most first. An order with several payment events is reported by this list, never by which is newest.
-const MOVED=Object.freeze(['checkout.rotation_paid_hold','checkout.canceled_paid_hold','charge.dispute.created','charge.refunded','charge.dispute.closed']);
+const MOVED=Object.freeze(['checkout.amount_mismatch','checkout.rotation_paid_hold','checkout.canceled_paid_hold','charge.dispute.created','charge.refunded','charge.dispute.closed']);
 const WEIGHT=Object.freeze([...MOVED,'checkout.session.async_payment_failed','checkout.session.expired']);
 // An event type this list does not know ranks above a failed or expired page, so it is never hidden behind one.
 const weight=e=>{const i=WEIGHT.indexOf(e.event_type);return i<0?MOVED.length-0.5:i;};
@@ -77,7 +77,7 @@ const closedSince=(history,dispute)=>history.some(e=>e.event_type==='charge.disp
 export async function founderFacts(call,{orderId,clientId,eventId,target,category}={}){
  let order=null,contact=null,exception=null,assessment=null,id=orderId,client=clientId,contactId=null,history=[],related=null;
  if(category===MONEY){
-  const select='event_id,event_type,provider_object,payment_intent,order_id,state',ofOrder=oid=>rows(call,'spry_payment_exceptions',{order_id:eq(oid),select});
+  const select='event_id,event_type,provider_object,payment_intent,order_id,state,note',ofOrder=oid=>rows(call,'spry_payment_exceptions',{order_id:eq(oid),select});
   let oid=null;
   // The notice names its own event when it can, and that event is the one reported. The order's other events are
   // read all the same: they decide what may be said about money.
@@ -182,6 +182,14 @@ function moneyMail(env,{order,contact,exception,history=[],related=null}){
   const also=[refunded&&'a refund',disputed&&'a dispute'].filter(Boolean).join(' and ');
   return problem(where+', and '+also+(refunded&&disputed?' are':' is')+' also on this order','Yes. '+also[0].toUpperCase()+also.slice(1)+(refunded&&disputed?' are':' is')+' also on record.',(disputed?'Open Stripe, check Disputes,':'Open Stripe')+' and see what is still held before you refund anything.');
  }
+ // The note is written by spry_settle_checkout_amount: what was paid, what the order showed, and whether it went ahead.
+ if(what==='checkout.amount_mismatch'){
+  const [,was,showed]=/^paid (\d+) cents; order showed (\d+) cents/.exec(String(exception.note||''))||[];
+  const ahead=String(exception.note||'').includes('order went ahead');
+  return problem(was?'they paid '+money(was)+' on an order that showed '+money(showed):'they paid an amount that was not the order price',was?'Yes: '+money(was)+'. The order showed '+money(showed)+'.':'Yes. Both amounts are in Stripe and on the order.',
+   ahead?'The order went ahead at the amount paid. Check the payment in Stripe and refund the difference if they were overcharged.':'The order was not changed, so nothing is being made. Open Stripe and either refund it or honor the order.');
+ }
+ if(what==='checkout.stuck')return problem('a buyer cannot get a new checkout link ('+item+')',charged?'Check Stripe, this order has a payment.':'Not on the stuck checkout page. '+unchecked,charged?'Look at this order in Stripe before you send them anything.':'Email them a working checkout link.');
  return problem('a payment problem ('+what+')','Unknown from this event. Check Stripe.','Open Stripe and look at this payment.');
 }
 

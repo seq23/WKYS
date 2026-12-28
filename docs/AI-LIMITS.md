@@ -1265,9 +1265,10 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-15 | verdict: keep
 
 - Most plans also have usage limits that reset, so long jobs are best started when you do not need the chat for something else.
-- API use is billed by the amount of text, so first set a monthly spending limit in the provider's billing page, start low, and raise it only after you have seen a normal week's bill.
 - On a second pass, look only at what changed, and at names, amounts, dates and promises.
 - You do not need to review the whole thing again.
+- Start low, and raise the limit only after a normal week's bill.
+- - **Guard any job on {}GitHub Actions.** Set a concurrency group so two runs never overlap, and `timeout-minutes` on the job.
 
 ### `server/handoff-zip.mjs` · handoffZipFiles
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-13 | verdict: keep
@@ -1562,6 +1563,10 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 - Leave auto-reload off, so it can never spend more.
 - Never paste it into a chat.
 - They never go to a hosted runner.
+- Set a concurrency group so two runs never overlap, `timeout-minutes` on the job, and `--max-turns` in `claude_args`.
+- Do not retry after a spending limit.
+- Regulated and personal records never go into a scheduled task, because it runs in the AI company's cloud.
+- Use them only in a tool already approved for them.
 
 ### `server/your-setup.mjs` · compactRules
 why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-27 | verdict: keep
@@ -1821,6 +1826,21 @@ why: the owner ruling is that the AI is not choked and a difference goes to the 
 - code applies only a change it can tell gives no more access; this one was not applied and the founder was told.
 - Not applied, the editor asked for it and code cannot tell that it gives no more access: {}
 
+### `server/your-setup.mjs` · ONE_HEAVY_RULE
+why: the kit's own guard rails on jobs that run unwatched and on a slow or private computer: no overlap, a time and spending limit, private records stay off hosted runners (panel, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- **One heavy job at a time.** On this computer, do not start a second coding, browser or test run while one is going.
+
+### `server/your-setup.mjs` · jobTable
+why: the kit's own guard rails on jobs that run unwatched and on a slow or private computer: no overlap, a time and spending limit, private records stay off hosted runners (panel, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- | Uses client, patient, tenant, family, employee, investor or portfolio-company records | Only on your computer or in a tool already approved for them |
+
+### `server/your-setup.mjs` · FOLDER_LINE
+why: a task moved to the cloud can change the files in its folders without asking, and regulated and personal records never move to a cloud task on our advice (panel, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- So give a task only a folder you could afford to have changed: copies, never the only original, and no client, patient, tenant, family, employee, investor, health or money records.
+
 ## Not a prompt
 
 | file | holder | why |
@@ -1989,6 +2009,8 @@ why: the owner ruling is that the AI is not choked and a difference goes to the 
 | `assets/conversion-expense-import.js` | parseExpenseCsv | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `assets/conversion-expense-import.js` | parseOrderCostCsv | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `assets/order-financials-founder.js` | FORBIDDEN_PROVIDER_RE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-07 |
+| `functions/api/funnel/[[path]].js` | checkoutRefusal | 1 | Stripe's own structured error param and code naming a discount, coupon or promotion code, never anyone's words | no | structure | keep | 2026-12-28 |
+| `functions/api/funnel/[[path]].js` | onRequest | 1 | the names of our own three checkout routes | no | structure | keep | 2026-12-28 |
 | `functions/api/concierge.js` | hiddenPrice | 6 | an answer of Alex's that says our prices are hidden, private or only given on request (false: they are public on /solutions) | no | safety | keep | 2026-12-27 |
 | `functions/api/concierge.js` | claimsHistory | 1 | an answer of Alex's that claims past clients or work we did for other businesses (false: we cite none) | no | safety | keep | 2026-12-27 |
 | `functions/api/concierge.js` | makingVerb | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |
