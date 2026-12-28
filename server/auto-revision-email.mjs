@@ -28,7 +28,7 @@ export function autorevEmail(job){
  const intro={
   ready:'A client asked for a fix. The AI wrote a draft and it passed the quality check. Nothing has gone to the client: it waits for your approval.',
   held:'A client asked for a fix. The AI wrote a draft, but something in it is for you to decide. Nothing has gone to the client.',
-  sent:'A client asked for a fix. The AI wrote a draft, it passed every check, and your automatic-send switch was on, so the client already has the new version.',
+  sent:'A client asked for a fix. The AI wrote a draft, it passed the quality check, and your automatic-send switch was on, so the client already has the new version.',
   failed:'A client asked for a fix and the AI could not finish the draft. Nothing has changed for the client. The manual revision assistant still works for this client.'
  }[kind];
  const reqs=(Array.isArray(job?.requests)?job.requests:[]).slice(0,40).map(r=>({at:day(r?.created_at),text:clip(asText(r?.message),4000)}));
@@ -39,7 +39,7 @@ export function autorevEmail(job){
  const qaLine=kind==='failed'?null
   // A hold after a passing check (an edit not applied, a suggestion with no source) never claims the check failed.
   :kind==='held'?(qa?.verdict==='pass'?'Held for you. ':'Quality check: did not pass. ')+(findings.length?'It found:':'It gave no detail; open the draft.')
-  :'Quality check: passed (two independent reviews)'+(flagged.length?', with '+flagged.length+' item'+(flagged.length===1?'':'s')+' flagged for you:':(qa?.blocking>0?', but the digest has flags you must clear before approving:':qa?.noted>0?', with notes in the digest for you to read.':'.'));
+  :'Quality check: passed (two independent reviews)'+(flagged.length?', with '+flagged.length+' item'+(flagged.length===1?'':'s')+' flagged for you'+(kind==='sent'?' (nothing is waiting on them):':':'):(qa?.blocking>0?', but the digest has flags you must clear before approving:':qa?.noted>0?', with notes in the digest for you to read.':'.'));
  const qaItems=kind==='held'?findings:flagged;
  const failure=kind==='failed'?one(job?.failure,400)||'No reason was recorded.':null;
  const facts=[['Customer',[one(cu.name),email].filter(Boolean).join(' · ')||'not found (open the client below)'],...(one(cu.business)?[['Business',one(cu.business)]]:[]),['Window',win]];
