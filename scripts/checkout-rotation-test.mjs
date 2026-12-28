@@ -28,19 +28,27 @@ const stripeSession=(id,amount,extra={})=>({id,livemode:true,client_reference_id
 const reset=({code=null,session={},order={},pi=null,piStatus=200,sessionReadStatus=200}={})=>{
  const amount=code===GIFT150_CODE?GIFT150_BLUEPRINT_AMOUNT_CENTS:150000;
  world={order:{id:ORDER,contact_id:contact.id,kind:'assessment',status:'pending',amount,referral_code:code,referral_code_id:null,stripe_session:OLD,checkout_recovery_hash:recovery,created_at:'2026-01-02T00:00:00Z',...order},
-  sessions:new Map([[OLD,stripeSession(OLD,amount,session)]]),byKey:new Map(),attempts:new Map(),creates:[],calls:[],pi,piStatus,sessionReadStatus};
+  sessions:new Map([[OLD,stripeSession(OLD,amount,session)]]),byKey:new Map(),params:new Map(),inFlight:new Set(),refusals:[],hold:{},count:{},attempts:new Map(),creates:[],calls:[],pi,piStatus,sessionReadStatus};
 };
 const json=(v,status=200)=>Response.json(v,{status});
 const original=fetch,originalError=console.error;
+// Make the Nth call of a kind wait until the test lets it go, so the losing tap loses every time (never a matter of timing).
+const held=async name=>{const n=world.count[name]=(world.count[name]||0)+1,h=world.hold[name];if(h&&h.nth===n){h.arrived();await h.open;}};
+const holdNth=(name,nth)=>{let release,arrived;const open=new Promise(r=>{release=r;}),there=new Promise(r=>{arrived=r;});world.hold[name]={nth,open,arrived};return {release,there};};
 globalThis.fetch=async(url,o={})=>{
  const u=new URL(url),m=(o.method||'GET').toUpperCase(),p=u.pathname.replace('/rest/v1/','');
  await new Promise(r=>setImmediate(r));
  if(u.hostname==='api.stripe.com'){
   world.calls.push(m+' '+u.pathname);
   if(u.pathname.startsWith('/v1/payment_intents/'))return world.piStatus===200?json(world.pi):json({error:{message:'fixture'}},world.piStatus);
+  if(m==='POST'&&u.pathname.endsWith('/expire')){const id=decodeURIComponent(u.pathname.split('/').at(-2));world.sessions.get(id).status='expired';return json(world.sessions.get(id));}
   if(m==='POST'){
    const key=o.headers['Idempotency-Key'],form=new URLSearchParams(String(o.body));
    world.creates.push({key,form});
+   // As Stripe (docs.stripe.com/error-low-level, /api/idempotent_requests): a key still executing is refused with 409, and a key reused with other parameters is refused.
+   if(world.inFlight.has(key)){world.refusals.push(409);world.on409?.();return json({error:{type:'idempotency_error',code:'idempotency_key_in_use'}},409);}
+   if(world.params.has(key)&&world.params.get(key)!==String(form)){world.refusals.push(400);return json({error:{type:'idempotency_error'}},400);}
+   world.params.set(key,String(form));world.inFlight.add(key);await held('create');world.inFlight.delete(key);
    if(!world.byKey.has(key)){const id='cs_live_new'+(world.byKey.size+1);world.byKey.set(key,id);
     const metadata={};for(const [k,x] of form){const found=k.match(/^metadata\[(.+)\]$/);if(found)metadata[found[1]]=x;}
     world.sessions.set(id,stripeSession(id,world.order.amount,{metadata}));}
@@ -61,13 +69,15 @@ globalThis.fetch=async(url,o={})=>{
  if(p==='rpc/spry_capture')return json(contact.id);
  if(p==='spry_contacts')return json([contact]);
  if(p==='spry_orders'){
+  if(m==='GET'&&world.ordersDown)return json({message:'fixture'},500);
   if(m==='PATCH'){const f=u.searchParams.get('stripe_session');
    if(f!==(world.order.stripe_session?'eq.'+world.order.stripe_session:'is.null'))return json([]);
    Object.assign(world.order,args);}
   return json([{...world.order}]);
  }
  if(p==='rpc/spry_reserve_checkout_rotation'){
-  if(world.order.stripe_session!==args.p_previous)return json({message:'order changed'},400);
+  await held('reserve');
+  if(world.order.stripe_session!==args.p_previous||world.order.status!=='pending'){world.refusals.push(400);return json({message:'order changed'},400);}
   if(!world.attempts.has(args.p_previous))world.attempts.set(args.p_previous,{attempt_id:randomUUID(),previous_session:args.p_previous,next_session:null});
   return json({...world.attempts.get(args.p_previous)});
  }
@@ -77,6 +87,7 @@ globalThis.fetch=async(url,o={})=>{
   if(a.next_session||world.order.stripe_session!==a.previous_session)return json(false);
   a.next_session=world.order.stripe_session=args.p_session;return json(true);
  }
+ if(p==='spry_payment_exceptions')return json(world.held&&u.searchParams.get('event_type')==='eq.checkout.rotation_paid_hold'?[{event_id:'evt_test_hold'}]:[]);
  return json([]);
 };
 console.error=()=>{};
@@ -144,13 +155,40 @@ try{
  env.SPRY_CHECKOUT_ROTATION_ENABLED='false';
  reset({session:expired});r=await buy();assert.equal(r.status,409);noNewLink('switch off');
  env.SPRY_CHECKOUT_ROTATION_ENABLED='true';
- // Two taps in the same second, then a third: one new session, everyone gets it.
- reset({session:expired});
- const taps=await Promise.all([buy(),buy()]);
- assert.deepEqual(taps.map(t=>t.status),[200,200],JSON.stringify(taps));
- assert.equal(world.creates.length,2,'both taps really raced to Stripe');
- assert.equal(world.byKey.size,1,'Stripe made one session');
- assert.equal(taps[0].body.url,taps[1].body.url);
- r=await buy();assert.equal(r.body.url,taps[0].body.url);assert.equal(world.byKey.size,1);
+ // Two taps at once. Which tap is slow is never left to timing: the fake holds one of them.
+ const PAY='https://checkout.stripe.com/c/pay/cs_live_new1';
+ const plain=(t,why)=>{assert.ok(t.status>=400,why+': '+JSON.stringify(t));assert.ok(!t.body.url,why+': no link');assert.doesNotMatch(t.body.error,/Provider request/,why);};
+ const oneSession=(why,creates=1)=>{assert.equal(world.byKey.size,1,why+': one Stripe session');assert.equal(world.creates.length,creates,why+': '+creates+' create calls');};
+ // The second tap reserves only after the first has bound: the database refuses it, and it gets the first tap's link.
+ const late=async(between=()=>{},second={})=>{const gate=holdNth('reserve',2);const a=buy(),b=buy(second);const won=await Promise.race([a,b]);await gate.there;between();gate.release();
+  const both=await Promise.all([a,b]);return {won,lost:both.find(t=>t!==won)};};
+ reset({session:expired});let t=await late();
+ assert.deepEqual([t.won.status,t.lost.status,t.won.body.url,t.lost.body.url],[200,200,PAY,PAY],JSON.stringify(t));
+ assert.deepEqual(world.refusals,[400]);oneSession('late reserve');
+ r=await buy();assert.equal(r.body.url,PAY);oneSession('a third press');
+ // While it was losing, the order stopped being payable: no link, plain words, nothing new at Stripe.
+ for(const [why,change] of [['paid',()=>{world.order.status='paid';}],['refunded',()=>{world.order.status='refunded';}],['canceled',()=>{world.order.status='canceled';}],
+   ['held',()=>{world.held=true;}],['unreadable order',()=>{world.ordersDown=true;}]]){
+  reset({session:expired});t=await late(change);plain(t.lost,why);oneSession(why);
+  assert.match(t.lost.body.error,['paid','refunded','canceled'].includes(why)?/not open for a new checkout/:why==='held'?/reconciliation/:/try again/,why);
+ }
+ // Both reserve before either binds: Stripe refuses the second while the first still executes. The first is let go only once that refusal happened (or never: stuck).
+ const inFlight=async({expiredFirst=true,stuck=false,second={}}={})=>{reset(expiredFirst?{session:expired}:{order:{stripe_session:null,created_at:new Date().toISOString()}});
+  const gate=holdNth('create',1);const a=buy();await gate.there;if(!stuck)world.on409=gate.release;const b=buy(second);
+  const lost=await b;gate.release();return {won:await a,lost};};
+ for(const expiredFirst of [true,false]){
+  const why='both at Stripe, '+(expiredFirst?'expired link':'first checkout');t=await inFlight({expiredFirst});
+  assert.deepEqual([t.won.status,t.lost.status,t.won.body.url,t.lost.body.url],[200,200,PAY,PAY],why+': '+JSON.stringify(t));
+  assert.deepEqual(world.refusals,[409],why);oneSession(why,2);
+ }
+ // The first tap is still not done after the wait: plain words, and the next press gets the one link.
+ t=await inFlight({stuck:true});plain(t.lost,'slow winner');assert.match(t.lost.body.error,/try again/);assert.equal(t.won.status,200);
+ r=await buy();assert.equal(r.body.url,PAY);oneSession('slow winner',2);
+ // Two tabs with different "Buying for" choices share the key: no second session, and the page says why.
+ const company={buying_for:'company',legal_name:'TEST Company LLC',authority:true};
+ reset({session:expired});t=await late(()=>{},company);
+ assert.equal(t.won.status,200);plain(t.lost,'other choice, late');assert.match(t.lost.body.error,/Buying for/);assert.equal(world.byKey.size,1);
+ t=await inFlight({stuck:true,second:company});
+ assert.equal(t.won.status,200);plain(t.lost,'other choice, both at Stripe');assert.equal(world.byKey.size,1);
 }finally{globalThis.fetch=original;console.error=originalError;}
-console.log('Checkout rotation: same code resumes, another is refused, an expired link rotates only when it can take no money, outages never rotate, two taps make one session: PASS');
+console.log('Checkout rotation: same code resumes, another is refused, an expired link rotates only when it can take no money, outages never rotate, two taps make one session and both get its link: PASS');
