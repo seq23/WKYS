@@ -80,7 +80,7 @@ export function editorPrompt(answers,today,{decided=null,findings=null}={}){
  +EDITOR_STEPS+FACTS_RULE+(decided?DECIDED_RULE+FILL_RULE:'')+' Cost fields: '+COST_FIELD_RULE+'.'
  +' FIELD SHAPES (each edited value keeps its field\'s shape, limits and rules):'+structurePrompt()+qaPrompt()+scopePolicy(answers)
  +' CHECKER RULES (what the independent checker is told; you do not return its JSON): <<<'+reviewRules(answers,today)+'>>>'
- +' OUTPUT, overriding every other output instruction above: return ONLY minified JSON {"version":1,"edits":[{"at":"<the record\'s at value>","field":"<one existing field of that record>","value":<the complete new value of that field, same type as now>}]'+'}. One edit per field, its value complete and final, never a fragment or a description of the change. Never edit '+LOCKED_FIELDS.join(', ')+' or a field code writes. '+(decided?'When an edit changes a fact that decisions also holds, return the record\'s edit too, so both say the same: "at":"decisions#W1" with field '+RECORD_FIELDS.workflow.join(', ')+', or "at":"decisions#plan" with field '+RECORD_FIELDS.plan.join(' or ')+'; nothing else in decisions may change. Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list of rows (person, role, tool, given_by). Who may see what: code applies only a change that gives no more access: a row taken away, a lower level (Editor to Viewer), a bare level limited (Editor to Editor on one folder only), or a grant the record already holds for that person and tool. A new grant, a higher or differently worded level, a changed folder access rule and a changed paste rule that is not none are not applied, so do not return them: change the pages to match the record. decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill. '+LEGAL_WAITS_RULE+' ':'')+'Return an edit only where the words must change; "edits":[] when nothing must.';
+ +' OUTPUT, overriding every other output instruction above: return ONLY minified JSON {"version":1,"edits":[{"at":"<the record\'s at value>","field":"<one existing field of that record>","value":<the complete new value of that field, same type as now>}]'+'}. One edit per field, its value complete and final, never a fragment or a description of the change. Never edit '+LOCKED_FIELDS.join(', ')+' or a field code writes. '+(decided?'When an edit changes a fact that decisions also holds, return the record\'s edit too, so both say the same: "at":"decisions#W1" with field '+RECORD_FIELDS.workflow.join(', ')+', or "at":"decisions#plan" with field '+RECORD_FIELDS.plan.join(' or ')+'; nothing else in decisions may change. Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list of rows (person, role, tool, given_by). Who may see what: code applies only a change that gives no more access: a row taken away, a lower level (Editor to Viewer), a bare level limited (Editor to Editor on one folder only), or a grant the record already holds for that person and tool. A new grant, a higher or differently worded level, a role naming a second level or folder, and a looser or reworded rule are not applied, so do not return them: change the pages to match the record. A tighter rule is applied when the paste rule keeps its whole remove list and only adds to it, or the folder access rule becomes "Only the owner opens the folders". decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill. '+LEGAL_WAITS_RULE+' ':'')+'Return an edit only where the words must change; "edits":[] when nothing must.';
 }
 
 export function parseEdits(raw){
@@ -146,17 +146,32 @@ const recordRule=field=>field==='access'?'access is the whole list, and each row
 const low=x=>String(x??'').trim().toLowerCase();
 // Who may see what: code applies only what it can tell gives no more access, never the writer's word for it (review of 408,
 // 28 Dec 2026: "narrows":true let Viewer become full control, and a quote that forbade a grant let it in). The permission
-// levels are the scale; a role it cannot place, a grant the record does not hold and a changed folder or paste rule are not
-// applied: the founder is told what was asked, and the earlier value stays.
-const LEVELS=Object.freeze({viewer:1,'view only':1,'read only':1,'read-only':1,commenter:2,contributor:3,editor:3,manager:4,administrator:5,admin:5,owner:5,'full control':5});
+// levels are the scale; a role it cannot place, a second level or clause inside a role, a grant the record does not hold and
+// a rule code cannot prove tighter are not applied: the founder is told what was asked, and the earlier value stays.
+const LEVELS=Object.freeze({viewer:1,'view only':1,'read only':1,'read-only':1,commenter:2,contributor:3,editor:3,manager:4,administrator:5,admin:5,owner:5,'full control':5,'can view':1,'can edit':3,'full access':5});
 const LEVEL_FIRST=new RegExp(`^(${Object.keys(LEVELS).join('|')})\\b(.*)$`);
 const level=role=>{const m=low(role).match(LEVEL_FIRST);return m?{rank:LEVELS[m[1]],rest:m[2].trim()}:null;};
+// A limit names one place and nothing else: another level, another verb or a joining word makes it a second grant ("Viewer on
+// the tracker and Owner on the Payroll folder only", re-check of 408, 28 Dec 2026).
+const SECOND=new RegExp(`\\b(?:${Object.keys(LEVELS).join('|')}|viewers|editors|owners|commenters|contributors|managers|admins|edits?|editing|deletes?|invites?|manages?|writes?|share|and|plus|also|with|but|except|or)\\b|[,;:&+/()]|\\.\\s`);
 // No more than: the same words, or a level no higher with the same words after it, or a bare level limited ("Editor" to
 // "Editor on the Uploads folder only").
 function noMore(role,than){
  if(low(role)===low(than))return true;
  const now=level(role),was=level(than);
- return !!now&&!!was&&now.rank<=was.rank&&(now.rest===was.rest||!was.rest&&/^(?:on|in) .+ only$/.test(now.rest));
+ return !!now&&!!was&&now.rank<=was.rank&&(now.rest===was.rest||!was.rest&&/^(?:on|in) .+ only$/.test(now.rest)&&!SECOND.test(now.rest));
+}
+// A tighter rule code can prove, so a privacy fix never holds a draft: a paste rule that keeps its whole remove list and only
+// adds things to it, or a folder rule that leaves the folders to the owner alone. Anything else is not applied.
+const REMOVE=/^((?:remove|strip|delete|mask|hide|redact|take out) .+?)((?: before [^,;.]+)?)\.?$/;
+const LOOSENS=/\b(?:except|unless|but|only|if|when|not|no|nothing|never|may|can|allow\w*|keep|leave|paste|pasting|send|email|share|store|save|copy|add|put|restore|replace|to|then|them|it|instead|other|after|until|in|on|from|for|where|which|that|under|with|without|at|by|as)\b/;
+const OWNER_ALONE=/^only (?:you|the owner) (?:opens?|can open) (?:the|every|all) folders?\.?$/;
+function tighter(field,was,now){
+ if(field==='folder_access_rule')return OWNER_ALONE.test(low(now));
+ const old=low(was).match(REMOVE),text=low(now).replace(/\.$/,'');
+ if(!old||!text.startsWith(old[1])||!text.endsWith(old[2]))return false;
+ const added=text.slice(old[1].length,text.length-old[2].length);
+ return /^(?:(?:, (?:and )?| and )[a-z0-9' -]+)+$/.test(added)&&!LOOSENS.test(added);
 }
 const notApplied=asked=>({why:'code applies only a change it can tell gives no more access; this one was not applied and the founder was told. Change the other pages to match the record instead',held:`Not applied, the editor asked for it and it may give more access: ${asked}`});
 function accessChange(old,e,granted){
@@ -181,8 +196,8 @@ function recordChange(holder,e,granted){
  if(e.field==='seat_check')return {notes:[`${holder.tool}: the page now says to check the bill before week 1`]};
  if(e.field!=='redaction_rule'&&e.field!=='folder_access_rule')return {value:structuredClone(e.value),notes:[]};
  if(low(holder[e.field])===low(e.value))return {value:e.value,notes:[]};
- // A rule is a sentence, with no levels to compare. Only a paste rule of none can be changed: nothing is looser than it.
- if(e.field==='redaction_rule'&&low(holder[e.field])==='none')return {value:e.value,notes:[`${e.field}: "${holder[e.field]}" became "${e.value}"`]};
+ // A rule is a sentence, with no levels to compare. Nothing is looser than no paste rule; past that, only a provably tighter one.
+ if(e.field==='redaction_rule'&&low(holder[e.field])==='none'||tighter(e.field,holder[e.field],e.value))return {value:e.value,notes:[`${e.field}: "${holder[e.field]}" became "${e.value}"`]};
  return notApplied(`${e.field} as "${e.value}" (it stays "${holder[e.field]}")`);
 }
 export function editRecord(decided,edits){
