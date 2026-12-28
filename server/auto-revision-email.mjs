@@ -39,7 +39,7 @@ export function autorevEmail(job){
  const qaLine=kind==='failed'?null
   // A hold after a passing check (an edit not applied, a suggestion with no source) never claims the check failed.
   :kind==='held'?(qa?.verdict==='pass'?'Held for you. ':'Quality check: did not pass. ')+(findings.length?'It found:':'It gave no detail; open the draft.')
-  :'Quality check: passed (two independent reviews)'+(flagged.length?', with '+flagged.length+' item'+(flagged.length===1?'':'s')+' flagged for you:':(qa?.one_click===false?', but the digest has flags you must clear before approving:':'.'));
+  :'Quality check: passed (two independent reviews)'+(flagged.length?', with '+flagged.length+' item'+(flagged.length===1?'':'s')+' flagged for you:':(qa?.blocking>0?', but the digest has flags you must clear before approving:':qa?.noted>0?', with notes in the digest for you to read.':'.'));
  const qaItems=kind==='held'?findings:flagged;
  const failure=kind==='failed'?one(job?.failure,400)||'No reason was recorded.':null;
  const facts=[['Customer',[one(cu.name),email].filter(Boolean).join(' · ')||'not found (open the client below)'],...(one(cu.business)?[['Business',one(cu.business)]]:[]),['Window',win]];

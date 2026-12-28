@@ -119,8 +119,8 @@ async function draft(env,call,job,deps){
  }
  // 4. The digest. One-click only when it has no flag; a digest that cannot be stored is never read as clean.
  const digest=(deps.buildDigest||buildDigest)({...d1,client_id:client}),stored=await storeDigest(call,client,d1,digest);
- const oneClick=!!stored&&stored.not_migrated!==true&&digest.one_click===true&&q.flagged.length===0;
- const qa={verdict:'pass',findings:[],flagged:q.flagged,cleanup:q.cleanup,one_click:oneClick,blocking:digest.blocking.length};
+ const oneClick=!!stored&&stored.not_migrated!==true&&digest.one_click===true&&!digest.advisory?.length&&q.flagged.length===0;
+ const qa={verdict:'pass',findings:[],flagged:q.flagged,cleanup:q.cleanup,one_click:oneClick,blocking:digest.blocking.length,noted:digest.advisory?.length||0};
  need(await rpc(call,'spry_autorev_bind',{p_job:id,p_review:q.review_id,p_proposal_review:q.proposal_review_id,p_qa:qa,p_flags_clear:oneClick})===true,502,'The reviews could not be bound to the draft.');
  // 5. Option B. The database is the only judge of the switch, the hold, the refund and every other condition.
  if(oneClick)await rpc(call,'spry_autorev_release',{p_job:id});
