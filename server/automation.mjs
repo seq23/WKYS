@@ -15,7 +15,7 @@ import {attachFinancialModel,isFinancialHeading,financialInputSnapshot,withPlanF
 const one=async(call,t,q)=> (await rest(call,t,{...q,limit:'1'}))?.[0];
 const patch=(call,t,q,b)=>rest(call,t,q,'PATCH',b);
 import {ADMISSION_REPAIRS_MAX,REVIEW_REPAIRS_MAX,WRITER_REWRITES_MAX,CALL_CAPS} from './blueprint-limits.mjs';
-import {writeBlueprint,PART_SECTIONS,FINISH_SECTIONS,GROWTH_SECTIONS,SPONSOR_SECTIONS} from './blueprint-writer.mjs';
+import {writeBlueprint,ruleText,PART_SECTIONS,FINISH_SECTIONS,GROWTH_SECTIONS,SPONSOR_SECTIONS} from './blueprint-writer.mjs';
 import {cardContext,cardFrames,CARD} from './card-parts.mjs';
 import {growthContext,growthFrames,sponsorContext,sponsorFrame,GROWTH,SPONSOR} from './growth-parts.mjs';
 import {writerSteps,stepSha,RUN_WINDOW_MS} from './writer-steps.mjs';
@@ -134,7 +134,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const holds=e=>{if(!job||!(e instanceof HttpError)||e instanceof AssessmentJobError||transient(e))return false;const c=admissionCode(e);
   return c==='PUBLICATION_CHECKS_FAILED'||(Object.hasOwn(ADMISSION_REFUSALS,refusalKey(c))&&c!=='QA_CREDENTIAL_PATTERN'&&c!=='QUALITY_OR_PROCESSING_FAILURE')||refusalClass(c).unlabelled===true;};
  const heldOn=(doc,e,code=null,next=' Fix it or approve it by hand.')=>{if(!code&&!holds(e))return e;code=code||admissionCode(e);
-  const rule=String(e.message||'').replace(/ Correct the indicated field and retry\.$/,''),issue=('Held after three tries ('+code+')'+(/^[\w .:\/,()-]{1,200}$/.test(rule)?': '+rule.replace(/\.?$/,'.'):'.')+next).slice(0,500);
+  const rule=ruleText(String(e.message||'').replace(/ Correct the indicated field and retry\.$/,'')),issue=('Held after three tries ('+code+')'+(rule?': '+rule+'.':'.')+next).slice(0,500);
   const finding={section:'Global',issue};let report='';
   try{report=attachFinancialModel(renderStructure(doc),a.answers,{draft:true})+(evidence.length?researchAppendix(evidence,doc.sections):'');}
   catch{report=heldText(doc);}
@@ -166,8 +166,8 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   const original=JSON.parse(written.raw),seen=[],before=repairs;let doc=original,err=e;
   const ids=d=>JSON.stringify((d.sections['Workflow inventory']||[]).map(r=>r.workflow_id));
   for(;;){
-   // Our own rule message (schema headings and field names only; allowlisted above) tells the repair what to fix.
-   const rule=err.message.replace(/ Correct the indicated field and retry\.$/,'').replace(/\.$/,''),named=/^[\w .:\/,()-]{1,200}$/.test(rule);
+   // Our own rule message, whole (ruleText), tells the repair what to fix.
+   const rule=ruleText(err.message.replace(/ Correct the indicated field and retry\.$/,'')),named=!!rule;
    // A refusal of a field code writes (owner code) cannot be changed by a model try: it goes straight to the waiver and a
    // founder flag, spending no repair call (root fix 19 Dec 2026).
    const codeOwned=!!written?.decided&&messagesOf(err).every(m=>refusalClass(admissionCode(new HttpError(502,m))).owner==='code'); // code writes these fields only when decisions exist
@@ -182,13 +182,13 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    if(!targets.length){const w=admitWaived(doc,err);if(w){structured=w;break;}throw heldOn(doc,err);}
    // The writer's own single-call rewrites ride too: paid TEST p1 on b4cdbc9 (11 Dec 2026) lost a solo draft when the
    // admission repair of For your situation brought back the 3 tonight records the writer's rewrite had just cut to 2.
-   const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].filter(r=>/^[\w .:\/,()-]{1,200}$/.test(r)),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
+   const earlier=[...(written.rewrites||[]).map(r=>'Structured assessment: '+r),...seen].map(ruleText).filter(Boolean),keep=earlier.length?' Keep these earlier admission fixes: '+earlier.join('; ')+'.':'',issue=(named?'Admission refused it for: '+rule+'.':'Admission refused this section; rewrite it to the schema.')+keep;
    seen.push(rule);
    // Every refusal the check collected goes to the one repair, each under its own section (QA findings, 18 Dec 2026); a
    // finding for a section the repair may not rewrite (the money block) is left to the hold.
    const repairable=(Array.isArray(err.findings)?err.findings:[]).filter(f=>sections.includes(f.section)&&!isFinancialHeading(f.section));
    assertNoSecrets(JSON.stringify(doc.sections),'admission repair',502); // the parsed draft goes back to its own writer, never a secret
-   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:repairable.length?repairable.map(f=>({...f,issue:(f.issue+'.'+keep).slice(0,500)})):targets.map(section=>({section,issue:issue.slice(0,500)}))},a.answers,evidence,resume?.today,written.decided||null);break;}
+   try{structured=await repairSections(messages=>{repairs++;return run(messages,'repair');},doc,{version:REVIEW_VERSION,verdict:'fail',findings:repairable.length?repairable.map(f=>({...f,issue:(f.issue+'.'+keep).slice(0,4000)})):targets.map(section=>({section,issue:issue.slice(0,4000)}))},a.answers,evidence,resume?.today,written.decided||null);break;}
    // A repair reply that is unusable (no JSON, none of the asked sections) is one failed try, never the end of the job: the
    // draft goes on under the refusal it was meant to fix (replay of 19 Dec 2026, owner).
    catch(next){if(transient(next)||next instanceof AssessmentJobError)throw next;

@@ -21,7 +21,7 @@ export const FLAGS = Object.freeze({
 // value, or an unknown switch name, stops the build rather than guessing.
 export function flagOn(name) {
   if (!Object.hasOwn(FLAGS, name)) throw Error(`unknown page flag ${name}`);
-  const override = process.env[`WKYS_FLAG_${name.replace(/[A-Z]/g, c => '_' + c).toUpperCase()}`];
+  const override = globalThis.process?.env?.[`WKYS_FLAG_${name.replace(/[A-Z]/g, c => '_' + c).toUpperCase()}`];
   if (override === undefined || override === '') return FLAGS[name];
   if (override === 'on') return true;
   if (override === 'off') return false;

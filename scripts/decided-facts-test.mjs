@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {planHolidays,decidedHolidays} from '../server/plan-facts.mjs';
 import {pasteVerdict,toolDataIssue,CONSUMER_NEVER,nameFindings,DECIDED_RULE,DECISIONS_SHAPE,OUTCOME_RULE,planRuleFindings,messageFindings,textMarker,workflowRanking,ventureScope,dataRules,decidedInput,decisionsIssue,SHEET_RULES,snapHours,decidedFindings,plainHours,weekNumber,cleanText,cleanSections} from '../server/decided-facts.mjs';
-import {checkShared,checkFinish,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
+import {checkShared,checkFinish,writeBlueprint,assignIntakeRows,sharedSections,sharedPrompt,partPrompt,finishPrompt,growthPrompt,sponsorPrompt,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
 import {editorPrompt,readerPrompt,DESK_READERS} from '../server/blueprint-editor.mjs';
 import {structureFixtureV3,answersFixture,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {structureFindings} from '../server/blueprint-buyer-read.mjs';
@@ -488,3 +488,59 @@ console.log('6b one-copy and sheet rules passed.');
  }
 }
 console.log('7 sheet design hook passed.');
+
+// Held solo sample (27 Dec 2026): three paid tries of a made-up buyer's shared call were refused for a rule the writer
+// was never shown, and no files were made. The three saved replies are the fixtures (scripts/fixtures/decisions-hold).
+{const at=f=>readFileSync(new URL(`./fixtures/decisions-hold/${f}.json`,import.meta.url),'utf8'),inp=JSON.parse(at('input'));
+ const shared=(raw,soft=null,facts=inp.decided_facts)=>checkShared(raw,facts,{answers:inp.answers,evidence:inp.public_vendor_evidence,today:inp.today,soft});
+ for(const f of ['02-shared','03-shared','04-shared']){
+  assert.ok(JSON.parse(at(f)).decisions.workflows.some(w=>w.rows?.by==='sheet'&&!w.rows.columns.length),`${f}: has a sheet step that pastes nothing`);
+  assert.doesNotThrow(()=>shared(at(f)),`${f}: a sheet step pastes nothing, so no columns is the true answer`);}
+
+ const base=JSON.parse(at('02-shared')),broken=change=>{const d=structuredClone(base);change(d.decisions,d.decisions.workflows);return JSON.stringify(d);};
+ const planned=inp.decided_facts.workflow_ranking.planned;
+ // A miss on an optional line: refused with its rule while a rewrite is left; settled by code and flagged after the last.
+ const slips={
+  c5_approver:d=>{d.c5_approver='Nobody';},plan_messages:d=>{d.plan_messages=[{name:'x'}];},
+  plan_rules:d=>{d.plan_rules.push({...d.plan_rules[0]});},holidays:d=>{d.holidays.push({id:'not_a_day',moves:'x',live:'y'});},
+  blackouts:d=>{d.blackouts=[{name:'x'}];},go_live_week:(d,w)=>{w[0].go_live_week=9;},baseline_week:(d,w)=>{w[0].baseline_week=9;},
+  baseline_how:(d,w)=>{w[0].baseline_how='';},owner:(d,w)=>{w[0].owner='Nobody';},approver:(d,w)=>{w[0].approver='Nobody';},
+  cutoff:(d,w)=>{w[0].cutoff='';},output_unit:(d,w)=>{w[0].output_unit='';},hours_freed:(d,w)=>{w[0].hours_freed=w[0].hours_now+1;},
+  aim:(d,w)=>{w[0].aim={metric:'x',where:'nowhere',read_week:1};},messages:(d,w)=>{w[0].messages=[{name:'x'}];},
+  access:(d,w)=>{w[0].access=[{person:'x'}];},sheet:(d,w)=>{w[0].sheet={file:'nowhere'};},setup_hours:(d,w)=>{w[0].setup_hours='a few';}};
+ for(const [name,change] of Object.entries(slips)){
+  const raw=broken(change),facts=name==='blackouts'?{...inp.decided_facts,busy:{intake:'The last week of each month is the close.'}}:undefined;
+  assert.throws(()=>shared(raw,null,facts),new RegExp(name),`${name}: each rewrite is still told the rule`);
+  const soft=[],out=shared(raw,soft,facts);
+  assert.ok(soft.length&&soft.every(f=>f.section==='Workflow inventory')&&soft.some(f=>f.issue.includes(name)),`${name}: held for the founder, not the buyer`);
+  // A dropped aim stays dropped (its line is left out of the print); only a rewrite is asked for one.
+  if(name!=='aim')assert.doesNotThrow(()=>shared(JSON.stringify({...base,decisions:out.decisions}),null,facts),`${name}: what code settled passes the strict check`);
+  const text=JSON.stringify(applyFills(structuredClone(structureFixtureV3(inp.answers,{n:planned.length}).sections),{decisions:out.decisions,planned,data:inp.decided_facts.data_rules,today:inp.today}));
+  assert.doesNotMatch(text,/undefined|NaN|\[object/,`${name}: nothing broken reaches the buyer`);}
+
+ // Still refused after the last try: what is unsafe or leaves nothing to write from.
+ const stops={
+  'no columns for an AI step':[(d,w)=>{w[1].rows.by='ai';},/columns must name what is pasted into the AI/],
+  'data the buyer keeps out of AI':[(d,w)=>{w[0].rows={...w[0].rows,by:'ai',kind:'not listed'};},/do not allow/],
+  'customer text to a consumer plan':[(d,w)=>{w[0].rows={...w[0].rows,by:'sheet'};w[0].client_text_tool='ChatGPT Plus';},/never a consumer plan/],
+  'a workflow with no record':[(d,w)=>{w.pop();},/needs one record for each/],
+  'no hours for the work':[(d,w)=>{w[0].hours_now=0;},/hours_now/],
+  'no redaction rule':[d=>{d.redaction_rule='';},/redaction_rule/]};
+ for(const [name,[change,rule]] of Object.entries(stops))assert.throws(()=>shared(broken(change),[]),rule,`${name}: never settled by code`);
+
+ // Buyer approvals (c5): a grouping the tries never got right goes to the buyer, flagged.
+ {const team={intake_version:2,v2:{c1:'owner',c5:['customer_messages','spending','pay_change'],c5_spend_over:750}},flags=[],d={...structuredClone(ok),hours_pool:{business:null,personal:null},c5_approvals:[{who:'Nobody',touches:['x']}]},args={roles,data:approved,answers:team};
+  assert.match(decisionsIssue(structuredClone(d),['W1','W2'],args),/c5_approvals/);
+  assert.equal(decisionsIssue(d,['W1','W2'],{...args,flags}),null);assert.deepEqual(d.c5_approvals.map(x=>x.who),['You']);assert.equal(flags.length,1);}
+
+ // The rewrite is told the whole rule, quotes and all (the note said only "shape" before).
+ {const bad=broken((d,w)=>{w[1].rows.by='ai';}),told=[];
+  await assert.rejects(writeBlueprint(async m=>{told.push(m.filter(x=>x.role==='system').map(x=>x.content).join('\n'));return bad;},' RULES',JSON.stringify({answers:inp.answers,decided_facts:inp.decided_facts,public_vendor_evidence:inp.public_vendor_evidence}),{left:4},{today:inp.today}),/columns must name what is pasted/);
+  assert.equal(told.length,3,'a first write and two rewrites');
+  for(const sys of told.slice(1))assert.match(sys,/columns must name what is pasted into the AI when by is "ai" \(columns may be \[\] only when by is "sheet"\)\. This is rewrite/);}
+ // A slip still there after the last rewrite does not stop the writer: it goes on to the next part.
+ {const bad=broken((d,w)=>{w[0].cutoff='';}),asked=[];
+  await writeBlueprint(async m=>{asked.push(m.filter(x=>x.role==='system').map(x=>x.content).join('\n'));return bad;},' RULES',JSON.stringify({answers:inp.answers,decided_facts:inp.decided_facts,public_vendor_evidence:inp.public_vendor_evidence}),{left:4},{today:inp.today}).catch(()=>{});
+  assert.ok(asked.length>3&&!/SPLIT WRITING, SHARED PART/.test(asked[3]),'the fourth call writes the next part');}
+}
+console.log('held solo sample: saved replies pass, slips ship flagged, unsafe replies stop.');

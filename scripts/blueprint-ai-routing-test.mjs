@@ -91,6 +91,15 @@ try{
   const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);const r=await h.run();
   const repair=JSON.stringify(h.sent[4].body);assert.match(repair,/Admission refused it for: Structured assessment: Invalid fields: Workflow inventory\./);assert.match(repair,/REPAIR MODE/);
   assert.match(r.structured.sections['Executive summary'][0].outcome,/^MODEL-TEXT-MARKER /,'a section that passed is kept, not regenerated');assert.equal(JSON.parse(r.review).repairs,1);}
+ // R1b4 a long rule reaches the repair whole (held solo sample, 27 Dec 2026: a rule the note hid cost all three tries).
+ {const bad=structureFixture(answersFixture);bad.sections['Cost assumptions'][0].setup_cost='about forty dollars';
+  const only=JSON.stringify({version:1,sections:{'Cost assumptions':structureFixture(answersFixture).sections['Cost assumptions']}});
+  const h=harness([...writes(bad),['anthropic',claude(only)],['gemini',gemini(pass)]]);await h.run();
+  assert.match(JSON.stringify(h.sent[4].body),/Admission refused it for: Structured assessment: Cost assumptions setup_cost must be exactly one of:.*Quote needed.*Billed by use.*the week it is paid, so no upfront payment is hidden/);}
+ // R1b5 the founder's hold note names the rule the writer died on, however long or punctuated.
+ {const bad=structureFixture(answersFixture);bad.sections['Prioritized opportunities'][0].hours_week='soon';
+  const h=harness(writes(bad).slice(0,3));
+  await assert.rejects(h.run(),e=>/^Held after three tries \(STRUCTURE_PRIORITIZED_OPPORTUNITIES_HOURS_WEEK\): .*Prioritized opportunities hours_week must be a plain number.*at most 168\)\. The writer stopped here/.test(e.findings?.[0]?.issue));}
  // R1b3 writer quality v2 (6 Dec 2026): a cross-section conflict found in code reaches the one repair as its own finding
  // (the exact field and role), not a generic "admission refused" line, so the writer knows what to change.
  {const bad=structureFixture(answersFixture);bad.sections['Ownership transfer'][0].owner='Somebody else';

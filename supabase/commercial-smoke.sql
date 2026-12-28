@@ -6,7 +6,7 @@ declare c uuid; wid uuid; oid uuid; eid uuid:=gen_random_uuid(); em text:=gen_ra
  if c is distinct from public.spry_capture(eid,em,'Rollback smoke','','profile','{}'::jsonb) then raise exception 'capture replay'; end if;
  if not public.spry_marketing_optin(c,h) then raise exception 'optin'; end if;
  if not public.spry_marketing_confirm(h,gen_random_uuid(),h||'_unsubscribe') then raise exception 'confirm'; end if;
- if (select count(*) from public.spry_marketing_jobs where contact_id=c)<>6 then raise exception 'campaign count';end if;
+ if (select count(*) from public.spry_marketing_jobs where contact_id=c)<>7 then raise exception 'campaign count';end if;
  if not public.spry_marketing_unsubscribe(h||'_unsubscribe') then raise exception 'unsubscribe';end if;
  if exists(select 1 from public.spry_marketing_jobs where contact_id=c and state='queued') then raise exception 'unsubscribe queue';end if;
  insert into public.spry_orders(contact_id,kind,amount) values(c,'assessment',150000) returning id into oid;
