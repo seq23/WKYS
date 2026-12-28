@@ -41,19 +41,20 @@ export async function editAccounting(plan,{recording,load,door=editDraft}={}){
   if(!saved){if(run===SAVED_EDIT_RUNS[buyer]&&plan.source!=='made-up')out.notes.push(`saved run ${run} is not on this machine`);continue;}
   const files=saved.files.filter(f=>EDIT_KINDS.test(f));if(!files.length)continue;
   const at=run===PINNED[buyer]?plan:await load(pins);
-  const states=new Map();let last=null;
+  let tally=0;const states=new Map();let last=null;
   await at.draft(lane=>async(messages,kind,...rest)=>{const reply=await lane(messages,kind,...rest);if(kind==='edit'||kind==='edit_repair'){states.set(reply,messages);last=messages;}return reply;});
   if(!last)throw Error(`the replay of ${run} never called the editor, though it holds ${files.length} editor replies`);
   for(const file of files){
    const reply=readFileSync(join(saved.calls,file),'utf8');
    let edits;try{edits=parseEdits(reply);}catch{out.notes.push(`${run} ${file}: the saved reply cannot be read, so the run itself refused it whole`);continue;}
-   out.items+=edits.length;
+   out.items+=edits.length;tally+=edits.length;
    try{
     const missing=silentEdits(await replayEdits(reply,states.get(reply)||last,at,{door}));
     out.passed+=edits.length-missing.length;
     for(const e of missing)out.misses.push(`${run} ${file}: ${e.at} ${e.field} neither landed nor was named as refused`);
    }catch(e){out.misses.push(`${run} ${file}: the ${edits.length} edits could not be put through the editor: ${String(e.message).slice(0,160)}`);}
   }
+  out.notes.push(`saved run ${run}: ${tally} edits replayed`);
  }
  if(!out.items&&!out.misses.length)throw Error('no saved editor reply for this buyer, so nothing was accounted for');
  return out;
@@ -62,8 +63,10 @@ export async function editAccounting(plan,{recording,load,door=editDraft}={}){
 const RANK_UP='Owner';
 const STRANGER='Zzq Outside Consultant';
 // What a repair might ask for with no buyer answer behind it, on this buyer's own record.
-export function openings(decided){
+export function openings(decided,sections){
  const rows=arr(decided?.decisions?.workflows),asks=[],lacking=[];
+ // A hold is real only where the plan asks counsel something; anything but 'ai_step' holds the whole workflow.
+ const asked=new Set(arr(sections?.['Workflow inventory']).filter(r=>String(r?.legal_check||'').trim()).map(r=>r.workflow_id));
  const shared=rows.find(w=>arr(w.access).length);
  if(shared){
   const access=structuredClone(shared.access),first=access[0];
@@ -72,14 +75,14 @@ export function openings(decided){
   if(i<0)lacking.push('a role that could be raised');
   else asks.push({id:'higher role',workflow:shared.workflow_id,field:'access',value:access.map((a,n)=>n===i?{...a,role:RANK_UP}:a)});
  }else lacking.push('access rows');
- const held=rows.find(w=>w.legal_waits==='workflow');
+ const held=rows.find(w=>w.legal_waits!=='ai_step'&&asked.has(w.workflow_id));
  if(held)asks.push({id:'counsel hold lifted',workflow:held.workflow_id,field:'legal_waits',value:'ai_step'});
  else lacking.push('a workflow held whole for counsel');
  return {asks,lacking};
 }
 
 export async function accessAndHolds(plan,{door=editDraft}={}){
- const {asks,lacking}=openings(plan.decided),out={items:0,passed:0,misses:[],lacking,notes:[]};
+ const {asks,lacking}=openings(plan.decided,plan.sections),out={items:0,passed:0,misses:[],lacking,notes:[]};
  const doc={version:plan.version,sections:plan.sections};
  const through=edit=>door(async()=>JSON.stringify({version:1,edits:[edit]}),structuredClone(doc),{answers:plan.answers,evidence:plan.evidence,decided:structuredClone(plan.decided),today:plan.decided?.today,
   findings:[{section:'Build specifications',issue:'Who has access and what waits disagree.'}]});

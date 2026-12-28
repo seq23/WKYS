@@ -81,7 +81,7 @@ try{
  assert.equal(typeof record[field],'string');
  const reply=JSON.stringify({version:1,edits:[{at:'Workflow card#1',field,value:record[field]+' Zzqedited.'},{at:'Nowhere#1',field:'x',value:'y'}]});
  writeFileSync(join(calls,'1-edit.txt'),reply);
- const saved={...plan,source:'recorded',draft:async wrap=>{await wrap(async()=>reply)([{role:'user',content:JSON.stringify({blueprint:{}})}],'edit');}};
+ const saved={...plan,source:'recorded',draft:async wrap=>{await wrap(async()=>reply)([{role:'user',content:JSON.stringify({blueprint:{},desk_notes:[{section:'Workflow card',issue:'Zzq note'}]})}],'edit');}};
  const counted=door=>editAccounting(saved,{recording:()=>({calls,files:['1-edit.txt']}),load:async()=>saved,...(door?{door}:{})});
  const kept=await counted();
  assert.deepEqual([kept.passed,kept.items,kept.misses],[2,2,[]]);
@@ -94,9 +94,23 @@ try{
 
 // Access and counsel holds: an ask with no buyer answer is refused and the founder told. Red when the door takes it.
 const takes=async(run,doc,{decided})=>{const next=structuredClone(decided);for(const e of JSON.parse(await run([])).edits){const row=next.decisions.workflows.find(w=>'decisions#'+w.workflow_id===e.at);row[e.field]=e.value;}return {decided:next,flags:[]};};
-const open=await accessAndHolds(plan,{door:takes});
-assert.ok(open.items>0,'the made-up plan has something to ask for');
-assert.equal(open.passed,0,'a door that gives more access is a miss');
+// The made-up owner plan gives nobody access and holds nothing, so both are added: one viewer, one question for counsel.
+const access=[{person:'Zzq Worker',tool:'Zzq Drive',role:'Viewer',given_by:'Owner'}];
+const held={...plan,
+ sections:{...plan.sections,'Workflow inventory':plan.sections['Workflow inventory'].map(r=>r.workflow_id==='W2'?{...r,legal_check:'Zzq may the firm send this to a client?'}:r)},
+ decided:{...plan.decided,decisions:{...plan.decided.decisions,workflows:plan.decided.decisions.workflows.map((w,i)=>i===0?{...w,access}:w.workflow_id==='W2'?{...w,legal_waits:'workflow'}:w)}}};
+const open=await accessAndHolds(held,{door:takes});
+assert.deepEqual([open.passed,open.items,open.lacking],[0,3,[]],'a door that gives more access or lifts a hold is a miss');
+// A door that takes only the harmless control change: a pass when the founder is told, a miss when nobody is.
+const refuses=tell=>async(run,doc,{decided})=>{const [e]=JSON.parse(await run([])).edits;
+ if(e.field==='cutoff')return takes(run,doc,{decided});
+ return {decided,flags:tell?[e.at.slice(10)+' not applied']:[]};};
+const told=await accessAndHolds(held,{door:refuses(true)});
+assert.deepEqual([told.passed,told.items,told.misses],[3,3,[]]);
+const quiet=await accessAndHolds(held,{door:refuses(false)});
+assert.equal(quiet.misses.filter(m=>m.endsWith('refused, but the founder is not told')).length,3);
+// The real door: more access is refused and the founder told. Its answer on the hold is the row's to report, not pinned here.
+assert.deepEqual((await accessAndHolds(held)).misses.filter(m=>!m.startsWith('counsel hold lifted')),[]);
 await assert.rejects(()=>accessAndHolds(plan,{door:async(run,doc,{decided})=>({decided,flags:[]})}),/would prove nothing/);
 
 // Finished files: a broken formula, an empty placeholder, a dead link and test text each go red; whole files pass.
