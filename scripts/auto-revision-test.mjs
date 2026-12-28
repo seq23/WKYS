@@ -54,7 +54,7 @@ function world({switchOn=false,claim='job',digestOk=true,prior=null,priorSha=nul
  return w;
 }
 const R1='00000000-0000-4000-8000-000000000001',R2='00000000-0000-4000-8000-000000000002';
-function deps(w,{instructions='Name Make where the Blueprint names Zapier. Do not invent tools or prices. Change only the Executive summary.',reply,verdict,flagged=[],mailFail=false,reviewThrows=false,realDigest=false,suggestions,remove}={}){
+function deps(w,{instructions='Name Make where the Blueprint names Zapier. Do not invent tools or prices. Change only the Executive summary.',reply,verdict,flagged=[],mailFail=false,reviewThrows=false,realDigest=false,suggestions,remove,unread,proposalSerious}={}){
  const d={models:[],reviews:[]};
  d.model=async(env,call,messages,ctx)=>{
   d.models.push({system:messages[0].content,user:messages[1].content,ctx});
@@ -65,7 +65,7 @@ function deps(w,{instructions='Name Make where the Blueprint names Zapier. Do no
   if(reviewThrows)throw Error('review provider down');
   d.reviews.push(context.focus);d.corrections=(d.corrections||[]).concat(context.client_corrections||'');
   const fail=verdict&&verdict(context.focus);
-  return {verdict:fail||{version:1,verdict:'pass',findings:[]},receipt:context.focus==='proposal'?R2:R1,flagged:context.focus==='report'?flagged:[],cleanup:[]};
+  return {verdict:fail||{version:1,verdict:'pass',findings:[]},receipt:context.focus==='proposal'?R2:R1,flagged:context.focus==='report'?flagged:[],cleanup:[],...(unread&&context.focus==='report'?{files_unread:unread}:{}),...(proposalSerious&&context.focus==='proposal'?{serious:proposalSerious}:{})};
  };
  d.buildDigest=realDigest?undefined:()=>({one_click:true,blocking:[]});
  d.mail=async(env,job)=>{if(mailFail)throw Error('mail down');w.mails.push(autorevEmail(job));return 'mail-receipt';};
@@ -98,12 +98,22 @@ const env={};
  assert.equal(w.job.state,'sent');assert.equal(w.mails[0].kind,'sent');assert.match(w.mails[0].subject,/^Revision sent automatically/);
 }
 
-// 3. Red list: a flagged item holds the draft for her even with the switch on. The job never asks for a release.
-{const w=world({switchOn:true}),d=deps(w,{flagged:[{issue:'Price in Quick Win 3 is not in the intake'}]});
+// 3. A small flag never chokes the writer (her ruling 28 Dec 2026): the revision goes on and the flag is emailed to her.
+{const w=world({switchOn:true}),d=deps(w,{flagged:[{section:'Notes',issue:'TEST two pages word a week differently.'}]});
  await autorevTick(env,w.call,d);
- assert.equal(w.bound.p_flags_clear,false,'a flagged item is never bound as clear');
- assert.equal(w.released||0,0,'no release is requested for a flagged draft');assert.equal(w.job.state,'ready');
- assert.match(w.mails[0].text,/flagged for you/);
+ assert.equal(w.bound.p_flags_clear,true,'a small flag holds nothing');assert.equal(w.job.state,'sent');assert.equal(w.mails[0].kind,'sent');
+ assert.match(w.mails[0].text,/flagged for you \(nothing is waiting on them\):/);assert.ok(w.mails[0].text.includes('TEST two pages word a week differently.'),'the flag itself reaches her');
+}
+// 3-proposal. A serious note from the second review reaches her too.
+{const w=world({switchOn:true}),d=deps(w,{proposalSerious:[{section:'Architecture',issue:'TEST the scope names a second tool.',harm:'workflow_broken',step:'TEST step 4'}]});
+ await autorevTick(env,w.call,d);
+ assert.ok(w.mails[0].text.includes('TEST the scope names a second tool.'),'the proposal review is not dropped');assert.equal(w.job.state,'sent');
+}
+// 3-unread. Files the check could not read are not a small flag: nothing is sent by itself.
+{const w=world({switchOn:true}),d=deps(w,{unread:['Plan tracker']});
+ await autorevTick(env,w.call,d);
+ assert.equal(w.bound.p_flags_clear,false,'an unread file holds');assert.equal(w.released||0,0);assert.equal(w.job.state,'ready');
+ assert.ok(w.mails[0].text.includes('Plan tracker'),'she is told which file');
 }
 // 3a. The real digest of this fixture has blocking flags (no writer records): never bound clear, never released, even with the switch on.
 {const w=world({switchOn:true}),d=deps(w,{realDigest:true});
@@ -115,11 +125,10 @@ const env={};
  await autorevTick(env,w.call,d);
  assert.equal(w.bound.p_flags_clear,false);assert.equal(w.released||0,0);assert.equal(w.job.state,'ready');
 }
-// 3b2. A note in the digest does not lock her one click, but it does stop a release with nobody looking.
+// 3b2. A note in the digest is a small flag too: the revision goes on and the note is emailed to her.
 {const w=world({switchOn:true}),d=deps(w);d.buildDigest=()=>({one_click:true,blocking:[],advisory:[{id:'flag:00000001',kind:'flag',where:'Notes',text:'TEST a week label'}]});
  await autorevTick(env,w.call,d);
- assert.equal(w.bound.p_flags_clear,false,'a noted item is read by her before anything is sent by itself');assert.equal(w.released||0,0);assert.equal(w.job.state,'ready');
- assert.match(w.mails[0].text,/with notes in the digest/);assert.ok(!/flags you must clear/.test(w.mails[0].text),'a note is never called a flag to clear');
+ assert.equal(w.bound.p_flags_clear,true);assert.equal(w.job.state,'sent');assert.ok(w.mails[0].text.includes('TEST a week label'),'the note reaches her');
 }
 // 3c. A failed QA verdict (hold class) is a hold, with the switch on or off: never bound clear, never released.
 for(const sw of [false,true]){

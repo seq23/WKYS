@@ -4,6 +4,19 @@ import {renderPrivacyControls} from './privacy-controls-founder.js';
 import {mountOrderFinancials} from './order-financials-founder.js';
 import {intakeSummaryCard} from './intake-summary-founder.js';
 import {heldFindings,reviewFlags} from './held-findings.js';
+// What a passing quality check still flagged for the founder. Shown beside the pass and kept after a reload (the detail route
+// reads it off the review receipts). It never blocks approval.
+export const qaPassNote=qa=>{const f=Array.isArray(qa?.flagged)?qa.flagged:[];return f.length?` ${f.length===1?'1 note':f.length+' notes'} for you, which do not block approval: ${f.map(x=>`${x.section}: ${x.issue}`).join(' | ')}`:'';};
+export function qaNotesCard(c){
+ const listed=new Set(reviewFlags(c).map(f=>f.section+'\u0000'+f.issue));
+ const notes=(Array.isArray(c?.qa_flags)?c.qa_flags:[]).filter(f=>!listed.has(f.section+'\u0000'+f.issue));
+ if(!notes.length&&!c?.qa_flags_unread)return null;
+ const card=el('section',null,'cockpit-card cockpit-qa-notes');
+ card.append(el('h4',notes.length?`Notes from the quality check (${notes.length})`:'Notes from the quality check'));
+ card.append(el('p',c.qa_flags_unread?'The notes from the last quality check could not be read just now. Reload to see them.':'These do not block approval. Check anything that matters to you before you send it.','muted'));
+ for(const f of notes){const row=el('div',null,'cockpit-flag-card');row.append(el('div',f.section,'cockpit-flag-section'),el('p',f.issue,'cockpit-flag-issue'));card.append(row);}
+ return card;
+}
 import {flagKey} from './not-a-flag.js';
 import {plainFlag,legalLineRows,callsLine,revisionLine,clientRequestRows,CLIENT_NOTES_MAX,pushReadiness,deliverySentence,economicsSentence,proposalRouteWords,REWRITE_LIMIT_NOTE,recordFieldLabel,recordPreview,previewFailure} from './founder-plain-words.js';
 
@@ -207,7 +220,7 @@ export function autorevCardModel(info,revision=null){
   ready:{tone:'ok',title:'AI draft ready to approve',body:'It passed the quality check. Nothing goes to the customer until you approve it below.'},
   held:{tone:'warn',title:'AI draft held for you',body:'The quality check found something only you can decide. Nothing has gone to the customer.'},
   failed:{tone:'bad',title:'The AI could not finish this draft',body:'Nothing has changed for the customer. The Client Revision Assistant below still works for this client.'},
-  sent:{tone:'ok',title:'Sent automatically',body:'Your automatic-send switch was on and every check passed, so the customer already has the new version.'}}[job.state];
+  sent:{tone:'ok',title:'Sent automatically',body:'Your automatic-send switch was on and it passed the quality check, so the customer already has the new version. Any flags went to you by email.'}}[job.state];
  if(!m)return null;
  return {...m,state:job.state,window,changed,findings:job.state==='held'?find:[],failure:job.state==='failed'?String(job.failure||'No reason was recorded.'):null,requests:Number(job.request_count)||0};
 }
@@ -234,7 +247,7 @@ function autorevSwitch(info,{save}){
  const err=makeErr();
  const apply=button('Save switch',async()=>{await save(cb.checked,reason.value.trim());},'btn-primary',{errNode:err,disabledWhen:()=>cb.checked===on||reason.value.trim().length<8});
  const sync=()=>apply.refreshDisabled();cb.addEventListener('change',sync);reason.addEventListener('input',sync);
- box.append(el('p',on?'On: a draft that passes every check with nothing flagged is sent to the customer without waiting for you.':'Off: every AI draft waits for your approval, which is the safe setting.','muted'),
+ box.append(el('p',on?'On: a draft that passes the quality check goes to the customer without waiting for you, and small flags are emailed to you. Red-list findings, files the check could not read and requests not fully applied still wait.':'Off: every AI draft waits for your approval, which is the safe setting.','muted'),
   el('p','Anything on the red list (privacy or security, a made-up tool, a risky legal or safety claim, a wrong venture, wrong money) always waits for you, switch or not. Turning it on or off is logged with your reason.','muted'),
   label,reason,apply,err);
  const log=(Array.isArray(info?.log)?info.log:[]).slice(0,3);
@@ -987,6 +1000,9 @@ export async function renderBlueprintReview(root,token,isCurrent){
    if(sectionDrawerRef){sectionDrawerRef.open=true;const node=sectionNodes[where];if(node){node.open=true;node.scrollIntoView({behavior:'smooth',block:'center'});}else sectionDrawerRef.scrollIntoView({behavior:'smooth',block:'start'});}
   }
 
+  const qaNotes=qaNotesCard(c);
+  if(qaNotes)mainPane.append(qaNotes);
+
   // 3. Top Flags Panel (shown when flagged / needs_qa)
   // Holds first, then the checker's flags (ship once she clears them), each marked so she can tell them apart.
   const findings=[...heldFindings(c),...reviewFlags(c).map(f=>({...f,section:'Flag \u00b7 '+f.section,flagOnly:true,base:f.section}))];
@@ -1036,9 +1052,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
      status.textContent='Independent quality review in progress…';
      const r=await api('/qa',{client_id:c.client_id,revision:c.revision});
      await refresh(c.client_id);
-     if(!r.ok){
-      status.textContent='QA returned findings: '+(r.findings||[]).map(x=>`${x.section}: ${x.issue}`).join(' | ');
-     }
+     status.textContent=r.ok?'Independent QA passed.'+qaPassNote(r):'QA returned findings: '+(r.findings||[]).map(x=>`${x.section}: ${x.issue}`).join(' | ');
     },
     'btn-secondary',
     'Yes, Confirm',
@@ -1228,7 +1242,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
    );
    revCard.append(autorevSwitch(autorevInfo,{save:async(auto_send,reason)=>{
     const r=await api('/auto-revision/switch',{auto_send,expected_version:Number(autorevInfo?.version),reason});
-    status.textContent=auto_send?'Automatic send is ON. Drafts that pass every check with nothing flagged now go out without waiting for you.':'Automatic send is OFF. Every AI draft waits for you.';
+    status.textContent=auto_send?'Automatic send is ON. Drafts that pass the quality check now go out without waiting for you, and small flags come by email.':'Automatic send is OFF. Every AI draft waits for you.';
     autorevInfo={...autorevInfo,auto_send:r.policy.auto_send,version:r.policy.version};drawDetail();
    }}));
    // What this client sent from their own box (newest first), and whether it came inside the free-revision window.
@@ -1320,7 +1334,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
        const qa=await api('/qa',{client_id:c.client_id,revision:nextRev});
        await refresh(c.client_id);
        status.textContent=qa.ok
-        ?`Revision ${nextRev} passed independent QA and is Ready to push or schedule.`
+        ?`Revision ${nextRev} passed independent QA and is Ready to push or schedule.`+qaPassNote(qa)
         :`Revision ${nextRev} saved; QA returned ${(qa.findings||[]).length} finding(s).`;
       }catch(e){status.textContent=e.message;showErr(revErr,e.message);}finally{working=false;}
      },
@@ -1380,7 +1394,7 @@ export async function renderBlueprintReview(root,token,isCurrent){
        status.textContent=`Saved revision ${nextRev}. Running independent QA…`;
        const qa=await api('/qa',{client_id:c.client_id,revision:nextRev});
        await refresh(c.client_id);
-       status.textContent=qa.ok?`Revision ${nextRev} passed independent QA and is Ready.`:`Revision ${nextRev} saved; QA returned ${(qa.findings||[]).length} finding(s).`;
+       status.textContent=qa.ok?`Revision ${nextRev} passed independent QA and is Ready.`+qaPassNote(qa):`Revision ${nextRev} saved; QA returned ${(qa.findings||[]).length} finding(s).`;
       }catch(e){status.textContent=e.message;showErr(regenErr,e.message);}finally{working=false;}
      },
      'btn-primary',

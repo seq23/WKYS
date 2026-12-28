@@ -11,7 +11,7 @@
 --   * The switch is changed by spry_autorev_set_policy, which needs the founder's signed-in session (the same gate as
 --     every other owner action), an expected version and a reason of at least 8 characters, and logs every change.
 --   * Red-list findings (a failed QA verdict) NEVER release, switch on or off: spry_autorev_bind refuses a draft whose
---     reviews are not a clean pass, and spry_autorev_release also needs flags_clear (no flagged items) to be true.
+--     reviews are not a clean pass, and spry_autorev_release also needs flags_clear (nothing that holds it, decided in server/auto-revision.mjs) to be true.
 --
 -- The three guards below stay the rule for everyone else. spry_autorev_release_open(client) is true ONLY inside the
 -- transaction of spry_autorev_release, for a job in state 'releasing', while the switch is on and the draft is clean.

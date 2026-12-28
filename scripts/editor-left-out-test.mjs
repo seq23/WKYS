@@ -24,7 +24,8 @@ assert.match(back[0].issue,/decisions#W1 access .*access keeps the same rows/);
  assert.doesNotMatch(PLAN_RULES,/keeps the workflow from going live/,'the writer is not also told every counsel step holds the whole workflow');}
 // Wiring: the round-0 and every repair round's refusals feed the next repair round's findings.
 const src=readFileSync(new URL('../server/automation.mjs',import.meta.url),'utf8');
-assert.match(src,/\[\.\.\.leftOut,\.\.\.\(pending\?\.findings\|\|review\.findings\)\]/,'the repair round reads leftOut first, ahead of pending or review findings');
+assert.match(src,/\[\.\.\.leftOut,\.\.\.answerable\(\)\]/,'the repair round reads leftOut first, ahead of pending or review findings');
+assert.match(src,/answerable=\(\)=>\(pending\?\.findings\|\|review\.findings\)\.filter/,'and those are the pending or review findings a repair can reach');
 assert.equal((src.match(/leftOut=leftOutFindings\(out\.refused\)/g)||[]).length,2,'round 0 and each repair round record their refusals');
 // A designed sheet's rule can never be edited, so its refusal is not sent back to be written again; on any other sheet it is.
 {const {editRecord}=await import('../server/blueprint-editor.mjs'),{designFor}=await import('../server/sheet-designs.mjs');

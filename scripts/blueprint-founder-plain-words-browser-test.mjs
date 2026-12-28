@@ -18,7 +18,15 @@ const cand={client_id:client,revision:2,assessment_revision:23,state:'ready_for_
 let clearedNow=false;
 const ownerRpc=async(fn)=>{if(fn==='spry_blueprint_digest_clear'){clearedNow=true;return {cleared:true};}if(fn==='spry_blueprint_owner_allowed')return true;if(fn==='spry_blueprint_get')return cand;if(fn==='spry_blueprint_queue')return [{client_id:client,revision:2,state:cand.state}];
  if(fn==='spry_blueprint_stuck_queue')return [];if(fn==='spry_blueprint_digest_get')return null;if(fn==='spry_blueprint_policy')return {margin_bps:2500};if(fn==='spry_blueprint_cost_list'||fn==='spry_blueprint_rate_list')return [];if(fn==='spry_blueprint_delivery_status')return {state:'not_published_or_correction_pending'};if(fn==='spry_blueprint_note_get')return null;return {ok:true};};
-const serviceRpc=async(path,method,body)=>({digest_sha256:dsha,flag_count:body.p_content.blocking.length,cleared:clearedNow});
+// The two review receipts of this candidate, each with the notes its pass kept.
+const R1='00000000-0000-4000-8000-000000000001',R2='00000000-0000-4000-8000-000000000002';
+Object.assign(cand,{review_id:R1,proposal_review_id:R2});
+let receiptsDown=false;
+const serviceRpc=async(path,method,body)=>{
+ if(String(path).includes('spry_assessment_reviews')){if(receiptsDown)throw Error('TEST database down');
+  return [{id:R1,verdict:{flagged:[{section:'Architecture',issue:'TEST two pages word a week differently.'}]}},{id:R2,verdict:{flagged:[{section:'Global',issue:'Finished files the check did not read: Plan tracker. Open them before relying on them.'}]}}];}
+ return {digest_sha256:dsha,flag_count:body.p_content.blocking.length,cleared:clearedNow};
+};
 const PAGE=`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/assets/client.css"><link rel="stylesheet" href="/assets/founder-plain-words.css"></head><body><main><div id="root"></div></main><script type="module">
 import {renderBlueprintReview} from '/assets/blueprint-founder.js';
 window.err=null;try{await renderBlueprintReview(document.getElementById('root'),'t',()=>true);}catch(e){window.err=String(e.message);}window.ready=true;</script></body></html>`;
@@ -46,6 +54,9 @@ try{
   assert.ok(!/SECTION_TOO_THIN|c\d+, c\d+|\{"state"/.test(shown),'no raw code or JSON on the card at '+width+': '+shown.slice(0,300));
   assert.match(shown,/95 h\/week/);assert.ok(!/at 0 until measured|\b0 h\/week across/.test(shown),'hours are the buyer\u2019s typed total, never 0');assert.match(shown,/\$830\/week/);assert.match(shown,/Ticked 19 Dec, 10:38 PM CT \(terms of 11 Dec\)/,'the confirmation reads as a date and the terms date, not an ISO stamp');
   assert.match(shown,/Where: Executive summary/);assert.match(shown,/What to do:/);
+  const notes=await page.innerText('.cockpit-qa-notes');
+  assert.match(notes,/Notes from the quality check \(2\)/);assert.match(notes,/do not block approval/);
+  assert.match(notes,/TEST two pages word a week differently\./);assert.match(notes,/did not read: Plan tracker\./);
   const more=await page.evaluate(()=>{const d=document.querySelector('details.cockpit-more-tools');return d?{open:d.open,inner:d.innerText.length}:null;});
   assert.ok(more&&more.open===false,'More tools exists and starts folded at '+width);
   const outside=await page.evaluate(()=>[...document.querySelectorAll('.cockpit-card h3,.cockpit-card h4,.cockpit-card summary')].filter(n=>!n.closest('details.cockpit-more-tools')).map(n=>n.textContent));
@@ -69,10 +80,40 @@ try{
   await page.fill('.cockpit-card textarea','Checked both flags against the Blueprint text.');
   await page.click('text=Clear the ticked flags');
   await page.waitForFunction(()=>/flags? cleared\. You can approve and send now\./.test(document.querySelector('.cockpit-push-ready')?.textContent||''),null,{timeout:8000});
+  assert.match(await page.innerText('.cockpit-qa-notes'),/Plan tracker/,'the notes stay when the panel reloads, and Approve is open with them there');
+  await page.reload();await page.waitForSelector('.cockpit-qa-notes',{timeout:8000});assert.match(await page.innerText('.cockpit-qa-notes'),/TEST two pages word a week differently\./,'and after a page reload');
   const over=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);assert.ok(over<=1,'no sideways scroll at '+width+' ('+over+' px over)');
   assert.deepEqual(errs,[]);
   if(process.env.SHOT_DIR){await page.screenshot({path:`${process.env.SHOT_DIR}/founder-${width}-${scheme}.png`,fullPage:false});if(width===390)console.log(shown.slice(0,1800));}
   await page.close();
  }
+ // A failed read of the receipts is said on the screen, never shown as "no notes".
+ {receiptsDown=true;const page=await browser.newPage({viewport:{width:320,height:900}});await page.goto(url);await page.waitForSelector('.cockpit-qa-notes',{timeout:8000});
+  assert.match(await page.innerText('.cockpit-qa-notes'),/could not be read just now/);await page.close();receiptsDown=false;}
+ // When she runs the check herself, what it noted is said beside the pass: the re-run button and both apply buttons.
+ {const passed={ok:true,flagged:[{section:'Architecture',issue:'TEST note from this run.'}]},told=/1 note for you, which do not block approval: Architecture: TEST note from this run\./;
+  const json=body=>({status:200,contentType:'application/json',body:JSON.stringify(body)});
+  const open=async()=>{const page=await browser.newPage({viewport:{width:390,height:900}});
+   await page.route('**/admin/blueprints/qa',r=>r.fulfill(json(passed)));
+   await page.route('**/admin/blueprints/edit',r=>r.fulfill(json({revision:3})));
+   await page.route('**/admin/blueprints/client-revision',r=>r.fulfill(json({base_revision:2,proposed_sections:{},diff:[],consistency_warnings:[]})));
+   await page.route('**/admin/blueprints/regenerate',r=>r.fulfill(json({proposed_sections:{},diff:[],consistency_warnings:[]})));
+   await page.goto(url);await page.waitForFunction(()=>window.ready===true);await page.waitForSelector('.cockpit-qa-notes',{timeout:8000});
+   await page.evaluate(()=>{for(const d of document.querySelectorAll('details'))d.open=true;});return page;};
+  const says=async(page,pattern,label)=>{await page.waitForFunction(src=>new RegExp(src).test(document.getElementById('root').innerText),pattern.source,{timeout:8000}).catch(()=>{throw new Error(label+' never said its note');});};
+  const confirm=async(page,label)=>{await page.click(`button:has-text("${label}")`);await page.click('button:has-text("Yes, Confirm"):visible');};
+  cand.state='needs_qa';
+  {const page=await open();await confirm(page,'Re-run independent QA');await says(page,new RegExp('Independent QA passed\\. '+told.source),'the re-run button');await page.close();}
+  cand.state='ready_for_founder_review';
+  {const page=await open();
+   await page.evaluate(()=>{for(const t of document.querySelectorAll('textarea')){t.value='TEST please fix the week wording in the plan.';t.dispatchEvent(new Event('input',{bubbles:true}));}});
+   await page.click('button:has-text("Generate Client Revision")');await page.waitForSelector('button:has-text("Apply Revision & Re-run QA")',{timeout:8000});
+   await confirm(page,'Apply Revision & Re-run QA');await says(page,new RegExp('is Ready to push or schedule\\. '+told.source),'the client revision button');await page.close();}
+  {const page=await open();
+   await page.evaluate(()=>{for(const t of document.querySelectorAll('textarea')){t.value='TEST please fix the week wording in the plan.';t.dispatchEvent(new Event('input',{bubbles:true}));}});
+   await page.click('button:has-text("Propose regeneration")');await page.waitForSelector('button:has-text("Apply & Re-run QA")',{timeout:8000});
+   await confirm(page,'Apply & Re-run QA');await says(page,new RegExp('is Ready\\. '+told.source),'the regeneration button');await page.close();}
+ }
+ console.log('BLUEPRINT_FOUNDER_QA_NOTES_PASS her own check shows its notes beside the pass and after a reload, says when they could not be read, never locks Approve');
  console.log('BLUEPRINT_FOUNDER_PLAIN_WORDS_BROWSER_PASS plain flags, More tools folded, Approve reason beside the button, renderer reason shown, no sideways scroll at 320 and 390 px (light and dark)');
 }finally{await browser.close();server.close();}

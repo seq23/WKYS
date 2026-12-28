@@ -69,14 +69,14 @@ const {durableReview}=await import('../server/assessment-review.mjs');
 const {hash}=await import('../server/commercial.mjs');
 const rid='44444444-4444-4444-8444-444444444444',other='55555555-5555-4555-8555-555555555555';
 const context={purpose:'publication_review',client:'11111111-1111-4111-8111-111111111111',revision:7,actor:'22222222-2222-4222-8222-222222222222'};
-let resultId=rid,usageOK=true,recorded=0,reserveId=rid,providerCalls=0,verdict=pass;
+let resultId=rid,usageOK=true,recorded=0,reserveId=rid,providerCalls=0,verdict=pass,stored=null,keeps=false;
 const report='Exact assessment report',proposal='Exact implementation scope';
 const publication={snapshot_id:null,export:{version:1,report_sha256:await hash(report),sections:doc.sections,financial_model:{},financial_inputs:{},evidence:[]}};
 const durableCall=async(path,method,body)=>{
  if(path.startsWith('/rest/v1/spry_ai_model_roles?'))return []; // Legacy env model when no owner override is configured.
  if(path.endsWith('/spry_reserve_assessment_provider')){assert.equal(body.p_model,'review-fixture');assert.equal(body.p_revision,7);assert.equal(body.p_actor,context.actor);return reserveId;}
  if(path.endsWith('/spry_record_assessment_usage')){assert.equal(body.p_id,rid);assert.equal(body.p_input,120);assert.equal(body.p_output,40);return usageOK;}
- if(path.endsWith('/spry_record_bound_publication_review')){assert.deepEqual(body.p_export,publication.export);assert.equal(body.p_snapshot,null);recorded++;assert.equal(body.p_id,rid);assert.equal(body.p_report_sha256,await hash(report));assert.equal(body.p_proposal_sha256,await hash(proposal));assert.equal(body.p_approved,true);assert.deepEqual(body.p_verdict,verdict);return resultId;}
+ if(path.endsWith('/spry_record_bound_publication_review')){assert.deepEqual(body.p_export,publication.export);assert.equal(body.p_snapshot,null);recorded++;assert.equal(body.p_id,rid);assert.equal(body.p_report_sha256,await hash(report));assert.equal(body.p_proposal_sha256,await hash(proposal));assert.equal(body.p_approved,true);stored=body.p_verdict;if(!keeps)assert.deepEqual(body.p_verdict,verdict);return resultId;}
  throw Error('Unexpected '+path);
 };
 try{
@@ -88,6 +88,10 @@ try{
  usageOK=false;const before=recorded;await assert.rejects(run(),e=>e.code==='PROVIDER_RECEIPT_UNCERTAIN'&&e.retryable===false);assert.equal(recorded,before);usageOK=true;
  reserveId=null;const requestsBefore=providerCalls;await assert.rejects(run(),e=>e.status===409&&/did not start and nothing was charged/.test(e.message)&&!/budget/i.test(e.message));assert.equal(providerCalls,requestsBefore);reserveId=rid;
  verdict=fail;assert.equal((await run()).verdict.verdict,'fail');
+ // A publication pass keeps what it flagged on its receipt, the only place the founder's own QA can read it back from.
+ keeps=true;const note={section:'Architecture',issue:'TEST two pages word a week differently.'};verdict={...pass,findings:[{...note,class:'flag'}]};
+ const noted=await run();assert.deepEqual(noted.flagged,[note]);assert.deepEqual(stored,{...noted.verdict,flagged:[note]},'the receipt carries the note');assert.ok(!('flagged' in noted.verdict));
+ verdict=pass;await run();assert.ok(!('flagged' in stored),'a clean pass adds no key');keeps=false;
 }finally{globalThis.fetch=original;}
 console.log('Durable review receipt tests: exact report/proposal hashes, reviewer model selection, wrong receipt rejection, usage failure, budget denial, and recorded FAIL. Database behavior mocked.');
 

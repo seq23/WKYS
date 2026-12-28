@@ -1,12 +1,13 @@
 // P1.4A owner workflow. All persistent mutations use owner-guarded database RPCs
 // with the caller's JWT, never service-role calls or client-editable totals.
 import {agentNote} from './agent-type.mjs';
-import {need,rpc} from './funnel.mjs';
+import {need,rpc,rest} from './funnel.mjs';
 import {buildDigest,heldClock,stuckQueue} from './blueprint-founder-digest.mjs';
 import {schema,parseStructure,renderStructure,structurePrompt,inferVersion,ROADMAP,buyerFamily} from './assessment-structure.mjs';
 import {validateAssessmentQuality,validateModelInput,qaPrompt,assertNoSecrets,publicationDetails} from './assessment-qa.mjs';
 import {outsideBlock} from './outside-suggestion.mjs';
-import {attachFinancialModel,renderFinancialModel} from './assessment-financial.mjs';
+import {attachFinancialModel,renderFinancialModel,enteredName} from './assessment-financial.mjs';
+import {finishedFiles,founderFlags,uniqueFlags} from './finished-file-read.mjs';
 import {consistencyIssues,allowedFigures} from './blueprint-consistency.mjs';
 import {researchAppendix} from './assessment-research.mjs';
 import {scopePolicy} from './assessment-scope.mjs';
@@ -140,13 +141,27 @@ export async function independentQa({env,serviceRpc,d,client,actor,review=durabl
  const context={purpose:'publication_review',client,revision:d.assessment_revision+1,actor,...(corrections?{client_corrections:corrections}:{})};
  // A revision that carries a proposal is reviewed AS the offer the customer will be able to buy; release then issues it.
  const issue=typeof d.proposal==='string'&&d.proposal.trim()!=='';
- const outcome=await review(env,serviceRpc,d.intake,d.report,d.export_json.evidence,{...context,focus:'report'},d.proposal,issue,snapshot);
+ // A revision is read as its files too (server/finished-file-read.mjs). No correction loop runs here: a red-list clash fails
+ // the review, a smaller one is flagged for the founder, and a file it could not read stops it being sent by itself.
+ const finished_files=await finishedFiles({report:d.report,exportJson:d.export_json,answers:d.intake,preparedFor:enteredName(d.intake)});
+ const outcome=await review(env,serviceRpc,d.intake,d.report,d.export_json.evidence,{...context,focus:'report',finished_files},d.proposal,issue,snapshot);
  if(outcome.verdict.verdict!=='pass')return {ok:false,refusal:{ok:false,findings:outcome.verdict.findings,review_id:outcome.receipt,proposal_review_id:null}};
  // Independent second metered provider reservation. A successful report review cannot substitute for proposal QA.
  const proposalReview=await review(env,serviceRpc,d.intake,d.report,d.export_json.evidence,{...context,focus:'proposal',canonical_proposal:canonicalProposal},d.proposal,issue,snapshot);
  if(proposalReview.verdict.verdict!=='pass')return {ok:false,refusal:{ok:false,report_passed:true,proposal_flagged:true,findings:proposalReview.verdict.findings,review_id:outcome.receipt,proposal_review_id:proposalReview.receipt}};
  need(outcome.receipt!==proposalReview.receipt,409,'Independent proposal and report reviews must have distinct receipts.');
- return {ok:true,review_id:outcome.receipt,proposal_review_id:proposalReview.receipt,flagged:[...(outcome.flagged||[]),...(proposalReview.flagged||[])],cleanup:[...(outcome.cleanup||[]),...(proposalReview.cleanup||[])]};
+ return {ok:true,review_id:outcome.receipt,proposal_review_id:proposalReview.receipt,flagged:uniqueFlags([...founderFlags(outcome),...founderFlags(proposalReview)]),files_unread:Boolean(outcome.files_unread?.length||proposalReview.files_unread?.length),cleanup:[...(outcome.cleanup||[]),...(proposalReview.cleanup||[])]};
+}
+// What the passing reviews behind this revision flagged for the founder, read back from their receipts. A read that fails is
+// said, never shown as "no notes".
+export async function receiptNotes(serviceRpc,d){
+ const ids=[...new Set([d.review_id,d.proposal_review_id].filter(x=>typeof x==='string'&&uuid.test(x)))];
+ if(!ids.length)return {qa_flags:[]};
+ try{
+  const rows=await rest(serviceRpc,'spry_assessment_reviews',{select:'id,verdict',id:`in.(${ids.join(',')})`,client_id:'eq.'+d.client_id});
+  need(Array.isArray(rows)&&rows.length===ids.length,502,'The review receipts could not be read.');
+  return {qa_flags:uniqueFlags(rows.flatMap(r=>Array.isArray(r.verdict?.flagged)?r.verdict.flagged:[]))};
+ }catch{return {qa_flags:[],qa_flags_unread:true};}
 }
 export async function blueprintFounder({path,method,body,query,ownerRpc,serviceRpc,env={},user}){
  need(await ownerRpc('spry_blueprint_owner_allowed',{})===true,403,'Blueprint owner access and MFA required.');
@@ -331,7 +346,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   const proposal_drafts=proposalObj?{TRANSFORMATION:customerProposalText(proposalObj,{route:'TRANSFORMATION',approvalLimits,family}),PARTNERSHIP_REVIEW:customerProposalText(proposalObj,{route:'PARTNERSHIP_REVIEW',approvalLimits,family})}:null;
   const owner_notes=await ownerRpc('spry_blueprint_note_get',{p_client:client,p_revision:d.revision});
   let intake_summary=null;try{intake_summary=intakeSummary(d.intake||{});}catch{}
-  return {candidate:d,policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),recommended_proposal_route,proposal_drafts,derived,intake_summary,delivery_files:deliveryFiles(d.intake||{})};
+  return {candidate:{...d,...await receiptNotes(serviceRpc,d)},policy,costs,rate_assumptions,delivery,screening,owner_notes,customer_route:customerRouteProjection(screening),recommended_proposal_route,proposal_drafts,derived,intake_summary,delivery_files:deliveryFiles(d.intake||{})};
  }
  if(path==='admin/blueprints/owner-note'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);
@@ -470,7 +485,7 @@ export async function blueprintFounder({path,method,body,query,ownerRpc,serviceR
   // The client's requests since delivery travel with the review, so a fact they corrected is not held as a mistake.
   const q=await independentQa({env,serviceRpc,d,client,actor:user.id,corrections:await clientCorrections(serviceRpc,client)});
   if(!q.ok)return q.refusal;
-  return {ok:await ownerRpc('spry_blueprint_bind_review',{p_client:client,p_revision:rev,p_review:q.review_id,p_proposal_review:q.proposal_review_id}),review_id:q.review_id,proposal_review_id:q.proposal_review_id};
+  return {ok:await ownerRpc('spry_blueprint_bind_review',{p_client:client,p_revision:rev,p_review:q.review_id,p_proposal_review:q.proposal_review_id}),review_id:q.review_id,proposal_review_id:q.proposal_review_id,...(q.flagged.length?{flagged:q.flagged}:{})};
  }
  if(path==='admin/blueprints/action'&&method==='POST'){
   const d=await checked(ownerRpc,client,rev);need(['hold','reject','resume','approve','release','approve_and_release'].includes(body.action),400,'Invalid editorial action.');
