@@ -292,6 +292,19 @@
         { "tap": "checkbox=I have read and accept the displayed Blueprint agreement" },
         { "stop_before": "Continue to secure payment" }
       ]
+    },
+    {
+      "id": "blueprint-topic-picker-answers",
+      "site": "wkys-pr",
+      "who": "An office manager on a phone who is close to buying, opens the topic list on the Blueprint page to check two worries, and expects an answer straight away.",
+      "must": true,
+      "steps": [
+        { "go": "/blueprint" },
+        { "select": { "What would you like to know?": "What information should I share?" } },
+        { "see": "Describe workflows and constraints without sharing passwords" },
+        { "select": { "What would you like to know?": "Are results guaranteed?" } },
+        { "see": "No financial return is guaranteed. Cost and productivity scenarios are estimates" }
+      ]
     }
   ]
 }
