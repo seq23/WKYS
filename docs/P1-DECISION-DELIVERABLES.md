@@ -38,7 +38,7 @@ Use the supplied private outer archive, exact source manifest and current START-
 
 ### The person who gives the final yes is "the Approver" (owner ruling, 27 Dec 2026)
 
-Status: built where code makes the line (PR #398). **Not yet built:** the writer's own instructions, so written prose can still name a title until that edit lands. Her words: "instead of killing ourselves trying to make sure the role is right we can just find a pov exerpt opinion on a name to call the person who says yes in any company", then "go" on this design:
+Status: built (PR #398): code prints the list, and the writer, editor and review are told the rule. Words saved before the rule still name titles until a fresh writer run. Her words: "instead of killing ourselves trying to make sure the role is right we can just find a pov exerpt opinion on a name to call the person who says yes in any company", then "go" on this design:
 
 - One word everywhere for the person who gives the final yes: "the Approver". Every page, prompt, rule, sheet, slide and handoff line says it, e.g. "Nothing is sent until the Approver says yes."
 - One short list near the front of the Blueprint names who that is per workflow (W1 Weekly board report: CFO), from the buyer's own answers (decisions `approver` / `c5_approvals`), never from the workflow's owner.
