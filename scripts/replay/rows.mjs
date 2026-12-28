@@ -29,8 +29,8 @@ export const RECORD_FACTS=Object.freeze([
   find:p=>arr(p.decided.decisions.workflows.find(w=>arr(w.rows?.columns).length)?.rows.columns).join(', ')||null,
   set:(d,m)=>{const w=d.decisions.workflows.find(w=>arr(w.rows?.columns).length);w.rows.columns=[m,...w.rows.columns.slice(1)];}},
  // The seat count, which code prints with the price and the total (a price itself must match its sourced price line, so a
- // made-up price is refused by the publication check). The marker is a count no plan would hold, inside the 1 to 1000
- // whole seats a sourced price line can carry (server/assessment-research.mjs, priceLineOf).
+ // made-up price is refused by the publication check). The marker is a whole count no plan would hold
+ // (server/assessment-research.mjs, priceLineOf, takes any whole number of seats).
  {id:'seats',label:'seats, prices and total cost',marks:[739,847],
   find:p=>{const x=arr(p.decided.decisions.seats)[0];return x&&x.count>0&&(x.already_paid===true||str(x.evidence_id))?String(x.count):null;},
   set:(d,m)=>{d.decisions.seats[0].count=m;},says:m=>[String(m),m.toLocaleString('en-US')]},

@@ -224,11 +224,14 @@ const own=(_c,w)=>w&&str(w.owner);
 // Design 4.1: a workflow's deadline is printed from the record, on its card (the tracker's Refresh column reads the card)
 // and in the week it goes live. Unknown prints nothing: "on demand" is also what code records when the writer gave none.
 const deadlineOf=w=>{const t=str(w?.cutoff).replace(/[.;\s]+$/,'');return /^on demand$/i.test(t)?'':t;};
+// "On demand as tickets arrive" is when the work runs, not a date it is due: the card says "Runs on demand ..." with
+// every word of the record kept, and the week names no deadline for it.
+const onDemand=w=>/^on demand\b/i.test(deadlineOf(w)),timing=w=>onDemand(w)?`Runs on demand${deadlineOf(w).slice(9)}.`:deadlineOf(w)?`Deadline: ${deadlineOf(w)}.`:null;
 export const FILLS=Object.freeze([
  {section:'Workflow inventory',field:'name',mode:'whole',compose:(_c,w)=>w&&w.name},
  {section:'Prioritized opportunities',field:'owner',mode:'whole',compose:own},
  {section:CARD,field:'one_number',mode:'whole',compose:(_c,w)=>w&&watchNumber(w)},
- {section:CARD,field:'rhythm',mode:'lead',compose:(_c,w)=>deadlineOf(w)?`Deadline: ${deadlineOf(w)}.`:null},
+ {section:CARD,field:'rhythm',mode:'lead',compose:(_c,w)=>timing(w)},
  {section:'Build specifications',field:'owner',mode:'whole',compose:own},
  {section:'Acceptance and rollback',field:'owner',mode:'whole',compose:own},
  {section:ROADMAP,field:'owner',mode:'whole',compose:own},
@@ -252,7 +255,7 @@ export const FILLS=Object.freeze([
  {section:'Cost assumptions',field:'recurring_cost',mode:'whole',compose:(c,w)=>w&&recurring(c,w)},
  {section:SITUATION,field:'body',mode:'lead',only:'cost_per_run records when a per-token price is supplied: the price, its date and the worked cost of one run; write only how the real token counts get measured and what would change the cost, with no dollar figure',compose:(c,_w,r)=>r.kind==='cost_per_run'?costPerRun(c):null},
  {section:FIRST_WEEKS,field:'actions',mode:'lead',compose:(c,_w,r)=>{const k=num(r.week),ws=[...c.ws.values()],going=ws.filter(w=>num(w.go_live_week)===k),live=going.map(w=>w.name);
-  const due=going.filter(deadlineOf).map(w=>`${w.name} deadline: ${deadlineOf(w)}.`);
+  const due=going.filter(w=>deadlineOf(w)&&!onDemand(w)).map(w=>`${w.name} deadline: ${deadlineOf(w)}.`);
   // The week's own hours can hold more than the setup (timing the old way, sending the approval): say both figures as one.
   const week=planHours(r.hours),more=week>c.setup?` of this week's ${round2(week)}`:'';
   const setup=k===1?`One setup, ${hrs(c.setup)}${more}${ws.length>1&&ws.length<=NAMED_MAX?': '+ws.map(w=>`${w.name} ${round2(num(w.setup_hours))}`).join(', '):''}.`:'';
@@ -293,7 +296,8 @@ const sameStart=(k,sentence)=>{const w=words5(k);return w.split(" ").length===5&
 const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,''),head=sentence.split(': ')[0];return k.length>=20&&(sameStart(k,sentence)||sentence.startsWith(k)||k.startsWith(sentence.replace(/[.!?\s]+$/,''))||head.length>=20&&head!==sentence&&k.startsWith(head+': '));};
 // A labelled code sentence ("Aim: …", "Hours: …") owns its label: a writer's own sentence under that label is dropped too (v8 P1).
 // "Checked on <date>" is code's too: a writer's own check date after it is dropped (solo free run, 16 Dec 2026: two dates per gate).
-const labelOf=s=>/^Checked on /.test(s)||s.startsWith(TOGETHER)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
+// A card's timing line has two forms, "Deadline: ..." and "Runs on demand ..."; each replaces the other.
+const labelOf=s=>/^Runs on demand\b/.test(s)?'Deadline':/^Checked on /.test(s)||s.startsWith(TOGETHER)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
 const without=(text,sentence)=>{let t=str(text);const label=labelOf(str(sentence));while(sentence&&t){const s=t.startsWith(sentence)?sentence:firstSentence(t);if(s!==sentence&&!repeats(s,sentence)&&!(label&&labelOf(s)===label))break;t=t.slice(s.length).trim();}return t;};
 // A sentence code prints, typed again further down the writer's own text, is dropped wherever it sits: without() only takes
 // the writer's opening sentences, so a second "Folder access rule" printed after one of the writer's own (free run, 27 Dec 2026).

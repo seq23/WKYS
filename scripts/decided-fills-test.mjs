@@ -47,6 +47,14 @@ const P='Prioritized opportunities',S='Security and permissions',C='Cost assumpt
  assert.deepEqual(applyFills(kept,old)[S].map(r=>r.data_classification),Array(2).fill('The words this report was delivered with.'));
 }
 
+// Work that runs when it is asked for has a timing, not a deadline (all-11 run of 28 Dec 2026: "Deadline: On demand as ...").
+{const cut=t=>{const s=applyFills(blank(1),make(1,{w:()=>({cutoff:t})}));return [s['Workflow card'][0].rhythm||'',JSON.stringify(s['First five weeks'])];};
+ let [card,weeks]=cut('On demand as tickets arrive, answered within 4 hours.');assert.ok(card.startsWith('Runs on demand as tickets arrive, answered within 4 hours.'),card);assert.doesNotMatch(card+weeks,/deadline: On demand/i);
+ [card,weeks]=cut('every Friday by 15:00');assert.ok(card.startsWith('Deadline: every Friday by 15:00.'),card);assert.match(weeks,/deadline: every Friday by 15:00\./);
+ for(const [was,now] of [['Deadline: On demand as tickets arrive. Check the inbox daily.','On demand as tickets arrive'],['Runs on demand as tickets arrive. Check the inbox daily.','every Friday by 15:00']]){const b=blank(1);b['Workflow card'][0].rhythm=was;const r=applyFills(b,make(1,{w:()=>({cutoff:now})}))['Workflow card'][0].rhythm;
+  assert.equal(r,(now.startsWith('On')?'Runs on demand as tickets arrive.':'Deadline: every Friday by 15:00.')+' Check the inbox daily.','one timing line, never two');}
+ [card]=cut('on demand');assert.doesNotMatch(card,/on demand/i,'the plain word still prints nothing');}
+
 for(const n of [1,3,15]){const d=make(n),s=applyFills(blank(n),d),text=JSON.stringify(s);
  assert.ok(s[P].every(r=>r.owner==='Owner'&&r.hours_week==='3'),'owner and hours_week are the decided values');
  for(const h of ['Build specifications','Acceptance and rollback','30/60/90 roadmap'])assert.ok(s[h].every(r=>r.owner==='Owner'),h+' owner is code\'s');
