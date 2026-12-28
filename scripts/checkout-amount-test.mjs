@@ -1,0 +1,236 @@
+// A buyer always pays the price their order shows, a stuck checkout recovers, and a refusal says something to act on.
+// The real route handler (functions/api/funnel) on a live-mode env, with only the network faked. The database functions
+// are faked here; supabase/checkout-amount-mismatch-smoke.sql calls the settle function on a real database.
+import assert from 'node:assert/strict';
+import {createHash,createHmac,randomUUID} from 'node:crypto';
+import {onRequest,checkoutRecoveryHash} from '../functions/api/funnel/[[path]].js';
+import {encryptProviderKey} from '../server/ai-providers.mjs';
+import {hash} from '../server/commercial.mjs';
+import {commercialContractLibrary} from '../server/contract-library.mjs';
+import {GIFT150_CODE,CHARLESTON100_CODE} from '../server/referral-codes.mjs';
+
+const prod='https://wekeepyouspry.com';
+const env={SPRY_FUNNEL_ENABLED:'true',SPRY_AUTOMATION_ENABLED:'true',SPRY_COMMERCIAL_ENABLED:'true',SPRY_CHECKOUT_ENABLED:'true',SPRY_CHECKOUT_ROTATION_ENABLED:'true',SPRY_STRIPE_SECRET:'sk_live_fixture',SPRY_STRIPE_WEBHOOK_SECRET:'whsec_fixture',SPRY_SUPABASE_URL:'https://fixture.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fixture',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',SPRY_AUTOMATION_TOKEN:'a'.repeat(64),SPRY_PROVIDER_KEY_ENCRYPTION_SECRET:'b'.repeat(64)};
+const body=commercialContractLibrary.find(d=>d.kind==='assessment').body;
+const agreement={id:'33333333-3333-4333-8333-333333333333',kind:'assessment',version:3,body,body_hash:await hash(body),counsel_reference:'test fixture reference'};
+const contact={id:'44444444-4444-4444-8444-444444444444',email:'test-buyer@example.invalid',name:'TEST buyer',client_id:null};
+const sealed=async key=>{const v=await encryptProviderKey(env,key);return {ciphertext:v.ciphertext,nonce:v.nonce,account_id:null};};
+const geminiKey='AIza'+'g'.repeat(35);
+const roles={blueprint_generation:{role:'blueprint_generation',provider:'anthropic',model:'claude-opus-5-5',enabled:true,input_rate:5,output_rate:20,version:1},independent_review:{role:'independent_review',provider:'gemini',model:'gemini-3.1-pro-preview',enabled:true,input_rate:4,output_rate:18,version:1}};
+const keys={anthropic:await sealed('sk-ant-'+'f'.repeat(40)),gemini:await sealed(geminiKey)};
+env.SPRY_GEMINI_PAID_KEY_SHA256=createHash('sha256').update(geminiKey).digest('hex');
+const token='c'.repeat(64),recovery=await checkoutRecoveryHash(contact,token);
+
+const OLD='cs_live_old1',ORDER='66666666-6666-4666-8666-666666666666';
+const PRICE={[GIFT150_CODE]:135000,[CHARLESTON100_CODE]:140000};
+const hoursAgo=h=>new Date(Date.now()-h*3600000).toISOString();
+let world;
+const stripeSession=(id,amount,extra={})=>({id,livemode:true,mode:'payment',client_reference_id:ORDER,metadata:{order_id:ORDER},currency:'usd',customer_email:contact.email,amount_total:amount,status:'open',payment_status:'unpaid',payment_intent:null,url:'https://checkout.stripe.com/c/pay/'+id,...extra});
+// code: what the order holds. session: null for an order that has never had a Stripe session.
+const reset=({code=null,session={},order={}}={})=>{
+ const amount=PRICE[code]||150000;
+ world={order:{id:ORDER,contact_id:contact.id,kind:'assessment',status:'pending',amount,referral_code:code,referral_code_id:null,blueprint_test_promotion_id:null,stripe_session:session===null?null:OLD,checkout_recovery_hash:recovery,created_at:new Date().toISOString(),...order},
+  sessions:new Map(session===null?[]:[[OLD,stripeSession(OLD,amount,{metadata:{order_id:ORDER,...(code?{referral_code:code}:{})},...session})]]),
+  byKey:new Map(),params:new Map(),inFlight:new Set(),hold:{},count:{},attempts:new Map(),creates:[],calls:[],exceptions:new Map(),applied:[],fail:{},n:0};
+};
+const json=(v,status=200)=>Response.json(v,{status});
+const original=fetch,originalError=console.error,originalWarn=console.warn;
+const held=async name=>{const n=world.count[name]=(world.count[name]||0)+1,h=world.hold[name];if(h&&h.nth===n){h.arrived();await h.open;}};
+const holdNth=(name,nth)=>{let release,arrived;const open=new Promise(r=>{release=r;}),there=new Promise(r=>{arrived=r;});world.hold[name]={nth,open,arrived};return {release,there};};
+const matches=(row,params)=>[...params].every(([k,v])=>k==='select'||k==='limit'||k==='order'||(v==='is.null'?row[k]===null:v.startsWith('eq.')?String(row[k])===v.slice(3):v.startsWith('lt.')?Date.parse(row[k])<Date.parse(v.slice(3)):true));
+const exception=(row)=>{if(world.exceptions.has(row.event_id))return false;world.exceptions.set(row.event_id,row);return true;};
+globalThis.fetch=async(url,o={})=>{
+ const u=new URL(url),m=(o.method||'GET').toUpperCase(),p=u.pathname.replace('/rest/v1/','');
+ await new Promise(r=>setImmediate(r));
+ if(u.hostname==='api.stripe.com'){
+  world.calls.push(m+' '+u.pathname);
+  if(m==='POST'&&u.pathname.endsWith('/expire')){const s=world.sessions.get(decodeURIComponent(u.pathname.split('/').at(-2)));
+   if(world.fail.expire)return json({error:{type:'api_error'}},500);
+   // docs.stripe.com/api/checkout/sessions/expire: only an open session can be expired.
+   if(s.status!=='open')return json({error:{type:'invalid_request_error'}},400);
+   s.status='expired';s.url=null;return json(s);}
+  if(m==='POST'){
+   if(world.fail.create)return json({error:world.fail.create.error},world.fail.create.status);
+   const key=o.headers['Idempotency-Key'],form=new URLSearchParams(String(o.body));
+   world.creates.push({key,form});
+   if(world.inFlight.has(key)){world.on409?.();return json({error:{type:'idempotency_error',code:'idempotency_key_in_use'}},409);}
+   if(world.params.has(key)&&world.params.get(key)!==String(form))return json({error:{type:'idempotency_error'}},400);
+   world.params.set(key,String(form));world.inFlight.add(key);await held('create');world.inFlight.delete(key);
+   if(!world.byKey.has(key)){const id='cs_live_new'+(++world.n);world.byKey.set(key,id);
+    const metadata={};for(const [k,x] of form){const found=k.match(/^metadata\[(.+)\]$/);if(found)metadata[found[1]]=x;}
+    const amount=form.has('discounts[0][promotion_code]')?PRICE[metadata.referral_code]:Number(form.get('line_items[0][price_data][unit_amount]'));
+    world.sessions.set(id,stripeSession(id,amount,{metadata}));}
+   return json(world.sessions.get(world.byKey.get(key)));
+  }
+  if(world.fail.read)return json({error:{type:'api_error'}},world.fail.read);
+  return json(world.sessions.get(decodeURIComponent(u.pathname.split('/').pop())));
+ }
+ world.calls.push(m+' '+p);
+ const args=o.body?JSON.parse(o.body):{},want=(u.searchParams.get('role')||u.searchParams.get('provider')||'').replace(/^eq\./,'');
+ if(p==='spry_ai_model_roles')return json(roles[want]?[roles[want]]:[]);
+ if(p==='spry_ai_provider_keys')return json(keys[want]?[keys[want]]:[]);
+ if(p==='spry_ai_budget')return json([{daily_microusd:150000000,assessment_microusd:40000000}]);
+ if(p==='spry_ai_operations')return json([{paused:false}]);
+ if(p==='spry_commercial_settings')return json([{id:true,checkout_terms_required:true}]);
+ if(p==='spry_agreement_templates')return json([agreement]);
+ if(p==='rpc/spry_public_rate'||p==='rpc/spry_accept_agreement')return json(true);
+ if(p==='rpc/spry_capture')return json(contact.id);
+ if(p==='spry_contacts')return json([contact]);
+ if(p==='spry_orders'){
+  if(m==='PATCH'){await held('bind');if(!matches(world.order,u.searchParams))return json([]);Object.assign(world.order,args);return json([{...world.order}]);}
+  return json([{...world.order}]);
+ }
+ if(p==='rpc/spry_bind_public_promo_code'){
+  const x=world.order;if(x.status!=='pending'||x.stripe_session||x.referral_code_id)return json({message:'order cannot take a code'},400);
+  x.referral_code=args.p_code;x.amount=PRICE[args.p_code];return json(true);
+ }
+ if(p==='rpc/spry_reserve_checkout_rotation'){
+  if(world.order.stripe_session!==args.p_previous||world.order.status!=='pending')return json({message:'order changed'},400);
+  const a=world.attempts.get(args.p_previous);
+  if(!a)world.attempts.set(args.p_previous,{order_id:ORDER,attempt_id:randomUUID(),previous_session:args.p_previous,next_session:null,created_at:new Date().toISOString()});
+  else if(a.next_session||Date.parse(a.created_at)<Date.now()-23*3600000)return json({message:'rotation needs reconciliation'},400);
+  return json({...world.attempts.get(args.p_previous)});
+ }
+ if(p==='rpc/spry_bind_checkout_rotation'){
+  await held('rotationBind');
+  const a=[...world.attempts.values()].find(x=>x.attempt_id===args.p_attempt);
+  if(!a)return json(false);
+  if(a.next_session===args.p_session&&world.order.stripe_session===args.p_session)return json(true);
+  if(a.next_session||world.order.stripe_session!==a.previous_session)return json(false);
+  a.next_session=world.order.stripe_session=args.p_session;return json(true);
+ }
+ if(p==='spry_checkout_rotations'){
+  const found=[...world.attempts.values()].filter(a=>matches(a,u.searchParams));
+  if(m==='PATCH')found.forEach(a=>Object.assign(a,args));
+  return json(found.map(a=>({...a})));
+ }
+ if(p==='spry_payment_exceptions'){
+  if(m==='POST')return exception(args)?json([args]):json({code:'23505'},409);
+  return json([...world.exceptions.values()].filter(x=>matches(x,u.searchParams)));
+ }
+ // As supabase/checkout-amount-mismatch.sql: record once, then make the order agree with a known price that was paid.
+ if(p==='rpc/spry_settle_checkout_amount'){
+  if(world.fail.settle)return json({message:'fixture'},500);
+  const x=world.order;if(x.amount===args.p_amount)return json('matched');
+  exception({event_id:'evt_'+args.p_session,order_id:ORDER,event_type:'checkout.amount_mismatch',note:`paid ${args.p_amount} cents; order showed ${x.amount} cents`});
+  const known=args.p_amount===150000&&!args.p_code||PRICE[args.p_code]===args.p_amount;
+  if(x.status!=='pending'||!known)return json('recorded');
+  x.amount=args.p_amount;x.referral_code=args.p_code;x.stripe_session=args.p_session;return json('settled');
+ }
+ if(p==='rpc/spry_apply_p0_checkout_event'){
+  const x=world.order;
+  if(args.p_amount!==x.amount)return json({message:'Blueprint payment mismatch'},400);
+  if(args.p_session!==x.stripe_session)return json({message:'Blueprint checkout is not bound'},400);
+  x.status='paid';world.applied.push(args);return json({state:'applied',workspace:'77777777-7777-4777-8777-777777777777'});
+ }
+ return json([]);
+};
+const call=async(path,payload,headers={})=>{const r=await onRequest({request:new Request(prod+'/api/funnel/'+path,{method:'POST',headers:{Origin:prod,'Content-Type':'application/json','CF-Connecting-IP':'203.0.113.9',...headers},body:payload}),env,params:{path:[path]}});return {status:r.status,body:await r.json().catch(()=>({}))};};
+const buy=(extra={})=>call('direct-checkout',JSON.stringify({bill_country:'US',id:'55555555-5555-4555-8555-555555555555',name:'TEST buyer',email:contact.email,company:'',consent:true,marketing:false,terms_accept:true,terms_id:agreement.id,checkout_recovery_token:token,...extra}));
+// Stripe's signed "paid" event for a session, with the session Stripe would return on a fresh read.
+const pay=(id,event='evt_test1')=>{const s=world.sessions.get(id);Object.assign(s,{status:'complete',payment_status:'paid',url:null,payment_intent:'pi_test1',customer_details:{email:contact.email,address:{country:'US'}}});
+ const raw=JSON.stringify({id:event,type:'checkout.session.completed',livemode:true,data:{object:s}}),ts=String(Math.floor(Date.now()/1000));
+ return call('webhook',raw,{'Stripe-Signature':`t=${ts},v1=${createHmac('sha256','whsec_fixture').update(ts+'.'+raw).digest('hex')}`});};
+const link=id=>'https://checkout.stripe.com/c/pay/'+id;
+const openSessions=()=>[...world.sessions.values()].filter(s=>s.status==='open');
+// The one rule: what is handed out is the bound session, at the order's price, and nothing else can still take money.
+const onePage=(t,amount,why)=>{assert.equal(t.status,200,why+': '+JSON.stringify(t.body));
+ const open=openSessions();assert.deepEqual(open.map(s=>s.amount_total),[amount],why+': open Stripe pages');
+ assert.equal(world.order.amount,amount,why+': order price');assert.equal(world.order.stripe_session,open[0].id,why+': bound');assert.equal(t.body.url,link(open[0].id),why+': link handed out');};
+const plain=(t,status,words,why)=>{assert.equal(t.status,status,why+': '+JSON.stringify(t.body));assert.ok(!t.body.url,why+': no link');assert.match(t.body.error,words,why);assert.doesNotMatch(t.body.error,/Provider request|Contact your concierge|reconcil/i,why);};
+const EMAIL=/hello@wekeepyouspry\.com/;
+
+const cases={
+ 'GIFT150 added while the first tap is at Stripe: one $1,350 page, both taps':async()=>{
+  reset({session:null});const gate=holdNth('create',1),first=buy();await gate.there;
+  const second=await buy({discount_code:GIFT150_CODE});gate.release();const one=await first;
+  onePage(second,135000,'the tap with the code');onePage(one,135000,'the first tap');
+ },
+ 'the first link is bound between the code being saved and the second session being bound':async()=>{
+  reset({session:null});const b=holdNth('bind',1),first=buy();await b.there;
+  const c=holdNth('create',2),second=buy({discount_code:GIFT150_CODE});await c.there;b.release();await first;c.release();
+  onePage(await second,135000,'the tap with the code');onePage(await buy(),135000,'the next press');
+ },
+ 'GIFT150 added after the $1,500 link: the old page is closed first':async()=>{
+  reset();onePage(await buy({discount_code:GIFT150_CODE}),135000,'code on an open link');assert.equal(world.sessions.get(OLD).status,'expired');
+  onePage(await buy({discount_code:GIFT150_CODE,amount:1,unit_amount:1}),135000,'same code again, a lying amount ignored');
+ },
+ 'a smaller discount never replaces the price already on the page':async()=>{
+  reset({code:GIFT150_CODE});onePage(await buy({discount_code:CHARLESTON100_CODE}),135000,'keeps the cheaper page');assert.equal(world.creates.length,0);
+ },
+ 'a payment already made: a code opens no second page':async()=>{
+  reset({session:{status:'complete',payment_status:'paid',url:null}});
+  plain(await buy({discount_code:GIFT150_CODE}),409,/do not pay again/i,'paid');assert.equal(world.creates.length,0);assert.equal(world.order.stripe_session,OLD);
+ },
+ 'the old page cannot be closed: no second page is opened':async()=>{
+  reset();world.fail.expire=true;plain(await buy({discount_code:GIFT150_CODE}),503,EMAIL,'expire fails');
+  assert.equal(world.creates.length,0);assert.equal(world.order.stripe_session,OLD);assert.equal(world.order.amount,150000);
+ },
+ 'a bound page at the wrong price is replaced, never handed out':async()=>{
+  reset({order:{amount:135000,referral_code:GIFT150_CODE}});world.sessions.get(OLD).amount_total=150000;delete world.sessions.get(OLD).metadata.referral_code;
+  onePage(await buy(),135000,'$1,500 page on a $1,350 order');assert.equal(world.sessions.get(OLD).status,'expired');
+ },
+ 'the order changes while an expired link is being replaced':async()=>{
+  reset({session:{status:'expired',url:null}});const g=holdNth('rotationBind',1),first=buy();await g.there;
+  Object.assign(world.order,{amount:135000,referral_code:GIFT150_CODE});g.release();onePage(await first,135000,'rotation');
+ },
+ 'back a day later after an outage, no link yet: a link, not a dead end':async()=>{
+  reset({session:null,order:{created_at:hoursAgo(30)}});onePage(await buy(),150000,'30 hours later');
+ },
+ 'a replacement stuck 30 hours is taken over':async()=>{
+  reset({session:{status:'expired',url:null}});world.attempts.set(OLD,{order_id:ORDER,attempt_id:randomUUID(),previous_session:OLD,next_session:null,created_at:hoursAgo(30)});
+  onePage(await buy(),150000,'stuck rotation');assert.equal(world.exceptions.size,0);
+ },
+ 'a replacement that cannot be taken over: plain words, founder told once':async()=>{
+  reset({session:{status:'expired',url:null}});world.attempts.set(OLD,{order_id:ORDER,attempt_id:randomUUID(),previous_session:OLD,next_session:'cs_live_orphan',created_at:hoursAgo(30)});
+  for(const press of ['first','second']){plain(await buy(),409,EMAIL,press);}
+  plain(await buy(),409,/Nothing was charged/,'third');assert.equal(world.creates.length,0);
+  assert.deepEqual([...world.exceptions.values()].map(x=>x.event_type),['checkout.stuck']);
+ },
+ 'Stripe busy or down: plain words, nothing raw':async()=>{
+  for(const [status,error] of [[429,{type:'rate_limit_error'}],[500,{type:'api_error'}],[503,{type:'api_error'}],[400,{type:'invalid_request_error',param:'line_items[0]'}],[401,{type:'invalid_request_error'}]]){
+   reset({session:null});world.fail.create={status,error};const t=await buy();plain(t,503,EMAIL,'create '+status);assert.match(t.body.error,/try again/);
+  }
+  reset();world.fail.read=429;plain(await buy(),503,EMAIL,'read 429');assert.equal(world.creates.length,0);
+ },
+ 'a promo Stripe refuses is named, not called a second tap':async()=>{
+  reset({session:null});world.fail.create={status:400,error:{type:'invalid_request_error',code:'coupon_expired',param:'discounts[0][promotion_code]'}};
+  plain(await buy({discount_code:GIFT150_CODE}),409,/code/i,'bad promo');assert.doesNotMatch((await buy({discount_code:GIFT150_CODE})).body.error,/Buying for|tab/);
+ },
+ 'another tab or phone: the refusal carries the sign-in link, never the checkout':async()=>{
+  reset();const t=await buy({checkout_recovery_token:'b'.repeat(64)});assert.equal(t.status,409);assert.ok(!t.body.url);assert.equal(t.body.signin,'/client');assert.equal(world.creates.length,0);
+ },
+ 'paid $1,500 on a $1,350 order: fulfilled, recorded once, replay included':async()=>{
+  reset({code:GIFT150_CODE});Object.assign(world.sessions.get(OLD),{amount_total:150000,metadata:{order_id:ORDER}});
+  for(const t of [await pay(OLD),await pay(OLD)])assert.equal(t.status,200,JSON.stringify(t));
+  assert.equal(world.order.status,'paid');assert.equal(world.order.amount,150000);assert.equal(world.exceptions.size,1);assert.match([...world.exceptions.values()][0].note,/150000.*135000/);
+ },
+ 'paid $1,350 on a $1,500 order: fulfilled':async()=>{
+  reset();Object.assign(world.sessions.get(OLD),{amount_total:135000,metadata:{order_id:ORDER,referral_code:GIFT150_CODE}});
+  assert.equal((await pay(OLD)).status,200);assert.equal(world.order.status,'paid');assert.equal(world.order.amount,135000);assert.equal(world.exceptions.size,1);
+ },
+ 'paid an amount we never offer: recorded once, not dropped, not fulfilled by itself':async()=>{
+  reset();world.sessions.get(OLD).amount_total=99900;
+  for(const t of [await pay(OLD),await pay(OLD)])assert.equal(t.status,200,JSON.stringify(t));
+  assert.equal(world.order.status,'pending');assert.equal(world.exceptions.size,1);assert.equal(world.applied.length,0);
+ },
+ 'the mismatch cannot be written down: Stripe is told to send it again':async()=>{
+  reset({code:GIFT150_CODE});Object.assign(world.sessions.get(OLD),{amount_total:150000,metadata:{order_id:ORDER}});world.fail.settle=true;
+  assert.ok((await pay(OLD)).status>=400);assert.equal(world.order.status,'pending');assert.equal(world.applied.length,0);
+ },
+ 'a payment at the right price never touches the settle function':async()=>{
+  reset();assert.equal((await pay(OLD)).status,200);assert.equal(world.order.status,'paid');assert.ok(!world.calls.some(x=>/settle/.test(x)));assert.equal(world.exceptions.size,0);
+ }
+};
+let failed=0;
+try{
+ console.error=console.warn=()=>{};
+ for(const [name,run] of Object.entries(cases)){
+  let timer;
+  try{await Promise.race([run(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('the case never finished (a held call was not reached)')),5000);})]);}
+  catch(e){failed++;originalError('FAIL '+name+'\n  '+e.message.split('\n').slice(0,6).join('\n  ').slice(0,600));}
+  finally{clearTimeout(timer);}
+ }
+}finally{globalThis.fetch=original;console.error=originalError;console.warn=originalWarn;}
+if(failed){console.error(`Checkout amount: ${failed} of ${Object.keys(cases).length} FAILED`);process.exit(1);}
+console.log(`Checkout amount: ${Object.keys(cases).length} cases, the price paid is the price shown, a stuck checkout recovers, refusals are plain words: PASS`);

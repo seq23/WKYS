@@ -62,17 +62,17 @@ const post=(call,table,body)=>rest(call,table,{},'POST',body);
 const audit=(call,action,target,actor=null)=>post(call,'spry_funnel_audit',{action,target,actor});
 const text=(v,max)=>typeof v==='string'&&v.length<=max;
 export function approvedBookingURL(value){return typeof value==='string'&&/^https:\/\/(calendar\.google\.com\/calendar\/appointments\/schedules\/|calendar\.app\.google\/)[A-Za-z0-9_/?=&%-]+$/.test(value)?value:'';}
-export function checkoutSessionState(s,order,contact,expectedId=null,live=true){
+export function checkoutSessionState(s,order,contact,expectedId=null,live=true,anyAmount=false){
  need(s?.livemode===live&&sessionIdMatches(s?.id,live)&&(!expectedId||s.id===expectedId)&&
   s.client_reference_id===order.id&&s.metadata?.order_id===order.id&&s.currency==='usd'&&
   typeof s.customer_email==='string'&&s.customer_email.toLowerCase()===contact.email.toLowerCase(),
-  409,'Checkout could not be verified. Contact your concierge.');
+  409,'Your checkout could not be verified. Please email hello@wekeepyouspry.com before paying again.');
  if(order.kind==='assessment'&&order.blueprint_test_promotion_id){
   need(s.metadata?.blueprint_test_promotion_id===order.blueprint_test_promotion_id&&
    s.amount_total===0&&s.amount_subtotal===150000&&s.total_details?.amount_discount===150000&&
    s.payment_intent===null,409,'Complimentary checkout requires reconciliation.');
  }else{
-  need(s.amount_total===order.amount&&s.metadata?.blueprint_test_promotion_id===undefined,
+  need((anyAmount||s.amount_total===order.amount)&&s.metadata?.blueprint_test_promotion_id===undefined,
    409,'Checkout amount or discount requires reconciliation.');
  }
  if(s.status==='complete'&&s.amount_total===0&&complimentaryPaymentStatus(s)&&order.kind==='assessment'&&order.blueprint_test_promotion_id)return 'complimentary_reconcile';
@@ -104,13 +104,23 @@ function purchaserFrom(b){try{cleanBillCountry(b||{});return cleanBuyingFor(b||{
 function samePurchaser(m={},p){return (m.buying_for??'myself')===p.buying_for&&(m.bill_to??'')===(p.bill_to??'')&&(m.po_number??'')===(p.po??'');}
 // The billing-record reads and the switch's metadata write (server/purchase-record.mjs).
 function purchaseDeps(env,call,clientId){const auth={Authorization:'Bearer '+env.SPRY_STRIPE_SECRET};return {one,call,clientId,stripeGet:path=>remote('https://api.stripe.com'+path,{headers:auth}),stripePost:(path,params)=>remote('https://api.stripe.com'+path,{method:'POST',headers:{...auth,'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params)})};}
-async function stripe(env,order,contact,origin,idempotencyKey=order.id,promo=null,purchaser=null){need(checkoutReady(env),503,'Online checkout is not open. Contact your concierge.');const live=checkoutLiveMode(env);need(live||(order.kind==='assessment'||order.kind==='implementation'&&order.amount===UPGRADE_BALANCE_CENTS&&acceptanceSignwellTestMode(env))&&acceptanceEmail(env,contact.email)&&origin===env.WKYS_ACCEPTANCE_ORIGIN,403,'Isolated checkout scope mismatch.');const useStripePromo=order.kind==='assessment'&&!order.blueprint_test_promotion_id&&((promo?.kind==='referral'&&promo.row?.stripe_promo_id)||(promo?.kind==='public_promo'||isPublicPromoCode(order.referral_code)));const unitAmount=useStripePromo?150000:order.amount;const f=new URLSearchParams({mode:'payment',customer_email:contact.email,'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(unitAmount),'line_items[0][price_data][product_data][name]':order.kind==='assessment'?'SPRY AI Blueprint':order.p4_partnership_request_id?'SPRY Partnership':implementationPrice(order).label,'line_items[0][quantity]':'1',success_url:origin+'/assessment-return',cancel_url:origin+(order.kind==='implementation'?'/client':'/blueprint'),client_reference_id:order.id,'metadata[order_id]':order.id});if(order.kind==='assessment')for(const [k,x] of Object.entries(usBillingCheckoutFields()))f.set(k,x);if(order.kind==='assessment'&&purchaser)for(const [k,x] of Object.entries(buyingForMetadata(purchaser))){f.set(`metadata[${k}]`,x);f.set(`payment_intent_data[metadata][${k}]`,x);}if(order.kind==='assessment'&&order.blueprint_test_promotion_id){need(blueprintPromotionEnabled(env)&&order.blueprint_test_promotion_id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID,409,'Discount requires owner review.');f.set('discounts[0][promotion_code]',order.blueprint_test_promotion_id);f.set('metadata[blueprint_test_promotion_id]',order.blueprint_test_promotion_id);}else if(order.kind==='assessment'&&(promo?.kind==='public_promo'||isPublicPromoCode(order.referral_code))){const pCode=promo?.code||order.referral_code;f.set('discounts[0][promotion_code]',publicPromoStripePromoId(pCode,live));f.set('metadata[referral_code]',pCode);f.set('metadata[promo_code]',pCode);}else if(order.kind==='assessment'&&(promo?.kind==='referral'||order.referral_code_id)){if(promo?.row?.stripe_promo_id)f.set('discounts[0][promotion_code]',promo.row.stripe_promo_id);f.set('metadata[referral_code]',order.referral_code||promo?.code||'');}if(!live){f.set('metadata[wkys_acceptance_run]',env.WKYS_ACCEPTANCE_RUN);f.set('allowed_payment_method_types[0]','card');f.set('payment_intent_data[metadata][wkys_acceptance_run]',env.WKYS_ACCEPTANCE_RUN);f.set('payment_intent_data[metadata][order_id]',order.id);}const s=await remote('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':idempotencyKey},body:f});checkoutSessionState(s,order,contact,null,live);const fresh=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(s.id),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});return verifyCheckoutSession(fresh,order,contact,s.id,live);}
+async function stripe(env,order,contact,origin,idempotencyKey=null,promo=null,purchaser=null){need(checkoutReady(env),503,'Online checkout is not open. Contact your concierge.');const live=checkoutLiveMode(env);need(live||(order.kind==='assessment'||order.kind==='implementation'&&order.amount===UPGRADE_BALANCE_CENTS&&acceptanceSignwellTestMode(env))&&acceptanceEmail(env,contact.email)&&origin===env.WKYS_ACCEPTANCE_ORIGIN,403,'Isolated checkout scope mismatch.');const useStripePromo=order.kind==='assessment'&&!order.blueprint_test_promotion_id&&((promo?.kind==='referral'&&promo.row?.stripe_promo_id)||(promo?.kind==='public_promo'||isPublicPromoCode(order.referral_code)));const unitAmount=useStripePromo?150000:order.amount;const f=new URLSearchParams({mode:'payment',customer_email:contact.email,'line_items[0][price_data][currency]':'usd','line_items[0][price_data][unit_amount]':String(unitAmount),'line_items[0][price_data][product_data][name]':order.kind==='assessment'?'SPRY AI Blueprint':order.p4_partnership_request_id?'SPRY Partnership':implementationPrice(order).label,'line_items[0][quantity]':'1',success_url:origin+'/assessment-return',cancel_url:origin+(order.kind==='implementation'?'/client':'/blueprint'),client_reference_id:order.id,'metadata[order_id]':order.id});if(order.kind==='assessment')for(const [k,x] of Object.entries(usBillingCheckoutFields()))f.set(k,x);if(order.kind==='assessment'&&purchaser)for(const [k,x] of Object.entries(buyingForMetadata(purchaser))){f.set(`metadata[${k}]`,x);f.set(`payment_intent_data[metadata][${k}]`,x);}if(order.kind==='assessment'&&order.blueprint_test_promotion_id){need(blueprintPromotionEnabled(env)&&order.blueprint_test_promotion_id===env.SPRY_BLUEPRINT_TEST100_PROMOTION_ID,409,'Discount requires owner review.');f.set('discounts[0][promotion_code]',order.blueprint_test_promotion_id);f.set('metadata[blueprint_test_promotion_id]',order.blueprint_test_promotion_id);}else if(order.kind==='assessment'&&(promo?.kind==='public_promo'||isPublicPromoCode(order.referral_code))){const pCode=promo?.code||order.referral_code;f.set('discounts[0][promotion_code]',publicPromoStripePromoId(pCode,live));f.set('metadata[referral_code]',pCode);f.set('metadata[promo_code]',pCode);}else if(order.kind==='assessment'&&(promo?.kind==='referral'||order.referral_code_id)){if(promo?.row?.stripe_promo_id)f.set('discounts[0][promotion_code]',promo.row.stripe_promo_id);f.set('metadata[referral_code]',order.referral_code||promo?.code||'');}if(!live){f.set('metadata[wkys_acceptance_run]',env.WKYS_ACCEPTANCE_RUN);f.set('allowed_payment_method_types[0]','card');f.set('payment_intent_data[metadata][wkys_acceptance_run]',env.WKYS_ACCEPTANCE_RUN);f.set('payment_intent_data[metadata][order_id]',order.id);}// Stripe answers a repeated Idempotency-Key with its first reply, so the key names the code and price asked for. A session
+// that reply shows as already expired (and unpaid) is followed by one new key, never handed out.
+ const base=idempotencyKey||(order.referral_code?order.id+':'+order.referral_code+':'+unitAmount:order.id),auth={Authorization:'Bearer '+env.SPRY_STRIPE_SECRET};
+ for(let key=base,i=0;;i++){
+  const s=await remote('https://api.stripe.com/v1/checkout/sessions',{method:'POST',headers:{...auth,'Content-Type':'application/x-www-form-urlencoded','Idempotency-Key':key},body:f});
+  checkoutSessionState(s,order,contact,null,live);
+  const fresh=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(s.id),{headers:auth});
+  if(i<3&&checkoutSessionState(fresh,order,contact,s.id,live)==='expired_reconcile'&&await expiredCanTakeNoMoney(env,fresh)){key=base+':after:'+s.id;continue;}
+  return verifyCheckoutSession(fresh,order,contact,s.id,live);
+ }
+}
 export async function checkoutRecoveryHash(contact,token){
  need(typeof token==='string'&&/^[0-9a-f]{64}$/.test(token),400,'Checkout recovery is unavailable. Enable browser storage and try again.');
  return hash('spry-checkout-v1:'+contact.id+':'+token);
 }
 export function verifyGuestOrder(o,recoveryHash){
- need(o?.status==='pending'&&typeof recoveryHash==='string'&&o.checkout_recovery_hash===recoveryHash,409,'This checkout cannot be resumed in this tab. Use the original tab or verify your email from the client sign-in page.');
+ if(!(o?.status==='pending'&&typeof recoveryHash==='string'&&o.checkout_recovery_hash===recoveryHash))throw Object.assign(new HttpError(409,'This checkout cannot be resumed in this tab. Use the original tab or verify your email from the client sign-in page.'),{signin:'/client'});
  return o;
 }
 async function orderFor(call,c,kind,recoveryHash,eventId=null){
@@ -126,7 +136,84 @@ const OTHER_BUYING_FOR='This checkout was already started with a different “Bu
 // and Stripe refuses a second request under a key still in use (409) or with other choices (400). The losing tap only reads: the other tap's
 // open session, or try again. Another tab or device has another token and never gets here: verifyGuestOrder refuses it.
 const TRY_AGAIN='We could not open your checkout just now. Please wait a moment and try again, or email hello@wekeepyouspry.com.';
-const refusedTap=e=>/^Provider request failed \((400|409)\)\.$/.test(e?.message||'');
+// Stripe's own 400 is not a tap refused (a bad code, a bad field), except a key reused with other choices (idempotency_error).
+const refusedTap=e=>/^Provider request failed \((400|409)\)\.$/.test(e?.message||'')&&!(e.provider?.host==='api.stripe.com'&&e.provider.status===400&&e.provider.type!=='idempotency_error');
+const CLOSE_FAILED='We could not close your earlier checkout page, so we did not open a second one. Please try again in a minute, or email hello@wekeepyouspry.com.';
+const PAYMENT_STARTED='A payment was already started or made on your earlier checkout page, so do not pay again. Email hello@wekeepyouspry.com and we will confirm your order.';
+const ORDER_NOT_OPEN='This order is not open for a new checkout. Email hello@wekeepyouspry.com before paying again.';
+const NEEDS_US='We could not open a new checkout page for this order. Please email hello@wekeepyouspry.com before paying again.';
+const ONE_CODE='This order already has a code, and that second code cannot be added. Press the button without it to pay the price shown, or email hello@wekeepyouspry.com.';
+const CODE_NOT_ADDED='That code could not be added to this order. Please try again, or email hello@wekeepyouspry.com.';
+const STUCK='We could not open a new checkout link for this order. Nothing was charged on this page. Please email hello@wekeepyouspry.com and we will send you a working one.';
+const BUSY='Our payment system is busy. Nothing was charged on this page. Please try again, or email hello@wekeepyouspry.com.';
+const CODE_REFUSED='Our payment system did not accept that code. Nothing was charged on this page. Try again without it, or email hello@wekeepyouspry.com.';
+// Closes a page whose price or code is no longer the order's: 'closed' only when Stripe shows it expired with no money able
+// to move, 'open' if it could not be closed, 'paying' if money may move. An unread answer throws.
+async function closeSession(env,order,contact,id,live){
+ const url='https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(id),headers={Authorization:'Bearer '+env.SPRY_STRIPE_SECRET};
+ const read=async()=>{const s=await remote(url,{headers});return {s,state:checkoutSessionState(s,order,contact,id,live,true)};};
+ let now=await read();
+ if(now.state==='open'){try{await remote(url+'/expire',{method:'POST',headers});}catch(e){console.error('CHECKOUT_EXPIRE_FAILED',String(e?.message||'').slice(0,60));}now=await read();}
+ if(now.state==='open')return 'open';
+ return now.state==='expired_reconcile'&&await expiredCanTakeNoMoney(env,now.s)?'closed':'paying';
+}
+// Unbinds the order's page only after it can take no money, so one order never has two payable prices.
+async function releaseSession(env,call,order,contact,live){
+ const result=await closeSession(env,order,contact,order.stripe_session,live);
+ need(result!=='open',503,CLOSE_FAILED);
+ need(result==='closed',409,PAYMENT_STARTED);
+ await patch(call,'spry_orders',{...q(order.id),status:'eq.pending',stripe_session:'eq.'+order.stripe_session},{stripe_session:null});
+ const current=await one(call,'spry_orders',q(order.id));
+ need(current?.status==='pending',409,ORDER_NOT_OPEN);
+ return {...current,checkout_recovery_hash:order.checkout_recovery_hash};
+}
+// Puts the buyer's code on the order (the server decides the price). An open page at the old price is closed first.
+async function reserveDiscount(env,call,order,contact,code,live){
+ const promo=await resolveBlueprintPromoDiscount(call,code,contact.email);
+ if(!promo.ok){const msg=promo.message||(promo.reason==='SELF_REFERRAL'?'You cannot use your own referral code.':promo.reason==='EXPIRED'?'This code has expired.':promo.reason==='EXHAUSTED'?'This referral code has reached its redemption limit.':'Invalid or unavailable discount code.');need(false,400,msg);}
+ const open=promo.kind==='public_promo',price=open?promo.amount_cents:REFERRAL_BLUEPRINT_AMOUNT_CENTS;
+ const holds=x=>x.referral_code===promo.code&&x.amount===price&&(open||x.referral_code_id===promo.row.id);
+ let o=order;
+ for(let i=0;i<3;i++){
+  if(holds(o))return {order:o,promo};
+  if(o.amount<150000&&price>=o.amount)return {order:o,promo:null}; // the price on the order is already as good
+  need(!o.blueprint_test_promotion_id&&(!open||!o.referral_code_id),409,ONE_CODE);
+  if(o.stripe_session)o=await releaseSession(env,call,o,contact,live);
+  let ok=false;
+  try{ok=await rpc(call,open?'spry_bind_public_promo_code':'spry_bind_referral_code',open?{p_order:o.id,p_code:promo.code,p_recovery_hash:o.checkout_recovery_hash}:{p_order:o.id,p_referral_id:promo.row.id,p_code:promo.code,p_recovery_hash:o.checkout_recovery_hash});}catch(e){if(!refusedTap(e))throw e;}
+  const current=await one(call,'spry_orders',q(o.id));
+  need(current,503,TRY_AGAIN);
+  o={...current,checkout_recovery_hash:order.checkout_recovery_hash};
+  if(ok===true&&holds(o))return {order:o,promo};
+  need(o.stripe_session,409,CODE_NOT_ADDED); // a page bound meanwhile by another tap: close it and try again
+ }
+ need(false,503,TRY_AGAIN);
+}
+// A replacement reserved over 23 hours ago can no longer be retried (Stripe forgets its key). One that never bound a page was
+// never handed out, so it gets a new attempt. If even that is impossible the founder is told once and the buyer is told plainly.
+async function takeOverStuck(call,order,previous){
+ const current=await one(call,'spry_orders',q(order.id));
+ if(current?.status!=='pending'||current.stripe_session!==previous)return null;
+ const at={order_id:'eq.'+order.id,previous_session:'eq.'+previous},row=await one(call,'spry_checkout_rotations',at);
+ const cutoff=Date.now()-23*3600000;
+ if(!(Date.parse(row?.created_at)<cutoff))return null;
+ if(!row.next_session){
+  await patch(call,'spry_checkout_rotations',{...at,next_session:'is.null',created_at:'lt.'+new Date(cutoff).toISOString()},{attempt_id:crypto.randomUUID(),created_at:new Date().toISOString()});
+  try{return await rpc(call,'spry_reserve_checkout_rotation',{p_order:order.id,p_previous:previous});}catch(e){if(!refusedTap(e))throw e;}
+ }
+ try{await post(call,'spry_payment_exceptions',{event_id:'evt_'+await hash(order.id+':'+previous),event_type:'checkout.stuck',order_id:order.id,provider_object:previous,note:'replacement checkout link stuck for over 23 hours; send the buyer a working link'});}
+ catch(e){if(!/\(409\)\.$/.test(e?.message||''))throw e;}
+ need(false,409,STUCK);
+}
+// A checkout refusal says something the buyer can act on. Provider text and internal errors never reach them.
+function checkoutRefusal(e){
+ if(e instanceof HttpError&&!/^Provider request failed/.test(e.message))return {error:e.message,status:e.status,...(e.signin?{signin:e.signin}:{})};
+ const p=e?.provider;
+ console.error('CHECKOUT_FAILED',String(e?.message||'').slice(0,80),p?.host||'',p?.code||'',p?.param||'');
+ if(p?.host==='api.stripe.com'&&(p.status===429||p.status>=500))return {error:BUSY,status:503};
+ if(p?.host==='api.stripe.com'&&p.status===400&&/discounts|coupon|promotion_code/.test((p.param||'')+' '+(p.code||'')))return {error:CODE_REFUSED,status:409};
+ return {error:TRY_AGAIN,status:503};
+}
 async function otherTapReply(env,call,o,contact,previous,purchaser,live,refusal){
  console.error('CHECKOUT_TAP_REFUSED',refusal.message);
  if(refusal.message.includes('(409)'))await new Promise(r=>setTimeout(r,2000)); // the other tap is still at Stripe: let it bind
@@ -144,19 +231,53 @@ async function otherTapReply(env,call,o,contact,previous,purchaser,live,refusal)
   console.error('CHECKOUT_TAP_UNREAD',String(e?.message||'').slice(0,60));throw new HttpError(503,TRY_AGAIN);
  }
 }
-async function checkout(env,call,c,kind,origin,order=null,acceptance=null,guestToken=null,discountCode=null){need(checkoutReady(env),503,'Online checkout is not open. Contact your concierge.');const purchaser=kind==='assessment'?purchaserFrom(acceptance?.body):null;if(kind==='assessment')need(await blueprintWriterReady(env,call),503,BLUEPRINT_NOT_OPEN);const live=checkoutLiveMode(env);need(live||['assessment','implementation'].includes(kind)&&acceptanceEmail(env,c.email),403,'Isolated checkout scope mismatch.');if(kind==='assessment')need(acceptance&&(await config(call))?.checkout_terms_required===true,503,'Approved purchase agreement required.');let o=order||await orderFor(call,c,kind,await checkoutRecoveryHash(c,guestToken),env.SPRY_ACQUISITION_ATTRIBUTION_ENABLED==='true'&&uuid.test(acceptance?.body?.id||'')?acceptance.body.id:null);if(kind==='implementation'){o=await rpc(call,'spry_prepare_signed_checkout',{p_order:o.id});need(o?.id&&o.kind===kind&&o.contact_id===c.id&&([UPGRADE_BALANCE_CENTS,860000,865000].includes(o.amount)||(o.amount===1000000&&env.SPRY_DIRECT_TRANSFORMATION_CHECKOUT_ENABLED==='true')||(o.p4_partnership_request_id&&o.amount>=2500000&&partnershipCheckoutEnabled(env))),409,'Verified implementation signature required.');}else{need(o.kind==='assessment'&&(o.amount===150000||(o.referral_code_id&&o.amount===REFERRAL_BLUEPRINT_AMOUNT_CENTS)||(o.referral_code===GIFT150_CODE&&o.amount===GIFT150_BLUEPRINT_AMOUNT_CENTS)||(o.referral_code===CHARLESTON100_CODE&&o.amount===CHARLESTON100_BLUEPRINT_AMOUNT_CENTS))&&o.contact_id===c.id,409,'Assessment order mismatch.');}if(acceptance)await acceptAgreement(call,o,c,acceptance.body,acceptance.actor,acceptance.proposal);const code=normalizeBlueprintCode(discountCode);need(!code||kind==='assessment',400,'Discount code is valid only for the Blueprint.');let appliedPromo=null;if(code===TEST_BLUEPRINT_CODE){need(!o.stripe_session,409,'A checkout already exists. Recover or resolve it before using a code.');const promoId=await fetchBlueprintPromotion(env);need(!o.blueprint_test_promotion_id||o.blueprint_test_promotion_id===promoId,409,'Discount already assigned.');await rpc(call,'spry_bind_blueprint_test_promotion',{p_order:o.id,p_promotion:promoId,p_recovery_hash:o.checkout_recovery_hash});o=await one(call,'spry_orders',q(o.id));need(o?.blueprint_test_promotion_id===promoId,409,'Discount could not be reserved.');}else if(code&&!(o.stripe_session&&code===o.referral_code)){need(!o.stripe_session,409,'A checkout already exists. Recover or resolve it before using a code.');const promo=await resolveBlueprintPromoDiscount(call,code,c.email);if(!promo.ok){const msg=promo.message||(promo.reason==='SELF_REFERRAL'?'You cannot use your own referral code.':promo.reason==='EXPIRED'?'This code has expired.':promo.reason==='EXHAUSTED'?'This referral code has reached its redemption limit.':'Invalid or unavailable discount code.');need(false,400,msg);}if(promo.kind==='public_promo'){const ok=await rpc(call,'spry_bind_public_promo_code',{p_order:o.id,p_code:promo.code,p_recovery_hash:o.checkout_recovery_hash});need(ok===true,409,'Discount could not be reserved.');o=await one(call,'spry_orders',q(o.id));need(o?.referral_code===promo.code&&o.amount===promo.amount_cents,409,'Discount could not be reserved.');}else{const ok=await rpc(call,'spry_bind_referral_code',{p_order:o.id,p_referral_id:promo.row.id,p_code:promo.code,p_recovery_hash:o.checkout_recovery_hash});need(ok===true,409,'Discount could not be reserved.');o=await one(call,'spry_orders',q(o.id));need(o?.referral_code_id===promo.row.id&&o.amount===REFERRAL_BLUEPRINT_AMOUNT_CENTS,409,'Discount could not be reserved.');}appliedPromo=promo;}if(env.SPRY_AUTOMATION_ENABLED==='true')need(!await one(call,'spry_payment_exceptions',{order_id:'eq.'+o.id,event_type:'eq.checkout.rotation_paid_hold'}),409,'Payment requires reconciliation. Contact your concierge.');let s;if(o.stripe_session){s=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(o.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});const state=checkoutSessionState(s,o,c,o.stripe_session,live);
+async function checkout(env,call,c,kind,origin,order=null,acceptance=null,guestToken=null,discountCode=null){need(checkoutReady(env),503,'Online checkout is not open. Contact your concierge.');const purchaser=kind==='assessment'?purchaserFrom(acceptance?.body):null;if(kind==='assessment')need(await blueprintWriterReady(env,call),503,BLUEPRINT_NOT_OPEN);const live=checkoutLiveMode(env);need(live||['assessment','implementation'].includes(kind)&&acceptanceEmail(env,c.email),403,'Isolated checkout scope mismatch.');if(kind==='assessment')need(acceptance&&(await config(call))?.checkout_terms_required===true,503,'Approved purchase agreement required.');let o=order||await orderFor(call,c,kind,await checkoutRecoveryHash(c,guestToken),env.SPRY_ACQUISITION_ATTRIBUTION_ENABLED==='true'&&uuid.test(acceptance?.body?.id||'')?acceptance.body.id:null);if(kind==='implementation'){o=await rpc(call,'spry_prepare_signed_checkout',{p_order:o.id});need(o?.id&&o.kind===kind&&o.contact_id===c.id&&([UPGRADE_BALANCE_CENTS,860000,865000].includes(o.amount)||(o.amount===1000000&&env.SPRY_DIRECT_TRANSFORMATION_CHECKOUT_ENABLED==='true')||(o.p4_partnership_request_id&&o.amount>=2500000&&partnershipCheckoutEnabled(env))),409,'Verified implementation signature required.');}else{need(o.kind==='assessment'&&(o.amount===150000||(o.referral_code_id&&o.amount===REFERRAL_BLUEPRINT_AMOUNT_CENTS)||(o.referral_code===GIFT150_CODE&&o.amount===GIFT150_BLUEPRINT_AMOUNT_CENTS)||(o.referral_code===CHARLESTON100_CODE&&o.amount===CHARLESTON100_BLUEPRINT_AMOUNT_CENTS))&&o.contact_id===c.id,409,'Assessment order mismatch.');}if(acceptance)await acceptAgreement(call,o,c,acceptance.body,acceptance.actor,acceptance.proposal);const code=normalizeBlueprintCode(discountCode);need(!code||kind==='assessment',400,'Discount code is valid only for the Blueprint.');let appliedPromo=null;if(env.SPRY_AUTOMATION_ENABLED==='true')need(!await one(call,'spry_payment_exceptions',{order_id:'eq.'+o.id,event_type:'eq.checkout.rotation_paid_hold'}),409,'Your payment for this order needs a check by us, so we did not open a new page. Please email hello@wekeepyouspry.com before paying again.');
+ if(code===TEST_BLUEPRINT_CODE){need(!o.stripe_session,409,'A checkout page is already open for this order, so this code cannot be added to it. Nothing was charged on this page. Please email hello@wekeepyouspry.com.');const promoId=await fetchBlueprintPromotion(env);need(!o.blueprint_test_promotion_id||o.blueprint_test_promotion_id===promoId,409,'Discount already assigned.');await rpc(call,'spry_bind_blueprint_test_promotion',{p_order:o.id,p_promotion:promoId,p_recovery_hash:o.checkout_recovery_hash});o=await one(call,'spry_orders',q(o.id));need(o?.blueprint_test_promotion_id===promoId,409,'Discount could not be reserved.');}
+ else if(code&&!(o.stripe_session&&code===o.referral_code))({order:o,promo:appliedPromo}=await reserveDiscount(env,call,o,c,code,live));
+ // Makes a page for the order as it is now and binds it only if the order still says the same.
+ const issue=async(o,depth)=>{
+  need(depth<3,503,TRY_AGAIN);
+  if(kind==='implementation')need(Date.now()-Date.parse(o.signed_checkout_attempt_at)<23*3600000,409,NEEDS_US);
+  let s;try{s=await stripe(env,o,c,origin,null,appliedPromo,purchaser);}catch(err){if(!refusedTap(err))throw err;return otherTapReply(env,call,o,c,null,purchaser,live,err);}
+  // A replacement reserved earlier and never bound would make the payment function refuse this page's payment.
+  if(kind==='assessment'&&live&&env.SPRY_CHECKOUT_ROTATION_ENABLED==='true')await patch(call,'spry_checkout_rotations',{order_id:'eq.'+o.id,next_session:'is.null'},{next_session:s.id,bound_at:new Date().toISOString()});
+  const plan=kind==='assessment'?{amount:'eq.'+o.amount,referral_code:o.referral_code?'eq.'+o.referral_code:'is.null'}:{};
+  const bound=await patch(call,'spry_orders',{...q(o.id),status:'eq.pending',stripe_session:'is.null',...plan},{stripe_session:s.id});
+  const current=await one(call,'spry_orders',q(o.id));
+  if(bound?.length||current?.stripe_session===s.id)return settled(o,s,depth);
+  need(current?.status==='pending',409,'Checkout changed. Sign in if you already paid, or contact SPRY.');
+  const next={...current,checkout_recovery_hash:o.checkout_recovery_hash};
+  if(next.amount!==o.amount||next.referral_code!==o.referral_code){
+   // The order changed while this page was being made (a code added by another tap): close it, never hand it out.
+   await closeSession(env,o,c,s.id,live);
+   if(!next.stripe_session)return issue(next,depth+1);
+  }
+  need(next.stripe_session,503,TRY_AGAIN);
+  return otherTapReply(env,call,next,c,null,purchaser,live,new Error('another tap bound a page first'));
+ };
+ // The last read before the buyer is sent to a bound page: its price must still be the order's.
+ const settled=async(o,s,depth)=>{
+  const current=await one(call,'spry_orders',q(o.id));
+  if(kind==='assessment'&&!o.blueprint_test_promotion_id&&current?.status==='pending'&&current.stripe_session===s.id&&current.amount!==s.amount_total)return issue(await releaseSession(env,call,{...current,checkout_recovery_hash:o.checkout_recovery_hash},c,live),depth+1);
+  return checkedCheckoutReply(call,env,o,c,s);
+ };
+ if(!o.stripe_session)return issue(o,0);
+ let s=await remote('https://api.stripe.com/v1/checkout/sessions/'+encodeURIComponent(o.stripe_session),{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
+ // A page left at another price (a code added while the first tap was at Stripe) is closed and replaced.
+ if(kind==='assessment'&&!o.blueprint_test_promotion_id&&s?.metadata?.blueprint_test_promotion_id===undefined&&s?.amount_total!==o.amount)return issue(await releaseSession(env,call,o,c,live),0);
+ const state=checkoutSessionState(s,o,c,o.stripe_session,live);
  if(live&&state==='expired_reconcile'&&kind==='assessment'&&env.SPRY_CHECKOUT_ROTATION_ENABLED==='true'&&env.SPRY_AUTOMATION_ENABLED==='true'&&await expiredCanTakeNoMoney(env,s)){
   let attempt,replacement;
-  try{
-   attempt=await rpc(call,'spry_reserve_checkout_rotation',{p_order:o.id,p_previous:s.id});
-   need(uuid.test(attempt?.attempt_id||''),409,'Checkout recovery requires reconciliation.');
-   replacement=await stripe(env,o,c,origin,attempt.attempt_id,appliedPromo,purchaser);
-  }catch(err){if(!refusedTap(err))throw err;return otherTapReply(env,call,o,c,s.id,purchaser,live,err);}
-  try{need(await rpc(call,'spry_bind_checkout_rotation',{p_order:o.id,p_attempt:attempt.attempt_id,p_session:replacement.id})===true,409,'Checkout recovery requires reconciliation.');}catch(err){if(await heldCheckout(call,o.id))await expireHeldCheckout(env,o,c,replacement.id);throw err;}
-  return checkedCheckoutReply(call,env,o,c,replacement);
+  try{attempt=await rpc(call,'spry_reserve_checkout_rotation',{p_order:o.id,p_previous:s.id});}
+  catch(err){if(!refusedTap(err))throw err;attempt=await takeOverStuck(call,o,s.id);if(!attempt)return otherTapReply(env,call,o,c,s.id,purchaser,live,err);}
+  need(uuid.test(attempt?.attempt_id||''),409,NEEDS_US);
+  try{replacement=await stripe(env,o,c,origin,attempt.attempt_id,appliedPromo,purchaser);}catch(err){if(!refusedTap(err))throw err;return otherTapReply(env,call,o,c,s.id,purchaser,live,err);}
+  try{need(await rpc(call,'spry_bind_checkout_rotation',{p_order:o.id,p_attempt:attempt.attempt_id,p_session:replacement.id})===true,409,NEEDS_US);}catch(err){if(await heldCheckout(call,o.id))await expireHeldCheckout(env,o,c,replacement.id);throw err;}
+  return settled(o,replacement,0);
  }
- verifyCheckoutSession(s,o,c,o.stripe_session,live);if(purchaser)need(samePurchaser(s.metadata,purchaser),409,OTHER_BUYING_FOR);}else{need(Date.now()-Date.parse(kind==='implementation'?o.signed_checkout_attempt_at:o.created_at)<23*3600000,409,'Checkout requires reconciliation. Contact your concierge.');try{s=await stripe(env,o,c,origin,o.id,appliedPromo,purchaser);}catch(err){if(!refusedTap(err))throw err;return otherTapReply(env,call,o,c,null,purchaser,live,err);}}const bound=await patch(call,'spry_orders',{...q(o.id),status:'eq.pending',stripe_session:o.stripe_session?'eq.'+o.stripe_session:'is.null'},{stripe_session:s.id});
- if(!bound?.length){const current=await one(call,'spry_orders',q(o.id));need(current?.status==='pending'&&current.stripe_session===s.id,409,'Checkout changed. Contact your concierge for reconciliation.');}
+ need(!['paid_reconcile','payment_pending','complimentary_reconcile'].includes(state),409,PAYMENT_STARTED);
+ need(state==='open',409,NEEDS_US);
+ verifyCheckoutSession(s,o,c,o.stripe_session,live);if(purchaser)need(samePurchaser(s.metadata,purchaser),409,OTHER_BUYING_FOR);
  return checkedCheckoutReply(call,env,o,c,s);}
 export async function expireHeldCheckout(env,order,contact,sessionId,request=remote){
  need(stripeKeyReady(env)&&sessionIdMatches(sessionId,checkoutLiveMode(env)),409,'Checkout needs reconciliation.');
@@ -355,6 +476,11 @@ async function paymentWebhook(env,call,raw,signature){
   paidBlueprintEvidence(fresh,s,live,live?null:env.WKYS_ACCEPTANCE_RUN);
   // US-only billing (PD31): read from Stripe's fresh session, never the event body; refused = refunded in full, never applied.
   if(!billingCountryAllowed(fresh)){await refundOutsideUS(env,fresh,remote);await sendNonUsRefundNotice(env,fresh,remote);return reply({ok:true,refused:'billing_outside_us'});}
+ }
+ // A payment whose amount is not the order's is never dropped: recorded once (the founder is told), a known price goes ahead.
+ if(live&&s.amount_total<2500000){
+  const o=await one(call,'spry_orders',q(s.metadata.order_id));
+  if(o?.kind==='assessment'&&o.amount!==s.amount_total&&await rpc(call,'spry_settle_checkout_amount',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_code:s.metadata.referral_code||null,p_intent:s.payment_intent})==='recorded')return reply({ok:true});
  }
  const outcome=await rpc(call,live?'spry_apply_p0_checkout_event':'spry_acceptance_apply_p0_checkout_event',{p_order:s.metadata.order_id,p_session:s.id,p_amount:s.amount_total,p_email:s.customer_details.email,p_intent:s.payment_intent,p_event:e.id});
  if(outcome?.state==='held'){if(live&&outcome.reason!=='canceled_order')await expireKnownHeldCheckout(call,env,s.metadata.order_id,s.id);return reply({ok:true});}
@@ -578,4 +704,4 @@ if(path==='admin/contacts'&&method==='GET'){const offset=Math.max(0,Math.min(100
  }
 
  throw new HttpError(404,'Not found.');
- }catch(e){const r=refusal(e);return reply({error:r.error},r.status);}}
+ }catch(e){const r=/^(direct-checkout|checkout|upgrade)$/.test([params.path].flat().join('/'))?checkoutRefusal(e):refusal(e);return reply({error:r.error,...(r.signin?{signin:r.signin}:{})},r.status);}}

@@ -75,6 +75,10 @@ globalThis.fetch=async(url,o={})=>{
    Object.assign(world.order,args);}
   return json([{...world.order}]);
  }
+ if(p==='rpc/spry_bind_public_promo_code'){
+  if(world.order.stripe_session)return json(false);
+  Object.assign(world.order,{referral_code:args.p_code,amount:GIFT150_BLUEPRINT_AMOUNT_CENTS});return json(true);
+ }
  if(p==='rpc/spry_reserve_checkout_rotation'){
   await held('reserve');
   if(world.order.stripe_session!==args.p_previous||world.order.status!=='pending'){world.refusals.push(400);return json({message:'order changed'},400);}
@@ -109,12 +113,13 @@ try{
   assert.equal(r.body.url,'https://checkout.stripe.com/c/pay/'+OLD);
   assert.equal(world.creates.length,0);assert.ok(!world.calls.some(x=>/bind_(public_promo|referral)/.test(x)),'nothing is bound again');
  }
- // A different code, or a code on an order that has none, stays refused.
- for(const [code,sent] of [[GIFT150_CODE,CHARLESTON100_CODE],[null,GIFT150_CODE]]){
-  reset({code});const r=await buy({discount_code:sent});
-  assert.equal(r.status,409,'different code: '+JSON.stringify(r.body));assert.match(r.body.error,/A checkout already exists/);
-  noNewLink('different code');
- }
+ // A code that is no better than the price on the order keeps the buyer's page as it is.
+ {reset({code:GIFT150_CODE});const r=await buy({discount_code:CHARLESTON100_CODE});
+  assert.equal(r.status,200,'weaker code: '+JSON.stringify(r.body));assert.equal(r.body.url,'https://checkout.stripe.com/c/pay/'+OLD);noNewLink('weaker code');}
+ // A code added to an order with an open page: that page is closed first, then one page at the lower price.
+ {reset();const r=await buy({discount_code:GIFT150_CODE});
+  assert.equal(r.status,200,'code added late: '+JSON.stringify(r.body));assert.equal(world.sessions.get(OLD).status,'expired');
+  assert.equal(world.creates.length,1);assert.equal(world.order.amount,GIFT150_BLUEPRINT_AMOUNT_CENTS);assert.equal(world.order.stripe_session,'cs_live_new1');}
  // Expired, nobody ever tried to pay: one new link, price and discount from the server's own row, not the request.
  reset({code:GIFT150_CODE,session:expired});let r=await buy({discount_code:GIFT150_CODE,amount:1,price:1,unit_amount:1,order_id:randomUUID()});
  assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.url,'https://checkout.stripe.com/c/pay/cs_live_new1');
@@ -144,9 +149,9 @@ try{
  // Stripe not answering means try again: never a new session.
  for(const status of [401,403,429,500]){
   reset({session:{...expired,payment_intent:'pi_old1'},pi:canceled(),piStatus:status});r=await buy();
-  assert.equal(r.status,502,'intent read '+status+': '+JSON.stringify(r.body));noNewLink('intent read '+status);
+  assert.equal(r.status,503,'intent read '+status+': '+JSON.stringify(r.body));noNewLink('intent read '+status);
   reset({session:expired,sessionReadStatus:status});r=await buy();
-  assert.equal(r.status,502,'session read '+status);noNewLink('session read '+status);
+  assert.equal(r.status,503,'session read '+status);noNewLink('session read '+status);
  }
  // Not expired, already paid, or the switch off: no rotation.
  for(const [why,setup] of [['paid session',{session:{status:'complete',payment_status:'paid'}}],['payment pending',{session:{status:'complete'}}],['paid order',{session:expired,order:{status:'paid'}}],['refunded order',{session:expired,order:{status:'refunded'}}]]){
@@ -199,4 +204,4 @@ try{
   assert.equal((await a).body.url,PAY);refusedOther(during,'other tab, during');refusedOther(await buy(other),'other tab, after');
  }
 }finally{globalThis.fetch=original;console.error=originalError;}
-console.log('Checkout rotation: same code resumes, another is refused, an expired link rotates only when it can take no money, outages never rotate, two taps in one tab make one session and both get its link, another tab is refused: PASS');
+console.log('Checkout rotation: same code resumes, a code added late gets one page at its price, an expired link rotates only when it can take no money, outages never rotate, two taps in one tab make one session and both get its link, another tab is refused: PASS');
