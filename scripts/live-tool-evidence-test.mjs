@@ -152,28 +152,31 @@ const heavy=size=>listed(3).map(r=>({...r,evidence:'x'.repeat(size)}));
 assert.equal((await withLiveTools(heavy(1000),items,NOW)).length,4);
 assert.equal((await withLiveTools(heavy(33000),items,NOW)).length,3,'a snapshot over the database limit would stop a paid Blueprint');
 
-// 8. Every finding the review keeps reaches the repair, not only the first dozen: on a failed draft and on a passing one.
+// 8. Every finding the review keeps is carried, not only the first dozen: to the repair on a failed draft, to the
+// founder's notes on a passing one (no editor round for small findings, her words 28 Dec 2026).
 // What the repair was handed when the independent review answered `verdict`.
 async function handedToRepair(verdict){
  const answers={goals:'Example',workflows:'Example weekly invoice workflow from rows',friction:'Example friction in approvals'},draft=structureFixtureV3(answers);
  const env=await jobEnv({SPRY_SUPABASE_URL:'https://test.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fake'});
- let handed='';
+ let handed='',record=null;
  const h=await blueprintJob(env,messages=>{
   const system=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
   if(isEditorRepair(system)){handed=messages.filter(m=>m.role==='user').map(m=>JSON.stringify(m.content)).join('\n');return NO_EDITS;}
   return writerReply(draft,messages)??verdict;
  });
- try{await advancedDraft(env,{answers},[],h.call,h.job).catch(()=>{});}finally{globalThis.fetch=realFetch;}
- return handed;
+ try{await advancedDraft(env,{answers},[],h.call,h.job).then(out=>{record=JSON.parse(out.review);},()=>{});}finally{globalThis.fetch=realFetch;}
+ return {handed,record};
 }
 {
- const handed=await handedToRepair(review(findings(20)));
+ const {handed}=await handedToRepair(review(findings(20)));
  assert.match(handed,/Problem number 1 in the report/,'the repair ran');
  assert.match(handed,/Problem number 20 in the report/,'the twentieth finding reaches the repair');
  const classed=findings(20).map((f,i)=>({...f,class:i<10?'flag':'cleanup'}));
  const light=await handedToRepair(review(classed,{verdict:'pass'}));
- assert.match(light,/Problem number 1 in the report/,'the light repair ran');
- assert.match(light,/Problem number 20 in the report/,'a passing draft\'s later flags and cleanups reach its repair too');
+ assert.equal(light.handed,'','a passing draft buys no editor round for small findings');
+ const noted=JSON.stringify([light.record?.flagged,light.record?.cleanup]);
+ assert.match(noted,/Problem number 1 in the report/,'the first note is kept');
+ assert.match(noted,/Problem number 20 in the report/,'and the twentieth, on the record she reads');
 }
 
 // 8b. The research step saves the confirmed outside pick in the order's own snapshot.

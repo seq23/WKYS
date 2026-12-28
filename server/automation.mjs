@@ -250,7 +250,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let pending=null;
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',[...leftOut,...(pending?.findings||[...review.findings,...flagged,...cleanup])].slice(0,40),pending?.doc||structured);repairs++;round++;noteLost('repair',out);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;noteChanges(out.flags);if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',[...leftOut,...(pending?.findings||review.findings)].slice(0,40),pending?.doc||structured);repairs++;round++;noteLost('repair',out);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;noteChanges(out.flags);if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
@@ -258,26 +258,9 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   catch(e){if(transient(e)||!job)throw e;repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}
   structured=next;report=nextReport;review=checked.verdict;cleanup=checked.cleanup;flagged=checked.flagged;({publication,receipt}=checked);
  }
- // T5: a passing draft's flag and cleanup findings get one editor round while the caps allow. The edit is kept only when
- // its own check passes too; anything else keeps the passing draft as it was: its cleanup rides as notes and its flags
- // go to the founder digest (server/blueprint-founder-digest.mjs), cleared by her before approval.
- const light=[...flagged,...cleanup].slice(0,40);
- let cleanupOpen=null;
- if(job&&review.verdict==='pass'&&light.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(light)){
-  // The refused edits still open ride along; one the editor leaves open again never throws away the rest of this round.
-  let unnamed=null;
-  try{const out=await editWith('repair',[...leftOut,...light].slice(0,40),structured);repairs++;round++;unnamed=out;
-   const open=(out.unrepaired||[]).filter(u=>!leftOut.includes(u.finding));
-   let kept=false;
-   if(out.applied.length&&!open.length){const nextReport=render(out.doc),c=await runReview(nextReport,'repair_review');
-    if(c.verdict.verdict==='pass'){kept=true;structured=out.doc;report=nextReport;review=c.verdict;cleanup=c.cleanup;flagged=c.flagged;({publication,receipt}=c);noteChanges(out.flags);if(out.decided)written.decided=out.decided;}
-    else warnings.add('CLEANUP_EDIT_NOT_KEPT');}
-   unnamed=null;noteLost('cleanup',kept?out:{applied:[],refused:[...out.refused,...out.applied.map(e=>({...e,why:'the whole edit was set aside: its own re-check did not pass'}))]});
-   if(out.unrepaired?.length)cleanupOpen=stillOpen(out.unrepaired);}
-  catch(e){warnings.add('CLEANUP_EDIT_NOT_KEPT');
-   // A re-check that throws never loses the names of the edits that were waiting on it.
-   if(unnamed)noteLost('cleanup',{applied:[],refused:[...unnamed.refused,...unnamed.applied.map(x=>({...x,why:'the whole edit was set aside: its re-check did not finish'}))]});console.warn('CLEANUP_EDIT_NOT_KEPT',e instanceof AssessmentJobError?e.code:admissionCode(e));}
- }
+ // A passing draft is finished: its flag and cleanup findings are noted to the founder and never buy another editor round
+ // or ride along in a serious one (her words 28 Dec 2026: "we cant be petty if the ai diverges a little we have to flag
+ // for founder and move on"). Only a finding that holds is repaired.
  // Code-layer findings still open after the rounds (structure, frames, buyer-read layout) are never the red list: when the
  // checker itself passed, they ride to founder review as flags and the draft finishes (root fix 19 Dec 2026). The receipt
  // is the checker's own, so nothing is published past a failing check.
@@ -285,7 +268,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  if(review.verdict!=='pass'&&job&&checked?.modelPass&&review.findings.length&&!review.findings.some(f=>checked.red?.has(f.section+'\u0000'+f.issue))){flagged=[...flagged,...review.findings];review={...review,verdict:'pass',findings:[]};warnings.add('CODE_FINDINGS_FLAGGED');}
  const narrowed=legalStops(structured.sections,'ai_step').filter(w=>written.whole.includes(w.workflow_id));
  const unconfirmed=(written.decided?.decisions?.seats||[]).filter(x=>x?.paid_check===true).map(x=>({tool:String(x.tool||''),count:Number(x.count)||0}));
- const reviewJson=JSON.stringify({...review,...(narrowed.length?{legal_stops_narrowed:narrowed}:{}),...(unconfirmed.length?{seats_unconfirmed:unconfirmed}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(lost.length?{edits_left_out:lost}:{}),...(pending||cleanupOpen?{sections_left_unrepaired:(pending?.findings||cleanupOpen).map(f=>({sections:f.sections,issue:String(f.issue).slice(0,300)}))}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
+ const reviewJson=JSON.stringify({...review,...(narrowed.length?{legal_stops_narrowed:narrowed}:{}),...(unconfirmed.length?{seats_unconfirmed:unconfirmed}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(lost.length?{edits_left_out:lost}:{}),...(pending?{sections_left_unrepaired:pending.findings.map(f=>({sections:f.sections,issue:String(f.issue).slice(0,300)}))}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt,pause:pausedBy});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};

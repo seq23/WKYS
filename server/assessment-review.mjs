@@ -86,13 +86,13 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
  // The hold rule, three levels (her words 18 Dec 2026: "any issues that are not super threatneing just get flagged and put
  // in my founder review with a flag and doesnt kill the entire blueprint"). The checker's model labels each finding:
  // hold (the red list, her rulings 19 Dec 2026: privacy or security, an instruction that damages their data, a tool that
- // does not exist, a risky legal or safety claim, the wrong venture, money that is actually wrong) holds the Blueprint; flag goes to the editor once and, still open, rides to the founder
- // digest as a flag she clears before approving; cleanup goes to the editor and never reaches her. A finding with no
+ // does not exist, a risky legal or safety claim, the wrong venture, money that is actually wrong) holds the Blueprint; flag and cleanup are noted on the founder digest and hold nothing:
+ // no editor round, nothing for her to clear first (her words 28 Dec 2026). A finding with no
  // class holds (fail closed). Pass means no finding that holds.
  const LIGHT=['flag','cleanup'];
  const holding=f=>proposalOnly||!(f&&LIGHT.includes(f.class));
  // A pass whose findings carry no class: the checker has said nothing holds, so each unclassed finding is read as a flag
- // (to the editor once, then her founder digest), never a refusal of the whole Blueprint (free rerun 19 Dec 2026: a
+ // (noted on her founder digest), never a refusal of the whole Blueprint (free rerun 19 Dec 2026: a
  // multi-venture review passed with 8 unclassed findings and the run died on this check; her ruling: only the red list
  // holds). A fail with unclassed findings still holds (fail closed).
  if(!proposalOnly&&v.verdict==='pass')for(const f of v.findings)if(f&&typeof f==='object'&&!Array.isArray(f)&&!('class' in f))f.class='flag';

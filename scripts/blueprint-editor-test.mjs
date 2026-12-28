@@ -196,9 +196,11 @@ console.log('BLUEPRINT_EDITOR_GATE_PASS a reworded gate replaces the old one and
    const w=writerReply(doc,messages);if(w!==undefined)return w;assert.ok(c<checks.length);return JSON.stringify(checks[c++]);});
   const out=await advancedDraft(env,{answers},[],h.call,h.job);return {review:JSON.parse(out.review),seen};};
  try{
-  const cleanup=await runJob([{version:1,verdict:'pass',findings:[{section:A,issue:'Tidy the data flow line.',class:'cleanup'}]}],['{"version":1,"edits":[]}']);
-  assert.ok(cleanup.seen[0].some(f=>lostLine.test(f.issue)),'the cleanup round is told what never landed: '+JSON.stringify(cleanup.seen));
+  // A passing draft with small findings is finished: no editor round for them; the notes and the lost desk edit are both named.
+  const cleanup=await runJob([{version:1,verdict:'pass',findings:[{section:A,issue:'Tidy the data flow line.',class:'cleanup'},{section:A,issue:'One line could read shorter.',class:'flag'}]}],['{"version":1,"edits":[]}']);
+  assert.equal(cleanup.seen.length,0,'no extra editor round for small findings: '+JSON.stringify(cleanup.seen));
   assert.equal(cleanup.review.verdict,'pass');
+  assert.deepEqual([cleanup.review.cleanup?.map(f=>f.issue),cleanup.review.flagged?.map(f=>f.issue)],[['Tidy the data flow line.'],['One line could read shorter.']],'both are noted for the founder');
   assert.deepEqual(cleanup.review.edits_left_out.map(e=>[e.stage,e.at,e.field]),[['desk',A+'#1','workflow_id']]);assert.match(cleanup.review.edits_left_out[0].why,/names no editable field/);
   const lc=structuredClone(doc.sections['Learning curriculum']);lc[0].success='All 5 of 5 test rows match, the same pass bar as Architecture.';
   const bad=structuredClone(lc);bad[0].success='See Finished work item for W1.';
@@ -206,6 +208,10 @@ console.log('BLUEPRINT_EDITOR_GATE_PASS a reworded gate replaces the old one and
   const half=JSON.parse(asEdits(doc,{sections:{[A]:arch,'Learning curriculum':bad}}));half.edits.push(refusedEdit);
   const contra={version:1,verdict:'fail',findings:[{section:'Global',issue:'The pass bar reads all 5 of 5 in Architecture but at least 4 of 5 in Learning curriculum.'}]};
   const open=await runJob([contra,{version:1,verdict:'pass',findings:[]}],[JSON.stringify(half),asEdits(doc,{sections:{'Learning curriculum':lc}})]);
+  const ride=await runJob([{version:1,verdict:'fail',findings:[{section:'Global',issue:contra.findings[0].issue},{section:A,issue:'Tidy the data flow line.',class:'cleanup'},{section:A,issue:'One line could read shorter.',class:'flag'}]},{version:1,verdict:'pass',findings:[]}],[asEdits(doc,{sections:{'Learning curriculum':lc}})]);
+  assert.ok(ride.seen[0].some(f=>/pass bar reads all 5 of 5/.test(f.issue)),'the finding that holds is sent');
+  assert.ok(!ride.seen[0].some(f=>/Tidy the data flow line|could read shorter/.test(f.issue)),'small findings never ride along: '+JSON.stringify(ride.seen[0]));
+  assert.equal(ride.review.cleanup,undefined,'the last check is the record of what is still noted');
   assert.match(open.seen[1][0].issue,/Your edit to Architecture#1 workflow_id|Code still finds in Learning curriculum/);
   assert.ok(open.seen[1].some(f=>/Code still finds in Learning curriculum/.test(f.issue)),'the open section');
   assert.ok(open.seen[1].some(f=>lostLine.test(f.issue)),'and the edit that was refused in the same round: '+JSON.stringify(open.seen[1]));}
@@ -229,14 +235,12 @@ console.log('BLUEPRINT_EDITOR_LEFT_OUT_PASS a lost edit is named on the review r
  const clean={version:1,verdict:'pass',findings:[]},tidy={version:1,verdict:'pass',findings:[{section:'Prioritized opportunities',issue:'Tidy the effort line.',class:'cleanup'}]};
  const fail={version:1,verdict:'fail',findings:[{section:'Prioritized opportunities',issue:'The counsel stop holds more than the question needs.'}]};
  try{
-  for(const [round,checks,replies] of [['desk',[clean],{desk:narrow}],['repair',[fail,clean],{repair:narrow}],['cleanup',[tidy,clean],{repair:narrow}]]){
+  for(const [round,checks,replies] of [['desk',[clean],{desk:narrow}],['repair',[fail,clean],{repair:narrow}]]){
    const got=await runJob(checks,replies);assert.equal(got.review.verdict,'pass',round+' never holds');
    assert.deepEqual(got.review.legal_stops_narrowed?.map(w=>[w.workflow_id,w.question]),[[row.workflow_id,question]],round);
    assert.equal(got.notes.length,1,round);assert.match(got.notes[0].text,/only the AI step waits\. Question: Does counsel allow TEST texts/);}
-  const aside=await runJob([tidy,fail],{repair:narrow});
-  assert.ok(aside.review.warnings?.includes('CLEANUP_EDIT_NOT_KEPT'));assert.ok(aside.review.edits_left_out?.some(e=>/re-check did not pass/.test(e.why)),'set aside by its own check, not by a crash');assert.equal(aside.review.legal_stops_narrowed,undefined,'a set-aside round says nothing');assert.deepEqual(aside.notes,[]);
-  const down=await runJob([tidy,'throw'],{repair:narrow});
-  assert.ok(down.review.edits_left_out?.some(e=>e.field==='legal_waits'&&/did not finish/.test(e.why)),'a re-check that throws still names the edit');assert.equal(down.review.legal_stops_narrowed,undefined);
+  const small=await runJob([tidy],{repair:narrow});
+  assert.equal(small.review.verdict,'pass');assert.equal(small.review.legal_stops_narrowed,undefined,'a small finding buys no editor round, so nothing is narrowed');assert.equal(small.review.cleanup?.length,1,'it is noted');
   const untouched=await runJob([clean]);assert.equal(untouched.review.legal_stops_narrowed,undefined,'no repair, no flag');}
  finally{globalThis.fetch=original;}}
 console.log('BLUEPRINT_EDITOR_NARROWED_STOP_PASS a kept round that narrows a counsel stop is flagged to the founder, never held');
