@@ -127,6 +127,17 @@ try{
   // Root fix 19 Dec 2026: an unmatched intake quote is a note, so once its rewrite failed it is waived into a founder flag
   // and the draft goes on to the editor (this harness has no reply for that call); never held, never a third rewrite of it.
   await assert.rejects(h3.run(),e=>e.code!=='REVIEW_UNRESOLVED');assert.ok(h3.sent.length>=7,'the draft went on past admission');assert.doesNotMatch(JSON.stringify(h3.sent.slice(6)),/Admission refused it for/,'no third admission rewrite');assert.match(JSON.stringify(h3.sent[4].body),/Admission refused it for: Structured assessment: Invalid fields: Executive summary\./);assert.match(JSON.stringify(h2.sent[4].body),/REPAIR MODE/);}
+ // R1b6 solo sample of 28 Dec 2026: a length note that outlived its rewrite was waived, the empty field behind it had had no
+ // try of its own, and the finished draft was held under the length. The hidden refusal now gets a rewrite; one that stays is
+ // what the hold names.
+ {const good=structureFixture(answersFixture).sections,bad=structureFixture(answersFixture),long=Array.from({length:70},(_,i)=>`Reviewer ${i+1} stops matching rows by hand each week.`).join(' ');
+  assert.ok(long.length>3000);bad.sections['Executive summary'][0].strategy=long;bad.sections['30/60/90 roadmap'][1].owner='';
+  const fix=(h,rows)=>['anthropic',claude(JSON.stringify({version:1,sections:{[h]:rows}}))],still=fix('Executive summary',bad.sections['Executive summary']);
+  const h=harness([...writes(bad),still,fix('30/60/90 roadmap',good['30/60/90 roadmap'])]);
+  await assert.rejects(h.run(),e=>e.code!=='REVIEW_UNRESOLVED');assert.ok(h.sent.length>=7,'the draft went on past admission');
+  assert.match(JSON.stringify(h.sent[5].body),/Admission refused it for: Structured assessment: Invalid text: 30\/60\/90 roadmap \/ owner/,'the hidden refusal gets its own rewrite');
+  const h2=harness([...writes(bad),still,fix('30/60/90 roadmap',bad.sections['30/60/90 roadmap'])]);
+  await assert.rejects(h2.run(),e=>e.code==='REVIEW_UNRESOLVED'&&/Invalid text: 30\/60\/90 roadmap \/ owner/.test(e.findings[0].issue),'the hold names what held it');}
  // R1c paid TEST attempt 2 (5 Dec 2026): the writer cited a capability and added advice after the exact line. That refusal
  // now gets the one repair (told the rule by name), and a repair that cites the line exactly, with nothing after it, is admitted.
  {const line='Shared drives include access controls',evidence=[{id:'E1',product:'Google Workspace',source_url:catalog['Google Workspace'],checked_at:'2026-12-05T00:00:00Z',evidence_hash:'a'.repeat(64),price_lines:[],capability_lines:[line]}];

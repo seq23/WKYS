@@ -13,7 +13,7 @@
 // Each finding goes back to the call that wrote it (one bounded rewrite) and, still open, rides into the review rounds.
 import {EMERGENCY_LINE,planCalendar} from './blueprint-plan.mjs';
 import {VENDOR_PRICES} from './vendor-prices.mjs';
-import {inQuotes} from './buyer-voice.mjs';
+import {inQuotes,buyerChecks,isBuyerCheck} from './buyer-voice.mjs';
 
 const arr=v=>Array.isArray(v)?v:[];
 const str=v=>typeof v==='string'?v:'';
@@ -155,10 +155,10 @@ const INTERNAL=[/(?:^|[.;]\s*)CHECK:/,/\bFacts used\b/i];
 const BUYER_TEXT=new Set(['prompt','example_input','expected_output','deliverable','input_boundary','output_format']);
 const EVIDENCE_TAG=/(?<![\w=(,:;+*\/&<>^-])[([]\s*E\d{1,2}(?:\s*,\s*E\d{1,2})*\s*[)\]]/; // a formula's argument is no tag (decided-facts.mjs)
 function internalHits(sections){
- const out=[];
+ const out=[],checks=buyerChecks(sections);
  // A CHECK: line in sample text is the buyer's own marker, never internal (decided-facts.mjs cleanText, 18 Dec 2026).
  for(const {section,row,field,text:t} of fields(sections)){
-  const found=(BUYER_TEXT.has(field)?INTERNAL.slice(1):INTERNAL).map(r=>[...t.matchAll(new RegExp(r.source,r.flags+'g'))].find(m=>!inQuotes(t,m.index+m[0].search(/[CF]/)))?.[0]).find(Boolean)||(!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.exec(t)?.[0]);
+  const found=(BUYER_TEXT.has(field)?INTERNAL.slice(1):INTERNAL).map(r=>[...t.matchAll(new RegExp(r.source,r.flags+'g'))].find(m=>!inQuotes(t,m.index+m[0].search(/[CF]/))&&!isBuyerCheck(t.slice(m.index),checks))?.[0]).find(Boolean)||(!EVIDENCE_SECTIONS.has(section)&&EVIDENCE_TAG.exec(t)?.[0]);
   if(found)out.push({kind:'internal',section,row,field,word:found.trim(),text:t,key:hitKey('internal',found.trim(),t)});}
  return out;
 }

@@ -49,6 +49,9 @@ assert.deepEqual(ownerFindings({'30/60/90 roadmap':[{workflow_id:'W1',owner:'The
 {const f=ownerFindings({'30/60/90 roadmap':[{workflow_id:'W1',owner:'Chief revenue officer'}]},ctx);assert.equal(f.length,1);assert.match(f[0].issue,/Chief revenue officer/);}
 assert.deepEqual(ownerFindings({'30/60/90 roadmap':[{workflow_id:'W1',owner:''}]},ctx),[],'an empty owner is admission\'s own refusal');
 
+// 4a. The buyer's own CHECK: label is not an internal line; a note of ours, or Facts used before a label, still is.
+{const prompt=[{workflow_id:'W1',prompt:'Write CHECK: Unclear when you cannot tell.'}],hits=t=>internalFindings({...row({failure_action:t}),'Personalized prompt library':prompt}).length;
+ assert.equal(hits('Stop there. CHECK: Unclear means you phone the client.'),0,'the label');assert.equal(hits('Stop there. CHECK: hours match W1.'),1,'our note');assert.equal(hits('Facts used: hours. CHECK: Unclear means you phone.'),1,'Facts used is never excused by a label');}
 // 4. internal lines: CHECK:, Facts used and a bracketed evidence tag outside the evidence sections.
 for(const t of ['Done. CHECK: hours match W1.','Facts used: hours_admin.','Use the flow (E1) each night.'])assert.equal(internalFindings(row({failure_action:t})).length,1,t);
 assert.equal(internalFindings({'Personalized prompt library':[{workflow_id:'W1',prompt:'Quote the source. CHECK: Not in the procedure, if it is not there; otherwise CHECK: none.'}]}).length,0,'a CHECK line in a prompt is the buyer\'s marker, not internal (18 Dec 2026)');

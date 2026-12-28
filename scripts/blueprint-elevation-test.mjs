@@ -81,6 +81,8 @@ for(const f of Object.keys(SITUATION_KINDS)){
  assert.match(elevationIssue({...structureFixtureV3(a,{n:4}).sections,[FIRST_WEEKS]:structureFixtureV3(a,{n:4}).sections[FIRST_WEEKS].slice(0,4)},ids(4),a),/exactly 5 records/);
  // sim:11, combined buyer: the finishing reply named a workflow on one week row. The id is dropped; any other extra field is still refused.
  const week=extra=>{const d=structureFixtureV3(a,{n:4});Object.assign(d.sections[FIRST_WEEKS][2],extra);return JSON.stringify(d);};
+ // Code's own opening lines (setup hours, holidays) never count against the writer's 2,000 (solo sample, 28 Dec 2026: 2,301 held).
+ assert.ok(parseStructure(week({actions:'a'.repeat(2301)}),a,{version:5}),'the writer\'s text plus code\'s lines is accepted');assert.throws(()=>parseStructure(week({actions:'a'.repeat(4001)}),a,{version:5}),/Too long: First five weeks/,'broken output is still refused');
  assert.equal(Object.hasOwn(parseStructure(week({workflow_id:'W2'}),a,{version:5}).sections[FIRST_WEEKS][2],'workflow_id'),false,'a stray workflow id on a week row is dropped');
  assert.throws(()=>parseStructure(week({budget:'$500'}),a,{version:5}),/Invalid fields: First five weeks/,'another extra field is still refused');}
 // E5 tool_data_rules date wording is judged by Gemini independent review, not a prose date regex.
