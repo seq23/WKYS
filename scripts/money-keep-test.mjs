@@ -86,3 +86,19 @@ assert.equal(moneyKeepFlags({row_count:0}).length,1);assert.equal(moneyKeepFlags
  assert.ok(used.length>=20,'reads the row sources');for(const f of new Set(used))assert.ok(MONEY_SOURCE_LABEL[f],`row source ${f} has a plain label`);
  for(const v of Object.values(MONEY_SOURCE_LABEL))assert.ok(!/\bc\d|§|_/.test(v),'a label is plain words: '+v);}
 console.log('money-keep-test: ok');
+
+// Template lines true for this buyer (read, 28 Dec 2026): no "list prices dated below" over rows with no price, no "ask your
+// accountant" to an accounting firm, no "former staff member" to a business of one that never had one.
+{const {openerFor}=await import('../server/money-keep.mjs'),opener='Worked from your answers and list prices dated below.';
+ assert.equal(openerFor(opener,[{what:'x',math:null}]),'Worked from your answers.');
+ assert.equal(openerFor(opener,[{what:'x',math:'12 x 20'}]),opener);
+ const solo={c1:'solo',c9:'google',c21:[]},bare=moneyKeep({answers:solo,pack:'accounting',now:NOW}),priced=bare.rows.some(r=>r.math);
+ const t=moneyKeepText(bare);
+ assert.equal(/and list prices dated below/.test(t),priced,'the opener promises prices only when a row has one');
+ assert.match(t,/share an account, decide whether to separate them/);assert.doesNotMatch(t,/ask your accountant/i);
+ assert.match(t,/a designer or agency/);assert.doesNotMatch(t,/former staff member/);
+ assert.match(moneyKeepText(moneyKeep({answers:{...solo,domain_login:'former_staff'},pack:'accounting',now:NOW})),/former staff member/,'a former one who holds a login is still named');
+ assert.match(moneyKeepText(moneyKeep({answers:{...solo,c1:'owner'},pack:'home_services',now:NOW})),/ask your accountant whether to separate them/,'other packs keep the line');
+ const hire=moneyKeepText(moneyKeep({answers:solo,pack:'accounting',hire_card:true,now:NOW}));
+ assert.match(hire,/an employment lawyer/);assert.doesNotMatch(hire,/your accountant or employment lawyer/);}
+console.log('money-keep: lines true for this buyer');

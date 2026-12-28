@@ -1720,6 +1720,31 @@ why: a sample read found two different numbers to watch for one workflow (page 4
 
 - Calibrate your judgement like a discerning paying $1,500 buyer, not a pedant: hard-fail ONLY on the red list given under class hold below; broken workflow dependency logic or cycles, cross-section contradictions, a second or different number to watch for one workflow (the Workflow card one_number is that workflow's one number; prose in any section that tells the buyer to watch, report or judge that workflow by another is a flag naming the sentence), unresolved placeholders and generic filler are flags the editor fixes.
 
+### `server/assessment-review.mjs` · DECIDED_CHECK
+why: one legal gate per workflow and one scope of what waits (sample reads, 28 Dec 2026: a Blueprint printed the whole workflow stopped beside a plan that said only the AI step waits) | decided: 2026-12-28 | verdict: keep
+
+- A workflow with a legal gate carries exactly one, code's (it begins "Legal gate before"): a second gate in other words, or any passage that says something different waits than that gate says (the whole workflow against only the AI step, or the reverse), is a finding; fix the passage, or that workflow's decisions legal_waits when the record is what is wrong.
+
+### `server/assessment-structure.mjs` · PLAN_RULES
+why: code prints the one gate from the record, so the writer's own stop line would be a second, different gate (sample reads, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- Say what waits for that answer in that workflow's decisions record, legal_waits (ai_step or workflow), and nowhere else: code writes the one gate into every file, so never write your own gate, stop or "does not go live until" line.
+
+### `server/blueprint-editor.mjs` · editorPrompt
+why: a correction to prose alone left the old sentence code prints from the record beside it (both samples, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list with the same people and tools (only role and given_by change); legal_waits is ai_step or workflow.
+
+### `server/decided-fills.mjs` · LEGAL_GATES
+why: the printed gate says exactly what waits; used only when the writer recorded ai_step, and the whole workflow is held when it did not say (28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- Only the AI step waits for that answer; until it is in, do that step by hand and run the rest as written.
+
+### `server/decided-fills.mjs` · FILL_RULE
+why: one gate per workflow: the writer never adds a second stop beside the one code prints (28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- Code prints the one legal gate of a workflow: never write a second gate or stop of your own, and never say something different waits than decisions legal_waits says.
+
 ## Not a prompt
 
 | file | holder | why |
@@ -1738,6 +1763,7 @@ why: a sample read found two different numbers to watch for one workflow (page 4
 
 | file | holder | size | what | why | verdict |
 | --- | --- | --- | --- | --- | --- |
+| `server/automation.mjs` | advancedDraft | 200 | cuts long text | bounds why one editor correction was left out, as kept on the review record; the reason is ours and short (28 Dec 2026) | keep |
 | `server/automation.mjs` | advancedDraft | 4000 | cuts long text | bounds the refusal rule and the earlier fixes in one admission repair note; 500 cut a long rule in half before the writer read it (27 Dec 2026) | keep |
 | `server/blueprint-writer.mjs` | ruleText | 2000 | cuts long text | bounds one refusal rule, ours, before it goes back to the writer or into a hold note; the longest rule is about 1,100 characters, so no rule is cut | keep |
 | `server/decided-facts.mjs` | decisionsIssue | 3 | cuts a list, or a date or id string | once the tries are spent, keeps the first three complete plan messages, the number the page prints | keep |

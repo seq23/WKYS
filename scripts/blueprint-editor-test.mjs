@@ -135,3 +135,55 @@ console.log('editor prose gate passed.');
  // The checker's findings stay one call, however many.
  let calls=0;await editDraft(async()=>{calls++;return good;},doc,{...ctx,findings:Array.from({length:40},(_,i)=>({section:A,issue:'issue '+i}))});assert.equal(calls,1);}
 console.log('editor batches passed.');
+
+// 10. The record code prints from moves with a correction (solo read, 28 Dec 2026: the steps said "Uploads subfolder only",
+//     the code line beside them still printed the old role).
+{const {applyFills}=await import('../server/decided-fills.mjs'),{writerReply}=await import('./assessment-structure-fixture.mjs');
+ const made=JSON.parse(writerReply(doc,[{role:'system',content:'SPLIT WRITING, SHARED PART'},{role:'user',content:'{"decided_facts":1}'}])),decided={decisions:made.decisions};
+ const old={person:'Client owner',tool:'Google Drive',role:'Editor on their own client folder only',given_by:'You'};
+ decided.decisions.workflows[0].access=[old];
+ const printed=structuredClone(doc);applyFills(printed.sections,decided);
+ const steps=d=>d.sections['Build specifications'].map(r=>r.steps).join(' ');
+ assert.match(steps(printed),/Editor on their own client folder only/);
+ const role='Editor on the Uploads subfolder only',fix=edit('decisions#W1','access',[{...old,role}]);
+ const moved=editRecord(decided,[fix]);
+ assert.equal(moved.applied.length,1,JSON.stringify(moved.refused));
+ const out=applyEdits(printed,[],{answers,decided:moved.decided,prior:decided});
+ assert.match(steps(out.doc),new RegExp(role));assert.doesNotMatch(steps(out.doc),/own client folder only/,'the old line is gone, not printed beside its correction');
+ // Only what the role is and who gives it: never who gets access, to which tool, or how many people.
+ for(const bad of [[{...old,person:'Someone else'}],[{...old,tool:'Dropbox'}],[old,old],[]])assert.equal(editRecord(decided,[edit('decisions#W1','access',bad)]).applied.length,0,JSON.stringify(bad));
+ assert.equal(editRecord(decided,[edit('decisions#W1','legal_waits','ai_step')]).applied.length,1);
+ assert.equal(editRecord(decided,[edit('decisions#W1','legal_waits','nothing')]).applied.length,0,'only the two scopes');
+ // Through the editor, a correction that touches the record alone still lands: record and printed line change together.
+ const run=async()=>JSON.stringify({version:1,edits:[fix]});
+ const e=await editDraft(run,printed,{answers,decided,findings:[{section:'Build specifications',issue:'The role reads two ways.'}]});
+ assert.equal(e.decided.decisions.workflows[0].access[0].role,role);assert.match(steps(e.doc),new RegExp(role));assert.doesNotMatch(steps(e.doc),/own client folder only/);}
+console.log('BLUEPRINT_EDITOR_RECORD_PASS a corrected record moves the line code prints from it');
+// 11. In the writer itself: an edit left out is named on the review record and handed to the next round, in the cleanup
+//     round after a pass and in a repair round that still has a section open.
+{const {advancedDraft}=await import('../server/automation.mjs'),{jobEnv,blueprintJob}=await import('./blueprint-job-harness.mjs'),{writerReply,isDeskRead,isEditorCall,asEdits}=await import('./assessment-structure-fixture.mjs');
+ const refusedEdit={at:A+'#1',field:'workflow_id',value:'W9'},lostLine=/Your edit to Architecture#1 workflow_id was left out/;
+ const original=globalThis.fetch;
+ const runJob=async(checks,repairs)=>{const env=await jobEnv(),seen=[];let c=0,r=0;
+  const h=await blueprintJob(env,messages=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
+   if(isDeskRead(sys))return JSON.stringify({version:1,faults:[{where:[A+'#1'],fault:'two dates',fix:'pick one'}]});
+   if(isEditorCall(sys)){if(!/filed checker_findings/.test(sys))return JSON.stringify({version:1,edits:[refusedEdit]});
+    seen.push(JSON.parse(messages.find(m=>m.role==='user').content).checker_findings);assert.ok(r<repairs.length);return repairs[r++];}
+   const w=writerReply(doc,messages);if(w!==undefined)return w;assert.ok(c<checks.length);return JSON.stringify(checks[c++]);});
+  const out=await advancedDraft(env,{answers},[],h.call,h.job);return {review:JSON.parse(out.review),seen};};
+ try{
+  const cleanup=await runJob([{version:1,verdict:'pass',findings:[{section:A,issue:'Tidy the data flow line.',class:'cleanup'}]}],['{"version":1,"edits":[]}']);
+  assert.ok(cleanup.seen[0].some(f=>lostLine.test(f.issue)),'the cleanup round is told what never landed: '+JSON.stringify(cleanup.seen));
+  assert.equal(cleanup.review.verdict,'pass');
+  assert.deepEqual(cleanup.review.edits_left_out.map(e=>[e.stage,e.at,e.field]),[['desk',A+'#1','workflow_id']]);assert.match(cleanup.review.edits_left_out[0].why,/names no editable field/);
+  const lc=structuredClone(doc.sections['Learning curriculum']);lc[0].success='All 5 of 5 test rows match, the same pass bar as Architecture.';
+  const bad=structuredClone(lc);bad[0].success='See Finished work item for W1.';
+  const arch=structuredClone(doc.sections[A]);arch[0].data_flow+=' Route approved inputs through a restricted workspace.';
+  const half=JSON.parse(asEdits(doc,{sections:{[A]:arch,'Learning curriculum':bad}}));half.edits.push(refusedEdit);
+  const contra={version:1,verdict:'fail',findings:[{section:'Global',issue:'The pass bar reads all 5 of 5 in Architecture but at least 4 of 5 in Learning curriculum.'}]};
+  const open=await runJob([contra,{version:1,verdict:'pass',findings:[]}],[JSON.stringify(half),asEdits(doc,{sections:{'Learning curriculum':lc}})]);
+  assert.match(open.seen[1][0].issue,/Your edit to Architecture#1 workflow_id|Code still finds in Learning curriculum/);
+  assert.ok(open.seen[1].some(f=>/Code still finds in Learning curriculum/.test(f.issue)),'the open section');
+  assert.ok(open.seen[1].some(f=>lostLine.test(f.issue)),'and the edit that was refused in the same round: '+JSON.stringify(open.seen[1]));}
+ finally{globalThis.fetch=original;}}
+console.log('BLUEPRINT_EDITOR_LEFT_OUT_PASS a lost edit is named on the review record and handed to the next round');
