@@ -26,8 +26,8 @@ Changing rows 4-6 goes through `spry_ai_operations_budget_set` (founder sign-in)
 | Code | What it gives | Who gets it | Limits | Where it lives |
 |---|---|---|---|---|
 | **GIFT150** | 10% off: $150 off the $1,500 Blueprint ($1,350) | Anyone she gives it to | **No end date, no use limit** (her ask 20 Dec 2026: "make GIFT150 a code that runs permanently"). Never printed on a page | `server/referral-codes.mjs`; Stripe coupon with no end date in test and live |
-| **CHARLESTON100** | $100 off ($1,400) | Anyone she gives it to | No end date, no use limit | `server/referral-codes.mjs` |
+| **CHARLESTON100** (retired 28 Dec 2026) | was $100 off ($1,400) | Nobody: a buyer who types it is told it has ended | Retired; `CHARLESTON100_RETIRED` in the same file brings it back | `server/referral-codes.mjs` |
 | **Referral codes** (`SPRY-` plus 6 letters/numbers) | $100 off ($1,400) for the friend | Made automatically for each paying buyer (paid $1,000 or more; not free or test orders); shown as a P.S. in the "Blueprint ready" and the later check-in email, with a share link `wekeepyouspry.com/blueprint?ref=<code>` that fills the code in | Up to 3 friends, 60 days, never the buyer's own email. The buyer who shares it gets nothing back today | `server/referral-codes.mjs` (`ensureReferralCode`, `formatReferralBlock`), sent by `server/launch.mjs` |
 | **TEST100** | 100% off | Only for her own tests, or people she hands it to | No end date unless she sets one in Stripe; never printed on a page; a free order is not a paid order (no referral code, no upgrade credit) | `server/blueprint-test-discount.mjs` |
 
-One code per order: a referral code, GIFT150, CHARLESTON100 and TEST100 never stack.
+One code per order: a referral code, GIFT150 and TEST100 never stack (CHARLESTON100 was retired 28 Dec 2026).
