@@ -23,7 +23,7 @@ assert.equal(save(wf({who_role:'csr',minutes:'half_day'})),200);assert.equal(sav
 for(const f of ['card_volume','card_rate','days_to_paid','pay_methods','hit_rate','insurance_renewal'])assert.equal(save({...owner,[f]:I.NOT_SURE}),200,f+': Not sure is a fine answer');
 
 // MUTATION TARGET: a money field with a bad value is refused by the server with 400, never stored.
-const bad=[['card_rate','150'],['card_rate','2.9%'],['card_volume','lots'],['card_volume','-5'],['phone_cost','$140'],['domain_cost','1e9'],['paid_mailboxes','9999'],
+const bad=[['card_rate','150'],['card_rate','2.9%'],['card_volume','lots'],['card_volume','-5'],['phone_cost','$140'],['domain_cost','1e9'],['paid_mailboxes','1000001'],
  ['days_to_paid','yesterday'],['invoice_size','2500'],['pay_methods',['card','bitcoin']],['pay_methods','card'],['phone_setup',['fax']],['org_status','charity'],
  ['insurance_renewal','Smarch'],['i_bills',['yacht']],['hit_rate','0'],['hit_rate','abc'],['hit_rate','5000'],
  ['renewals',[{tool:'X',month:'Smarch'}]],['renewals',[{tool:'X',notice:'soon'}]],['renewals',[{tool:'X',statement:'pdf'}]],['c10',[{tool:'X',seats:'many'}]],
