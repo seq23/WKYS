@@ -370,5 +370,15 @@ try{
   await page.click('[data-fk="allparts"]');s=await shown();assert.equal(s.secs.length,6,'"Show every part on one page" shows all six parts');
   assert.deepEqual(page.errors,[],'no script error while walking the flow');await page.close();ok();
  }
+ // Number boxes take numbers only: a typed comma or dollar sign is dropped, anything else says so under the box.
+ for(const width of [320,390]){const page=await open(width,{c1:'owner',c10:[{tool:'Slack'}]});const sel='[data-field="c14_exact"] input';await page.evaluate(s=>document.querySelector(s).closest('details')?.setAttribute('open',''),sel);
+  assert.ok(await page.$eval(sel,n=>{const c=document.createElement('canvas').getContext('2d'),s=getComputedStyle(n);c.font=s.font;return c.measureText(n.placeholder).width<=n.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);}),`${width}px: the hint fits its box`);
+  await page.click(sel);await page.keyboard.type('$5,000,000');assert.equal(await page.inputValue(sel),'5000000','typed commas are dropped');assert.equal(await page.$eval(sel,n=>n.getAttribute('aria-invalid')),null);
+  await page.fill(sel,'10-15');const e=await page.$eval(sel,n=>({bad:n.getAttribute('aria-invalid'),says:document.getElementById((n.getAttribute('aria-describedby')||'').split(' ').at(-1))?.textContent}));assert.deepEqual(e,{bad:'true',says:'Numbers only, please.'});
+  const cell='[data-field="c10"] input[inputmode="decimal"]';assert.ok(await page.$(cell),'a number box in a table is on the page');{await page.fill(cell,'1,200');assert.equal(await page.inputValue(cell),'1200');await page.fill(cell,'10-15');assert.equal(await page.$eval(cell,n=>document.getElementById((n.getAttribute('aria-describedby')||'').split(' ').at(-1))?.textContent),'Numbers only, please.','a table cell says it too');await page.fill(cell,'12');}
+  await page.click('[data-field="c14"] [role=radio]');assert.equal(await page.$eval(sel,n=>n.value==='10-15'?n.getAttribute('aria-invalid'):'moved'),'true','the note survives a redraw');
+  await page.fill(sel,'100000001');assert.match(await page.textContent('[data-field="c14_exact"]'),/The most this can take is 100,000,000/);
+  await page.fill(sel,'2500');assert.equal(await page.$eval(sel,n=>n.getAttribute('aria-invalid')),null,'the mark clears once fixed');assert.doesNotMatch(await page.textContent('[data-field="c14_exact"]'),/Numbers only, please/);
+  assert.deepEqual(page.errors,[]);await page.close();ok();}
  console.log(`intake a11y (Chromium, 320 and 390 px): ${checks} checks: trade block (placement, no call before the tap, collapsed questions, polite line, text-only model words, chips, switch, ids-only save), children's details unanswered, focus kept on chip and radio presses, named groups, required announced, refused submit focuses the first missing answer, card add/remove focus, guided flow (one part per screen, chapters, Continue saves, Back, rail, submit opens the missing part, one-page view)`);
 }finally{await browser.close();server.close();}
