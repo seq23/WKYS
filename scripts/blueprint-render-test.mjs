@@ -21,6 +21,11 @@ const cards=data.sections[CARD],frames=framesFor(data,answers);
 const text=html=>html.replace(/<style>[\s\S]*?<\/style>/,'').replace(/<[^>]+>/g,' ').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 assert.ok(cards.length>=4,'fixture has several cards');
 
+// A heading set larger than the body gives itself a line at least as tall: the body's 15pt line cut the top off "Contents" (28 Dec 2026).
+{const css=vols.blueprint.html.match(/<style>([\s\S]*?)<\/style>/)[1],big=[...css.matchAll(/([^{}]*\.display)\{([^}]*font-size:([\d.]+)pt[^}]*)\}/g)];
+ assert.ok(big.length>=2,'the cover title and the Contents heading are both read');
+ for(const [,rule,body,size] of big)assert.ok(Number(body.match(/line-height:([\d.]+)pt/)?.[1]||0)>=Number(size),`${rule.trim()} is taller than its line`);}
+
 // R1 every section with rows prints in a volume, every card prints in both, each card with all its code frames.
 for(const [h,rows] of Object.entries(data.sections)){if(h===CARD||!rows.length)continue;
  const all=[...vols.blueprint.outline,...vols.workbook.outline].map(o=>o.id);

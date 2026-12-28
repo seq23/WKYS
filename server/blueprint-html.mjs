@@ -383,7 +383,7 @@ p{margin:0 0 7pt}ul,ol{margin:0 0 8pt;padding-left:16pt}li{margin:0 0 3pt}
 .cover{page:cover;height:11in;background:${PALETTE.forest};color:${PALETTE.oat};padding:1.1in 0.9in;display:flex;flex-direction:column;justify-content:space-between}
 .cover .mark{font:600 13pt "Inter";letter-spacing:.02em;color:${PALETTE.lime}}.cover .display{color:${PALETTE.oat};font-size:52pt;line-height:54pt;margin:0}
 .cover .meta{font-size:10pt;line-height:15pt}.cover .cover-line{border-top:1px solid ${PALETTE.sage};padding-top:10pt;font-size:9pt}
-nav.contents{break-after:page}nav.contents .display{font-size:24pt;margin-bottom:10pt}nav.contents a{color:${PALETTE.ink};text-decoration:none}
+nav.contents{break-after:page}nav.contents .display{font-size:24pt;line-height:28pt;margin-bottom:10pt}nav.contents a{color:${PALETTE.ink};text-decoration:none}
 nav.contents li{list-style:none;border-bottom:1px solid #e3e0d4;padding:1.5pt 0;font-size:9.5pt;line-height:13pt}nav.contents li.c{padding-left:14pt;font-size:9.5pt}nav.contents ol{padding:0}
 .section{break-before:page}.plan{page:plan}.modules{page:modules}.reference{page:reference}
 .record{break-inside:avoid;margin:0 0 12pt}.record.spec{break-inside:auto}.spec tr:not(:has(li)),.spec li{break-inside:avoid}.spec .record-head{break-after:avoid}.record-head{font-weight:600;color:${PALETTE.forest};margin-bottom:4pt}
