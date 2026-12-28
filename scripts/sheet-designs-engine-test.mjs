@@ -374,7 +374,7 @@ console.log(`sheet designs engine test: ok — ${books.size} workbooks, ${DESIGN
 
 // A yes column someone other than the named approver fills is their own step and keeps their title (private equity sample,
 // 28 Dec 2026: the claims lead's columns read "the Approver" on one page and were locked to the claims lead on the next).
-{const step=designFor({...claimsSheet,design:{...claimsSheet.design,who:{yes:'Claims lead',yes_at:'Claims lead'},labels:{yes:'Claims lead check',yes_at:'Claims lead check time'}}},undefined,'CFO');
+{const step=designFor({...claimsSheet,design:{...claimsSheet.design,who:{yes:'Claims lead',yes_at:'Claims lead'},labels:{yes:'Claims lead check',yes_at:'Claims lead check time'}}},undefined,{approver:'CFO'});
  assert.deepEqual(step.tabs.flatMap(t=>t.columns||[]).filter(c=>c.key==='yes'||c.key==='yes_at').map(c=>`${c.name} [${c.who}]`),
   ['Claims lead check [Claims lead]','Claims lead check time [Claims lead]']);}
 // The Time log counts working days, as the plan counts its window: the span over 18 January 2027 (a holiday) is 4.

@@ -34,6 +34,14 @@ export function reviewFlags(c){
 export function narrowedStopNotes(c){
  return list(boundReview(c)?.legal_stops_narrowed).map(w=>({where:'Legal stop',text:`A repair narrowed the stop on ${String(w?.workflow_id||'')}${w?.name?' '+w.name:''} from the whole workflow to only the AI step, so now only the AI step waits. Question: ${String(w?.question||'')}`}));
 }
+// Seats the plan marks "already paid for" that the intake does not show: the page says to check the bill, the founder is told.
+export function unconfirmedSeatNotes(c){
+ return list(boundReview(c)?.seats_unconfirmed).map(s=>({where:'Seats',text:`The plan marks ${String(s?.count||'')} ${String(s?.tool||'')} seats as already paid for, and the intake does not show them. The page tells the buyer to check their bill.`}));
+}
+// What a repair changed in who sees what, or in a folder or paste rule, old and new: told to the founder.
+export function recordChangeNotes(c){
+ return list(boundReview(c)?.record_changes).map(t=>({where:'Decided record',text:`A repair changed it: ${String(t||'')}`}));
+}
 // A correction a code check left out is told, not held: the earlier text stands, and a fault still there is the checker's
 // own flag.
 export function leftOutNotes(c){

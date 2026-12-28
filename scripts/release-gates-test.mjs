@@ -92,13 +92,14 @@ globalThis.fetch=async(url,o={})=>{const u=new URL(url),p=u.pathname,m=o.method|
  // with a real Blueprint that passed and printed, then her Blueprint line for this commit with green CI. Each missing piece
  // is refused before any provider call.
  {const ALL=['buyer-solo','buyer-owner','buyer-multi-venture','buyer-functional','buyer-ai-leader','buyer-pe','buyer-champion','buyer-individual','buyer-combined','buyer-division','buyer-technology'];
-  const sim=(sha,passed=ALL)=>{const f=join(dir,'sim-'+Math.random().toString(36).slice(2)+'.json');writeFileSync(f,JSON.stringify({wkys_sha:sha,passed}));return f;};
+  const sim=(sha,passed=ALL,gaps=[])=>{const f=join(dir,'sim-'+Math.random().toString(36).slice(2)+'.json');writeFileSync(f,JSON.stringify({wkys_sha:sha,passed,gaps}));return f;};
   const realDir=(buyers,{pdf=true,status='pass',replay=false}={})=>{const d=mkdtempSync(join(dir,'real-'));for(const b of buyers){mkdirSync(join(d,b),{recursive:true});writeFileSync(join(d,b,'result.json'),JSON.stringify({buyer:b,status}));if(pdf)writeFileSync(join(d,b,'SPRY-AI-Blueprint.pdf'),'%PDF');}if(replay)writeFileSync(join(d,'replay-report.json'),'{}');return d;};
   const five=realDir(ALL.slice(0,5)),good=['--sim-evidence='+sim(HEAD),'--real-evidence='+five];
   const line={SPRY_P0_BLUEPRINT_AUTHORIZATION:'AUTHORIZE seq23/WKYS@'+HEAD+' BLUEPRINT reports',TEST_MAIN_SHA:HEAD};
   for(const [extra,code] of [[['--sim-evidence='+sim(OTHER),'--real-evidence='+five],'SIM11_NOT_FOR_CHECKED_OUT_COMMIT'],[['--sim-evidence='+sim(HEAD,ALL.slice(1)),'--real-evidence='+five],'SIM11_NOT_ALL_BUYER_TYPES'],
    [['--sim-evidence='+sim(HEAD),'--real-evidence='+realDir(ALL.slice(0,4))],'REAL_BLUEPRINTS_TOO_FEW'],[['--sim-evidence='+sim(HEAD),'--real-evidence='+realDir(ALL.slice(0,5),{pdf:false})],'REAL_BLUEPRINTS_TOO_FEW'],
    [['--sim-evidence='+sim(HEAD),'--real-evidence='+realDir(ALL.slice(0,5),{status:'refused'})],'REAL_BLUEPRINTS_TOO_FEW'],[['--sim-evidence='+sim(HEAD),'--real-evidence='+realDir(ALL.slice(0,5),{replay:true})],'REPLAY_IS_NOT_REAL_EVIDENCE'],
+   [['--sim-evidence='+sim(HEAD,ALL,['no recorded reply for desk']),'--real-evidence='+five],'SIM11_CHECK_SKIPPED'],[['--sim-evidence='+sim(HEAD,ALL,null),'--real-evidence='+five],'SIM11_CHECK_SKIPPED'],
    [['--sim-evidence='+join(dir,'none.json'),'--real-evidence='+five],'SIM11_RECORD_MISSING']]){
    const r=go(['--apply','--enable-fulfillment',...extra],line);assert.equal(r.status,2,code+'\n'+r.out);assert.match(r.stderr,new RegExp('BLUEPRINT_PROOF_REQUIRED '+code));assert.deepEqual(r.calls,[],code+': no call before the proof');}
   // Proof complete: her line decides, checked against GitHub only (no provider call before it passes).

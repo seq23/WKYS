@@ -13,7 +13,7 @@ import {line} from './line-sets.mjs';
 import {getPack} from './packs.mjs';
 import {WF_MINUTES,REWORK,FULL_PLANS,hourlyRate,personalLane,typeOf,unitWord,NOT_SURE,techCount,INSIDE_COMPANY_TYPES} from '../assets/intake-v2.js';
 import {MONEY_BANS,moneyKeep} from './money-keep.mjs';
-import {newToolsFromSections,quotedToolsFromSections,personalHours} from './assessment-financial.mjs';
+import {newToolsFromSections,quotedToolsFromSections,personalHours,billCheckSeats} from './assessment-financial.mjs';
 import {planHours} from './assessment-structure.mjs';
 import {cardPackId} from './card-parts.mjs';
 import {capacityDollars,todayVolume,pmProjects} from './capacity-dollars.mjs';
@@ -432,7 +432,7 @@ export function capacity(answers={},ranked=rankCards(answers),edition=2){
 // answers; tile 3 card 1's tracked number and target. Personal items never print on page 1 for a non-individual buyer.
 // The money section's base case counts this share of the freed hours (assets/assessment-financial.js scenarios, base 50%).
 const COUNTED_SHARE=0.5;
-export function pageOneFacts({answers={},ranked=rankCards(answers),edition=2,cap=capacity(answers,ranked,edition),money=null,setup=null,new_tools=[],quoted=[],blueprint_id=null,freed=null,aims=null}={}){
+export function pageOneFacts({answers={},ranked=rankCards(answers),edition=2,cap=capacity(answers,ranked,edition),money=null,setup=null,new_tools=[],quoted=[],blueprint_id=null,freed=null,aims=null,billChecks=[]}={}){
  const t=typeOf(answers),individual=t==='individual',byId=new Map(arr(answers.wf).map(w=>[w.id,w]));
  const lane=individual?'personal':'business',cards=ranked.full.filter(r=>r.lane===lane);
  // Hours back = what the plan frees (its Prioritized opportunities, written by code from the decided hours), never the
@@ -468,8 +468,11 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),edition=2,cap
  // "AWS Bedrock use for ..., with the cost of one run worked out in For your situation" three times on page 1).
  const products=[...new Set(byUse.map(w=>(/^(.+?) use for /.exec(w)?.[1]||w).trim()))].map(p=>{const n=byUse.filter(w=>w.startsWith(p+' use for ')).length;return n>1?`${p} (${n} workflows)`:p;});
  const extra=[onRequest.length?`priced on request: ${onRequest.join('; ')}`:'',products.length?`billed by use: ${products.join('; ')}, the cost of one run is in For your situation`:''].filter(Boolean).join('; ');
- const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month${extra?'; also '+extra:''}; everything else uses what you already pay for.`
-  :extra?`No new tools with a monthly price; ${extra}; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
+ // The same fact as the cost line that says "check your bill" (billCheckSeats).
+ const counted=billChecks.length?`; check your bill before week 1, the plan counts on ${billChecks.join(' and ')} already being on it`:'';
+ const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month${extra?'; also '+extra:''}${counted}; everything else uses what you already pay for.`
+  :extra?`No new tools with a monthly price; ${extra}${counted}; everything else uses what you already pay for.`
+  :counted?`No new tools${counted}; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
  // Counted as the items page 1 names (a tool billed by use once, however many workflows use it): paid TEST 19 Dec 2026
  // printed "not counting the 3 items above" under one named tool, AWS Bedrock (3 workflows).
  const unpriced=onRequest.length+products.length;
@@ -509,7 +512,7 @@ export function pageOneFor(answers={},sections={},{now,edition=2}={}){
  const individual=typeOf(v)==='individual',lane=individual?'personal':'business';
  const new_tools=newToolsFromSections(sections||{},()=>lane),quoted=quotedToolsFromSections(sections||{});
  const money=moneyKeep({answers:v,pack:cardPackId(answers),new_tools,...(Number.isFinite(now)?{now}:{})});
- return pageOneFacts({answers:v,money,new_tools,quoted,freed:freedHours(sections,individual),edition,aims:rowAims(sections)});
+ return pageOneFacts({answers:v,money,new_tools,quoted,freed:freedHours(sections,individual),edition,aims:rowAims(sections),billChecks:billCheckSeats(sections)});
 }
 // The plan's freed hours in this lane, or null when the plan rows are missing or unreadable.
 export function freedHours(sections={},personal=false){

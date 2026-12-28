@@ -80,7 +80,7 @@ export function editorPrompt(answers,today,{decided=null,findings=null}={}){
  +EDITOR_STEPS+FACTS_RULE+(decided?DECIDED_RULE+FILL_RULE:'')+' Cost fields: '+COST_FIELD_RULE+'.'
  +' FIELD SHAPES (each edited value keeps its field\'s shape, limits and rules):'+structurePrompt()+qaPrompt()+scopePolicy(answers)
  +' CHECKER RULES (what the independent checker is told; you do not return its JSON): <<<'+reviewRules(answers,today)+'>>>'
- +' OUTPUT, overriding every other output instruction above: return ONLY minified JSON {"version":1,"edits":[{"at":"<the record\'s at value>","field":"<one existing field of that record>","value":<the complete new value of that field, same type as now>}]'+'}. One edit per field, its value complete and final, never a fragment or a description of the change. Never edit '+LOCKED_FIELDS.join(', ')+' or a field code writes. '+(decided?'When an edit changes a fact that decisions also holds, return the record\'s edit too, so both say the same: "at":"decisions#W1" with field '+RECORD_FIELDS.workflow.join(', ')+', or "at":"decisions#plan" with field '+RECORD_FIELDS.plan.join(' or ')+'; nothing else in decisions may change. Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list with the same people and tools (only role and given_by change); '+LEGAL_WAITS_RULE+' ':'')+'Return an edit only where the words must change; "edits":[] when nothing must.';
+ +' OUTPUT, overriding every other output instruction above: return ONLY minified JSON {"version":1,"edits":[{"at":"<the record\'s at value>","field":"<one existing field of that record>","value":<the complete new value of that field, same type as now>}]'+'}. One edit per field, its value complete and final, never a fragment or a description of the change. Never edit '+LOCKED_FIELDS.join(', ')+' or a field code writes. '+(decided?'When an edit changes a fact that decisions also holds, return the record\'s edit too, so both say the same: "at":"decisions#W1" with field '+RECORD_FIELDS.workflow.join(', ')+', or "at":"decisions#plan" with field '+RECORD_FIELDS.plan.join(' or ')+'; nothing else in decisions may change. Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list of rows (person, role, tool, given_by). Who may see what: code applies only a change that gives no more access: a row taken away, a role written exactly as Viewer, Can view, Commenter, Can comment, Can edit or Editor at the same level or lower, optionally followed by on, in or of, one to three words, then folder, sheet, tab, file or tracker, then only (Editor on the Uploads folder only), or a grant the record already holds for that person and tool. A role that already names a place keeps that same place. A new grant, a higher level, any other wording of a role and any change to the paste rule are not applied, so do not return them: change the pages to match the record. The folder access rule changes only to "Only the owner opens the folders". decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill. '+LEGAL_WAITS_RULE+' ':'')+'Return an edit only where the words must change; "edits":[] when nothing must.';
 }
 
 export function parseEdits(raw){
@@ -128,35 +128,88 @@ const refusal=(doc,answers,evidence)=>{try{validateAssessmentQuality(structuredC
 // Every record value code prints as a sentence is editable too (both samples of 28 Dec 2026: the editor narrowed an access
 // grant and a no-date row rule in the steps while the record kept the old value and code kept printing it): the access rows'
 // role and giver, a sheet's row rules (a designed sheet's are code's own), and what a legal gate holds.
-export const RECORD_FIELDS=Object.freeze({workflow:Object.freeze(['cutoff','canonical_fields','canonical_files','output_unit','access',...SHEET_RULES,'legal_waits']),plan:Object.freeze(['redaction_rule','folder_access_rule'])});
+export const RECORD_FIELDS=Object.freeze({workflow:Object.freeze(['cutoff','canonical_fields','canonical_files','output_unit','access',...SHEET_RULES,'legal_waits']),plan:Object.freeze(['redaction_rule','folder_access_rule','seat_check'])});
 export const LEGAL_WAITS=Object.freeze(['ai_step','workflow']);
 const filled=v=>typeof v==='string'&&v.trim().length>0;
 // The object that holds the field, or null when the new value is not one it may take.
 function recordHolder(row,field,value){
  if(field==='legal_waits')return LEGAL_WAITS.includes(value)?row:null;
  if(SHEET_RULES.includes(field))return row.sheet&&typeof row.sheet==='object'&&filled(value)&&!designFor(row.sheet)?row.sheet:null;
- if(field==='access'){const old=arr(row.access);
-  return Array.isArray(value)&&old.length>0&&value.length===old.length&&value.every((a,i)=>a?.person===old[i].person&&a.tool===old[i].tool&&filled(a.role)&&filled(a.given_by))?row:null;}
+ if(field==='access')return Array.isArray(value)&&value.length>0&&value.every(a=>['person','role','tool','given_by'].every(k=>filled(a?.[k])))?row:null;
+ if(field==='seat_check')return arr(row.seats).find(x=>x?.already_paid===true&&low(x.tool)===low(value))??null;
  return Object.hasOwn(row,field)&&sameShape(row[field],value)?row:null;
 }
-const recordRule=field=>field==='access'?'access keeps the same rows in the same order with the same person and tool; only role and given_by change'
+const recordRule=field=>field==='access'?'access is the whole list, and each row has person, role, tool and given_by'
+ :field==='seat_check'?'seat_check is the exact tool name of a seats row marked already paid'
  :field==='legal_waits'?LEGAL_WAITS_RULE:SHEET_RULES.includes(field)?'this sheet rule is not yours to edit here: code writes a designed sheet\'s rules, and a rule is never empty'
  :'not a descriptive fact of the record';
+const low=x=>String(x??'').trim().toLowerCase();
+// Who may see what: code applies only what it can tell gives no more access, never the writer's word for it (review of 408,
+// 28 Dec 2026: "narrows":true let Viewer become full control, and a quote that forbade a grant let it in). A new wording is
+// taken only in one closed form and never judged as free text (each round of review found a new phrasing that got past a list
+// of banned words): one level at or below the old one, optionally one named place; or the folders left to the owner alone.
+// Anything else is not applied: the founder is told what was asked, the earlier value stays, and nothing is held for it.
+const LEVELS=Object.freeze({viewer:1,'view only':1,'read only':1,'read-only':1,commenter:2,'can comment':2,contributor:3,editor:3,manager:4,administrator:5,admin:5,owner:5,'full control':5,'can view':1,'can edit':3,'full access':5});
+const LEVEL_FIRST=new RegExp(`^(${Object.keys(LEVELS).join('|')})\\b(.*)$`);
+const level=role=>{const m=low(role).match(LEVEL_FIRST);return m?{rank:LEVELS[m[1]],rest:m[2].trim()}:null;};
+// The closed form of a new role: "Viewer", or "Editor on the Uploads folder only".
+const GRANT=/^(viewer|can view|commenter|can comment|can edit|editor)( (?:on|in|of)((?: [a-z0-9]+(?:['’-][a-z0-9]+)*){1,3}) (?:folder|sheet|tab|file|tracker) only)?$/;
+// The one to three words name a place; a level or a joining word there would name a second grant.
+const MORE=/\b(?:view\w*|comment\w*|edit\w*|delet\w*|writ\w*|own(?:er\w*|s)|admin\w*|and|or|plus)\b/;
+function noMore(role,than){
+ if(low(role)===low(than))return true;
+ const now=low(role).match(GRANT),was=level(than);
+ if(!now||!was||MORE.test(now[3]||''))return false;
+ // A role that already names a place keeps that same place, so a limit is never dropped or moved.
+ return LEVELS[now[1]]<=was.rank&&(!was.rest||(now[2]||'').trim()===was.rest);
+}
+// The one folder rule code can prove is no looser than any other.
+const OWNER_ALONE=/^only (?:you|the owner) (?:opens?|can open) (?:the|every|all) folders?\.?$/;
+const notApplied=asked=>({why:'code applies only a change it can tell gives no more access; this one was not applied and the founder was told. Change the other pages to match the record instead',held:`Not applied, the editor asked for it and code cannot tell that it gives no more access: ${asked}`});
+function accessChange(old,e,granted){
+ const key=a=>low(a.person)+'\u0000'+low(a.tool),seen=new Set(),notes=[],rows=[],more=[];
+ for(const a of e.value){
+  if(seen.has(key(a)))return {why:`access lists ${a.person} on ${a.tool} twice`};
+  seen.add(key(a));const was=old.find(o=>key(o)===key(a));
+  if(!was){const has=granted.find(o=>key(o)===key(a)&&noMore(a.role,o.role));
+   if(!has){more.push(`${a.person} on ${a.tool} as "${a.role}" (new)`);continue;}
+   notes.push(`${has.person} was given access to ${has.tool} as ${a.role}`);rows.push({person:has.person,role:a.role,tool:has.tool,given_by:a.given_by});continue;}
+  if(low(was.role)!==low(a.role)){if(!noMore(a.role,was.role)){more.push(`${was.person} on ${was.tool} as "${a.role}" (it stays "${was.role}")`);continue;}
+   notes.push(`${was.person} on ${was.tool}: "${was.role}" became "${a.role}"`);}
+  rows.push({...was,role:a.role,given_by:a.given_by});
+ }
+ // One row code cannot take leaves the whole list as it was, so a swapped name never drops the person who had it.
+ if(more.length)return notApplied(more.join('; '));
+ for(const o of old)if(!seen.has(key(o)))notes.push(`${o.person} no longer has access to ${o.tool}`);
+ return {value:rows,notes};
+}
+function recordChange(holder,e,granted){
+ if(e.field==='access')return accessChange(arr(holder.access),e,granted);
+ if(e.field==='seat_check')return {notes:[`${holder.tool}: the page now says to check the bill before week 1`]};
+ if(e.field!=='redaction_rule'&&e.field!=='folder_access_rule')return {value:structuredClone(e.value),notes:[]};
+ if(low(holder[e.field])===low(e.value))return {value:e.value,notes:[]};
+ // A rule is a free sentence with nothing to compare, so no new wording is taken but the folders left to the owner alone.
+ if(e.field==='folder_access_rule'&&OWNER_ALONE.test(low(e.value)))return {value:e.value,notes:[`${e.field}: "${holder[e.field]}" became "${e.value}"`]};
+ return notApplied(`${e.field} as "${e.value}" (it stays "${holder[e.field]}")`);
+}
 export function editRecord(decided,edits){
- const mine=edits.filter(e=>/^decisions#/.test(String(e?.at||''))),rest=edits.filter(e=>!mine.includes(e)),refused=[];if(!mine.length)return {decided,rest,applied:[],refused};
+ const mine=edits.filter(e=>/^decisions#/.test(String(e?.at||''))),rest=edits.filter(e=>!mine.includes(e)),refused=[],flags=[],held=[];if(!mine.length)return {decided,rest,applied:[],refused,flags,held};
+ const granted=arr(decided?.decisions?.workflows).flatMap(w=>arr(w.access));
  const next=structuredClone(decided),applied=[],words=v=>typeof v==='string'&&v.trim().length>0&&!/<[^>]*>/.test(v);
  for(const e of mine){const id=e.at.slice(10),plan=id==='plan',row=plan?next?.decisions:arr(next?.decisions?.workflows).find(w=>w?.workflow_id===id);
   const holder=row&&RECORD_FIELDS[plan?'plan':'workflow'].includes(e.field)?recordHolder(row,e.field,e.value):null;
-  const texts=!holder||e.field==='legal_waits'?[]:e.field==='access'?e.value.flatMap(a=>[a.role,a.given_by]):[].concat(e.value);
+  const texts=!holder||e.field==='legal_waits'||e.field==='seat_check'?[]:e.field==='access'?e.value.flatMap(a=>[a.role,a.given_by]):[].concat(e.value);
   const ok=!!holder&&texts.every(words);
   // 6b free run 18 Dec 2026 (owner): an edited folder access rule said "unlocked" columns; the rule is printed by code into the
   // Executive summary, so the banned word reached only the final publication check and held the whole Blueprint. A record
   // value meets the same voice and claim rules as any field before it is taken; refused, the earlier value stays.
   const voice=ok?texts.map(v=>voiceFinding(v,{})||(claimFindings(v)[0]??null)).find(Boolean):null;
-  if(ok&&!voice){holder[e.field]=e.field==='access'?row.access.map((a,i)=>({...a,role:e.value[i].role,given_by:e.value[i].given_by})):structuredClone(e.value);applied.push(e);}
+  const change=ok&&!voice?recordChange(holder,e,granted):null;
+  if(change?.held)held.push((plan?'':id+' ')+change.held);
+  if(change&&!change.why){if(e.field==='seat_check')holder.paid_check=true;else holder[e.field]=change.value;applied.push(e);flags.push(...change.notes.map(n=>(plan?'':id+' ')+n));}
   // A designed sheet's rule can never be edited, so it is not asked for again.
-  else refused.push({at:String(e.at),field:String(e.field),...(SHEET_RULES.includes(e.field)&&row?.sheet&&designFor(row.sheet)?{final:true}:{}),why:voice?'refused in code ('+voice+'); say it without it':holder?'not a descriptive fact of the record':recordRule(e.field)});}
- return {decided:next,rest,applied,refused};
+  else refused.push({at:String(e.at),field:String(e.field),...(SHEET_RULES.includes(e.field)&&row?.sheet&&designFor(row.sheet)?{final:true}:{}),why:change?.why??(voice?'refused in code ('+voice+'); say it without it':holder?'not a descriptive fact of the record':recordRule(e.field))});}
+ return {decided:next,rest,applied,refused,flags,held};
 }
 
 // edits -> the edited draft. All of them at once when admission accepts the result; otherwise one by one, leaving out each
@@ -176,10 +229,14 @@ export function applyEdits(doc,edits,{answers,evidence=[],decided=null,prose=nul
  const before=refusal(finish(structuredClone(doc),prior||decided),answers,evidence);
  // A changed record that alone would break a sound draft is not taken: the edit goes on against the record it had.
  if(prior){const why=check(finish(structuredClone(doc)),before);if(why)return {...applyEdits(doc,edits,{answers,evidence,decided:prior,prose}),record_refused:why};}
+ // A line code writes itself cannot be changed in the passage: code prints over it, and the edit is never counted as applied.
+ const settle=(d,list)=>{const bare=finish(structuredClone(doc)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),at=(x,e)=>{const t=target(x.sections,e);return t?.record[t.field];};
+  const lost=list.filter(e=>{const was=at(bare,e);return !same(e.value,was)&&same(at(d,e),was);});
+  return {doc:d,applied:list.filter(e=>!lost.includes(e)),refused:[...refused,...lost.map(e=>({at:e.at,field:e.field,why:'code writes this line itself, so the edit did not land; if the fact is wrong, change the decided record (decisions#...)'}))]};};
  const whole=put(structuredClone(doc),valid);
- if(!check(whole,before))return {doc:whole,applied:valid,refused};
+ if(!check(whole,before))return settle(whole,valid);
  let kept=[];for(const e of valid){const why=check(put(structuredClone(doc),[...kept,e]),before);if(!why)kept.push(e);else refused.push({at:e.at,field:e.field,why});}
- return {doc:put(structuredClone(doc),kept),applied:kept,refused};
+ return settle(put(structuredClone(doc),kept),kept);
 }
 
 // What can be edited: every finding but one about the money block (calculated by the server) or the proposal.
@@ -203,7 +260,7 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
   need(reads.some(Boolean),502,'Assessment desk read returned invalid JSON.');
   desk_notes=reads.flatMap((f,i)=>arr(f).map(x=>({reader:DESK_READERS[i].id,...x})));
   // Saved before the editor starts: a run that pauses here never pays for the three reads again.
-  if(keepNotes)await keepNotes(desk_notes);
+  if(keepNotes)await keepNotes(desk_notes,DESK_READERS.filter((_,i)=>!reads[i]).map(r=>r.id));
  }
  if(!findings&&!desk_notes.length)return {doc,applied:[],refused:[],decided,notes:[],unrepaired:[]};
  // Paid TEST 19 Dec 2026 on f293b80: the three desk readers returned 66 to 76 notes, and the editor answering them all in
@@ -211,14 +268,14 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
  // The notes go to the editor in batches of EDITOR_NOTES_PER_CALL, each batch editing the draft the last one left; a
  // later batch cut off at the cap keeps the edits already made. The checker's findings (at most 40) stay one call.
  const batches=findings?[null]:Array.from({length:Math.ceil(desk_notes.length/EDITOR_NOTES_PER_CALL)},(_,i)=>desk_notes.slice(i*EDITOR_NOTES_PER_CALL,(i+1)*EDITOR_NOTES_PER_CALL));
- let cur=doc,now=decided,record=null,shownNow=shown,cuts=0,lastCut=null;const applied=[],refused=[];
+ let cur=doc,now=decided,record=null,shownNow=shown,cuts=0,lastCut=null;const applied=[],refused=[],flags=[],held=[];
  for(const [i,notes] of batches.entries()){
   if(i>0){const d=structuredClone(cur);stripFills(d.sections,now);shownNow=structuredClone(d);applyFills(shownNow.sections,now);}
   const facts=i===0?base:{...base,blueprint:tagged(shownNow.sections),plan_facts:planFacts(cur.sections,answers,evidence,today),...(now?{decisions:now.decisions,data_rules:now.data,excluded_ventures:now.ventures}:{})};
   let raw;try{raw=await run([{role:'system',content:editorPrompt(answers,today,{decided:now,findings})},{role:'user',content:JSON.stringify({...(findings?{checker_findings:withPlaces(findings,shownNow.sections,evidence)}:{desk_notes:notes}),...facts})}]);}
   // A batch cut off at the cap, the first included, is skipped: the edits already made and the notes still to answer are
   // saved, and the next batch goes on (one cut batch never throws away the whole desk edit).
-  catch(e){if(e?.code==='MODEL_CUT_OFF'){lastCut=e;cuts++;console.warn('EDITOR_BATCH_CUT_OFF',i+1,'of',batches.length);if(keepBatch&&i<batches.length-1)await keepBatch(cur,batches.slice(i+1).flat(),now);continue;}throw e;}
+  catch(e){if(e?.code==='MODEL_CUT_OFF'){lastCut=e;cuts++;console.warn('EDITOR_BATCH_CUT_OFF',i+1,'of',batches.length);if(keepBatch&&i<batches.length-1)await keepBatch(cur,batches.slice(i+1).flat(),now,{applied,refused,flags});continue;}throw e;}
   const edits=parseEdits(raw);assertNoSecrets(JSON.stringify(edits),'editor',502);
   record=editRecord(now,edits);const prior=record.applied.length?now:null;
   // A flagged word in the edited text is read before it can throw an edit away.
@@ -231,12 +288,16 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
   const restated=!out.record_refused&&record.applied.length>0&&printed(record.decided)!==printed(now);
   const moved=!out.record_refused&&(out.applied.length>0||restated);cur=out.doc;if(moved)now=record.decided;
   applied.push(...out.applied,...(moved?record.applied:[]));
+  held.push(...record.held);flags.push(...record.held);
+  if(moved)flags.push(...record.flags);
+  // A record change that moves no printed line is named, never dropped unsaid.
+  else if(!out.record_refused)refused.push(...record.applied.map(e=>({at:String(e.at),field:String(e.field),final:true,why:'changes no sentence the pages print, so it was not taken'})));
   refused.push(...record.refused,...out.refused,...(out.record_refused?record.applied.map(e=>({at:String(e.at),field:String(e.field),why:out.record_refused})):[]));
   // A production run fits one writer-sized call (writer-steps.mjs), so the next batch usually starts in the next run:
   // the draft so far and the notes still to answer are saved first, and a resumed run carries on from there.
-  if(keepBatch&&i<batches.length-1)await keepBatch(cur,batches.slice(i+1).flat(),now);
+  if(keepBatch&&i<batches.length-1)await keepBatch(cur,batches.slice(i+1).flat(),now,{applied,refused,flags});
  }
  // Every batch cut off: nothing was edited, and the caller names the editor pass as not applied.
  if(cuts&&cuts===batches.length)throw lastCut;
- return {doc:cur,applied,refused,decided:now,notes:desk_notes||[],unrepaired:findings?unrepairedSections(findings,decidedFindings(cur.sections,{...(now||{}),evidence,today})):[]};
+ return {doc:cur,applied,refused,flags,held,decided:now,notes:desk_notes||[],unrepaired:findings?unrepairedSections(findings,decidedFindings(cur.sections,{...(now||{}),evidence,today})):[]};
 }
