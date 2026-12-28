@@ -23,6 +23,9 @@ const fixture=b=>JSON.parse(readFileSync(new URL(`./fixtures/intake-v2/${b}-v2.j
  assert.equal(new Set(r.planned.map(x=>x.intake_workflow)).size,r.planned.length,'no row planned twice');
  assert.ok(r.planned.every(x=>typeof x.hours_week_now==='number'),'the hours the work takes now come from the answers');}
 assert.equal(workflowRanking({}),null,'no rows, no ranking');
+// The buyer's own number for a workflow travels with its planned row, so code can print it everywhere (27 Dec 2026).
+{const a=fixture('buyer-solo'),v=a.v2||a,id=workflowRanking(a).planned[0].intake_workflow;v.wf.find(w=>w.id===id).metric='days to close the books';
+ assert.equal(workflowRanking(a).planned[0].metric,'days to close the books');assert.ok(!('metric' in workflowRanking(a).planned[1]),'no number given, none invented');}
 {const v=ventureScope(fixture('buyer-multi-venture'));
  assert.deepEqual(v.in_scope,['Loop Labs','Fieldnote']);assert.deepEqual(v.excluded,['Tidewater Capital Partners'],'a listed venture outside the scope is excluded');}
 assert.equal(ventureScope(fixture('buyer-solo')),null,'only a multi-venture buyer has ventures');
@@ -166,6 +169,8 @@ assert.match(decisionsIssue(null,['W1']),/workflows and seats/);
  assert.match(DECIDED_RULE,/ACCESS RULE: /,'every writer call is told');}
 // Class D: a template a step points to is written in that same workflow (free run of 15 Dec 2026: W4 said "send the Invoice
 // Chase email" and its text was nowhere in W4). Code finds the printed text by its line, never by wording or length.
+// 27 Dec 2026: a sample plan named one number on page one and another in its memo. The writer is told there is one.
+assert.match(DECIDED_RULE,/ONE NUMBER RULE: each workflow has exactly one number to watch: [^]*names a second or different number, measure or count to watch, report or judge that workflow by/,'the writer is told prose never names a second number to watch');
 // v8 P1: each workflow's aim is decided once, read from one of its own files, after it goes live.
 {assert.match(bad(d=>{delete d.workflows[0].aim;}),/W1 aim needs metric and where/);
  assert.match(bad(d=>{d.workflows[0].aim.where='the dashboard';}),/W1 aim where must name one of its canonical_files: Weekly log/);

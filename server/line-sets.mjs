@@ -565,6 +565,14 @@ export const SET_USE=Object.freeze({
  access_codes:'Door codes, lockbox codes and keys',
  bail_no_skip_trace:'Bail work and locating people'
 });
+// Of the health set only the emergency replies are sent to patients. The rest are rules for the office, and print under
+// a label that says so: under the replies' label a buyer could paste an office rule into a patient reply (27 Dec 2026).
+export const HEALTH_OFFICE_USE='Rules for your office staff. Do not send these to patients';
+const SENT_TO_PATIENTS=new Set(LINES.filter(l=>l.id.startsWith('health_emergency_')).map(l=>l.text));
+export const byReader=g=>g.set!=='health_privacy'?[g]:[
+ {...g,lines:g.lines.filter(t=>SENT_TO_PATIENTS.has(t))},
+ {...g,use:HEALTH_OFFICE_USE,lines:g.lines.filter(t=>!SENT_TO_PATIENTS.has(t))}
+].filter(x=>x.lines.length);
 export const INDUSTRY_USE='Rules for your industry';
 for(const s of Object.keys(A3_SETS))if(!Object.hasOwn(SET_USE,s))throw new Error(`SET_USE_MISSING ${s}`);
 // The sets one order prints, with their lines (linesFor decides; a set prints when any of its lines is chosen).

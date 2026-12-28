@@ -27,7 +27,7 @@ import {localCodeTrade,healthWordsFor,notices,neverRelaxLines,blueprintIdText} f
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
 import {ASSESSMENT_CREDIT_CENTS,IMPLEMENTATION_TOTAL_CENTS,UPGRADE_BALANCE_CENTS,usd as usdCents} from './prices.mjs';
-import {line,pinnedSetsFor} from './line-sets.mjs';
+import {line,pinnedSetsFor,byReader} from './line-sets.mjs';
 import {healthSignal} from '../assets/intake-v2.js';
 import {PACKS} from './packs.mjs';
 import {REPLY_TO} from './contact.mjs';
@@ -441,7 +441,7 @@ export function pinnedWords(answers={},printedHtml=''){
   const fresh=g.lines.filter(t=>!seen.includes(t.replace(/\s+/g,' ')));if(fresh.length)groups.push({...g,lines:fresh});
  }
  if(!groups.length)return '';
- const body=groups.map(g=>`<div class="callout"><p class="callout-label">${esc(g.use)}</p>${g.lines.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`).join('');
+ const body=groups.flatMap(byReader).map(g=>`<div class="callout"><p class="callout-label">${esc(g.use)}</p>${g.lines.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`).join('');
  return `<section class="section reference" id="workbook-words-to-keep"><h1>${WORDS_TITLE}</h1><p class="intro">Use these words exactly as written wherever the label says. Fill anything in [brackets] before you use it.</p>${body}</section>`;
 }
 

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {structureFixture,answersFixture} from './assessment-structure-fixture.mjs';
 import {renderStructure} from '../server/assessment-structure.mjs';
 import {notices,noticeFindings,printedNoticeFindings,NOTICE_IDS,BACKUP_DAYS,neverRelaxLines,localCodeTrade} from '../server/blueprint-notices.mjs';
-import {line} from '../server/line-sets.mjs';
+import {line,SET_USE,HEALTH_OFFICE_USE} from '../server/line-sets.mjs';
 import {attachFinancialModel} from '../server/assessment-financial.mjs';
 import {volumeText} from './volume-text.mjs';
 import {fixturePublication} from './render-fixture-data.mjs';
@@ -156,6 +156,17 @@ console.log('blueprint-notices-test: notice 7 by trade ok');
    const ex={...noGrowth,wording_edition:edition},report=pub.report;
    assert.equal(printedLegalLines({export_json:ex,intake:a,report}).fired.notices,11,`${name}: digest reprint, edition ${edition}`);
    assert.equal(renderRecords({answers:a,ex,report}).legal_lines.fired.notices,11,`${name}: record at sealing, edition ${edition}`);}
+ }
+ // Office rules never sit under the label that says where a reply is sent: a buyer could paste one to a patient.
+ const boxes=v=>(v.workbook.html.split('id="workbook-words-to-keep"')[1]?.split('</section>')[0]||'').split('<div class="callout">').slice(1).map(shownText).map(t=>flat(t).trim());
+ const EMERGENCY=flat(line('health_emergency_en'));
+ for(const [name,a] of [['dentist, HIPAA ticked',CASES[0][1]],['health practice',buyer('buyer-owner',{c1b:'health_practice'})]]){
+  const all=boxes(read(a,3).v),paste=all.filter(t=>t.startsWith(SET_USE.health_privacy)),office=all.filter(t=>t.startsWith(HEALTH_OFFICE_USE));
+  assert.equal(office.length,1,name+': one block of office rules');
+  for(const l of [BAA,REMIND]){assert.ok(office[0].includes(flat(l)),name+': the rule prints, word for word, for the office');
+   assert.ok(!paste.some(t=>t.includes(flat(l))),name+': an office rule is not under the paste-into-replies label');}
+  if(name==='health practice'){assert.equal(paste.length,1,name+': the replies keep their label');assert.ok(paste[0].includes(EMERGENCY),name+': the emergency reply is there');
+   assert.ok(!office[0].includes(EMERGENCY),name+': and is not called an office rule');}
  }
  // A health buyer's file that lost the sentence is caught, and so are old words under the new check.
  const sent={customer:'Fixture Co',releaseDate:'27 December 2026',version:'1',contact:'x@example.com'};
