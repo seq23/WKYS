@@ -30,7 +30,8 @@ export function head({ title, description, path, noindex, clarity, jsonld, type 
   ].join('');
 }
 
-export const logo = (label = true) => `<a class="logo" href="/"${label ? ' aria-label="We Keep You Spry home"' : ''}><span class="wky">we keep you</span>spry<span>.</span></a>`;
+const LEAF = '<svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d="M27 75C27 45 45 25 76 24C77 54 58 74 27 75Z" fill="currentColor"/><path d="M37 65 60 42" fill="none" stroke="var(--logo-vein,#f6f4eb)" stroke-width="6" stroke-linecap="round"/><circle cx="76" cy="76" r="7" fill="currentColor"/></svg>';
+export const logo = (label = true) => `<a class="logo" href="/"${label ? ' aria-label="We Keep You Spry home"' : ''}>${LEAF}<span class="wky">we keep you</span>spry<span>.</span></a>`;
 
 // hasForm: the page carries the inquiry form, so "Inquire" stays on the page.
 export const header = ({ hasForm }) => `<a class="skip" href="#main">Skip to content</a><header class="nav">${logo()}<button class="menu" aria-expanded="false" aria-controls="navlinks">Menu</button><nav id="navlinks" aria-label="Primary navigation"><a href="/approach">Our approach</a><a href="/experiences">Who we help</a><a href="/scenarios">Sample Case Studies</a><a href="/pricing">Pricing</a><a href="/free-ai-tools">Free tools</a><a href="/directory">AI workflows</a><a href="/resources">Resources</a><a href="/faq">FAQ</a><a href="/blueprint" class="navcta cta-primary">Start your Blueprint</a></nav></header>`;
