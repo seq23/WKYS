@@ -20,8 +20,10 @@ const PROGRAM=/\.(?:m?js|cjs|jsonc?|sql|css|toml|ya?ml)$/i;
 // One printed volume: a block is a line, table cells stay on their row, and the last heading names the place.
 export function htmlLines(html){
  const marked=String(html||'').replace(/<(style|script)[\s\S]*?<\/\1>/gi,' ')
-  .replace(/<h[1-4]\b/gi,'\n\u0001$&').replace(/<\/t[dh]>/gi,' | ')
-  .replace(/<\/?(?:p|li|h[1-6]|tr|div|br|table|section|ul|ol|header|footer|article|aside|figure|figcaption|dt|dd|pre|blockquote|text)\b[^>]*>/gi,'\n$&');
+  .replace(/<\/t[dh]>/gi,' | ')
+  .replace(/<\/?(?:p|li|h[1-6]|tr|div|br|table|section|ul|ol|header|footer|article|aside|figure|figcaption|dt|dd|pre|blockquote|text)\b[^>]*>/gi,'\n$&')
+  // Marked after the line breaks, so the mark stays on the heading's own line.
+  .replace(/<h[1-4]\b/gi,'\u0001$&');
  const out=[];let at='';
  for(const piece of marked.split('\n')){
   const heading=piece.startsWith('\u0001'),text=squash(shownText(piece.replace('\u0001','')));
@@ -112,16 +114,51 @@ export function labelledLines(files){
  }});
  return [...seen].map(([text,places])=>({text,places:[...places]}));
 }
-// The text the checker reads, cut only where the message limit forces it; what was cut is counted, never hidden.
+// The text the checker reads. Each place (a file and a heading, sheet or slide) is numbered once; a line is listed where it
+// is first found, followed by the numbers of its other places. Cut only where the message limit forces it, and counted.
 export function filesText(files,room){
- const legend=files.map(([name],i)=>'F'+(i+1)+' = '+name).join('; '),lines=labelledLines(files);
- let text='FILES: '+legend+'\n',kept=0;
+ const lines=labelledLines(files),index=new Map(),table=[];
+ // Measured as it will travel: escaped inside the user JSON, then again inside the message list.
+ const cost=text=>new TextEncoder().encode(JSON.stringify(JSON.stringify(text))).byteLength-6;
+ const head='FILES: '+files.map(([name],i)=>'F'+(i+1)+' = '+name).join('; ')+'\nPLACES:\n';
+ let left=room-cost(head)-cost('LINES:\n'),at=0,rows='',kept=0;
  for(const l of lines){
-  const row='['+l.places.join('; ')+'] '+l.text+'\n';
-  // Measured as it will travel: escaped inside the JSON message.
-  const cost=new TextEncoder().encode(JSON.stringify(row)).byteLength-2;
-  if(cost>room-4000)break;
-  room-=cost;text+=row;kept++;
+  const added=[],no=place=>{let n=index.get(place);if(!n){index.set(place,n=index.size+1);added.push([place,n+' = '+place+'\n']);}return n;};
+  const [first,...rest]=l.places.map(no);
+  const row=(first!==at?'== '+first+'\n':'')+l.text+(rest.length?' ⟨'+rest.join(',')+'⟩':'')+'\n';
+  const need=cost(row)+added.reduce((a,[,entry])=>a+cost(entry),0);
+  if(need>left){for(const [place] of added)index.delete(place);break;}
+  left-=need;table.push(...added.map(([,entry])=>entry));rows+=row;at=first;kept++;
  }
- return {text,lines:lines.length,dropped:lines.length-kept};
+ return {text:head+table.join('')+'LINES:\n'+rows,lines:lines.length,dropped:lines.length-kept};
 }
+
+export const FILES_RULE=' FINISHED FILES. finished_files holds the text of every file the buyer downloads, printed by our code from the same record: FILES names each file (F1, F2 and so on), PLACES numbers each place (a file and its heading, sheet or slide), and under LINES each "== n" starts the lines first found at place n. A line is listed once, and ⟨n,m⟩ after it names the other places it also appears. Read these lines against decisions, the report and the buyer\'s answers, and against each other. Look for two places that tell the buyer different things about the same point: who approves, what the AI may see or be given, what to paste, who has access, what something costs, which tool or step, which venture or department, personal against business. A difference of wording, order, detail or emphasis that still leaves one answer is never a finding. Class a clash by its harm: hold only when it is on the red list above; "serious" when a person following one of the places would expose data, break the workflow, be charged more than the Blueprint says, or be misled on a legal or money point, and it is not on the red list; flag for every smaller difference. A serious finding also carries "harm" (data_exposed, workflow_broken, surprise_charge or misleading_legal_or_money) and "step" (the step or passage where the person would meet that harm, at most 300 characters): {"section":"...","issue":"...","class":"serious","harm":"...","step":"..."}. Without both it is read as a flag. A correction is made in the record and every file is printed again from it, so the finding\'s section is the report section the wrong line was written from, never a file name (use "Global" when no report section holds it), and the issue names the places that disagree (file and heading), which one the record supports, and what the wrong one should say. A correction never gives a person or a tool more access than the record gives, and never lifts a wait for a lawyer, a licensed person or an owner.';
+export const EARLIER_RULE=' earlier_findings lists serious findings an earlier read made on this Blueprint. Check each against the text as it is now and answer every one in a top-level "earlier" list beside findings: [{"id":"s1","status":"fixed"}] or "open". It is fixed only when no place says it any more. Do not repeat one of them in findings.';
+export const HARMS=['data_exposed','workflow_broken','surprise_charge','misleading_legal_or_money'];
+
+const bytes=value=>new TextEncoder().encode(JSON.stringify(value)).byteLength;
+// Adds the files to the checker's user message inside the message limit. When they do not fit, the snapshot's copy of the
+// section text is left out first (the report carries the same words; the decided record stays). Whatever still does not
+// fit, or could not be built, is returned in unread: never a silent pass.
+export function withFiles({system,user,files,unread=[],max}){
+ const room=u=>max-bytes([{role:'system',content:system},{role:'user',content:JSON.stringify({...u,finished_files:''})}]);
+ let sent=user,read=filesText(files,room(sent));
+ const sections=user.implementation_proposal?.publication_snapshot?.export?.sections;
+ if(read.dropped&&sections){
+  const {publication_snapshot:snapshot,...proposal}=user.implementation_proposal,{sections:_left,...rest}=snapshot.export;
+  sent={...user,implementation_proposal:{...proposal,publication_snapshot:{...snapshot,export:rest}}};read=filesText(files,room(sent));
+ }
+ const missed=[...unread,...(read.dropped?[`${read.dropped} of ${read.lines} lines past the message limit`]:[])];
+ return {user:{...sent,finished_files:read.text},unread:missed};
+}
+
+// A serious finding stays listed until a later read says it is fixed: silence, or a read that no longer mentions it, is open.
+export function carrySerious(open,{serious=[],earlier=[]}={}){
+ const fixed=new Set(earlier.filter(e=>e?.status==='fixed').map(e=>e.id));
+ let n=Math.max(0,...open.map(f=>Number(f.id.slice(1))));
+ const kept=open.filter(f=>!fixed.has(f.id));
+ for(const f of serious)if(!kept.some(k=>k.section===f.section&&k.issue===f.issue))kept.push({id:'s'+(++n),...f});
+ return kept;
+}
+export const seriousFinding=f=>({section:f.section,issue:`Serious (${f.harm.replace(/_/g,' ')}; at: ${f.step}): ${f.issue}`.slice(0,8000)});

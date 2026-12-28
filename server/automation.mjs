@@ -27,6 +27,7 @@ import {confirmWords} from './tool-name-reader.mjs';
 import {withReadLedger} from './read-ledger.mjs';
 import {renderRecords} from './render-records.mjs';
 import {moduleFrames} from './module-frames.mjs';
+import {finishedFiles,carrySerious,seriousFinding} from './finished-file-read.mjs';
 import {researchLane,researchPass,orderResearch,normsFromSets,withNormaliser,writerBlock,RESEARCH_RETRY} from './trade-research.mjs';
 import {checkFigures,publishedFigures} from './benchmarks.mjs';
 import {CURRENT_VERSION,buyerFamily,schema,sections,parseStructure,renderStructure,intakeFacts,customerFigures} from './assessment-structure.mjs';
@@ -112,8 +113,13 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // Three strikes (her ruling 15 Dec 2026): a slip still in this draft after its writer's rewrites (a record count, a depth
  // floor) is a finding for the editor's rounds and a founder flag, so an unsettled one holds the draft for her, never fails it.
  pub.export.render_records.flags=[...(pub.export.render_records.flags||[]),...slips.map(f=>({section:f.section,kind:'held after three tries',text:f.issue})),...waivedFlags];
- const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job},'',false,pub); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
- return {verdict:withStructure(result.verdict,structure),modelPass:result.verdict?.verdict==='pass',red:new Set([...frames,...structure.findings.filter(f=>/carries the emergency line/.test(f.issue))].map(f=>f.section+'\u0000'+f.issue)),cleanup:[...(result.cleanup||[]),...structure.shape],flagged:result.flagged||[],publication:pub,receipt:result.receipt};};
+ const finished_files=await finishedFiles({report,exportJson:pub.export,answers:a.answers,preparedFor:enteredName(a.answers)});
+ const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job,finished_files,earlier_findings:openSerious.map(({id,section,issue})=>({id,section,issue}))},'',false,pub);
+ // The serious findings join the verdict until a read says they are fixed; an unread file is a founder note.
+ openSerious=carrySerious(openSerious,result);if(openSerious.length)warnings.add('SERIOUS_FINDINGS_OPEN');else warnings.delete('SERIOUS_FINDINGS_OPEN');
+ const unread=result.files_unread?[{section:'Global',issue:`Finished files the last check did not read: ${result.files_unread.join(', ')}. Open them before relying on them.`}]:[];if(unread.length)warnings.add('FINISHED_FILES_UNREAD'); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
+ const own=openSerious.map(seriousFinding),checkedVerdict=withStructure(result.verdict,structure);
+ return {verdict:own.length?{...checkedVerdict,verdict:'fail',findings:[...own,...checkedVerdict.findings]}:checkedVerdict,modelPass:result.verdict?.verdict==='pass',red:new Set([...frames,...structure.findings.filter(f=>/carries the emergency line/.test(f.issue))].map(f=>f.section+'\u0000'+f.issue)),cleanup:[...(result.cleanup||[]),...structure.shape],flagged:[...(result.flagged||[]),...unread],publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
  // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).
@@ -141,7 +147,8 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const noteChanges=list=>{if(list?.length)written.record_changes=[...new Set([...(written.record_changes||[]),...list.map(x=>String(x).slice(0,300))])].slice(-20);};
  const noteLost=(stage,out)=>{const at=e=>e.at+'\u0000'+e.field,landed=new Set(out.applied.map(at)),again=new Set(out.refused.map(at));
   lost=[...lost.filter(e=>!landed.has(at(e))&&!again.has(at(e))),...out.refused.map(e=>({stage,at:String(e.at),field:String(e.field||''),why:String(e.why||'').slice(0,200)}))].slice(-20);};
- const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(warnings.has('DESK_READ_NOT_USED')?{desk_read_not_used:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(written.whole?.length?{whole:written.whole}:{}),...(lost.length?{lost}:{})}}):null;
+ let openSerious=resumed?.[1].open_serious||[];
+ const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(openSerious.length?{open_serious:openSerious}:{}),...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(warnings.has('DESK_READ_NOT_USED')?{desk_read_not_used:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(written.whole?.length?{whole:written.whole}:{}),...(lost.length?{lost}:{})}}):null;
  // Held, never failed (her words 16 Dec 2026: "fix all of this and then just re-run all 11"; three strikes, 15 Dec): a draft
  // refusal still standing after its rewrites never ends a job. The latest draft is filed for the founder exactly as an
  // unresolved review is (REVIEW_UNRESOLVED: the draft and its findings saved privately, never sent), with the refusal as a
