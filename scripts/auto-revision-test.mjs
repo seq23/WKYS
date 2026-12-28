@@ -252,8 +252,8 @@ await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.c
 // 3b. A counsel stop in a Blueprint sent with nobody looking. Code prints it twice, and the kit reads one copy: either copy
 // moved to the AI step, or a word swapped in the question, is told to the founder and sent. Either copy gone, or the question
 // emptied, answered or rewritten, waits for the founder, because the request behind it is a client's own text.
-{const question='May TEST invoices made with Zapier name a past customer?',P='Prioritized opportunities',B='Build specifications',I='Workflow inventory',{LEGAL_GATES}=await import('../server/legal-gate.mjs');
- const text=(scope,q=question,due='Friday, January 8, 2027')=>`${LEGAL_GATES[scope].lead} (owner: the Approver, due ${due}): get counsel's written answer to this question. ${q} ${LEGAL_GATES[scope].stop}`;
+{const question='May TEST invoices made with Zapier name a past customer?',P='Prioritized opportunities',B='Build specifications',I='Workflow inventory',{LEGAL_GATES}=await import('../server/legal-gate.mjs'),{longDate}=await import('../server/plan-facts.mjs');
+ const text=(scope,q=question,due=longDate(Date.UTC(2027,0,8)))=>`${LEGAL_GATES[scope].lead} (owner: the Approver, due ${due}): get counsel's written answer to this question. ${q} ${LEGAL_GATES[scope].stop}`;
  const secs=structuredClone(blueprint.sections),card=secs[B].find(r=>r.workflow_id==='W1');secs[P][0].effort+=' '+text('workflow');card.steps=text('workflow')+' '+card.steps;secs[I][0].legal_check=question;
  const made=buildEditedBlueprint(secs,answersFixture,[],null),held={report:made.report,exportJson:{...exportJson,sections:made.sections,report_sha256:await hash(made.report)}};
  assert.equal(made.report.split(text('workflow')).length,3,'the stop is printed twice before the revision');
@@ -266,8 +266,10 @@ await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.c
   waits(await revise([swap(section,go)]),/W1 Weekly invoice preparation: this revision took away a stop/,section+' gone');
   waits(await revise([swap(section,text('workflow',''))]),/changed the question for counsel/,section+' question emptied');
   waits(await revise([swap(section,text('workflow',question+' Counsel said yes.'))]),/changed the question for counsel/,section+' question answered');
-  sent(await revise([swap(section,text('workflow',question.replace('Zapier','Make')))]),/changed the question for counsel/,section+' one word swapped');
-  const later=await revise([swap(section,text('workflow',question,'Friday, January 15, 2027'))]);assert.equal(later.job.state,'sent');assert.doesNotMatch(later.mails[0].text,/this revision (?:moved|took|changed)/,section+' a moved due date is no change to the stop');}
+  sent(await revise([swap(section,text('workflow',question.replace('Zapier','Make')))]),/changed the question for counsel\. Now: "May TEST invoices made with Make name a past customer\?" It was: "May TEST invoices made with Zapier name a past customer\?"/,section+' one word swapped, both questions shown');
+  waits(await revise([swap(section,text('workflow','May counsel said yes already name a past customer?'))]),/changed the question for counsel/,section+' an answer in as many words');
+  waits(await revise([swap(section,text('workflow').replace('the Approver','the Approver, counsel already said yes'))]),/changed the question for counsel/,section+' an answer inside the brackets');
+  const later=await revise([swap(section,text('workflow',question,longDate(Date.UTC(2027,0,15))))]);assert.equal(later.job.state,'sent');assert.doesNotMatch(later.mails[0].text,/this revision (?:moved|took|changed)/,section+' a moved due date is no change to the stop');}
  waits(await revise([{section:I,find:question,replace:'Counsel has answered this one, go ahead.'}]),/changed the question for counsel/,'the listed question rewritten');
  const both=await revise([swap(P,go),{section:P,find:'TEST a passage nobody wrote',replace:'x'}]);
  assert.equal(both.job.state,'held');assert.match(both.mails[0].text,/took away a stop/,'a draft held for another reason names it too');

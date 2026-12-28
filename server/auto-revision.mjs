@@ -30,7 +30,7 @@ const MAX_ANNOUNCE_PER_TICK=5;
 // A copy that is gone, or a question emptied, added to or rewritten, waits for the founder: the request behind it is a
 // client's own text, and only counsel's answer ends a stop.
 const wordsOf=t=>String(t??'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
-const swapped=(a,b)=>a.length===b.length&&a.filter((w,i)=>w!==b[i]).length<=Math.max(1,Math.floor(a.length/5));
+const swapped=(a,b)=>a.length===b.length&&a.filter((w,i)=>w!==b[i]).length<=(a.length>5?2:1);
 export function stopChanges(before,after){
  const names=new Map((before?.['Workflow inventory']||[]).map(r=>[r.workflow_id,r.name])),narrowed=[],gone=[];
  const copies=sections=>{const out=new Map(),seen=new Map();
@@ -39,15 +39,15 @@ export function stopChanges(before,after){
    const n=(seen.get(section+r.workflow_id)||0)+1;seen.set(section+r.workflow_id,n);
    for(const [field,v] of Object.entries(r)){
     const scope=field==='legal_check'?(wordsOf(v).length?'question':''):legalGateScope(v);if(!scope)continue;
-    // The owner and due date in the brackets may move; the question between them and the stop may not.
-    const text=scope==='question'?String(v):legalGateIn(v).slice(LEGAL_GATES[scope].lead.length,-LEGAL_GATES[scope].stop.length).replace(/^ \([^)]*\)/,'');
-    out.set([section,r.workflow_id,n,field].join('|'),{id:r.workflow_id,section,scope,words:wordsOf(text)});}}
+    // The due date may move; the owner, the question and anything added beside them may not go unseen.
+    const text=scope==='question'?String(v):legalGateIn(v).slice(LEGAL_GATES[scope].lead.length,-LEGAL_GATES[scope].stop.length).replace(/, due \w+day \d{1,2} [A-Z][a-z]+ \d{4}\)/,')');
+    out.set([section,r.workflow_id,n,field].join('|'),{id:r.workflow_id,section,scope,words:wordsOf(text),asks:text.replace(/^.*?answer to this question\. /,'').trim()});}}
   return out;};
  const was=copies(before),now=copies(after),add=(list,c,issue)=>{const x={section:c.section,issue:`${c.id}${names.get(c.id)?' '+names.get(c.id):''}: ${issue}`};if(!list.some(y=>y.section===x.section&&y.issue===x.issue))list.push(x);};
  for(const [key,c] of was){const n=now.get(key);
   if(!n){add(gone,c,c.scope==='question'?'this revision took away the question for counsel.':'this revision took away a stop that waits for counsel\'s answer.');continue;}
   if(c.scope==='workflow'&&n.scope==='ai_step')add(narrowed,c,'this revision moved a counsel stop from the whole workflow to its AI step.');
-  if(c.words.join(' ')!==n.words.join(' '))add(swapped(c.words,n.words)?narrowed:gone,c,'this revision changed the question for counsel.');}
+  if(c.words.join(' ')!==n.words.join(' '))add(swapped(c.words,n.words)?narrowed:gone,c,`this revision changed the question for counsel. Now: "${n.asks}" It was: "${c.asks}"`);}
  return {narrowed,gone};}
 const DROP_WHY={NO_SOURCE:'not on the price list and no vendor page was given',STALE_PRICE_LIST:'its price list entry is out of date',NO_PRICE_ON_PAGE:'no price is stated on the page',RETRIEVAL_OFF:'not on the price list, and reading vendor pages is switched off',NOT_AN_OFFICIAL_PAGE:'the link is not the vendor\'s own page',PAGE_UNREADABLE:'the vendor page could not be read',OVER_LIMIT:'the list is full'};
 const plain=e=>String(e?.message||e||'unknown').replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,300)||'unknown';
