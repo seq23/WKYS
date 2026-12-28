@@ -27,6 +27,6 @@ if(typeof document!=='undefined'){
    try{const r=await turn.remote(true);if(r.error==='stale')return;fit(r);answer.textContent=r.ok?r.answer:alexFailText(r);}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);linkAlexPaths(answer);}
 
   });
+  if(topic)topic.addEventListener('change',()=>{session.clearRemote();insightPanel.hidden=true;latestInsight=null;showOffer(null);answer.textContent=topic.value?session.topic(topic.value):'';});
  }
- if(topic&&answer)topic.addEventListener('change',()=>{session.clearRemote();insightPanel.hidden=true;latestInsight=null;answer.textContent=topic.value?session.topic(topic.value):'';});
 }
