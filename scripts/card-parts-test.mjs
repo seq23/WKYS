@@ -104,6 +104,8 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  const bare=[{workflow_id:'W1',owner:'Analyst'}];
  assert.deepEqual(approverLines(approverList(v2(),{family:'pe',decisions:{workflows:bare},names})),['Approver: you choose ______'],'the owner is never shown as the Approver');
  assert.deepEqual(approverLines(approverList(v2(),{family:'owner'})),['Approver: you choose ______']);
+ // One workflow decided and one not: the undecided one still shows in the list, with the blank.
+ assert.deepEqual(approverLines(approverList(v2(),{family:'pe',decisions:{workflows:[ws[0],{workflow_id:'W2',owner:'Office manager'}]},names})),['W1 Weekly board report: CFO','W2 Vendor pay: you choose ______']);
  const labels=['Messages to customers','Spending over an amount','Changes to bank or payment details'];
  const split=approverList(v2(),{family:'owner',decisions:{workflows:ws,c5_approvals:[{who:'COO',touches:labels.slice(0,2)},{who:'Office manager',touches:[labels[2]]}]},names});
  const said=approverLines(split);
