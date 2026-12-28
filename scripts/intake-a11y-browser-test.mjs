@@ -371,7 +371,7 @@ try{
   assert.deepEqual(page.errors,[],'no script error while walking the flow');await page.close();ok();
  }
  // Number boxes take numbers only: a typed comma or dollar sign is dropped, anything else says so under the box.
- for(const width of [320,390]){const page=await open(width,{c1:'owner'});const sel='[data-field="c14_exact"] input';await page.evaluate(s=>document.querySelector(s).closest('details')?.setAttribute('open',''),sel);
+ for(const width of [320,390]){const page=await open(width,{c1:'owner',c10:[{tool:'Slack'}]});const sel='[data-field="c14_exact"] input';await page.evaluate(s=>document.querySelector(s).closest('details')?.setAttribute('open',''),sel);
   assert.ok(await page.$eval(sel,n=>{const c=document.createElement('canvas').getContext('2d'),s=getComputedStyle(n);c.font=s.font;return c.measureText(n.placeholder).width<=n.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);}),`${width}px: the hint fits its box`);
   await page.click(sel);await page.keyboard.type('$5,000,000');assert.equal(await page.inputValue(sel),'5000000','typed commas are dropped');assert.equal(await page.$eval(sel,n=>n.getAttribute('aria-invalid')),null);
   await page.fill(sel,'10-15');const e=await page.$eval(sel,n=>({bad:n.getAttribute('aria-invalid'),says:document.getElementById((n.getAttribute('aria-describedby')||'').split(' ').at(-1))?.textContent}));assert.deepEqual(e,{bad:'true',says:'Numbers only, please.'});
