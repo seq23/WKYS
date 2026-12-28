@@ -267,7 +267,7 @@ await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.c
   waits(await revise([swap(section,text('workflow',''))]),/changed the question for counsel/,section+' question emptied');
   waits(await revise([swap(section,text('workflow',question+' Counsel said yes.'))]),/changed the question for counsel/,section+' question answered');
   sent(await revise([swap(section,text('workflow',question.replace('Zapier','Make')))]),/changed the question for counsel\. Now: "May TEST invoices made with Make name a past customer\?" It was: "May TEST invoices made with Zapier name a past customer\?"/,section+' one word swapped, both questions shown');
-  waits(await revise([swap(section,text('workflow','May counsel said yes already name a past customer?'))]),/changed the question for counsel/,section+' an answer in as many words');
+  waits(await revise([swap(section,text('workflow','May TEST counsel said yes already name a past customer?'))]),/changed the question for counsel/,section+' an answer in as many words');
   waits(await revise([swap(section,text('workflow').replace('the Approver','the Approver, counsel already said yes'))]),/changed the question for counsel/,section+' an answer inside the brackets');
   const later=await revise([swap(section,text('workflow',question,longDate(Date.UTC(2027,0,15))))]);assert.equal(later.job.state,'sent');assert.doesNotMatch(later.mails[0].text,/this revision (?:moved|took|changed)/,section+' a moved due date is no change to the stop');}
  waits(await revise([{section:I,find:question,replace:'Counsel has answered this one, go ahead.'}]),/changed the question for counsel/,'the listed question rewritten');
