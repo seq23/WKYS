@@ -249,23 +249,32 @@ await assert.rejects(sendFounderMail({SPRY_RESEND_KEY:'k',SPRY_EMAIL_FROM:'a@b.c
  assert.throws(()=>applySectionEdits(secs,[{section:'C',find:'Podium',replace:'x'}],editable),/invalid section heading/,'only editable sections');
  assert.throws(()=>applySectionEdits(secs,[],editable),/no usable edits/);
  assert.match(EDIT_RULE,/never a whole section/);}
-// 3b. A counsel stop in a Blueprint sent with nobody looking. Narrowed to the AI step: told to the founder and sent, as a first
-// draft's is. Taken away: the founder decides, because the request behind it is a client's own text.
-{const question='May TEST invoices name a past customer?',P='Prioritized opportunities',{LEGAL_GATES}=await import('../server/legal-gate.mjs');
- const text=scope=>`${LEGAL_GATES[scope].lead} (owner: the Approver): get counsel's written answer to this question. ${question} ${LEGAL_GATES[scope].stop}`;
- const secs=structuredClone(blueprint.sections);secs[P][0].effort+=' '+text('workflow');secs['Workflow inventory'][0].legal_check=question;
+// 3b. A counsel stop in a Blueprint sent with nobody looking. Code prints it twice, and the kit reads one copy: either copy
+// moved to the AI step, or a word swapped in the question, is told to the founder and sent. Either copy gone, or the question
+// emptied, answered or rewritten, waits for the founder, because the request behind it is a client's own text.
+{const question='May TEST invoices made with Zapier name a past customer?',P='Prioritized opportunities',B='Build specifications',I='Workflow inventory',{LEGAL_GATES}=await import('../server/legal-gate.mjs');
+ const text=(scope,q=question,due='Friday, January 8, 2027')=>`${LEGAL_GATES[scope].lead} (owner: the Approver, due ${due}): get counsel's written answer to this question. ${q} ${LEGAL_GATES[scope].stop}`;
+ const secs=structuredClone(blueprint.sections),card=secs[B].find(r=>r.workflow_id==='W1');secs[P][0].effort+=' '+text('workflow');card.steps=text('workflow')+' '+card.steps;secs[I][0].legal_check=question;
  const made=buildEditedBlueprint(secs,answersFixture,[],null),held={report:made.report,exportJson:{...exportJson,sections:made.sections,report_sha256:await hash(made.report)}};
- assert.ok(made.report.includes(text('workflow')),'the stop is printed before the revision');
+ assert.equal(made.report.split(text('workflow')).length,3,'the stop is printed twice before the revision');
  const revise=async(edits,opts={})=>{const w=world({switchOn:true,held});await autorevTick(env,w.call,deps(w,{reply:JSON.stringify({version:1,edits}),...opts}));return w;};
- const swap=replace=>[{section:P,find:text('workflow'),replace}];
- const less=await revise(swap(text('ai_step')));
- assert.equal(less.job.state,'sent',less.job.failure||'');assert.match(less.mails[0].text,/narrowed the stop on W1 Weekly invoice preparation from the whole workflow to only the AI step\. Question: May TEST invoices name a past customer\?/);
- const gone=await revise(swap('Start when ready.'));
- assert.equal(gone.job.state,'ready',gone.job.failure||'');assert.equal(gone.released||0,0,'never sent by itself');assert.match(gone.mails[0].text,/took away the stop on W1 Weekly invoice preparation/);
- const both=await revise([...swap('Start when ready.'),{section:P,find:'TEST a passage nobody wrote',replace:'x'}]);
- assert.equal(both.job.state,'held');assert.match(both.mails[0].text,/took away the stop on W1/,'a draft held for another reason names it too');
+ const swap=(section,replace)=>({section,find:text('workflow'),replace}),go='Start when ready.';
+ const sent=(w,re,why)=>{assert.equal(w.job.state,'sent',why+' '+(w.job.failure||''));assert.match(w.mails[0].text,re,why);};
+ const waits=(w,re,why)=>{assert.equal(w.job.state,'ready',why+' '+(w.job.failure||''));assert.match(w.mails[0].text,re,why);};
+ for(const section of [P,B]){
+  sent(await revise([swap(section,text('ai_step'))]),/W1 Weekly invoice preparation: this revision moved a counsel stop from the whole workflow to its AI step/,section+' narrowed');
+  waits(await revise([swap(section,go)]),/W1 Weekly invoice preparation: this revision took away a stop/,section+' gone');
+  waits(await revise([swap(section,text('workflow',''))]),/changed the question for counsel/,section+' question emptied');
+  waits(await revise([swap(section,text('workflow',question+' Counsel said yes.'))]),/changed the question for counsel/,section+' question answered');
+  sent(await revise([swap(section,text('workflow',question.replace('Zapier','Make')))]),/changed the question for counsel/,section+' one word swapped');
+  const later=await revise([swap(section,text('workflow',question,'Friday, January 15, 2027'))]);assert.equal(later.job.state,'sent');assert.doesNotMatch(later.mails[0].text,/this revision (?:moved|took|changed)/,section+' a moved due date is no change to the stop');}
+ waits(await revise([{section:I,find:question,replace:'Counsel has answered this one, go ahead.'}]),/changed the question for counsel/,'the listed question rewritten');
+ const both=await revise([swap(P,go),{section:P,find:'TEST a passage nobody wrote',replace:'x'}]);
+ assert.equal(both.job.state,'held');assert.match(both.mails[0].text,/took away a stop/,'a draft held for another reason names it too');
+ const red=await revise([swap(P,go)],{verdict:f=>f==='report'?{version:1,verdict:'fail',findings:[{section:P,issue:'TEST a red-list finding'}]}:null});
+ assert.equal(red.job.state,'held');assert.match(red.mails[0].text,/took away a stop/,'a failed quality check names it too');assert.match(red.mails[0].text,/TEST a red-list finding/);
  const same=await revise([{section:P,find:'Return to manual preparation',replace:'Go back to manual preparation'}]);
- assert.equal(same.job.state,'sent',same.job.failure||'');assert.doesNotMatch(same.mails[0].text,/the stop on W1/,'a stop left alone is not mentioned');}
+ assert.equal(same.job.state,'sent',same.job.failure||'');assert.doesNotMatch(same.mails[0].text,/this revision (?:moved|took|changed)/,'a stop left alone is not mentioned');}
 // The writer is told to mark up, and an edit that did not match holds the draft for the founder instead of sending it.
 {const w=world({switchOn:true}),d=deps(w,{reply:JSON.stringify({version:1,edits:[{section:'Executive summary',find:blueprint.sections['Executive summary'][0].strategy,replace:edited['Executive summary'][0].strategy},{section:'Executive summary',find:'a passage the writer misquoted',replace:'new words'}]})});
  const out=await autorevTick(env,w.call,d);

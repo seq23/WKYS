@@ -18,20 +18,37 @@ import {verifySuggestions,outsideBlock,OUTSIDE_HEADING,MAX_SUGGESTIONS} from './
 import {CLIENT_NOTES_MAX} from '../assets/founder-plain-words.js';
 import {autorevEmail} from './auto-revision-email.mjs';
 import {founderVerdict,leadWith} from './founder-mail.mjs';
-import {legalStops} from './decided-fills.mjs';
+import {legalGateIn,legalGateScope} from './decided-fills.mjs';
+import {LEGAL_GATES} from './legal-gate.mjs';
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONTROL=/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 const MAX_ANNOUNCE_PER_TICK=5;
-// What a revision did to the printed counsel stops. A whole-workflow stop that now holds only the AI step is told to the
-// founder and goes on, as a first draft's is (automation.mjs legal_stops_narrowed). A stop that is gone waits for the founder:
-// the request behind it is a client's own text, and only counsel's answer ends a stop.
+// What a revision did to the printed counsel stops. Code prints each stop in more than one place and the kit's files read them
+// one by one, so every printed copy is compared, and its question too. A copy that now holds only the AI step, or a question
+// with a word or two swapped, is told to the founder and goes on, as a first draft's is (automation.mjs legal_stops_narrowed).
+// A copy that is gone, or a question emptied, added to or rewritten, waits for the founder: the request behind it is a
+// client's own text, and only counsel's answer ends a stop.
+const wordsOf=t=>String(t??'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];
+const swapped=(a,b)=>a.length===b.length&&a.filter((w,i)=>w!==b[i]).length<=Math.max(1,Math.floor(a.length/5));
 export function stopChanges(before,after){
- const whole=legalStops(before,'workflow'),part=legalStops(before,'ai_step'),kept=new Set([...legalStops(after,'workflow'),...legalStops(after,'ai_step')].map(w=>w.workflow_id));
- const stillWhole=new Set(legalStops(after,'workflow').map(w=>w.workflow_id)),name=w=>w.workflow_id+(w.name?' '+w.name:''),note=(w,issue)=>({section:'Legal stop',issue:`${issue} Question: ${w.question}`});
- const all=[...whole,...part.filter(p=>!whole.some(w=>w.workflow_id===p.workflow_id))];
- return {narrowed:whole.filter(w=>kept.has(w.workflow_id)&&!stillWhole.has(w.workflow_id)).map(w=>note(w,`This revision narrowed the stop on ${name(w)} from the whole workflow to only the AI step.`)),
-  gone:all.filter(w=>!kept.has(w.workflow_id)).map(w=>note(w,`This revision took away the stop on ${name(w)} that waits for counsel's answer.`))};}
+ const names=new Map((before?.['Workflow inventory']||[]).map(r=>[r.workflow_id,r.name])),narrowed=[],gone=[];
+ const copies=sections=>{const out=new Map(),seen=new Map();
+  for(const [section,rows] of Object.entries(sections||{}))for(const r of Array.isArray(rows)?rows:[]){
+   if(!r?.workflow_id)continue;
+   const n=(seen.get(section+r.workflow_id)||0)+1;seen.set(section+r.workflow_id,n);
+   for(const [field,v] of Object.entries(r)){
+    const scope=field==='legal_check'?(wordsOf(v).length?'question':''):legalGateScope(v);if(!scope)continue;
+    // The owner and due date in the brackets may move; the question between them and the stop may not.
+    const text=scope==='question'?String(v):legalGateIn(v).slice(LEGAL_GATES[scope].lead.length,-LEGAL_GATES[scope].stop.length).replace(/^ \([^)]*\)/,'');
+    out.set([section,r.workflow_id,n,field].join('|'),{id:r.workflow_id,section,scope,words:wordsOf(text)});}}
+  return out;};
+ const was=copies(before),now=copies(after),add=(list,c,issue)=>{const x={section:c.section,issue:`${c.id}${names.get(c.id)?' '+names.get(c.id):''}: ${issue}`};if(!list.some(y=>y.section===x.section&&y.issue===x.issue))list.push(x);};
+ for(const [key,c] of was){const n=now.get(key);
+  if(!n){add(gone,c,c.scope==='question'?'this revision took away the question for counsel.':'this revision took away a stop that waits for counsel\'s answer.');continue;}
+  if(c.scope==='workflow'&&n.scope==='ai_step')add(narrowed,c,'this revision moved a counsel stop from the whole workflow to its AI step.');
+  if(c.words.join(' ')!==n.words.join(' '))add(swapped(c.words,n.words)?narrowed:gone,c,'this revision changed the question for counsel.');}
+ return {narrowed,gone};}
 const DROP_WHY={NO_SOURCE:'not on the price list and no vendor page was given',STALE_PRICE_LIST:'its price list entry is out of date',NO_PRICE_ON_PAGE:'no price is stated on the page',RETRIEVAL_OFF:'not on the price list, and reading vendor pages is switched off',NOT_AN_OFFICIAL_PAGE:'the link is not the vendor\'s own page',PAGE_UNREADABLE:'the vendor page could not be read',OVER_LIMIT:'the list is full'};
 const plain=e=>String(e?.message||e||'unknown').replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,300)||'unknown';
 
@@ -108,13 +125,13 @@ async function draft(env,call,job,deps){
  const note=('Client revision requested: '+cleanNotes.replace(/\s+/g,' ')).slice(0,480);
  const n=await rpc(call,'spry_autorev_save',{p_job:id,p_report:out.generated.report,p_export:exportJson,p_proposal:d0.proposal,p_note:note});
  need(Number.isSafeInteger(n)&&n===started+1,502,'The draft could not be saved.');
- const stops=stopChanges(d0.export_json.sections,out.generated.sections);
+ const stops=stopChanges(d0.export_json.sections,out.generated.sections),stopNotes=[...stops.gone,...stops.narrowed].map(x=>`${x.section}: ${x.issue}`);
  // 3. Two independent QA reviews of what was saved.
  const d1=await rpc(call,'spry_autorev_draft',{p_job:id});
  need(d1&&d1.revision===n&&d1.state==='needs_qa',502,'The saved draft could not be read back.');
  const q=await independentQa({env,serviceRpc:call,d:d1,client,actor,review:deps.review,corrections:cleanNotes});
  if(!q.ok){
-  const qa={verdict:'fail',findings:q.refusal.findings||[],report_passed:q.refusal.report_passed===true};
+  const qa={verdict:'fail',findings:[...stopNotes,...(q.refusal.findings||[])],report_passed:q.refusal.report_passed===true};
   need(await rpc(call,'spry_autorev_finish',{p_job:id,p_state:'held',p_qa:qa,p_failure:'The quality check found something only you can decide.'})===true,502,'The hold could not be recorded.');
   return 'held';
  }
@@ -122,7 +139,7 @@ async function draft(env,call,job,deps){
  // decides, it is never sent by itself.
  const unapplied=out.unapplied||[];
  if(unapplied.length||notMet.length){
-  const findings=[...[...stops.gone,...stops.narrowed].map(x=>x.issue),...notMet,...unapplied.map(u=>`Not applied in ${u.section} (${u.why}): "${u.find}" -> "${u.replace}"`)].slice(0,20);
+  const findings=[...stopNotes,...notMet,...unapplied.map(u=>`Not applied in ${u.section} (${u.why}): "${u.find}" -> "${u.replace}"`)].slice(0,20);
   const qa={verdict:'pass',findings,report_passed:true,unapplied:unapplied.length};
   const why=[unapplied.length&&unapplied.length+' of the writer\'s edits did not match the Blueprint text',notMet.length&&notMet.length+' suggested tool(s) had no source and were left out'].filter(Boolean).join('; ');
   need(await rpc(call,'spry_autorev_finish',{p_job:id,p_state:'held',p_qa:qa,p_failure:why+'; check them before approving.'})===true,502,'The hold could not be recorded.');
