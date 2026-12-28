@@ -280,7 +280,8 @@ export function arithmeticFindings(sections={}){
 // Every code check on the facts sheet, for the sections given (a part, the finishing call, or the merged draft).
 // One finding per section (the checker's verdict holds at most 12), its first issues in full and a count of the rest.
 export function factsFindings(sections={},{evidence=[],today=isoToday()}={}){
- const all=[...dateFindings(sections,today),...evidenceIdFindings(sections,evidence),...arithmeticFindings(sections)],by=new Map();
- for(const f of all)by.set(f.section,[...(by.get(f.section)||[]),f.issue]);
- return [...by].map(([section,issues])=>({section,issue:'Facts sheet (code check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
+ const noted=list=>list.map(f=>({...f,note:true})),money=f=>/shows "[^"]*(?:\$|\bUSD\b)/.test(f.issue);
+ const all=[...noted(dateFindings(sections,today)),...noted(evidenceIdFindings(sections,evidence)),...arithmeticFindings(sections).map(f=>money(f)?f:{...f,note:true})],by=new Map();
+ for(const f of all){const k=f.section+'\u0000'+(f.note?1:0),was=by.get(k)||{section:f.section,note:!!f.note,issues:[]};was.issues.push(f.issue);by.set(k,was);}
+ return [...by.values()].map(({section,note,issues})=>({section,issue:'Facts sheet (code check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:''),...(note?{note}:{})}));
 }

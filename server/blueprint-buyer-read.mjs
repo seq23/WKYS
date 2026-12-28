@@ -87,7 +87,8 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  if(report)findings.push(...renderedFindings(report));
  // Missing step numbers never hold an order, so they are kept out of findings: the passing draft's editor round asks for
  // them, and unfixed they ride as notes (the plan prints whole without them).
- return {findings,warnings,shape:stepShapeFindings(sections)};
+ // A small difference (note:true) is never a rewrite or a hold: it rides with the shape notes to the founder.
+ return {findings:findings.filter(f=>!f.note),warnings,shape:[...stepShapeFindings(sections),...findings.filter(f=>f.note)]};
 }
 // Merge the code findings into one checker verdict: any finding fails it; at most the review contract's count, checker first.
 export function withStructure(verdict,structure){

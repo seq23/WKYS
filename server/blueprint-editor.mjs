@@ -106,7 +106,7 @@ export function namedSections(f){
 // gone); a section code still finds fault in is open, and the draft goes back to the editor with code's words before
 // any check reads it (server/automation.mjs). The checker then reads the whole draft again.
 export function unrepairedSections(findings,code=[]){
- const open=new Map();for(const c of arr(code))if(c?.section)open.set(c.section,[...(open.get(c.section)||[]),String(c.issue||'')]);
+ const open=new Map();for(const c of arr(code))if(c?.section&&!c.note)open.set(c.section,[...(open.get(c.section)||[]),String(c.issue||'')]);
  return arr(findings).map(f=>({finding:f,sections:namedSections(f).filter(h=>open.has(h)),code:namedSections(f).filter(h=>open.has(h)).flatMap(h=>open.get(h))})).filter(u=>u.sections.length);
 }
 // The findings the next editor round answers: only what is still open, each naming the sections left.
