@@ -121,7 +121,7 @@ const threadReply=order=>({'In-Reply-To':threadId(order),References:threadId(ord
 
 const EXPIRED='checkout.session.expired';
 function moneyMail(env,{order,contact,exception},owners){
- const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase(),own=!!buyer&&owners.map(x=>x.toLowerCase()).includes(buyer);
+ const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase(),own=!!buyer&&(owners.map(x=>x.toLowerCase()).includes(buyer)||buyer.endsWith('@wekeepyouspry.com'));
  const mode=isLocalAcceptance(env)||/@example\.invalid$/.test(buyer)||sessionIdMatches(exception.provider_object,false)||sessionIdMatches(order?.stripe_session,false)?'test':'live';
  const amount=order?money(order.amount):'the payment',item=order?product(order):'checkout';
  // Named without claiming how much moved: a refund or dispute can be for part of the order.

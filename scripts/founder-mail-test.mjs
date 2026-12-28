@@ -198,6 +198,10 @@ assert.equal(review.headers['In-Reply-To'],sale.headers.References);
 assert.match(review.text,/Name looks off/);
 const expired=tables();expired.spry_orders[0].status='canceled';expired.spry_contacts[0].email=OWNER;expired.spry_payment_exceptions[0].event_type='checkout.session.expired';
 assert.equal((await notice('payment_exception',{event_key:'spry_payment_exceptions:evt_1:x',t:expired})).subject,'Checkout expired — no money taken — your own test');
+// The live key holds the order id, not Stripe's event id (28 Dec 2026: our own expired test read as "could not confirm").
+assert.equal((await notice('payment_exception',{event_key:'spry_payment_exceptions:'+ID+':payment_exception:',t:expired})).subject,'Checkout expired — no money taken — your own test');
+expired.spry_contacts[0].email='hello@wekeepyouspry.com';
+assert.equal((await notice('payment_exception',{event_key:'spry_payment_exceptions:'+ID+':payment_exception:',t:expired})).subject,'Checkout expired — no money taken — your own test');
 
 // The auto-revision alert: what it is on the order first, then who.
 const job={job_id:'j1',client_id:CLIENT,state:'ready',customer:{business:'Acme'}};
