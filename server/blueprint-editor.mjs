@@ -234,7 +234,7 @@ export async function editDraft(run,doc,{answers,evidence=[],decided=null,today=
   need(reads.some(Boolean),502,'Assessment desk read returned invalid JSON.');
   desk_notes=reads.flatMap((f,i)=>arr(f).map(x=>({reader:DESK_READERS[i].id,...x})));
   // Saved before the editor starts: a run that pauses here never pays for the three reads again.
-  if(keepNotes)await keepNotes(desk_notes);
+  if(keepNotes)await keepNotes(desk_notes,DESK_READERS.filter((_,i)=>!reads[i]).map(r=>r.id));
  }
  if(!findings&&!desk_notes.length)return {doc,applied:[],refused:[],decided,notes:[],unrepaired:[]};
  // Paid TEST 19 Dec 2026 on f293b80: the three desk readers returned 66 to 76 notes, and the editor answering them all in

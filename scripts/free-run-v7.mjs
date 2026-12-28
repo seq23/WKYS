@@ -100,7 +100,8 @@ export async function freeRunBuyer({buyer,lane,render,dir=null,answers=null,twoR
   // What the editor could not land, and what the checker still lists on a passing draft: ours to read, never the buyer's.
   const review=reviewOf(held?held.review:out.review);
   result.checked=typeof review.verdict==='string';
-  for(const k of ['edits_left_out','sections_left_unrepaired','flagged','cleanup'])if(review[k]?.length)result[k]=review[k];
+  for(const k of ['edits_left_out','sections_left_unrepaired','flagged','cleanup','warnings'])if(review[k]?.length)result[k]=review[k];
+  if(review.repair_error)result.repair_error=review.repair_error;
   save('draft.md',out.report);
   if(!out.publication)return result;
   save('export.json',JSON.stringify(out.publication.export));

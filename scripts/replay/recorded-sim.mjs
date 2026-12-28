@@ -74,12 +74,21 @@ export function recordedLane(recording,used={},gaps=new Set()){
  };
 }
 
+// A check this run did not make: a reply nothing recorded, a reply the pipeline could not use, or a round that did not
+// finish. The pipeline ships a paying buyer's draft past these on purpose; the gate never calls such a set checked.
+const UNREAD_WARNINGS=['EDITOR_NOT_APPLIED','DESK_READ_NOT_USED','CLEANUP_CHECK_NOT_RUN'];
+// These two are what the editor answered, read in full, not a check that was missed.
+const EDITOR_ANSWERED=['EDITOR_CHANGED_NOTHING','EDITOR_LEFT_SECTIONS_UNREPAIRED'];
+const unread=result=>[...(result?.warnings||[]).filter(w=>UNREAD_WARNINGS.includes(w)),...(result?.repair_error&&!EDITOR_ANSWERED.includes(result.repair_error)?['REPAIR_NOT_FINISHED '+result.repair_error]:[])];
+export function skippedChecks(result,gaps){return [...[...gaps].map(g=>'no recorded reply for '+g),...unread(result)];}
+
 // What a finished buyer still carries: the checker's and code checks' open items, from the run's own review. A run whose
 // review was not read has none to show, which is never the same as none (null).
 export function openItems(result){
  if(!result?.checked)return null;
  const row=list=>f=>({list,section:f.section??[].concat(f.sections||[]).join(', '),issue:String(f.issue)});
- return [...(result.flagged||[]).map(row('flagged')),...(result.cleanup||[]).map(row('cleanup')),...(result.sections_left_unrepaired||[]).map(row('unrepaired'))];
+ const skipped=[...(result.warnings||[]).filter(w=>UNREAD_WARNINGS.includes(w)),...(result.repair_error?['repair_error '+result.repair_error]:[])].map(issue=>({list:'not_done',section:'',issue}));
+ return [...(result.flagged||[]).map(row('flagged')),...(result.cleanup||[]).map(row('cleanup')),...(result.sections_left_unrepaired||[]).map(row('unrepaired')),...skipped];
 }
 
 const git=(repo,...args)=>execFileSync('git',args,{cwd:repo,encoding:'utf8'}).trim();
@@ -91,21 +100,23 @@ export async function recordedSim({root,out,buyers=BUYERS,markPass=false,render=
   const recording=findRecording(root,buyer,pins);
   if(!recording){report.buyers[buyer]={state:'NO_RECORDING'};log(buyer+' NO_RECORDING');continue;}
   const used={},gaps=new Set();
-  let state;
+  let state,finished;
   const unlist=listAsRecorded(recording.at);
   try{
    const r=await atDate(recording.at,()=>run({buyers:[buyer],lane:recordedLane(recording,used,gaps),render,out,concurrency:1,log:()=>{}}));
-   const result=r.results?.[0];
+   const result=r.results?.[0];finished=result;
    const open=openItems(result);
    state=result?.status||'error: no result';
    if(state==='pass'&&!open)state='not_checked';
    report.buyers[buyer]={state,files:(result?.files||[]).length,findings:result?.findings||[],open,left_out:open?result.edits_left_out||[]:null,why:result?.code?result.code+' '+(result.message||''):''};
   }catch(e){report.buyers[buyer]={state:'error: '+String(e.message||e).slice(0,200)};state=report.buyers[buyer].state;}
   finally{unlist();}
-  Object.assign(report.buyers[buyer],{recorded:recording.at.toISOString(),run:recording.run,calls:used,gaps:[...gaps]});
+  const skipped=skippedChecks(finished,gaps);
+  if(skipped.length&&state==='pass')state=report.buyers[buyer].state='not_checked';
+  Object.assign(report.buyers[buyer],{recorded:recording.at.toISOString(),run:recording.run,calls:used,gaps:[...gaps],skipped});
   const {open,left_out}=report.buyers[buyer];
   const said=open?`${open.length} open findings, ${left_out.length} edits left out`:'open findings NOT CHECKED';
-  log(`${buyer} ${state}: ${said}${gaps.size?'; no recorded reply for '+[...gaps].join(', ')+', so that was not checked':''} (recorded ${recording.run}, ${recording.at.toISOString().slice(0,10)})`);
+  log(`${buyer} ${state}: ${said}${skipped.length?'; '+skipped.join(', ')+', so that was not checked':''} (recorded ${recording.run}, ${recording.at.toISOString().slice(0,10)})`);
  }
  const passed=Object.entries(report.buyers).filter(([,v])=>v.state==='pass').map(([b])=>b);
  report.open_findings=passed.reduce((n,b)=>n+report.buyers[b].open.length,0);
@@ -118,7 +129,7 @@ export async function recordedSim({root,out,buyers=BUYERS,markPass=false,render=
   const missing=BUYERS.filter(b=>!passed.includes(b));
   if(missing.length){log('NAMED STOP SIM11_NOT_ALL_PASS: no pass written, not run: '+missing.join(', '));return {code:1,report};}
   if(git(repo,'status','--porcelain','--untracked-files=no')){log('NAMED STOP SIM11_DIRTY_TREE: tracked files are changed, so this run does not prove the commit; no pass written');return {code:1,report};}
-  writeFileSync(join(root,'sim11-pass.json'),JSON.stringify({wkys_sha:report.wkys_sha,passed,open_findings:report.open_findings,report:join(out,'replay-report.json'),at:report.at},null,1)+'\n');
+  writeFileSync(join(root,'sim11-pass.json'),JSON.stringify({wkys_sha:report.wkys_sha,passed,gaps:passed.flatMap(b=>report.buyers[b].skipped),open_findings:report.open_findings,report:join(out,'replay-report.json'),at:report.at},null,1)+'\n');
   log('sim11-pass.json written for '+report.wkys_sha.slice(0,7));
  }
  return {code:0,report};

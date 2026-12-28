@@ -101,12 +101,13 @@ export async function redeployAccepted(env=process.env,fetchImpl=globalThis.fetc
 }
 
 // The Blueprint proof, read from files on her Mac before any secret or network call. sim: the all-11 simulation record
-// (sim11-pass.json: wkys_sha, passed); real: one {buyer,status,pdf} per real-model run read (a recorded-reply replay never
+// (sim11-pass.json: wkys_sha, passed, gaps: the checks it did not make, which must be an empty list); real: one {buyer,status,pdf} per real-model run read (a recorded-reply replay never
 // counts). Passes only for the commit checked out here, every release buyer type in the simulation and at least
 // REAL_BLUEPRINTS_MIN buyer types with a real Blueprint that passed and printed.
 export function verifyBlueprintProof({head,sim,real,profiles}){
  if(!sim||typeof sim!=='object')stop('SIM11_RECORD_MISSING');
  if(sim.wkys_sha!==head)stop('SIM11_NOT_FOR_CHECKED_OUT_COMMIT');
+ if(!Array.isArray(sim.gaps)||sim.gaps.length)stop('SIM11_CHECK_SKIPPED');
  const passed=Array.isArray(sim.passed)?sim.passed:[];
  if(!profiles.length||profiles.some(p=>!passed.includes(p)))stop('SIM11_NOT_ALL_BUYER_TYPES');
  const ok=[...new Set((Array.isArray(real)?real:[]).filter(r=>r&&r.status==='pass'&&r.pdf===true&&profiles.includes(r.buyer)).map(r=>r.buyer))].sort();

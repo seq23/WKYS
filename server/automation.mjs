@@ -141,7 +141,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  const noteChanges=list=>{if(list?.length)written.record_changes=[...new Set([...(written.record_changes||[]),...list.map(x=>String(x).slice(0,300))])].slice(-20);};
  const noteLost=(stage,out)=>{const at=e=>e.at+'\u0000'+e.field,landed=new Set(out.applied.map(at)),again=new Set(out.refused.map(at));
   lost=[...lost.filter(e=>!landed.has(at(e))&&!again.has(at(e))),...out.refused.map(e=>({stage,at:String(e.at),field:String(e.field||''),why:String(e.why||'').slice(0,200)}))].slice(-20);};
- const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(written.whole?.length?{whole:written.whole}:{}),...(lost.length?{lost}:{})}}):null;
+ const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(warnings.has('DESK_READ_NOT_USED')?{desk_read_not_used:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(written.whole?.length?{whole:written.whole}:{}),...(lost.length?{lost}:{})}}):null;
  // Held, never failed (her words 16 Dec 2026: "fix all of this and then just re-run all 11"; three strikes, 15 Dec): a draft
  // refusal still standing after its rewrites never ends a job. The latest draft is filed for the founder exactly as an
  // unresolved review is (REVIEW_UNRESOLVED: the draft and its findings saved privately, never sent), with the refusal as a
@@ -155,7 +155,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
   catch{report=heldText(doc);}
   const review=JSON.stringify({version:REVIEW_VERSION,verdict:'fail',findings:[finding],held:code,founder_flags:[{section:'Global',kind:'held after three tries',text:issue}],repairs:repairs+(written?.repairs||0),writer_calls:written?.calls??null,...(written?.flags?.length?{writer_flags:written.flags}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
   return new AssessmentJobError('REVIEW_UNRESOLVED','Assessment held for the founder after three tries; founder resolution required.',{findings:[finding],report,review,structured:doc});};
- if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];names.restore(written.names);lost=written.lost||[];if(resumed[1].editor_not_applied===true)warnings.add('EDITOR_NOT_APPLIED');}
+ if(resumed){[round,{structured,repairs,written,edited=false,desk_notes=null}]=[resumed[0],resumed[1]];names.restore(written.names);lost=written.lost||[];if(resumed[1].editor_not_applied===true)warnings.add('EDITOR_NOT_APPLIED');if(resumed[1].desk_read_not_used===true)warnings.add('DESK_READ_NOT_USED');}
  else{
  // A writer call still refused after its three tries is held with what it wrote, marked incomplete: the founder runs it
  // again (a held draft's review fails, and publishing needs a passing receipt, so it can never go out as is).
@@ -221,7 +221,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // The managing editor (blueprint-editor.mjs): the desk readers and the editor go over the whole admitted draft before anyone judges it. An answer
  // that cannot be used leaves the admitted draft as it was, says so on the review record, and the check still decides.
  const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
- const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:prose(),underWaiver,notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);},keepBatch:findings?null:async(d,rest,dec,so)=>{structured=d;desk_notes=rest;if(dec)written.decided=dec;if(so){noteLost('desk',so);noteChanges(so.flags);}await keep(0,structured);}});
+ const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:prose(),underWaiver,notes:findings?null:desk_notes,keepNotes:async(n,unread=[])=>{desk_notes=n;if(unread.length)warnings.add('DESK_READ_NOT_USED');await keep(0,structured);},keepBatch:findings?null:async(d,rest,dec,so)=>{structured=d;desk_notes=rest;if(dec)written.decided=dec;if(so){noteLost('desk',so);noteChanges(so.flags);}await keep(0,structured);}});
  // An edit the admission checks left out goes back to the editor with the reason, in the next round (individual free run,
  // 18 Dec 2026: the same step-7 fix was refused in four rounds, unseen, and the blank step shipped to the checker each time).
  // A repair that narrows a counsel stop to the AI step alone is named on the review record for the founder: a note, never
@@ -276,6 +276,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
    if(out.unrepaired?.length)cleanupOpen=stillOpen(out.unrepaired);}
   catch(e){warnings.add('CLEANUP_EDIT_NOT_KEPT');
    // A re-check that throws never loses the names of the edits that were waiting on it.
+   if(unnamed)warnings.add('CLEANUP_CHECK_NOT_RUN');
    if(unnamed)noteLost('cleanup',{applied:[],refused:[...unnamed.refused,...unnamed.applied.map(x=>({...x,why:'the whole edit was set aside: its re-check did not finish'}))]});console.warn('CLEANUP_EDIT_NOT_KEPT',e instanceof AssessmentJobError?e.code:admissionCode(e));}
  }
  // Code-layer findings still open after the rounds (structure, frames, buyer-read layout) are never the red list: when the
