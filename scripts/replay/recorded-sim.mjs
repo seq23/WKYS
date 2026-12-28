@@ -76,7 +76,7 @@ export function recordedLane(recording,used={},gaps=new Set()){
 
 // A check this run did not make: a reply nothing recorded, a reply the pipeline could not use, or a round that did not
 // finish. The pipeline ships a paying buyer's draft past these on purpose; the gate never calls such a set checked.
-const UNREAD_WARNINGS=['EDITOR_NOT_APPLIED','DESK_READ_NOT_USED','CLEANUP_CHECK_NOT_RUN'];
+const UNREAD_WARNINGS=['EDITOR_NOT_APPLIED','DESK_READ_NOT_USED'];
 // These two are what the editor answered, read in full, not a check that was missed.
 const EDITOR_ANSWERED=['EDITOR_CHANGED_NOTHING','EDITOR_LEFT_SECTIONS_UNREPAIRED'];
 const unread=result=>[...(result?.warnings||[]).filter(w=>UNREAD_WARNINGS.includes(w)),...(result?.repair_error&&!EDITOR_ANSWERED.includes(result.repair_error)?['REPAIR_NOT_FINISHED '+result.repair_error]:[])];

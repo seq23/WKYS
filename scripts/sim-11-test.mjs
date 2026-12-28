@@ -141,10 +141,13 @@ try{
   variant('run-noedit',f=>{f[of(f,'desk')[0]]=fault;f['90-edit.txt']='cut off';});
   {const b=await check('run-noedit',/EDITOR_NOT_APPLIED/,'the desk editor could not be read');
    assert.ok(b.open.some(o=>o.list==='not_done'&&o.issue==='EDITOR_NOT_APPLIED'),'and it is listed as open: '+JSON.stringify(b.open));}
+  // A note on a passing draft ships with no edit round and no second review (her ruling 28 Dec 2026), and stays listed.
   const tidy=JSON.stringify({version:1,verdict:'pass',findings:[{section:'Prioritized opportunities',issue:'Tidy the effort line.',class:'cleanup'}]});
-  const edit=asEdits(doc,{sections:{Architecture:doc.sections.Architecture.map(r=>({...r,data_flow:r.data_flow+' The owner reads it first.'}))}});
-  variant('run-norecheck',f=>{for(const k of of(f,'review'))f[k]=tidy;f['90-edit_repair.txt']=edit;f['91-review.txt']='cut off';});
-  await check('run-norecheck',/CLEANUP_CHECK_NOT_RUN/,'the re-check of the cleanup edit could not be read');
+  variant('run-tidy',f=>{for(const k of of(f,'review'))f[k]=tidy;});
+  {const r=await sim('tidy',{pins:{'buyer-solo':'run-tidy'}}),b=r.report.buyers['buyer-solo'];
+   assert.equal(b.state,'pass',JSON.stringify([b.state,b.skipped,b.why]));
+   assert.ok(b.open.some(o=>o.list==='cleanup'&&o.issue==='Tidy the effort line.'),'the note is listed: '+JSON.stringify(b.open));
+   assert.ok(!b.calls.edit_repair,'no edit round was bought for a note: '+JSON.stringify(b.calls));}
  }
 
  // S10 a gap or a skipped check never earns the marker, however the run came out.
@@ -152,9 +155,9 @@ try{
   const swallow=async({lane})=>{await lane([],'desk').catch(()=>{});return {results:[{status:'pass',files:[],checked:true}]};};
   const r=await sim('swallowed',{...all,run:swallow});assert.equal(r.code,1);assert.ok(!existsSync(marker),'a swallowed gap writes no pass');
   assert.ok(Object.values(r.report.buyers).every(b=>b.state==='not_checked'&&/no recorded reply for desk/.test(b.skipped.join())),JSON.stringify(r.report.buyers['buyer-solo']));
-  for(const extra of [{warnings:['DESK_READ_NOT_USED']},{warnings:['EDITOR_NOT_APPLIED']},{warnings:['CLEANUP_CHECK_NOT_RUN']},{repair_error:'MODEL_CUT_OFF'}]){
+  for(const extra of [{warnings:['DESK_READ_NOT_USED']},{warnings:['EDITOR_NOT_APPLIED']},{repair_error:'MODEL_CUT_OFF'}]){
    const s=await sim('skipped',{...all,run:async()=>({results:[{status:'pass',files:[],checked:true,...extra}]})});assert.equal(s.code,1,JSON.stringify(extra));assert.ok(!existsSync(marker),JSON.stringify(extra));}
-  const ran=await sim('answered',{...all,run:async()=>({results:[{status:'pass',files:[],checked:true,warnings:['CLEANUP_EDIT_NOT_KEPT','CODE_FINDINGS_FLAGGED'],repair_error:'EDITOR_CHANGED_NOTHING'}]})});
+  const ran=await sim('answered',{...all,run:async()=>({results:[{status:'pass',files:[],checked:true,warnings:['CODE_FINDINGS_FLAGGED'],repair_error:'EDITOR_CHANGED_NOTHING'}]})});
   assert.equal(ran.code,0,'an editor that answered is not a missed check');assert.deepEqual(JSON.parse(readFileSync(marker,'utf8')).gaps,[]);
   assert.ok(ran.report.buyers['buyer-solo'].open.some(o=>o.issue==='repair_error EDITOR_CHANGED_NOTHING'),'still listed as open');}
 }finally{rmSync(tmp,{recursive:true,force:true});}
