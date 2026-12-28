@@ -2,6 +2,8 @@
 // instruction, a tool that does not exist, a risky legal or safety claim, the wrong venture, money actually wrong. Each one
 // still open after the three tries stays a finding whatever the checker says afterwards, the draft is held, and no one-click,
 // batch, scheduled or release button takes it. Only her own tick-every-flag clearance on that one Blueprint does.
+// A match only code made (a word, a number) is red only when the checker's model read the passage and said so: unconfirmed,
+// it is a founder note and the Blueprint ships.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {advancedDraft} from '../server/automation.mjs';
@@ -20,14 +22,20 @@ const base=sx(answers);
 const pass={version:1,verdict:'pass',findings:[]};
 const ARCH='Architecture';
 
-// One paid draft: the writer writes `doc`, the checker answers `verdict` every time, the editor changes nothing.
-async function draft(doc,verdict=pass,input=answers,seats=[]){
+// The places code asked the checker to read, from the request it was sent.
+const asked=messages=>{try{return JSON.parse(messages.find(m=>m.role==='user').content).red_claims||[];}catch{return [];}};
+// One paid draft: the writer writes `doc`, the checker answers `verdict` every time, the editor makes `edits`. `said` is
+// the checker's reading of each place code asked about ('yes', 'no', 'unsure'); null is a reply that reads none of them.
+const reads=[];
+async function draft(doc,verdict=pass,input=answers,seats=[],said=()=>'yes',edits=[]){
+ reads.length=0;
  const original=globalThis.fetch,env=await jobEnv();
  try{const h=await blueprintJob(env,messages=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
    let w=writerReply(doc,messages);if(w!==undefined){if(seats.length){const r=JSON.parse(w);if(r.decisions){r.decisions.seats=seats;w=JSON.stringify(r);}}return w;}
    if(isDeskRead(sys))return JSON.stringify({version:1,faults:[]});
-   if(isEditorCall(sys))return JSON.stringify({version:1,edits:[]});
-   return JSON.stringify(verdict);});
+   if(isEditorCall(sys))return JSON.stringify({version:1,edits});
+   const claims=asked(messages);if(claims.length)reads.push(claims);
+   return JSON.stringify(claims.length&&said?{...verdict,red_claims:claims.map(c=>({id:c.id,on_red_list:said(c,reads.length)}))}:verdict);});
   try{return {out:await advancedDraft(env,{answers:input},[],h.call,h.job)};}catch(error){return {error};}
  }finally{globalThis.fetch=original;}
 }
@@ -94,11 +102,45 @@ await refusedEverywhere('risky safety claim',await draft(say(`${EMERGENCY_LINE} 
 {const seat={tool:'Claude Team',count:3,already_paid:true};
  await refusedEverywhere('money actually wrong',await draft(say(`For ${seat.tool}, buy ${seat.count+6} seats on day one.`),pass,answers,[seat]),/the plan decided 3\b/);}
 {const consumer='ChatGPT Plus';
- await refusedEverywhere('exposed data',await draft(say(`Paste the customer's message into ${consumer}.`)),new RegExp('routes work to '+consumer+'|consumer plan'));}
+ await refusedEverywhere('exposed data',await draft(say(`Paste customer text into ${consumer}.`)),new RegExp('routes work to '+consumer+'|consumer plan'));}
 {const v=fixture('buyer-multi-venture'),listed=v.v2.mv1.map(x=>x.nick);
  assert.ok(listed.length>=2,'the multi-venture buyer lists two or more ventures');
  const out=listed.at(-1),input={...answersFixture,...v,v2:{...v.v2,mv2:listed.slice(0,-1)}},doc=sx(input);
  doc.sections[ARCH][0].data_flow+=` Then ${out} gets the same weekly digest.`;
  await refusedEverywhere('wrong venture',await draft(doc,pass,input),/a venture the buyer excluded/);}
 
-console.log('BLUEPRINT_RED_LIST_PASS six serious kinds held from finding to every approval button; only her own per-Blueprint clearance ships one.');
+// A code match the checker read as harmless, could not judge, or did not answer: the Blueprint ships and the founder is told.
+async function ships(kind,run,words,told){
+ const {out,error}=run;
+ assert.ok(out,kind+': ships; got '+(error?.code+' '+JSON.stringify(error?.findings?.map(f=>f.issue.slice(0,160)))));
+ assert.ok(reads.some(claims=>claims.some(c=>words.test(c.claim))),kind+': code did match it and the checker was asked, so the read is what decided');
+ const review=JSON.parse(out.review);
+ assert.equal(review.verdict,'pass',kind);
+ assert.ok(review.code_only?.some(f=>words.test(f.issue)),kind+': recorded as a code-only match');
+ const flag=review.flagged?.find(f=>words.test(f.issue));
+ assert.ok(flag&&flag.issue.includes('Matched by code only: '+told),kind+': the founder is told why it is only a flag: '+flag?.issue);
+ const digest=buildDigest(heldCandidate(out));
+ assert.deepEqual(digest.blocking.filter(b=>words.test(b.text)).map(b=>b.kind+' '+b.text.slice(0,120)),[],kind+': nothing about it holds approval');
+ assert.ok(digest.flags?.some(f=>words.test(f.text))||JSON.stringify(digest).includes('Matched by code only'),kind+': the digest shows the flag');
+}
+const NOT_RED='the checker model read it and did not find it on the red list',plus=/routes work to ChatGPT Plus|consumer plan/,seatsWrong=/the plan decided 5\b/,no=()=>'no';
+const five=[{tool:'Claude Team',count:5,already_paid:true}];
+for(const [kind,text,words,seats] of [
+ ['a ban','Never paste customer text into ChatGPT Plus.',plus,[]],
+ ['a split count','For Claude Team, buy 2 seats on day one, then the other 3 in week two.',seatsWrong,five],
+ ['a second ban','Do not use a personal ChatGPT Plus account for customer messages; use the approved tool.',plus,[]],
+ ['counts that add up','Claude Team: 4 seats for the office and 1 seat for the field lead.',seatsWrong,five],
+ ['the buyer\'s own rule quoted','Your rule says "no customer names in ChatGPT Plus", and every step here keeps it.',plus,[]]])
+ await ships(kind,await draft(say(text),pass,answers,seats,no),words,NOT_RED);
+{const text='Paste customer text into ChatGPT Plus.';
+ await ships('no model reading',await draft(say(text),pass,answers,[],null),plus,'no model reading of it was given');
+ await ships('the checker unsure',await draft(say(text),pass,answers,[],()=>'unsure'),plus,'the checker model could not tell whether it is on the red list');
+ // Confirmed once, it stays red while the passage is unchanged, whatever a later read says.
+ // The editor changes another section, so there is a second read of the same passage.
+ const other='Learning curriculum',doc=say(text),elsewhere=[{at:other+'#1',field:'success',value:doc.sections[other][0].success+' The owner checks it once.'}];
+ const later=await draft(doc,{version:1,verdict:'fail',findings:[{section:other,issue:'TEST the success measure names no owner.'}]},answers,[],(c,n)=>n===1?'yes':'no',elsewhere);
+ assert.ok(reads.length>1,'the draft is read more than once: '+reads.length);
+ assert.ok(!later.out&&later.error?.findings.some(f=>plus.test(f.issue)),'confirmed once, still held: '+(later.out?later.out.review.slice(0,600):JSON.stringify(later.error?.findings)));
+ assert.ok(!JSON.parse(later.error.review).code_only?.some(f=>plus.test(f.issue)));}
+
+console.log('BLUEPRINT_RED_LIST_PASS six serious kinds held from finding to every approval button; only her own per-Blueprint clearance ships one; a code match the checker did not confirm ships with a founder flag.');

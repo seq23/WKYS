@@ -467,6 +467,17 @@ why: review rubric and repair rules: guards against false findings, invented fac
 - For each id answer "limit" when the passage uses the amount only as that same limit;
 - "unsure" when you cannot tell.
 
+### `server/assessment-review.mjs` · RED_CLAIM_CHECK
+why: her words 28 Dec 2026 ("we dont wanna choke the ai"): a word or number match alone never holds a Blueprint; the checker model reads the passage first | decided: 2026-12-28 | verdict: keep
+
+- RED LIST CHECK (judge each by its meaning in context, never by a word or a number alone): red_claims lists places a code check matched that may be on the red list: exposes private or regulated data or weakens security; tells the buyer to do something that damages or loses data; names a tool or feature that does not exist; makes a risky legal or safety claim, a promised result included; puts in the wrong venture; states money that is actually wrong.
+- Add to the returned object "red_claims":[{"id":"C1","on_red_list":"yes"}], exactly one per id supplied: "yes" only when what the passage tells the buyer really does that harm;
+
+### `server/automation.mjs` · advancedDraft
+why: her words 28 Dec 2026 ("we dont wanna choke the ai"): a word or number match alone never holds a Blueprint; the checker model reads the passage first | decided: 2026-12-28 | verdict: keep
+
+- {} Matched by code only: {}. [not sent to a model]
+
 ### `server/assessment-review.mjs` · withMoneyUses
 why: review rubric and repair rules: guards against false findings, invented facts and overreach in repairs | decided: 2026-12-21 | verdict: keep
 
@@ -1857,6 +1868,8 @@ why: the owner ruling is that the AI is not choked and a difference goes to the 
 | `server/assessment-review.mjs` | parseReview | 80 | cuts long text | keeps one line or field inside its page slot | keep |
 | `server/assessment-review.mjs` | parseReview | 8000 | cuts long text | bounds prompt size and cost | keep |
 | `server/assessment-review.mjs` | durableReview | 20000 | cuts long text | bounds prompt size and cost | keep |
+| `server/assessment-review.mjs` | claimText | 7800 | cuts long text | one code finding as the checker reads it; longer than any code writes | keep |
+| `server/automation.mjs` | advancedDraft | REVIEW_FINDINGS_MAX | cuts a list, or a date or id string | the checker reads at most as many matches as a review holds; one past it is unconfirmed and told to the founder | keep |
 | `server/assessment-structure.mjs` | v3Fields | 3 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/assessment-structure.mjs` | elevationIssue | 3 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/assessment-structure.mjs` | elevationIssue | 24 | cuts a short label or a list | keeps one line or field inside its page slot | keep |

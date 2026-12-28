@@ -406,6 +406,10 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
  const at=text=>nameFindings([{section:'Build specifications',id:'W1',field:'steps',text}],dec).map(f=>f.issue).join('\n');
  assert.equal(at('Owner: log minutes in the Time Log tab and the time log, then the Monday Time Log, the Excel Renewal Tracker and the Late payment reminder under the Paste rule.'),'','defined names, a tool word before one and letter case alone pass');
  assert.match(at('Owner: open the Week Plan Log each Monday.'),/names "Week Plan Log", a file or tab decisions does not define \(Time Log, Renewal Tracker workbook, Late payment reminder\)/,'an undefined Title Case log is a finding');
+ const one=text=>nameFindings([{section:'Build specifications',id:'W1',field:'steps',text}],dec)[0],file=one('Owner: open the Week Plan Log each Monday.');
+ // The one exception to "a small difference is a note": the buyer would look for a file the sheet does not have.
+ assert.ok(file&&!file.note&&!file.red,'a file the decisions do not define is rewritten and never holds: '+JSON.stringify(file));
+ assert.equal(one('Apply the redaction rule first.').note,true,'a rule called by its field name is a founder note');
  assert.match(at('Apply the redaction rule first.'),/calls the plan's paste rule "redaction rule": its one name is the Paste rule/,'a rule\'s field name is not its name');
  assert.match(at('Follow the folder access rule.'),/"the folder access rule" without defining it/,'a rule decided as none is never cited');
  assert.match(decidedFindings({'Build specifications':[{workflow_id:'W1',steps:'Owner: fill the Week Plan Log.'}]},{decisions:dec}).map(f=>f.issue).join('\n'),/Week Plan Log/,'decidedFindings runs the names check');
