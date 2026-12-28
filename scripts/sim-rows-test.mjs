@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import {loadPlan,NotRun,rebuild,readParts} from './replay/row-plan.mjs';
 import {recordChange,RECORD_FACTS,CODE_ROWS} from './replay/rows.mjs';
 import {report,cli} from './sim-rows.mjs';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {accessAndHolds,editAccounting} from './replay/edits.mjs';
+import {finishedFiles} from './replay/files.mjs';
+import {smallDifferences,seriousClashes} from './replay/planted.mjs';
+import {sheetsOf} from '../server/sheet-designs.mjs';
+import {sheetXlsx} from '../server/sheet-xlsx.mjs';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -53,9 +58,67 @@ assert.match(stale.misses[0],/not changed in /);
 const none=await recordChange(plan,{facts:[{id:'x',label:'a fact nobody holds',marks:['a','b'],find:()=>null,set:()=>{}}]});
 assert.deepEqual([none.items,none.passed,none.lacking],[0,0,['a fact nobody holds']]);
 
+// Small differences: each planted sentence ships with a founder note. Red when the finding holds the draft instead.
+const small=await smallDifferences(plan);
+assert.deepEqual([small.passed,small.items,small.misses],[7,7,[]]);
+const heldSmall=await smallDifferences(plan,{cls:'hold'});
+assert.equal(heldSmall.passed,0,'a small difference that costs a repair or a hold is a miss');
+// Serious clashes: repaired or told to the founder. Red when the finding is only a note, so no repair is given it.
+const serious=await seriousClashes(plan);
+assert.deepEqual([serious.passed,serious.items,serious.misses],[4,4,[]]);
+const notedSerious=await seriousClashes(plan,{cls:'flag'});
+assert.equal(notedSerious.passed,0,'a serious clash shipped with a note and no repair is a miss');
+assert.match(notedSerious.misses[0],/no repair call was given the finding/);
+// A sentence that never reached the checker tested nothing: red, never a pass.
+const silentLane=await smallDifferences({...plan,draft:async()=>(await plan.draft(l=>l))});
+assert.equal(silentLane.passed,0);
+assert.match(silentLane.misses[0],/could not be planted|never shown/);
+
+// Edit accounting, on a saved reply: every edit lands or is named. Red when the door drops one, or says it took one it did not.
+const calls=mkdtempSync(join(tmpdir(),'wkys-rows-edits-'));
+try{
+ const record=plan.sections['Workflow card'][0],field='rhythm';
+ assert.equal(typeof record[field],'string');
+ const reply=JSON.stringify({version:1,edits:[{at:'Workflow card#1',field,value:record[field]+' Zzqedited.'},{at:'Nowhere#1',field:'x',value:'y'}]});
+ writeFileSync(join(calls,'1-edit.txt'),reply);
+ const saved={...plan,source:'recorded',draft:async wrap=>{await wrap(async()=>reply)([{role:'user',content:JSON.stringify({blueprint:{}})}],'edit');}};
+ const counted=door=>editAccounting(saved,{recording:()=>({calls,files:['1-edit.txt']}),load:async()=>saved,...(door?{door}:{})});
+ const kept=await counted();
+ assert.deepEqual([kept.passed,kept.items,kept.misses],[2,2,[]]);
+ const dropped=await counted(async(run,doc)=>({applied:[],refused:[],sections:doc.sections}));
+ assert.deepEqual([dropped.passed,dropped.misses.length],[0,2],'a door that drops edits in silence is a miss');
+ const claimed=await counted(async(run,doc)=>({applied:[{at:'Workflow card#1',field}],refused:[{at:'Nowhere#1',field:'x'}],sections:doc.sections}));
+ assert.equal(claimed.misses.length,1,'an edit said to be taken that changed nothing is a miss');
+ await assert.rejects(()=>editAccounting(plan,{recording:()=>null,load:async()=>plan}),/nothing was accounted for/);
+}finally{rmSync(calls,{recursive:true,force:true});}
+
+// Access and counsel holds: an ask with no buyer answer is refused and the founder told. Red when the door takes it.
+const takes=async(run,doc,{decided})=>{const next=structuredClone(decided);for(const e of JSON.parse(await run([])).edits){const row=next.decisions.workflows.find(w=>'decisions#'+w.workflow_id===e.at);row[e.field]=e.value;}return {decided:next,flags:[]};};
+const open=await accessAndHolds(plan,{door:takes});
+assert.ok(open.items>0,'the made-up plan has something to ask for');
+assert.equal(open.passed,0,'a door that gives more access is a miss');
+await assert.rejects(()=>accessAndHolds(plan,{door:async(run,doc,{decided})=>({decided,flags:[]})}),/would prove nothing/);
+
+// Finished files: a broken formula, an empty placeholder, a dead link and test text each go red; whole files pass.
+const timeSheet={file:'Time log',design:{use:'time-log',workflows:['Close'],before:['2027-01-04','2027-01-17'],after:['2027-02-01','2027-02-07']}};
+const decisions={workflows:[{workflow_id:'w1',sheet:timeSheet}]},design=sheetsOf(decisions)[0];
+assert.ok(design,'the time log is a design code builds');
+const set=(book,text)=>[{name:'workflows/'+design.name,body:sheetXlsx(book)},{name:'README.md',body:Buffer.from(text)},{name:'start.md',body:Buffer.from('Start here.')}];
+const broken={...design,tabs:design.tabs.map(t=>t.columns?{...t,columns:t.columns.map(c=>c.f?{...c,f:()=>'=NOSUCHFUNCTION(1)'}:c)}:t)};
+const whole=await finishedFiles(plan,{files:set(design,'Read [the start](start.md) and [the site](https://example.com).'),decisions});
+assert.deepEqual([whole.passed,whole.items,whole.misses],[4,4,[]]);
+const bad=await finishedFiles(plan,{files:set(broken,'TODO: write to {{name}}. Read [the start](gone.md).'),decisions});
+assert.deepEqual([bad.passed,bad.items],[0,4],bad.misses.join('\n'));
+const undelivered=await finishedFiles(plan,{files:set(design,'x').slice(1),decisions});
+assert.match(undelivered.misses.join('\n'),/on record and delivered with no formula, or not at all/);
+const had=process.env.SOFFICE;process.env.SOFFICE='/nowhere/soffice';
+await assert.rejects(()=>finishedFiles(plan,{files:set(design,'x'),decisions}),NotRun,'no spreadsheet program is could-not-run, never a pass');
+if(had===undefined)delete process.env.SOFFICE;else process.env.SOFFICE=had;
+
 // The report: exit codes. Only 0 is a pass.
 const good={buyer:'buyer-solo',rows:{'record-change':{items:7,passed:7,misses:[],lacking:[],notes:[]}}};
-const known={ran:true,passed:true,why:'ok'},base={buyers:['buyer-solo'],fixtures:true,known,rows:CODE_ROWS};
+assert.deepEqual(CODE_ROWS.map(r=>r.id),['record-change','small-differences','serious-clashes','edit-accounting','access-and-holds','finished-files']);
+const known={ran:true,passed:true,why:'ok'},base={buyers:['buyer-solo'],fixtures:true,known,rows:CODE_ROWS.slice(0,1)};
 const code=(results,over={})=>report(results,{...base,...over});
 assert.equal(code([good],{slots:[]}).code,0);
 assert.equal(code([good]).code,3,'model rows not run is never a pass');

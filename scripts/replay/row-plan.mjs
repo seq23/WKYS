@@ -144,13 +144,23 @@ function madeUpFacts(plan){
  row.legal_check='Legal gate before this goes live: ask your lawyer whether this may be drafted this way. It does not go live until that answer is in.';
 }
 
+// The same buyer's pipeline run again with the writer and checker lane wrapped by `wrap`: its result and the readable
+// parts of the files it delivered. `lane` makes a fresh recorded or made-up lane, since a lane counts its own calls.
+const drafting=(buyer,{lane,answers=null,at=null})=>async wrap=>{
+ const dir=mkdtempSync(join(tmpdir(),'wkys-row-draft-'));
+ try{
+  const result=await asRecorded({at},()=>freeRunBuyer({buyer,lane:wrap(lane()),render,dir,...(answers?{answers}:{})}));
+  return {result,parts:readParts(result.files.map(f=>({name:f.name,body:readFileSync(join(dir,f.name))})))};
+ }finally{rmSync(dir,{recursive:true,force:true});}
+};
+
 // One buyer's plan, and what the existing simulation says of that buyer (plan.sim). Recorded: its pinned run under
 // `root`, replayed once by that simulation. Made up: the public fixtures. A plan that cannot be loaded, or that the
 // rebuild cannot give back exactly, is not run: a row on a plan unlike the real one proves nothing.
 export async function loadPlan(buyer,{root=null,pins=PINNED,fixtures=false,out=null}={}){
  const work=out||mkdtempSync(join(tmpdir(),'wkys-row-'+buyer+'-')),dir=join(work,buyer),heard={};
  try{
-  let plan;
+  let plan,again;
   if(fixtures){
    mkdirSync(dir,{recursive:true,mode:0o700});
    const norm=await tradeStep(async()=>TRADE_REPLY,intakeAnswers(buyer));
@@ -161,6 +171,7 @@ export async function loadPlan(buyer,{root=null,pins=PINNED,fixtures=false,out=n
    if(same.report!==plan.report)throw new NotRun('the rebuild of the unchanged plan differs from the replayed report');
    madeUpFacts(plan);
    plan.sim=null;
+   again={lane:()=>madeUpWriter(norm.answers),answers:norm.answers};
   }else{
    const recording=findRecording(root,buyer,pins);
    if(!recording)throw new NotRun('no saved recording on this machine');
@@ -175,8 +186,9 @@ export async function loadPlan(buyer,{root=null,pins=PINNED,fixtures=false,out=n
    }finally{undo();}
    const same=await rebuild(plan);
    if(same.report!==plan.report)throw new NotRun('the rebuild of the unchanged plan differs from the replayed report');
+   again={lane:()=>recordedLane(recording),at:recording.at};
    plan.sim={state:sim.state,open:sim.open?.length??null,leftOut:sim.left_out?.length??null,why:sim.why||''};
   }
-  return {...plan,base:await rebuild(plan)};
+  return {...plan,base:await rebuild(plan),draft:drafting(buyer,again)};
  }finally{if(!out)rmSync(work,{recursive:true,force:true});}
 }

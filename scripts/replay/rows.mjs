@@ -4,6 +4,9 @@ import {rebuild,readParts} from './row-plan.mjs';
 import {stripFills} from '../../server/decided-fills.mjs';
 import {LEGAL_GATES} from '../../server/legal-gate.mjs';
 import {oneBuyer} from '../../server/approver.mjs';
+import {accessAndHolds,editAccounting} from './edits.mjs';
+import {finishedFiles} from './files.mjs';
+import {seriousClashes,smallDifferences} from './planted.mjs';
 
 const arr=v=>Array.isArray(v)?v:[],str=v=>typeof v==='string'?v.trim():'';
 const count=(text,needle)=>text.toLowerCase().includes(needle.toLowerCase());
@@ -74,6 +77,11 @@ export async function recordChange(plan,{build=rebuild,facts=RECORD_FACTS}={}){
 
 export const CODE_ROWS=Object.freeze([
  {id:'record-change',title:'Record change reaches every file',run:recordChange},
+ {id:'small-differences',title:'Small differences planted: the draft ships with a founder note',run:smallDifferences},
+ {id:'serious-clashes',title:'Serious clashes planted: repaired or the founder is told',run:seriousClashes},
+ {id:'edit-accounting',title:'Edit accounting on the saved edits: none dropped in silence',run:editAccounting},
+ {id:'access-and-holds',title:'More access or a lifted counsel hold with no buyer answer is refused',run:accessAndHolds},
+ {id:'finished-files',title:'Finished files: formulas, placeholders, links, test text',run:finishedFiles},
 ]);
 
 // Rows that need the model, or are built elsewhere. Each is reported NOT RUN, never passed.

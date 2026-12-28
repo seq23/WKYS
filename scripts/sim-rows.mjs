@@ -14,6 +14,7 @@ import {homedir} from 'node:os';
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {BUYERS} from './replay/saved-drafts.mjs';
+import {findRecording} from './replay/recorded-sim.mjs';
 import {loadPlan,NotRun} from './replay/row-plan.mjs';
 import {CODE_ROWS,NOT_RUN_ROWS} from './replay/rows.mjs';
 
@@ -22,11 +23,13 @@ const HERE=fileURLToPath(import.meta.url),REPO=resolve(dirname(HERE),'..');
 // One buyer: load its plan once, run every row on it.
 export async function buyerRows(buyer,{root,fixtures,out,pins,rows=CODE_ROWS}){
  let plan;
+ // What a row needs to look past the plan it is given: the buyer's other saved runs.
+ const also={load:other=>loadPlan(buyer,{root,fixtures,pins:other}),recording:other=>findRecording(root,buyer,other)};
  try{plan=await loadPlan(buyer,{root,fixtures,out,...(pins?{pins}:{})});}
  catch(e){return {buyer,notRun:(e instanceof NotRun?'':'the plan did not load: ')+String(e.message||e).slice(0,300),rows:{}};}
  const result={buyer,source:plan.source,sim:plan.sim,rows:{}};
  for(const row of rows){
-  try{result.rows[row.id]=await row.run(plan);}
+  try{result.rows[row.id]=await row.run(plan,also);}
   catch(e){result.rows[row.id]={notRun:String(e.message||e).slice(0,300)};}
  }
  return result;
