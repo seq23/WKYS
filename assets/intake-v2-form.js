@@ -112,7 +112,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   rows.forEach((r,i)=>{const line=el('div',null,'iv2-row');
    for(const [c,label,kind,lim] of cols){
     if(kind==='pick'){const s=fk(el('select'),`r${i}:${c}`);s.setAttribute('aria-label',label);s.append(Object.assign(el('option',label),{value:''}));for(const o of [...lim,NOT_SURE]){const id=typeof o==='string'?o:o.id,txt=o===NOT_SURE?'Not sure':typeof o==='string'?(PROVIDER_LABEL[o]||o[0].toUpperCase()+o.slice(1).replace(/_/g,' ')):o.label;s.append(Object.assign(el('option',txt),{value:id}));}s.value=r[c]||'';s.addEventListener('change',()=>{r[c]=s.value||undefined;if(!s.value)delete r[c];put(rows);changed(false);});line.append(s);}
-    else{const n=fk(el('input'),`r${i}:${c}`);n.placeholder=label;if(f.id==='c10'&&c===f.cols[0][0]){const tl=industryTools(v);if(tl.length){const id='iv2t-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const x of tl)dl.append(Object.assign(el('option'),{value:x}));n.setAttribute('list',id);line.append(dl);}}n.setAttribute('aria-label',label);n.maxLength=lim;if(kind==='number')n.inputMode='decimal';n.value=r[c]||'';n.addEventListener('input',()=>{if(kind==='number')plainNumber(n);if(n.value)r[c]=n.value;else delete r[c];put(rows);changed(false);});line.append(n);}
+    else{const n=fk(el('input'),`r${i}:${c}`);n.placeholder=label;if(f.id==='c10'&&c===f.cols[0][0]){const tl=industryTools(v);if(tl.length){const id='iv2t-'+Math.random().toString(36).slice(2,8),dl=el('datalist');dl.id=id;for(const x of tl)dl.append(Object.assign(el('option'),{value:x}));n.setAttribute('list',id);line.append(dl);}}n.setAttribute('aria-label',label);n.maxLength=lim;if(kind==='number')n.inputMode='decimal';n.value=r[c]||'';if(kind==='number')n.id='iv2-'+domId(`${f.id}-${i}-${c}`);n.addEventListener('input',()=>{if(kind==='number'){plainNumber(n);numberNote({},n);}if(n.value)r[c]=n.value;else delete r[c];put(rows);changed(false);});line.append(n);if(kind==='number')numberNote({},n);}
    }
    const x=fk(el('button','Remove','quiet iv2-x'),`r${i}:x`);x.type='button';x.setAttribute('aria-label',`Remove row ${i+1}`);x.addEventListener('click',()=>{if(f.rowIds)removeUnitRow(rows,i,v.wf);else rows.splice(i,1);set(rows.length?rows:undefined);changed(true);});line.append(x);box.append(line);});
   const add=fk(el('button','+ Add a row','quiet'),'add');add.type='button';add.addEventListener('click',()=>{rows.push({});put(rows);nextFocus=()=>wrap.querySelector(`[data-field="${CSS.escape(box.closest('[data-field]')?.dataset.field||'')}"] [data-fk^="r${rows.length-1}:"]`);changed(true);});if(rows.length<maxRows)box.append(add);
@@ -159,7 +159,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   else if(f.kind==='tri'){ctl=triWidget(f,t,get,set,lab.id);box.append(ctl);}
   else if(f.kind==='bool'){const l=el('label',' Yes','intake-consent'),c=fk(el('input'),'yes');c.type='checkbox';c.checked=get()===true;c.setAttribute('aria-labelledby',lab.id);if(opts.required)c.setAttribute('aria-required','true');c.addEventListener('change',()=>{set(c.checked?true:undefined);changed(false);});l.prepend(c);box.append(l);ctl=c;}
   else if(f.kind==='tags'){const n=fk(el('input'),'in');n.placeholder='Separate with commas';n.setAttribute('aria-labelledby',lab.id);if(opts.required)n.setAttribute('aria-required','true');const cur=get();n.value=Array.isArray(cur)?cur.join(', '):'';n.disabled=cur===NOT_SURE;n.addEventListener('input',()=>{const a=n.value.split(',').map(s=>s.trim()).filter(Boolean).map(s=>s.slice(0,80));set(a.length?a:undefined);changed(false);});box.append(n);if(opts.required)notSureToggle(get,set,box);ctl=n;}
-  else{const n=input(f,get,set,opts);lab.htmlFor=n.id='iv2-'+domId(ref);if(opts.required)n.setAttribute('aria-required','true');box.append(n);if(n._dl)box.append(n._dl);if(opts.required&&f.kind!=='text')notSureToggle(get,set,box);ctl=n;}
+  else{const n=input(f,get,set,opts);lab.htmlFor=n.id='iv2-'+domId(ref);if(opts.required)n.setAttribute('aria-required','true');box.append(n);if(n._dl)box.append(n._dl);if(f.kind==='number')numberNote(f,n);if(opts.required&&f.kind!=='text')notSureToggle(get,set,box);ctl=n;}
   if(TEXT_KINDS.has(f.kind))box.append(el('p',NOTE_HINT,'iv2-why'),el('p',NOTE_REMINDER,'iv2-reminder'));
   if(!opts.compact)why(f,box);
   if(invalid.has(ref))markInvalid(box,ctl);
@@ -401,7 +401,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
   finally{inFlight=false;if(!autosave)save.disabled=submit.disabled=false;if(again&&isDirty()&&isCurrent()){again=false;changed(false);}}
  }
  // The server names a field by its code; the buyer reads the question instead.
- function named(m){const k=/^([a-z][a-z0-9_]*): /.exec(m||''),f=k&&ALL_FIELDS.get(k[1]);return f?`${fieldLabel(f,typeOf(v))}: ${m.slice(k[0].length)}`:m;}
+ function named(m){const k=/^([a-z][a-z0-9_]*)(?:\[\d+\](?:\.\w+)?)?: /.exec(m||''),f=k&&ALL_FIELDS.get(k[1]);return f?`${fieldLabel(f,typeOf(v))}: ${m.slice(k[0].length)}`:m;}
  save.addEventListener('click',()=>write(false));submit.addEventListener('click',()=>write(true));
  function cleanup(){clearTimeout(timer);clearTimeout(reviewTimer);trade?.cleanup();window.removeEventListener('beforeunload',onUnload);document.removeEventListener('visibilitychange',onHide);}
 
