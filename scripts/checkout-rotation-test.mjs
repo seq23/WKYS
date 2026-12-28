@@ -190,5 +190,13 @@ try{
  assert.equal(t.won.status,200);plain(t.lost,'other choice, late');assert.match(t.lost.body.error,/Buying for/);assert.equal(world.byKey.size,1);
  t=await inFlight({stuck:true,second:company});
  assert.equal(t.won.status,200);plain(t.lost,'other choice, both at Stripe');assert.equal(world.byKey.size,1);
+ // Another tab or a phone has its own token: an email address alone never gets the link. Refused in these words, while the first tap
+ // is at Stripe and after it, and Stripe hears from one of them only.
+ const other={checkout_recovery_token:'b'.repeat(64)},NOT_THIS_TAB='This checkout cannot be resumed in this tab. Use the original tab or verify your email from the client sign-in page.';
+ const refusedOther=(x,why)=>{assert.deepEqual([x.status,x.body.error,x.body.url],[409,NOT_THIS_TAB,undefined],why+': '+JSON.stringify(x));oneSession(why);};
+ for(const first of [{session:expired},{order:{stripe_session:null,created_at:new Date().toISOString()}}]){
+  reset(first);const gate=holdNth('create',1),a=buy();await gate.there;const during=await buy(other);gate.release();
+  assert.equal((await a).body.url,PAY);refusedOther(during,'other tab, during');refusedOther(await buy(other),'other tab, after');
+ }
 }finally{globalThis.fetch=original;console.error=originalError;}
-console.log('Checkout rotation: same code resumes, another is refused, an expired link rotates only when it can take no money, outages never rotate, two taps make one session and both get its link: PASS');
+console.log('Checkout rotation: same code resumes, another is refused, an expired link rotates only when it can take no money, outages never rotate, two taps in one tab make one session and both get its link, another tab is refused: PASS');

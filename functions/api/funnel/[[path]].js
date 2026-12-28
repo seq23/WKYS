@@ -122,8 +122,9 @@ async function orderFor(call,c,kind,recoveryHash,eventId=null){
  return verifyGuestOrder(o,recoveryHash);
 }
 const OTHER_BUYING_FOR='This checkout was already started with a different “Buying for” choice. Continue with that choice, or email hello@wekeepyouspry.com to change it.';
-// Two taps at once (two tabs or devices): the database refuses the late reserve (400), and Stripe refuses a second request under a key
-// still in use (409) or under the same key with other choices (400). The losing tap only reads: the other tap's open session, or try again.
+// Two taps at once from one tab (also reloaded or duplicated: the recovery token is per tab): the database refuses the late reserve (400),
+// and Stripe refuses a second request under a key still in use (409) or with other choices (400). The losing tap only reads: the other tap's
+// open session, or try again. Another tab or device has another token and never gets here: verifyGuestOrder refuses it.
 const TRY_AGAIN='We could not open your checkout just now. Please wait a moment and try again, or email hello@wekeepyouspry.com.';
 const refusedTap=e=>/^Provider request failed \((400|409)\)\.$/.test(e?.message||'');
 async function otherTapReply(env,call,o,contact,previous,purchaser,live,refusal){
