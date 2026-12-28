@@ -32,7 +32,9 @@ begin
   if o.kind = 'assessment' and o.status = 'pending' and o.amount = p_amount and o.stripe_session = p_session then
     return 'matched';
   end if;
-  v_settle := v_known and o.kind = 'assessment' and o.status = 'pending' and o.blueprint_test_promotion_id is null;
+  -- A link that was already replaced never takes the order back: it is recorded for a person.
+  v_settle := v_known and o.kind = 'assessment' and o.status = 'pending' and o.blueprint_test_promotion_id is null
+    and not exists(select 1 from public.spry_checkout_rotations where order_id = o.id and previous_session = p_session);
   -- The id is made from the session, never the Stripe event, so a replay or a second event adds nothing.
   insert into public.spry_payment_exceptions(event_id, event_type, provider_object, payment_intent, order_id, note)
   values ('evt_' || pg_catalog.md5(p_session), 'checkout.amount_mismatch', p_session, p_intent, o.id,
@@ -52,4 +54,6 @@ begin
 end $$;
 revoke all on function public.spry_settle_checkout_amount(uuid, text, integer, text, text) from public, anon, authenticated;
 grant execute on function public.spry_settle_checkout_amount(uuid, text, integer, text, text) to service_role;
+create table if not exists public.spry_schema_version(migration text primary key,applied_at timestamptz not null default now());
+insert into public.spry_schema_version(migration) values('checkout-amount-mismatch') on conflict do nothing;
 commit;

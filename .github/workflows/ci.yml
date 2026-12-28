@@ -74,6 +74,8 @@ jobs:
         run: node scripts/signwell-fake-browser-test.mjs
       - name: Build the site
         run: npm run build
+      - name: A refused checkout reads as plain words with a sign-in link in Chromium (320 and 390 px, light and dark)
+        run: node scripts/checkout-refusal-browser-test.mjs
       - name: Sales pages never scroll sideways in Chromium (320 and 390 px)
         run: node scripts/phone-width-browser-test.mjs
       - name: Saved-priorities switches on and off, a code saved then cancelled, privacy request wording (320 and 390 px)
