@@ -45,6 +45,16 @@ assert.ok(editableFindings([{section:'Global',issue:'x'},{section:A,issue:'y'}])
 for(const s of ['Costs and capacity','Implementation proposal'])assert.ok(!editableFindings([{section:A,issue:'x'},{section:s,issue:'y'}]),s+' is never the editor\'s');
 // 7b. The record moves with the document, its descriptive facts only, and never on its own.
 {const decided={decisions:{c5_approver:'Owner',redaction_rule:'none',folder_access_rule:'none',seats:[],workflows:[{workflow_id:'W1',owner:'Owner',setup_hours:2,cutoff:'on demand',canonical_fields:['Item'],canonical_files:['Log'],output_unit:'one per week'}]}};
+ // Design 4.1: the before-count, how it is taken and the aim are facts of the record the editor may correct, held to the
+ // rules admission holds them to. Go-live, hours, people and tools are refused by name.
+ {const base={decisions:{...decided.decisions,workflows:[{...decided.decisions.workflows[0],go_live_week:2,baseline_week:1,baseline_how:'You time one run.',hours_now:4,hours_freed:2,aim:null}]}};
+  const one=(field,value)=>editRecord(base,[edit('decisions#W1',field,value)],{answers:{}}),w1=x=>x.decided.decisions.workflows[0];
+  const aim={metric:'late invoices',where:'the Log sheet',read_week:6};
+  assert.deepEqual(w1(one('aim',aim)).aim,aim);assert.equal(w1(one('baseline_week',2)).baseline_week,2);
+  assert.equal(w1(one('baseline_how','You count last week\'s runs in the Log.')).baseline_how,'You count last week\'s runs in the Log.');
+  for(const [field,value] of [['baseline_week',3],['baseline_week',0],['baseline_week','1'],['aim',{...aim,read_week:2}],['aim',{...aim,read_week:14}],['aim',{...aim,where:'your inbox'}],['aim',{...aim,metric:''}],
+    ['go_live_week',1],['setup_hours',9],['hours_freed',4],['owner','Sam'],['approver','Sam'],['client_text_tool','ChatGPT']]){
+   const x=one(field,value);assert.deepEqual(x.decided,base,field+' '+JSON.stringify(value));assert.equal(x.applied.length,0);assert.equal(x.refused[0].field,field);}}
  const rec=x=>editRecord(decided,x),field=edit('decisions#W1','canonical_fields',['Item','Status']);
  assert.deepEqual(rec([field]).decided.decisions.workflows[0].canonical_fields,['Item','Status']);assert.deepEqual(decided.decisions.workflows[0].canonical_fields,['Item'],'the record given in is never changed');
  // A paste rule is a free sentence: the writer never changes it, not even where the record has none.

@@ -1788,6 +1788,11 @@ why: these say why a record correction was refused and go back to the editor onc
 
 - this sheet rule is not yours to edit here: code writes a designed sheet's rules, and a rule is never empty
 
+### `server/blueprint-editor.mjs` · AIM_RULE
+why: the editor may correct the aim in the decided record, held to the same rules admission holds it to, so the result is read after go-live and counted in one of the workflow's own files (design 4.1, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- aim is metric, where (naming one of the canonical_files) and read_week, a whole week after go-live and at most 13
+
 ### `server/blueprint-editor.mjs` · LEVELS
 why: the access levels code can compare, so narrower or wider is worked out from the record and never taken from the writer. A role that is not one of the closed forms is left as it was and noted to the founder; nothing is held for it (reviews of 408, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
