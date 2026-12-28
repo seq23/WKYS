@@ -899,6 +899,7 @@ why: grounding of plan cards and price lines in the research and intake | decide
 
 - No new tools with a monthly price;
 - No new tools; everything uses what you already pay for.
+- No new tools{}; everything else uses what you already pay for.
 
 ### `server/blueprint-plan.mjs` · pageOneTiles
 why: grounding of plan cards and price lines in the research and intake | decided: 2026-12-13 | verdict: keep
