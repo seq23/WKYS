@@ -124,6 +124,7 @@ assert.equal(planCostFromSections({'Cost assumptions':[{workflow_id:'W1',setup_c
   assert.equal(withoutCitedPrices(`USD ${total} a month (E1)`,{a:'E1'},e),'the cited price a month (E1)',`${n} seats of the cited price`);
   r.recurring_cost=`USD ${total}.50 a month: Google Workspace for ${n.toLocaleString('en-US')} users, source E1`;assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,'a total that is no whole number of seats is still refused');
   assert.equal(withoutCitedPrices(`USD ${total}.50 a month (E1)`,{a:'E1'},e),`USD ${total}.50 a month (E1)`);}
+ {const cents=[{id:'E1',price_lines:['USD 0.0132 per message']}];assert.equal(withoutCitedPrices('USD 73.93 (E1)',{a:'E1'},cents),'USD 73.93 (E1)','no whole number of a fraction-of-a-cent price');assert.equal(withoutCitedPrices('USD 13.20 (E1)',{a:'E1'},cents),'the cited price (E1)');}
  for(const bad of ['USD 30 a month: Google Workspace for 1.5 users, source E1','USD 40 a month: Google Workspace for 2 users, source E2']){r.recurring_cost=bad;assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,bad);}
  r.recurring_cost='None: no new subscription is needed';r.setup_cost='USD 20: Google Workspace seat, source E1';assert.throws(()=>validateResearchCosts(d,e),/Unsupported/,'a monthly price never backs a one-time cost');}
 // Page 1 figures come from the same base case as Financial scenarios.

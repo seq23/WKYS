@@ -12,6 +12,9 @@ const key=s=>s.trim().toLowerCase();
 // Every dollar amount in a text, as whole cents ("$1,500", "$52,000.00", "$2.5k", "$1M").
 // One pattern for a money figure, "$" or "USD" (code's own sentences write "USD 125"): every money reader uses it.
 export const MONEY_SOURCE=String.raw`(?:\$|\bUSD)\s?(\d[\d,]*(?:\.\d+)?)(?:\s?([kKmM])\b)?`;
+// A count of people or seats as written, at any size, with or without its commas; countValue reads it.
+export const COUNT=String.raw`(?<![\w,.])(\d{1,3}(?:,\d{3})+|\d+)`;
+export const countValue=s=>Number(String(s).replaceAll(',',''));
 export function dollarAmounts(text){
  return [...String(text).matchAll(new RegExp(MONEY_SOURCE,'g'))].map(m=>Math.round(Number(m[1].replaceAll(',',''))*(m[2]?(/k/i.test(m[2])?1000:1e6):1)*100));
 }
