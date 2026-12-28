@@ -22,6 +22,11 @@ const cand=(over={})=>({client_id:client,client_name:'Acme Ops',revision:1,asses
  assert.notEqual(flagKey(a),flagKey({...a,text:'A different problem entirely.'}));
  assert.ok(flagKey(a).length<=120);}
 
+// 1b. A noted item (nothing to clear) is still one this order has, so it can be marked not real too.
+{const c=cand({export_json:{...cand().export_json,sections:{Notes:[{text:'TEST saves $9,999'}]}}});
+ const note=buildDigest(c).advisory.find(b=>b.kind==='figure_unsourced');assert.ok(note,'the fixture has a noted figure');
+ assert.equal(findFlag(c,note)?.key,flagKey(note),'a noted item can be marked');assert.equal(findFlag(c,{...note,text:'forged'}),null);}
+
 // 2. The server only accepts a flag this order really has.
 const real=buildDigest(cand()).blocking.find(b=>b.kind==='held_finding');
 assert.ok(real,'the fixture order has a held-finding flag (a test on an empty list proves nothing)');

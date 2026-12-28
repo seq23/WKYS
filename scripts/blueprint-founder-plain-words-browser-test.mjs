@@ -14,7 +14,7 @@ let chromium;try{({chromium}=await import('playwright'));}catch{console.error('N
 const client='11111111-1111-4111-8111-111111111111',sha='a'.repeat(64),dsha='d'.repeat(64);
 const cand={client_id:client,revision:2,assessment_revision:23,state:'ready_for_founder_review',intake:{intake_version:2,v2:JSON.parse(readFileSync(new URL('./fixtures/intake-v2/buyer-solo-v2.json',import.meta.url),'utf8')).v2,finance_total_hours_week:'95',finance_eligible_hours_week:'39.5',finance_hourly_value_usd:'21',ack_record:{accepted_at:'2026-12-20T04:38:00.000Z',text_version:'submit-ack-2026-12-11-ai-planning'}},
  export_json:{report_sha256:sha,sections:{Notes:[{text:'TEST saves $9,999'}]},evidence:[],
-  render_records:{flags:[{kind:'warning',section:'Executive summary',text:'SECTION_TOO_THIN'}],asks_heard:[],money_rows:{printed:3,from_buyer:2},legal_lines:{fired:{money:1},expected:['money']},calls_used:23}}};
+  render_records:{flags:[{kind:'warning',section:'Executive summary',text:'SECTION_TOO_THIN'}],asks_heard:[],money_rows:{printed:3,from_buyer:2},legal_lines:{fired:{money:1},expected:['money','R5']},calls_used:23}}};
 let clearedNow=false;
 const ownerRpc=async(fn)=>{if(fn==='spry_blueprint_digest_clear'){clearedNow=true;return {cleared:true};}if(fn==='spry_blueprint_owner_allowed')return true;if(fn==='spry_blueprint_get')return cand;if(fn==='spry_blueprint_queue')return [{client_id:client,revision:2,state:cand.state}];
  if(fn==='spry_blueprint_stuck_queue')return [];if(fn==='spry_blueprint_digest_get')return null;if(fn==='spry_blueprint_policy')return {margin_bps:2500};if(fn==='spry_blueprint_cost_list'||fn==='spry_blueprint_rate_list')return [];if(fn==='spry_blueprint_delivery_status')return {state:'not_published_or_correction_pending'};if(fn==='spry_blueprint_note_get')return null;return {ok:true};};
@@ -54,7 +54,9 @@ try{
   const ready=await page.textContent('.cockpit-push-ready');assert.match(ready,/Approve is locked: \d+ flags? to clear/,'the reason Approve is locked sits next to the buttons');
   await page.waitForFunction(()=>/Renderer said/.test(document.getElementById('root').innerText),null,{timeout:8000});
   // Founder walk 2/58: each flag has a "Fix this" button; on a named section it opens the AI rewrite for that section with the flag as the ask.
-  const fixes=await page.$$('.cockpit-flag-fixbtn');assert.equal(fixes.length,await page.$$eval('.cockpit-digest-flag',n=>n.length),'one fix button per flag at '+width);
+  const fixes=await page.$$('.cockpit-flag-fixbtn');const held=await page.$$eval('.cockpit-digest-flag',n=>n.length),noted=await page.$$eval('div.cockpit-digest-flags>.cockpit-flag-body',n=>n.length);
+  assert.deepEqual([held,noted],[1,2],'one flag holds, two are noted at '+width);assert.match(shown,/Noted, nothing to clear \(2\)/);
+  assert.equal(fixes.length,held+noted,'one fix button per flag and per note at '+width);
   const ticked=await page.$eval('.cockpit-digest-flag input',i=>i.checked);await fixes[0].click();
   assert.equal(await page.$eval('.cockpit-digest-flag input',i=>i.checked),ticked,'the fix button never ticks the flag');
   const st=await page.evaluate(()=>{const m=document.querySelector('details.cockpit-more-tools'),sel=[...document.querySelectorAll('select')].find(s=>[...s.options].some(o=>o.value==='ALL')),ta=[...document.querySelectorAll('textarea')].find(t=>/^Resolve flag:/.test(t.value));return {more:m?.open,sel:sel?.value,ta:!!ta};});
