@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {freeRunBuyer} from './free-run-v7.mjs';
-import {recordedSim,findRecording,PINNED} from './replay/recorded-sim.mjs';
+import {recordedSim,findRecording,recordedLane,PINNED} from './replay/recorded-sim.mjs';
 import {BUYERS,PASS_VERDICT} from './replay/saved-drafts.mjs';
 import {answersFixture,structureFixtureV3,NO_FAULTS,asEdits} from './assessment-structure-fixture.mjs';
 import {sharedSections,PART_SECTIONS,FINISH_SECTIONS} from '../server/blueprint-writer.mjs';
@@ -74,7 +74,7 @@ try{
 
  // S2 the buyer is replayed at the moment its recording was written, and the real clock comes back.
  {const seen=[];const before=Date.now();
-  await sim('clock',{run:async()=>{seen.push(new Date().toISOString().slice(0,10),new Date(Date.now()).toISOString().slice(0,10));return {results:[{status:'pass',files:[]}]};}});
+  await sim('clock',{run:async()=>{seen.push(new Date().toISOString().slice(0,10),new Date(Date.now()).toISOString().slice(0,10));return {results:[{status:'pass',files:[],checked:true}]};}});
   assert.deepEqual(seen,['2026-12-19','2026-12-19'],'the run sees the recording date');
   assert.ok(Math.abs(Date.now()-before)<60000,'the clock is put back');
   await assert.doesNotReject(sim('throws',{run:async()=>{throw Error('boom');}}));
@@ -94,12 +94,32 @@ try{
  // S5 the pass marker: only with all 11, only on a clean tree.
  const marker=join(root,'sim11-pass.json');
  {const r=await sim('mark-one',{markPass:true});assert.equal(r.code,1,'one buyer is not all 11');assert.ok(!existsSync(marker));}
- const all={buyers:BUYERS,markPass:true,pins:Object.fromEntries(BUYERS.map(b=>[b,'run-all'])),run:async()=>({results:[{status:'pass',files:[]}]})};
+ const all={buyers:BUYERS,markPass:true,pins:Object.fromEntries(BUYERS.map(b=>[b,'run-all'])),run:async()=>({results:[{status:'pass',files:[],checked:true}]})};
  for(const b of BUYERS){const d=join(root,'run-all',b,'calls');mkdirSync(d,{recursive:true});writeFileSync(join(d,'01-shared.txt'),'{}');writeFileSync(join(d,'02-finish.txt'),'{}');}
  writeFileSync(join(repo,'tracked'),'2');
  {const r=await sim('dirty',all);assert.equal(r.code,1);assert.ok(!existsSync(marker),'a changed tracked file proves nothing about the commit');}
  writeFileSync(join(repo,'tracked'),'1');
  {const r=await sim('clean',all);assert.equal(r.code,0);const m=JSON.parse(readFileSync(marker,'utf8'));assert.equal(m.passed.length,11);
   assert.equal(m.wkys_sha,execFileSync('git',['rev-parse','HEAD'],{cwd:repo,encoding:'utf8'}).trim());}
+
+ // S6 what is still open on a passing set is listed and counted, never reported as nothing.
+ {const said=[];const held={status:'pass',files:[],checked:true,flagged:[{section:'Cost assumptions',issue:'one seat stated twice'}],cleanup:[{section:'Three quick wins',issue:'a quick win overpromises'}],sections_left_unrepaired:[{sections:['Architecture'],issue:'who opens the folder'}],edits_left_out:[{stage:'desk',at:'For your situation#3',why:'names no editable field'}]};
+  const r=await sim('open',{run:async()=>({results:[held]}),log:l=>said.push(l)});
+  const b=r.report.buyers['buyer-solo'];
+  assert.deepEqual(b.open.map(o=>[o.list,o.section,o.issue]),[['flagged','Cost assumptions','one seat stated twice'],['cleanup','Three quick wins','a quick win overpromises'],['unrepaired','Architecture','who opens the folder']]);
+  assert.equal(b.left_out.length,1);
+  assert.equal(r.report.open_findings,3);
+  assert.equal(JSON.parse(readFileSync(join(out('open'),'replay-report.json'),'utf8')).open_findings,3);
+  assert.ok(said.some(l=>/buyer-solo pass: 3 open findings, 1 edits left out/.test(l)),said.join('\n'));
+  assert.ok(said.some(l=>/1\/1 pass, 3 open findings/.test(l)),said.join('\n'));}
+
+ // S7 a set whose review was not read is not checked: never a pass, never zero findings.
+ {const said=[];const r=await sim('unread',{run:async()=>({results:[{status:'pass',files:[]}]}),log:l=>said.push(l)});
+  const b=r.report.buyers['buyer-solo'];
+  assert.equal(b.state,'not_checked');assert.equal(b.open,null);assert.equal(r.code,1);
+  assert.ok(said.some(l=>/open findings NOT CHECKED/.test(l)),said.join('\n'));}
+ // S8 the real run marks its review as read, so S7 is not every run.
+ {const made=await freeRunBuyer({buyer:'buyer-solo',lane:recordedLane(findRecording(root,'buyer-solo',pins)),render,answers});
+  assert.equal(made.checked,true,'free-run marks a read review: '+made.status+' '+(made.message||''));}
 }finally{rmSync(tmp,{recursive:true,force:true});}
 console.log('sim-11: the pinned recordings replay at their own date; nothing unrecorded passes');

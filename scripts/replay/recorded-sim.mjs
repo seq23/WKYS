@@ -9,6 +9,8 @@
 // never "the newest" and never "try until one passes". Change a pin only for a recording that passes on main.
 // A recording is date-bound (its plan weeks are counted from the day it was written), so each buyer is replayed with the
 // clock set to the moment of its own recording; without that every buyer is refused a week later.
+// Each buyer's report lists what is still open on its set (never a bare pass); a set whose review was not read is
+// not_checked, not a pass.
 // --mark-pass writes <root>/sim11-pass.json for this commit, only when all 11 pass and no tracked file is changed. Use it
 // after every output has been read as each buyer type. Exit 1: a buyer did not pass. Exit 2: nothing recorded.
 import {readdirSync,readFileSync,existsSync,writeFileSync,mkdirSync,statSync} from 'node:fs';
@@ -72,6 +74,14 @@ export function recordedLane(recording,used={},gaps=new Set()){
  };
 }
 
+// What a finished buyer still carries: the checker's and code checks' open items, from the run's own review. A run whose
+// review was not read has none to show, which is never the same as none (null).
+export function openItems(result){
+ if(!result?.checked)return null;
+ const row=list=>f=>({list,section:f.section??[].concat(f.sections||[]).join(', '),issue:String(f.issue)});
+ return [...(result.flagged||[]).map(row('flagged')),...(result.cleanup||[]).map(row('cleanup')),...(result.sections_left_unrepaired||[]).map(row('unrepaired'))];
+}
+
 const git=(repo,...args)=>execFileSync('git',args,{cwd:repo,encoding:'utf8'}).trim();
 
 export async function recordedSim({root,out,buyers=BUYERS,markPass=false,render=localRender(),repo=REPO,run=freeRun,log=console.log,pins=PINNED}){
@@ -86,23 +96,29 @@ export async function recordedSim({root,out,buyers=BUYERS,markPass=false,render=
   try{
    const r=await atDate(recording.at,()=>run({buyers:[buyer],lane:recordedLane(recording,used,gaps),render,out,concurrency:1,log:()=>{}}));
    const result=r.results?.[0];
+   const open=openItems(result);
    state=result?.status||'error: no result';
-   report.buyers[buyer]={state,files:(result?.files||[]).length,findings:result?.findings||[],why:result?.code?result.code+' '+(result.message||''):''};
+   if(state==='pass'&&!open)state='not_checked';
+   report.buyers[buyer]={state,files:(result?.files||[]).length,findings:result?.findings||[],open,left_out:open?result.edits_left_out||[]:null,why:result?.code?result.code+' '+(result.message||''):''};
   }catch(e){report.buyers[buyer]={state:'error: '+String(e.message||e).slice(0,200)};state=report.buyers[buyer].state;}
   finally{unlist();}
   Object.assign(report.buyers[buyer],{recorded:recording.at.toISOString(),run:recording.run,calls:used,gaps:[...gaps]});
-  log(`${buyer} ${state} (recorded ${recording.run}, ${recording.at.toISOString().slice(0,10)})`);
+  const {open,left_out}=report.buyers[buyer];
+  const said=open?`${open.length} open findings, ${left_out.length} edits left out`:'open findings NOT CHECKED';
+  log(`${buyer} ${state}: ${said}${gaps.size?'; no recorded reply for '+[...gaps].join(', ')+', so that was not checked':''} (recorded ${recording.run}, ${recording.at.toISOString().slice(0,10)})`);
  }
- writeFileSync(join(out,'replay-report.json'),JSON.stringify(report,null,1)+'\n',{mode:0o600});
  const passed=Object.entries(report.buyers).filter(([,v])=>v.state==='pass').map(([b])=>b);
- log(`SIM11 ${passed.length}/${buyers.length} pass, $0; results in ${out}`);
+ report.open_findings=passed.reduce((n,b)=>n+report.buyers[b].open.length,0);
+ writeFileSync(join(out,'replay-report.json'),JSON.stringify(report,null,1)+'\n',{mode:0o600});
+ log(`SIM11 ${passed.length}/${buyers.length} pass, ${report.open_findings} open findings on the passing sets, $0; results in ${out}`);
+ log('A replay of recorded replies proves the code path runs; it does not show a plan is good.');
  if(!buyers.length||Object.values(report.buyers).every(v=>v.state==='NO_RECORDING')){log('NAMED STOP REPLAY_NOTHING_RECORDED: no recorded replies under '+root);return {code:2,report};}
  if(passed.length<buyers.length){log('NAMED STOP REPLAY_GATE: a recorded buyer does not pass on this code; fix it before any paid run');return {code:1,report};}
  if(markPass){
   const missing=BUYERS.filter(b=>!passed.includes(b));
   if(missing.length){log('NAMED STOP SIM11_NOT_ALL_PASS: no pass written, not run: '+missing.join(', '));return {code:1,report};}
   if(git(repo,'status','--porcelain','--untracked-files=no')){log('NAMED STOP SIM11_DIRTY_TREE: tracked files are changed, so this run does not prove the commit; no pass written');return {code:1,report};}
-  writeFileSync(join(root,'sim11-pass.json'),JSON.stringify({wkys_sha:report.wkys_sha,passed,report:join(out,'replay-report.json'),at:report.at},null,1)+'\n');
+  writeFileSync(join(root,'sim11-pass.json'),JSON.stringify({wkys_sha:report.wkys_sha,passed,open_findings:report.open_findings,report:join(out,'replay-report.json'),at:report.at},null,1)+'\n');
   log('sim11-pass.json written for '+report.wkys_sha.slice(0,7));
  }
  return {code:0,report};
