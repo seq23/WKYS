@@ -296,7 +296,8 @@ const sameStart=(k,sentence)=>{const w=words5(k);return w.split(" ").length===5&
 const repeats=(s,sentence)=>{const k=s.replace(/[.!?\s]+$/,''),head=sentence.split(': ')[0];return k.length>=20&&(sameStart(k,sentence)||sentence.startsWith(k)||k.startsWith(sentence.replace(/[.!?\s]+$/,''))||head.length>=20&&head!==sentence&&k.startsWith(head+': '));};
 // A labelled code sentence ("Aim: …", "Hours: …") owns its label: a writer's own sentence under that label is dropped too (v8 P1).
 // "Checked on <date>" is code's too: a writer's own check date after it is dropped (solo free run, 16 Dec 2026: two dates per gate).
-const labelOf=s=>/^Checked on /.test(s)||s.startsWith(TOGETHER)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
+// A card's timing line has two forms, "Deadline: ..." and "Runs on demand ..."; each replaces the other.
+const labelOf=s=>/^Runs on demand\b/.test(s)?'Deadline':/^Checked on /.test(s)||s.startsWith(TOGETHER)?'Checked on':/^([A-Z][A-Za-z ]{1,20}): /.exec(s)?.[1];
 const without=(text,sentence)=>{let t=str(text);const label=labelOf(str(sentence));while(sentence&&t){const s=t.startsWith(sentence)?sentence:firstSentence(t);if(s!==sentence&&!repeats(s,sentence)&&!(label&&labelOf(s)===label))break;t=t.slice(s.length).trim();}return t;};
 // A sentence code prints, typed again further down the writer's own text, is dropped wherever it sits: without() only takes
 // the writer's opening sentences, so a second "Folder access rule" printed after one of the writer's own (free run, 27 Dec 2026).
