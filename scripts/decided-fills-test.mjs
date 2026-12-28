@@ -445,9 +445,9 @@ for(const redaction_rule of ['none',`From the job list, paste only Job, Date int
  assert.ok(d.decisions.redaction_rule.includes('names may stay'));
 }
 {const review=v=>({ai_review:JSON.stringify({verdict:'pass',report_sha256:'x',...v}),export_json:{report_sha256:'x'}});
- const notes=recordChangeNotes(review({paste_rule_kept:'Never paste investor names.',record_changes:['W1 aim: changed','Not applied, the editor asked for it and code cannot tell that it gives no more access: a']}));
- assert.equal(notes.length,3);
+ const notes=recordChangeNotes(review({paste_rule_kept:'Never paste investor names.',record_changes:['W1 aim: changed','Not applied: the editor asked for it and code cannot tell that it gives no more access: a','Not applied: W1 access given by "Mallory", that person is not in the record (it stays You)']}));
+ assert.equal(notes.length,4);
  assert.match(notes[0].text,/stricter applies\. Check they read together: Never paste investor names\./);
  assert.match(notes[1].text,/^A repair changed it: W1 aim/);
- assert.match(notes[2].text,/^Not applied/,'a change code refused is never also called a change');}
+ for(const n of notes.slice(2))assert.match(n.text,/^Not applied: /,'a change code refused is never also called a change: '+n.text);}
 console.log('Paste rule: the plan\'s own words survive beside the sheet\'s, on the page and on the record.');

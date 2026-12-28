@@ -7,7 +7,7 @@ import {onRequest,checkoutRecoveryHash} from '../functions/api/funnel/[[path]].j
 import {encryptProviderKey} from '../server/ai-providers.mjs';
 import {hash} from '../server/commercial.mjs';
 import {commercialContractLibrary} from '../server/contract-library.mjs';
-import {GIFT150_CODE,GIFT150_BLUEPRINT_AMOUNT_CENTS,GIFT150_STRIPE_PROMO_LIVE,CHARLESTON100_CODE} from '../server/referral-codes.mjs';
+import {GIFT150_CODE,GIFT150_BLUEPRINT_AMOUNT_CENTS,GIFT150_STRIPE_PROMO_LIVE} from '../server/referral-codes.mjs';
 
 const prod='https://wekeepyouspry.com';
 const env={SPRY_FUNNEL_ENABLED:'true',SPRY_AUTOMATION_ENABLED:'true',SPRY_COMMERCIAL_ENABLED:'true',SPRY_CHECKOUT_ENABLED:'true',SPRY_CHECKOUT_ROTATION_ENABLED:'true',SPRY_STRIPE_SECRET:'sk_live_fixture',SPRY_STRIPE_WEBHOOK_SECRET:'whsec_fixture',SPRY_SUPABASE_URL:'https://fixture.supabase.co',SPRY_FUNNEL_SERVICE_KEY:'fixture',SPRY_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',SPRY_AUTOMATION_TOKEN:'a'.repeat(64),SPRY_PROVIDER_KEY_ENCRYPTION_SECRET:'b'.repeat(64)};
@@ -22,6 +22,8 @@ env.SPRY_GEMINI_PAID_KEY_SHA256=createHash('sha256').update(geminiKey).digest('h
 const token='c'.repeat(64),recovery=await checkoutRecoveryHash(contact,token);
 
 const OLD='cs_live_old1',ORDER='66666666-6666-4666-8666-666666666666';
+// A referral code: $100 off, so weaker than GIFT150.
+const REF={id:'99999999-9999-4999-8999-999999999999',code:'SPRY-ABC234',active:true,expires_at:'2099-01-01T00:00:00Z',redemptions_used:0,max_redemptions:5,source_email:'friend@example.com',discount_cents:10000};
 let world;
 const stripeSession=(id,amount,extra={})=>({id,livemode:true,client_reference_id:ORDER,metadata:{order_id:ORDER},currency:'usd',customer_email:contact.email,amount_total:amount,status:'open',payment_status:'unpaid',payment_intent:null,url:'https://checkout.stripe.com/c/pay/'+id,...extra});
 // One returning buyer: a pending order that already has a Stripe session.
@@ -65,6 +67,7 @@ globalThis.fetch=async(url,o={})=>{
  if(p==='spry_ai_operations')return json([{paused:false}]);
  if(p==='spry_commercial_settings')return json([{id:true,checkout_terms_required:true}]);
  if(p==='spry_agreement_templates')return json([agreement]);
+ if(p==='spry_referral_codes')return json([REF]);
  if(p==='rpc/spry_public_rate'||p==='rpc/spry_accept_agreement')return json(true);
  if(p==='rpc/spry_capture')return json(contact.id);
  if(p==='spry_contacts')return json([contact]);
@@ -74,6 +77,10 @@ globalThis.fetch=async(url,o={})=>{
    if(f!==(world.order.stripe_session?'eq.'+world.order.stripe_session:'is.null'))return json([]);
    Object.assign(world.order,args);}
   return json([{...world.order}]);
+ }
+ if(p==='rpc/spry_bind_public_promo_code'){
+  if(world.order.stripe_session)return json(false);
+  Object.assign(world.order,{referral_code:args.p_code,amount:GIFT150_BLUEPRINT_AMOUNT_CENTS});return json(true);
  }
  if(p==='rpc/spry_reserve_checkout_rotation'){
   await held('reserve');
@@ -109,12 +116,13 @@ try{
   assert.equal(r.body.url,'https://checkout.stripe.com/c/pay/'+OLD);
   assert.equal(world.creates.length,0);assert.ok(!world.calls.some(x=>/bind_(public_promo|referral)/.test(x)),'nothing is bound again');
  }
- // A different code, or a code on an order that has none, stays refused.
- for(const [code,sent] of [[GIFT150_CODE,CHARLESTON100_CODE],[null,GIFT150_CODE]]){
-  reset({code});const r=await buy({discount_code:sent});
-  assert.equal(r.status,409,'different code: '+JSON.stringify(r.body));assert.match(r.body.error,/A checkout already exists/);
-  noNewLink('different code');
- }
+ // A code that is no better than the price on the order keeps the buyer's page as it is (a $100 referral code on a GIFT150 order).
+ {reset({code:GIFT150_CODE});const r=await buy({discount_code:REF.code});
+  assert.equal(r.status,200,'weaker code: '+JSON.stringify(r.body));assert.equal(r.body.url,'https://checkout.stripe.com/c/pay/'+OLD);noNewLink('weaker code');}
+ // A code added to an order with an open page: that page is closed first, then one page at the lower price.
+ {reset();const r=await buy({discount_code:GIFT150_CODE});
+  assert.equal(r.status,200,'code added late: '+JSON.stringify(r.body));assert.equal(world.sessions.get(OLD).status,'expired');
+  assert.equal(world.creates.length,1);assert.equal(world.order.amount,GIFT150_BLUEPRINT_AMOUNT_CENTS);assert.equal(world.order.stripe_session,'cs_live_new1');}
  // Expired, nobody ever tried to pay: one new link, price and discount from the server's own row, not the request.
  reset({code:GIFT150_CODE,session:expired});let r=await buy({discount_code:GIFT150_CODE,amount:1,price:1,unit_amount:1,order_id:randomUUID()});
  assert.equal(r.status,200,JSON.stringify(r.body));assert.equal(r.body.url,'https://checkout.stripe.com/c/pay/cs_live_new1');
@@ -144,9 +152,9 @@ try{
  // Stripe not answering means try again: never a new session.
  for(const status of [401,403,429,500]){
   reset({session:{...expired,payment_intent:'pi_old1'},pi:canceled(),piStatus:status});r=await buy();
-  assert.equal(r.status,502,'intent read '+status+': '+JSON.stringify(r.body));noNewLink('intent read '+status);
+  assert.equal(r.status,503,'intent read '+status+': '+JSON.stringify(r.body));noNewLink('intent read '+status);
   reset({session:expired,sessionReadStatus:status});r=await buy();
-  assert.equal(r.status,502,'session read '+status);noNewLink('session read '+status);
+  assert.equal(r.status,503,'session read '+status);noNewLink('session read '+status);
  }
  // Not expired, already paid, or the switch off: no rotation.
  for(const [why,setup] of [['paid session',{session:{status:'complete',payment_status:'paid'}}],['payment pending',{session:{status:'complete'}}],['paid order',{session:expired,order:{status:'paid'}}],['refunded order',{session:expired,order:{status:'refunded'}}]]){
@@ -199,4 +207,4 @@ try{
   assert.equal((await a).body.url,PAY);refusedOther(during,'other tab, during');refusedOther(await buy(other),'other tab, after');
  }
 }finally{globalThis.fetch=original;console.error=originalError;}
-console.log('Checkout rotation: same code resumes, another is refused, an expired link rotates only when it can take no money, outages never rotate, two taps in one tab make one session and both get its link, another tab is refused: PASS');
+console.log('Checkout rotation: same code resumes, a code added late gets one page at its price, an expired link rotates only when it can take no money, outages never rotate, two taps in one tab make one session and both get its link, another tab is refused: PASS');

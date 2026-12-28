@@ -4,6 +4,7 @@
 // server/handoff-zip.mjs (modes = the setup modes their IT allows, recommended first), askFirst = the one ask-first list
 // (server/assessment-llm-handoff.mjs ASK_FIRST_LIST, passed in so it is never retyped). Built in code: no model call, no new question.
 import {ASK_FIRST_LIST} from '../../server/assessment-llm-handoff.mjs';
+import {APPROVAL_LINE,FOLDER_LINE} from '../../server/your-setup.mjs';
 
 // Vendor pages read for the sources line, and the date they were read. Names, limits and menus change: the skill says so.
 export const NIGHT_SHIFT_SOURCES=Object.freeze({checked:'2026-12-23',sources:Object.freeze({
@@ -11,28 +12,32 @@ export const NIGHT_SHIFT_SOURCES=Object.freeze({checked:'2026-12-23',sources:Obj
  claude_desktop:'https://code.claude.com/docs/en/desktop-scheduled-tasks.md',
  claude_cli:'https://code.claude.com/docs/en/cli-reference',
  claude_modes:'https://code.claude.com/docs/en/permission-modes',
- chatgpt_tasks:'https://help.openai.com/en/articles/10291617-scheduled-tasks-in-chatgpt'})});
-const CHECKED=new Date(NIGHT_SHIFT_SOURCES.checked+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
-const sources=keys=>`Checked against these pages on ${CHECKED}:\n${keys.map(k=>`- ${NIGHT_SHIFT_SOURCES.sources[k]}`).join('\n')}\nNames, limits and menus change. Check the page again before you rely on a line here.`;
+ chatgpt_tasks:'https://help.openai.com/en/articles/10291617-scheduled-tasks-in-chatgpt',
+ claude_cowork:'https://claude.com/docs/cowork/scheduled-tasks'}),
+ // Pages read on a later day than the rest.
+ later:Object.freeze({claude_cowork:'2026-12-28'})});
+const day=iso=>new Date(iso+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const dateOf=k=>NIGHT_SHIFT_SOURCES.later[k]||NIGHT_SHIFT_SOURCES.checked;
+const sources=keys=>`${[...new Set(keys.map(dateOf))].map(d=>`Checked against these pages on ${day(d)}:\n${keys.filter(k=>dateOf(k)===d).map(k=>`- ${NIGHT_SHIFT_SOURCES.sources[k]}`).join('\n')}`).join('\n')}\nNames, limits and menus change. Check the page again before you rely on a line here.`;
 
 const ALL_MODES=['web','desktop','terminal'];
 const TITLE={web:'Web',desktop:'Desktop app',terminal:'Terminal (optional)'};
 
-const web=src=>['### Web: scheduled tasks in your AI chat app',
+const web=src=>['### Web: scheduled tasks in your AI chat app',APPROVAL_LINE,
  ['1. Make a project in your AI chat app called "Night shift". Add your task sheets and this file to it.',
   '2. In a chat in that project, say: turn on night shift. Answer its three questions (your morning time, the most steps it may take in one night, which sheets it may work).',
   '3. Ask your chat app for a task that runs every night at a time you pick, a little before your morning time, with this text: "Read the night-shift skill in this project. Work only the sheets marked Waits: none, up to my step limit. Write the morning report. Stop at my morning time or after 2 failures in a row."',
   '4. Turn on the notification, then run the task once now and read the report before you trust a night.',
-  '5. To stop it, pause or delete the scheduled task, then say: turn off night shift. It marks the run retired, with the date and why, and keeps the history.'].join('\n'),
+  '5. To stop it, pause the scheduled task, then say: turn off night shift. It marks the run retired, with the date and why, and keeps the history.'].join('\n'),
  'What to know first: ChatGPT limits how many scheduled tasks can be active at once by plan (3 on Free and Go, 5 on Plus, 10 on Business and Edu, 15 on Pro and Enterprise) and starts a task within a few minutes of its time. Claude\'s cloud scheduled tasks run even when your computer is off, at most once an hour, and a repeating task expires after 30 days (7 on older versions), so renew it each month.',
- src(['chatgpt_tasks','claude_scheduled'])].join('\n\n');
+ src(['chatgpt_tasks','claude_scheduled','claude_cowork'])].join('\n\n');
 
-const desktop=src=>['### Desktop app: scheduled tasks on your computer',
+const desktop=src=>['### Desktop app: scheduled tasks on your computer',APPROVAL_LINE,FOLDER_LINE,
  ['1. Open the Claude desktop app, create a new scheduled task, and point it at your night-shift folder.',
   '2. Give it the same text as step 3 under Web mode, and choose how often it runs and at what time.',
-  '3. Pre-approve only reading and editing inside that folder. Anything it needs that you have not pre-approved will stop the task, which is what you want overnight.',
+  '3. Pre-approve only reading and editing inside that folder. While the task runs on your computer, a permission prompt for anything else leaves the run waiting for you, which is what you want overnight.',
   '4. Your computer must be on, awake and the app open when it runs; a task that is missed waits for you. Run it once now and read the report.'].join('\n'),
- src(['claude_desktop','claude_scheduled'])].join('\n\n');
+ src(['claude_desktop','claude_scheduled','claude_cowork'])].join('\n\n');
 
 const terminal=src=>['### Terminal (optional): one short script and an allowlist file',
  'Only if you already work in a terminal. Put both files in your night-shift folder and start the script from there, by hand or from your computer\'s own scheduler.',

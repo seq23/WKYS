@@ -190,7 +190,7 @@ console.log('editor batches passed.');
   const record={decisions:{...decided.decisions,workflows:decided.decisions.workflows.map((w,i)=>i?w:{...w,access:[{...old,role:was}]})}};
   const x=editRecord(record,[{...edit('decisions#W1','access',[{...old,role:asked}]),narrows:true,quote:'give them everything they ask for'}],{answers:{a:'give them everything they ask for'}});
   assert.deepEqual(x.decided,record,`"${was}" must not become "${asked}"`);assert.equal(x.applied.length,0);
-  if(!asked.startsWith('<'))assert.ok(x.held[0]?.startsWith('W1 Not applied')&&x.held[0].includes(asked)&&x.held[0].includes(was),JSON.stringify(x.held));}
+  if(!asked.startsWith('<'))assert.ok(x.held[0]?.startsWith('Not applied: W1 ')&&x.held[0].includes(asked)&&x.held[0].includes(was),JSON.stringify(x.held));}
  // Re-checks of 408: a new wording is taken in one closed form only, so no phrasing needs to be on a list of banned words.
  for(const tail of ['who approves payments in Payroll only','able to upload files to Payroll only','\u2013 full rights on Payroll only','then administrators of the drive only','\u2014 may modify the Payroll sheet only','as superuser for Payroll only','in the drive while changing rows in the tracker only']){
   const asked=(tail.startsWith('in ')?'Viewer ':'Viewer on the tracker ')+tail;
@@ -209,9 +209,9 @@ console.log('editor batches passed.');
  // Who gives access: only the earlier giver, "You" or a person in the record; every change is told, none holds.
  {const by=(name,record=two)=>access([{...old,given_by:name}],record),giverOf=(x,i=0)=>x.decided.decisions.workflows[0].access[i].given_by;
   const named=by('Dana');assert.equal(giverOf(named),'Dana');assert.match(named.flags.join(' '),/now given by Dana, it was You/);assert.equal(named.held.length,0);
-  const stranger=by('Mallory');assert.equal(giverOf(stranger),'You');assert.match(stranger.flags.join(' '),/"Mallory" was not applied/);assert.equal(stranger.held.length,0);
+  const stranger=by('Mallory');assert.equal(giverOf(stranger),'You');assert.ok(stranger.flags.some(f=>f.startsWith('Not applied: ')&&f.includes('"Mallory"')),'a refused giver opens with Not applied, after the record id');assert.equal(stranger.held.length,0);
   const same=by('you');assert.equal(giverOf(same),'You');assert.doesNotMatch(same.flags.join(' '),/given by/);
-  const added=access([old,{person:'Dana',tool:'Payroll',role:'Viewer',given_by:'Mallory'}],two);assert.equal(giverOf(added,1),'You');assert.match(added.flags.join(' '),/"Mallory" was not applied/);}
+  const added=access([old,{person:'Dana',tool:'Payroll',role:'Viewer',given_by:'Mallory'}],two);assert.equal(giverOf(added,1),'You');assert.ok(added.flags.some(f=>f.startsWith('Not applied: ')&&f.includes('"Mallory"')));}
  // Taking a row away is taken; a swapped name changes nothing, so the person who had it keeps it.
  assert.equal(access([old,{person:'Dana',tool:'Payroll',role:'Viewer',given_by:'You'}],two).held.length,0);
  assert.deepEqual(access([{...old,person:'Client owner Jr'}]).decided,decided);

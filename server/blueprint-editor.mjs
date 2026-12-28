@@ -173,7 +173,9 @@ function noMore(role,than){
 }
 // The one folder rule code can prove is no looser than any other.
 const OWNER_ALONE=/^only (?:you|the owner) (?:opens?|can open) (?:the|every|all) folders?\.?$/;
-const notApplied=asked=>({why:'code applies only a change it can tell gives no more access; this one was not applied and the founder was told. Change the other pages to match the record instead',held:`Not applied, the editor asked for it and code cannot tell that it gives no more access: ${asked}`});
+const notApplied=asked=>({why:'code applies only a change it can tell gives no more access; this one was not applied and the founder was told. Change the other pages to match the record instead',held:`Not applied: the editor asked for it and code cannot tell that it gives no more access: ${asked}`});
+// A refused change opens with "Not applied:" whatever record it names, so the founder digest never calls it a change.
+const told=(id,n)=>!id?n:n.startsWith('Not applied: ')?'Not applied: '+id+' '+n.slice(13):id+' '+n;
 function accessChange(old,e,granted){
  const key=a=>low(a.person)+'\u0000'+low(a.tool),seen=new Set(),notes=[],rows=[],more=[];
  // 408 later item 8: any change of giver is told to the founder. A name the record does not hold is not taken, the earlier
@@ -181,7 +183,7 @@ function accessChange(old,e,granted){
  const known=new Set([...granted,...old].map(o=>low(o.person)).concat('you'));
  const giver=(asked,was,who)=>{if(low(asked)===low(was))return was;
   if(known.has(low(asked))){notes.push(`${who}: access is now given by ${asked}, it was ${was||'not recorded'}`);return asked;}
-  notes.push(`${who}: access given by "${asked}" was not applied, that person is not in the record (it stays ${was||'not recorded'})`);return was;};
+  notes.push(`Not applied: ${who}, access given by "${asked}", that person is not in the record (it stays ${was||'not recorded'})`);return was;};
  for(const a of e.value){
   if(seen.has(key(a)))return {why:`access lists ${a.person} on ${a.tool} twice`};
   seen.add(key(a));const was=old.find(o=>key(o)===key(a));
@@ -219,8 +221,8 @@ export function editRecord(decided,edits){
   // value meets the same voice and claim rules as any field before it is taken; refused, the earlier value stays.
   const voice=ok?texts.map(v=>voiceFinding(v,{})||(claimFindings(v)[0]??null)).find(Boolean):null;
   const change=ok&&!voice?recordChange(holder,e,granted):null;
-  if(change?.held)held.push((plan?'':id+' ')+change.held);
-  if(change&&!change.why){if(e.field==='seat_check')holder.paid_check=true;else holder[e.field]=change.value;applied.push(e);flags.push(...change.notes.map(n=>(plan?'':id+' ')+n));}
+  if(change?.held)held.push(told(plan?'':id,change.held));
+  if(change&&!change.why){if(e.field==='seat_check')holder.paid_check=true;else holder[e.field]=change.value;applied.push(e);flags.push(...change.notes.map(n=>told(plan?'':id,n)));}
   // A designed sheet's rule can never be edited, so it is not asked for again.
   else refused.push({at:String(e.at),field:String(e.field),...(SHEET_RULES.includes(e.field)&&row?.sheet&&designFor(row.sheet)?{final:true}:{}),why:change?.why??(voice?'refused in code ('+voice+'); say it without it':holder?'not a descriptive fact of the record':recordRule(e.field))});}
  return {decided:next,rest,applied,refused,flags,held};

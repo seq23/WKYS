@@ -56,6 +56,13 @@ assert.match(mail('assessment_paid',facts({},{assessment:{status:'published',ai_
 const local=createLocalAcceptanceEnvironment({backend:'http://127.0.0.1:41001',origin:'http://127.0.0.1:41002',publishableKey:'pub',serviceKey:'service',stripeSecret:'sk_test_local',webhookSecret:'whsec_local',runId:'a'.repeat(24),rateToken:'r'.repeat(40)});
 assert.equal(founderMail(local,{category:'assessment_paid',facts:facts()}).subject,'TEST — NOT A SALE — test checkout');
 assert.match(founderMail(local,{category:'payment_exception',facts:facts({},{exception:{event_type:'charge.refunded'}})}).subject,/^TEST — NOT A SALE — test payment event/);
+// A payment at another price, and a buyer stuck at checkout: the founder is told what happened, with both amounts.
+for(const [note,doing] of [['paid 150000 cents; order showed 135000 cents; order went ahead at the amount paid',/went ahead at the amount paid/],['paid 150000 cents; order showed 135000 cents; order not changed, needs a person',/refund it or honor the order/]]){
+ const m=mail('payment_exception',facts({},{exception:{event_type:'checkout.amount_mismatch',note}}));
+ assert.match(m.subject,/REAL CUSTOMER — they paid \$1,500 on an order that showed \$1,350/,note);assert.match(m.text,/Money taken: Yes: \$1,500\. The order showed \$1,350\./);assert.match(m.text,doing,note);
+}
+{const m=mail('payment_exception',facts({status:'pending',paid_at:null},{exception:{event_type:'checkout.stuck',provider_object:'cs_live_stuck1'}}));
+ assert.match(m.subject,/REAL CUSTOMER — a buyer cannot get a new checkout link/);assert.match(m.text,/Email them a working checkout link/);assert.doesNotMatch(m.text,/payment problem|Money taken: Yes/);}
 
 // Reviews of an order ride in its sale thread and never read as a customer problem.
 const WAIT='Waiting on you: open the console, then approve or fix.',SENT='Already sent to the customer. Just look when you can.',NOTHING='Nothing you have to do.',HEADS='Heads-up only. Nothing you have to do.';

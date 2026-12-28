@@ -38,6 +38,8 @@ export function narrowedStopNotes(c){
 export function unconfirmedSeatNotes(c){
  return list(boundReview(c)?.seats_unconfirmed).map(s=>({where:'Seats',text:`The plan marks ${String(s?.count||'')} ${String(s?.tool||'')} seats as already paid for, and the intake does not show them. The page tells the buyer to check their bill.`}));
 }
+// A red-list match only code made, which the checker's model did not confirm: a flag to read (reviewFlags), never a hold.
+export const codeOnlyMatches=c=>list(boundReview(c)?.code_only).map(row).filter(Boolean);
 // What a repair changed in who sees what, or in a folder or paste rule, old and new: told to the founder.
 export function recordChangeNotes(c){
  const ai=boundReview(c),more=Number(ai?.record_changes_more)||0;

@@ -8,8 +8,9 @@ import {agentReview} from './agent-pack.mjs';
 import {consistencyIssues,allowedFigures,dollarAmounts,MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {FINISHED} from './assessment-structure.mjs';
 import {renderFinancialModel} from './assessment-financial.mjs';
-import {heldFindings,reviewFlags,leftOutNotes,smallNotes,narrowedStopNotes,unconfirmedSeatNotes,recordChangeNotes} from '../assets/held-findings.js';
+import {heldFindings,reviewFlags,leftOutNotes,smallNotes,narrowedStopNotes,unconfirmedSeatNotes,recordChangeNotes,codeOnlyMatches} from '../assets/held-findings.js';
 import {printedLegalLines} from './render-records.mjs';
+import {claimText} from './assessment-review.mjs';
 import {maskCellRefs} from './buyer-voice.mjs';
 import {SET_USE} from './line-sets.mjs';
 import {customerRevisionNote} from '../assets/founder-plain-words.js';
@@ -267,7 +268,9 @@ export function buildDigest(candidate,{now=new Date()}={}){
  try{for(const i of consistencyIssues(sections,{...allowedFigures(answers,evidence,fb),eligibleHours:Number(answers?.finance_eligible_hours_week)}))block('check',i.section,i.issue);}
  catch(e){block('fit_check_missing','Code checks','The cross-section checks could not run on this revision: '+String(e?.message||e).slice(0,160));}
  for(const c of list(rec?.contradictions))block('contradiction',str(c?.where)||'Blueprint','Two sections disagree.',{a:str(c?.a),b:str(c?.b)});
- for(const h of list(rec?.held))block('held',str(h?.section)||'Blueprint',str(h?.text)||'A section was held.');
+ // The held records are sealed before the check reads the draft: a match the checker did not confirm is left to its flag.
+ const match=(section,text)=>claimText(section)+'\u0000'+claimText(text),unread=new Set(codeOnlyMatches(candidate).map(f=>match(f.section,f.issue)));
+ for(const h of list(rec?.held))if(!unread.has(match(h?.section,h?.text)))block('held',str(h?.section)||'Blueprint',str(h?.text)||'A section was held.');
  // Class H: every finding that held this draft (checker and code, assets/held-findings.js), by section and issue.
  for(const f of heldFindings(candidate))block('held_finding',f.section,f.issue,f.sections?{sections:f.sections}:{});
  // Three levels: a checker flag (not harmful enough to hold) ships with the Blueprint once she clears it here.

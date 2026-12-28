@@ -1,6 +1,6 @@
 // GET /api/health/checkout (18 Dec 2026): can every product on sale open a live Stripe checkout, right now?
 // WKYS sends Stripe inline prices (price_data), so there is no price id to lose; what a deploy can lose is the
-// Stripe key, the checkout switches, or the Stripe promotion codes a buyer can type (GIFT150, CHARLESTON100).
+// Stripe key, the checkout switches, or the Stripe promotion codes a buyer can type (GIFT150; CHARLESTON100 is retired).
 // This reads those, read-only (GET /v1/promotion_codes/<id>), and answers
 //   200 {"status":"OK",...}      every product and promotion opens a checkout (or checkout is deliberately closed)
 //   503 {"status":"BROKEN",...}  at least one product/promotion cannot check out; `broken` names its ids
@@ -8,7 +8,7 @@
 // The answer carries only fixed ids and reason codes: no key, no amount of any order, no Stripe text.
 import {ASSESSMENT_CREDIT_CENTS} from './prices.mjs';
 import {checkoutReady,implementationCheckoutOpen,stripeKeyReady,checkoutLiveMode} from './checkout-mode.mjs';
-import {GIFT150_CODE,GIFT150_DISCOUNT_CENTS,CHARLESTON100_CODE,CHARLESTON100_DISCOUNT_CENTS,publicPromoStripePromoId} from './referral-codes.mjs';
+import {GIFT150_CODE,GIFT150_DISCOUNT_CENTS,CHARLESTON100_RETIRED,CHARLESTON100_CODE,CHARLESTON100_DISCOUNT_CENTS,publicPromoStripePromoId} from './referral-codes.mjs';
 
 // What is on sale. `open` is the same function the real checkout route uses, so this can never say OK while the
 // route says "Online checkout is not open".
@@ -19,7 +19,7 @@ export const PRODUCTS=Object.freeze([
 // Promotion codes a buyer can type at the Blueprint checkout; each must resolve at Stripe to a live, active code
 // that takes exactly its stated amount off the $1,500 Blueprint. GIFT150 runs permanently (her ask 20 Dec 2026).
 export const PROMOS=Object.freeze([
- {id:'promo-charleston100',code:CHARLESTON100_CODE,off:CHARLESTON100_DISCOUNT_CENTS,until:null},
+ ...(CHARLESTON100_RETIRED?[]:[{id:'promo-charleston100',code:CHARLESTON100_CODE,off:CHARLESTON100_DISCOUNT_CENTS,until:null}]),
  {id:'promo-gift150',code:GIFT150_CODE,off:GIFT150_DISCOUNT_CENTS,until:null},
 ]);
 
