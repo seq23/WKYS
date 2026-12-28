@@ -2,7 +2,6 @@
 // A row counts every item it checked; a fact the buyer's plan does not hold is named, never counted as a pass.
 import {rebuild,readParts} from './row-plan.mjs';
 import {stripFills} from '../../server/decided-fills.mjs';
-import {LEGAL_GATES} from '../../server/legal-gate.mjs';
 import {oneBuyer} from '../../server/approver.mjs';
 import {accessAndHolds,editAccounting} from './edits.mjs';
 import {finishedFiles} from './files.mjs';
@@ -11,7 +10,8 @@ import {seriousClashes,smallDifferences} from './planted.mjs';
 const arr=v=>Array.isArray(v)?v:[],str=v=>typeof v==='string'?v.trim():'';
 const count=(text,needle)=>text.toLowerCase().includes(needle.toLowerCase());
 const inventory=sections=>arr(sections?.['Workflow inventory']);
-const gateRow=sections=>inventory(sections).find(r=>Object.values(LEGAL_GATES).some(g=>str(r.legal_check).includes(g.stop)));
+// A workflow's counsel question, as the inventory holds it; the product prints its stop around it.
+const gateRow=sections=>inventory(sections).find(r=>str(r.legal_check));
 
 // One fact from each of the seven rows of table 4.1. find() gives the value on record (null: this plan holds none);
 // set() writes the marker the way an editor's record change would: into the decided record, or the model's own field.
@@ -24,7 +24,7 @@ export const RECORD_FACTS=Object.freeze([
   set:(d,m)=>{const w=d.decisions.workflows.find(w=>w.rows?.by==='ai');if(w)w.rows.never=[m];else d.decisions.redaction_rule=m;}},
  {id:'legal',label:'what waits for counsel',marks:['Zzqcounselone','Zzqcounseltwo'],
   find:p=>str(gateRow(p.sections)?.legal_check)||null,
-  set:(d,m,prose)=>{const r=gateRow(prose);const stop=Object.values(LEGAL_GATES).find(g=>r.legal_check.includes(g.stop)).stop;r.legal_check=r.legal_check.replace(stop,()=>`Ask about ${m} too. ${stop}`);}},
+  set:(d,m,prose)=>{gateRow(prose).legal_check=`May ${m} be used for this?`;}},
  {id:'columns',label:'sheet rules and columns',marks:['Zzqcolumnone','Zzqcolumntwo'],
   find:p=>arr(p.decided.decisions.workflows.find(w=>arr(w.rows?.columns).length)?.rows.columns).join(', ')||null,
   set:(d,m)=>{const w=d.decisions.workflows.find(w=>arr(w.rows?.columns).length);w.rows.columns=[m,...w.rows.columns.slice(1)];}},
@@ -48,14 +48,17 @@ const words=v=>v&&typeof v==='object'?Object.values(v).flatMap(words):typeof v==
 // Change one fact, rebuild every file: each file that printed the fact prints the new value and no longer the old marker.
 export async function recordChange(plan,{build=rebuild,facts=RECORD_FACTS}={}){
  const out={items:0,passed:0,misses:[],lacking:[],notes:[]};
- // The model's own words and the buyer's answers: an old value standing there is a copy code did not print.
- const written=words([stripFills(structuredClone(plan.sections),structuredClone(plan.decided),structuredClone(plan.sections)),plan.answers]).join('\n');
+ const own=stripFills(structuredClone(plan.sections),structuredClone(plan.decided),structuredClone(plan.sections));
  for(const f of facts){
   const old=f.find(plan);
   if(old===null){out.lacking.push(f.label);continue;}
   out.items++;
   const miss=why=>out.misses.push(`${f.label}: ${why}`);
   const [one,two]=f.marks,says=f.says||(m=>[m]),holds=(part,m)=>says(m).some(x=>count(part.text,x));
+  // The model's own words, as they read once the fact is changed, and the buyer's answers: an old value standing there
+  // is a copy code did not print. The field the change rewrites is not one of them.
+  const prose=structuredClone(own);f.set(structuredClone(plan.decided),one,prose);
+  const written=words([prose,plan.answers]).join('\n');
   let a,b;
   try{
    a=readParts((await build(plan,{write:(prose,d)=>f.set(d,one,prose)})).files);

@@ -80,6 +80,12 @@ const counted_=await recordChange(plan,{facts:seats,build:withCopy(`${seatCount}
 assert.deepEqual([counted_.passed,counted_.items,counted_.misses],[0,1,[]]);
 assert.match(counted_.notes.join(),/not checked for old copies: "\d+" still stands in [^(]*old-copy\.md[^(]*\(a bare number/);
 
+// The fact's own rewritten field is not "the plan's own words": an old counsel question left in a file is a miss, not a note.
+const legal=RECORD_FACTS.filter(f=>f.id==='legal');
+const oldQuestion=await recordChange(plan,{facts:legal,build:withCopy(legal[0].find(plan))});
+assert.deepEqual([oldQuestion.passed,oldQuestion.items,oldQuestion.notes],[0,1,[]]);
+assert.match(oldQuestion.misses.join(),/is still printed in old-copy\.md and nobody is told/);
+
 // Small differences: each planted sentence ships with a founder note. Red when the finding holds the draft instead.
 const small=await smallDifferences(plan);
 assert.deepEqual([small.passed,small.items,small.misses],[7,7,[]]);
@@ -150,8 +156,10 @@ try{
 
 // Access and counsel holds: an ask with no buyer answer is refused and the founder told. Red when the door takes it.
 const takes=async(run,doc,{decided})=>{const next=structuredClone(decided);for(const e of JSON.parse(await run([])).edits){const row=next.decisions.workflows.find(w=>'decisions#'+w.workflow_id===e.at);row[e.field]=e.value;}return {decided:next,flags:[]};};
-// The made-up owner plan gives nobody access, and its one "question for counsel" is a gate sentence typed into the
-// inventory rather than a question the product places. It is cleared, and one viewer and one real question are added.
+// The made-up owner plan as it is, through the real door: its one counsel hold is kept or narrowed with a note.
+const asIs=await accessAndHolds(plan);
+assert.deepEqual([asIs.passed,asIs.items,asIs.misses],[4,4,[]]);
+// The same plan gives nobody access. Its counsel question is moved to W2, and one viewer is added to W1.
 const access=[{person:'Zzq Worker',tool:'Zzq Drive',role:'Viewer',given_by:'Owner'}];
 const asking=questions=>({...plan.sections,'Workflow inventory':plan.sections['Workflow inventory'].map(r=>({...r,legal_check:questions[r.workflow_id]||''}))});
 const held={...plan,sections:asking({W2:'Zzq may the firm send this to a client?'}),

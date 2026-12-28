@@ -141,7 +141,8 @@ function madeUpFacts(plan){
  w.aim={metric:'files finished each week',where:'the Weekly log',read_week:6};
  d.seats=[{tool:'ChatGPT Business',count:2,already_paid:true,for:'the two people who run it'}];
  const row=plan.sections['Workflow inventory'].find(r=>r.workflow_id===w.workflow_id);
- row.legal_check='Legal gate before this goes live: ask your lawyer whether this may be drafted this way. It does not go live until that answer is in.';
+ // A question, as a real plan's inventory holds: the product places the stop around it.
+ row.legal_check='May this business have this drafted this way for its client?';
 }
 
 // The same buyer's pipeline run again with the writer and checker lane wrapped by `wrap`: its result and the readable
