@@ -183,7 +183,7 @@ why: a helper inside a tool answers only from what that person may see and takes
 - ## Only a person does these
 - **Before anything runs, ask: “{}”** Add the answer to the list it never does.
 - **Never:** {}.
-- Staff only until your named approver says otherwise.
+- Staff only until the person who approved it says otherwise.
 
 ### `server/agent-pack.mjs` · splitFile
 why: two agents never read the same mail (agent panel 27 Dec 2026, split page) | decided: 2026-12-27 | verdict: keep
@@ -1676,6 +1676,45 @@ why: the one data line printed from the buyer's own record, so no step asks for 
 why: same list of shown words, stamped on the record the writer reads | decided: 2026-12-27 | verdict: keep
 
 - {} shows only {}
+
+### `server/assessment-review.mjs` · reviewRules
+why: a buyer cannot act on "the source does not show it", and setup hours that cannot hold the steps are a false promise (independent read of a finished Blueprint, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- Flag as a finding any line that tells the buyer a source, an evidence ID or a vendor page does not show, state or list a fact (a seat minimum, a commitment, a limit): the buyer cannot act on it and the page may well say it; the fix states the fact from the evidence, or says plainly what to confirm with the vendor before buying.
+- Flag as a finding a stated number of setup hours that cannot hold the steps listed for it.
+
+### `server/assessment-structure.mjs` · PLAN_RULES
+why: a legal question with no owner and date lets a workflow go live unanswered (independent read of a finished Blueprint, 27 Dec 2026, safety stop) | decided: 2026-12-27 | verdict: keep
+
+- LEGAL CHECK RULE: when a legal, regulatory, contract or consent question about a planned workflow has to be answered before it goes live (for example whether a claims rule or a consent rule applies to what it sends), write that one question, in plain words, in the optional legal_check field of that workflow's Workflow inventory record; never leave it only as an unknown.
+
+### `server/decided-fills.mjs` · FILLS
+why: a workflow with an open legal question is not live until counsel answers in writing (independent read of a finished Blueprint, 27 Dec 2026, safety stop) | decided: 2026-12-27 | verdict: keep
+
+- {}: live only with counsel's written answer in hand.
+
+### `server/sheet-designs.mjs` · SHEET_DESIGN_RULE
+why: the clock-log formulas count working hours only, so "24 hours" or "days" states a different promise (independent read of a finished Blueprint, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- A clock-log counts working hours only: wherever its goal or time is named, say working hours (24 working hours), never plain hours or days.
+
+### `server/your-setup.mjs` · companyWords
+why: a buyer inside a company may put its data only in company-approved tools (one safety setting, 27 Dec 2026, safety stop) | decided: 2026-12-27 | verdict: keep
+
+- , only in tools my company approved
+
+### `server/approver.mjs` · APPROVER_RULE
+why: one word for the person who gives the final yes, so a Blueprint never names two approvers for one workflow or guesses one (her ruling 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+
+- ONE WORD FOR THE YES: in every sentence, message, prompt, step and sheet heading you write, the person who gives the final yes is "the Approver", never a job title or a name ("Nothing is sent until the Approver says yes";
+- Only the yes is renamed: the person who does or checks the work keeps their title, and a title that is not giving a yes stays ("the finance lead reviews margins").
+- Where the intake does not say who gives a yes, write "not named" in that decisions field, never a guess and never the workflow's owner; prose still says "the Approver".
+- A business of one writes "you" and "your yes", never "the Approver".
+
+### `server/assessment-review.mjs` · reviewRules
+why: a job title given the final yes contradicts the one list of who approves (her ruling 27 Dec 2026); a flag, never a hold | decided: 2026-12-27 | verdict: keep
+
+- Flag as a finding a line that gives the final yes to a job title or a name instead of "the Approver" (the person doing or checking the work keeps their title, and a business of one says "you"); the list near the front that names who the Approver is, and decisions that carry the role, are never a finding.
 
 ## Not a prompt
 

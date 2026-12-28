@@ -2,7 +2,7 @@
 // decision holds the draft by name; a contradiction in free prose is still found. Edges: 1 and 15 workflows, no hours
 // pool, an individual, a combined buyer, a buyer who allows no customer text in any AI tool.
 import assert from 'node:assert/strict';
-import {FILLS,applyFills,stripFills,shareSetup,fillContext} from '../server/decided-fills.mjs';
+import {FILLS,applyFills,stripFills,shareSetup,fillContext,legalGateIn} from '../server/decided-fills.mjs';
 import {decisionsIssue,decidedFindings,cleanText} from '../server/decided-facts.mjs';
 import {referenceFinding,voiceFinding} from '../server/assessment-qa.mjs';
 import {growthContext} from '../server/growth-parts.mjs';
@@ -359,3 +359,23 @@ console.log('Cost carriers: every decided purchase reaches a cost field; quote t
  applyFills(wrote,make(2));assert.match(row.action,/By day 90 \(Monday 15 March 2027\) the log is current\./,'the writer\'s own check date moves with code\'s');
  const apart=make(2);assert.deepEqual(oneCheckRows(applyFills(blank(2),apart)['30/60/90 roadmap'].filter(r=>r.workflow_id==='W1')).map(r=>String(r.window)),['30','60','90'],'two dates stay two checks');}
 console.log('Check dates: never a weekend or holiday; two checks on one date are one.');
+
+// A counsel question that must be answered before go-live is a dated step with an owner and a stop, wherever the go-live
+// is printed (buyer read, 27 Dec 2026: it sat on one Workbook page with no owner, date or stop).
+{const d=make(2,{w:i=>({approver:'CFO',go_live_week:3})}),fresh=()=>{const s=blank(2);s['Workflow inventory']=[{workflow_id:'W1',legal_check:'Does the Carmack Amendment apply to what this sends'},{workflow_id:'W2'}];return s;};
+ const s=applyFills(fresh(),d),row=(k,id)=>s[k].find(r=>r.workflow_id===id);
+ const gate="Legal gate before this goes live (owner: the Approver, due Thursday 24 December 2026): get counsel's written answer to this question. Does the Carmack Amendment apply to what this sends. It does not go live until that answer is in.";
+ assert.equal(legalGateIn(row(P,'W1').effort),gate,'the plan row carries owner, date, question and stop');
+ assert.ok(row('Build specifications','W1').steps.startsWith(gate),'the build steps open with the gate');
+ assert.match(s['First five weeks'].find(r=>r.week==='3').actions,/W1 name|live only with counsel's written answer in hand/);
+ assert.match(s['First five weeks'].find(r=>r.week==='3').actions,/live only with counsel's written answer in hand/,'the go-live week says it too');
+ assert.equal(legalGateIn(row(P,'W2').effort),'','a workflow with no question gets no gate');
+ assert.equal(JSON.stringify(applyFills(structuredClone(s),d)),JSON.stringify(s),'applying twice changes nothing');
+ assert.equal(legalGateIn(stripFills(structuredClone(s),d)[P][0].effort),'','a repair is not asked to retype it');
+ assert.ok(!JSON.stringify(applyFills(blank(2),d)).includes('Legal gate'),'no question, no gate anywhere');
+ // A business of one whose approver is "not named" is still "you", never a second person.
+ assert.match(legalGateIn(applyFills(fresh(),make(2,{w:i=>({owner:'You',approver:'not named',go_live_week:3})}))[P].find(r=>r.workflow_id==='W1').effort),/\(owner: you, due /,'not named never invents an Approver for a business of one');
+ // Week 1 go-live: the date never falls before the plan starts.
+ const one=applyFills(fresh(),make(2,{w:()=>({approver:'CFO',go_live_week:1})}));
+ assert.match(one[P].find(r=>r.workflow_id==='W1').effort,/due Monday 14 December 2026\)/);}
+console.log('Legal gate: owner, date, question and stop wherever the go-live is printed.');

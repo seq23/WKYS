@@ -20,7 +20,8 @@ import {moneyKeep,moneySourceLabel} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
-import {CARD,cardFrames,numberedSteps,listItems,rowStop} from './card-parts.mjs';
+import {CARD,cardFrames,numberedSteps,listItems,rowStop,approverList,approverLines} from './card-parts.mjs';
+import {LIST_TITLE} from './approver.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
 import {localCodeTrade,notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
@@ -356,6 +357,9 @@ function securityPlanHtml(f){
  return `<section class="section" id="blueprint-security-plan"><h1>${SECURITY_PLAN_TITLE}</h1>${relax}<table><thead><tr><th>Risk</th><th>Your setting: ${esc(LEVEL_LABEL[f.level]||'Balanced')}</th></tr></thead><tbody>${rows}</tbody></table><p class="k">When something goes wrong</p><ol>${arr(f.incident).map(l=>`<li>${esc(l.text)}</li>`).join('')}</ol></section>`;
 }
 
+// The free-order term prints only on an order read as complimentary. A render with no order (a sample made to be shown)
+// prints no terms line: it read as a freebie on a sample (buyer read, 27 Dec 2026). The download route passes true when it
+// could not read the order, so a buyer's failed read still keeps the stricter term.
 function noticesSection(list,{complimentary}){
  const inner=list.map(n=>`<p class="notice"><span class="lead">${esc(n.lead)}</span> ${esc(n.body)}</p>`).join('')
   +`<div class="callout never"><p class="callout-label">Never relax, for everyone</p>${neverRelaxLines().map(l=>`<p>${esc(l.text)}</p>`).join('')}</div>`
@@ -399,6 +403,7 @@ table.options{width:100%;border-collapse:collapse;font-size:8.5pt;line-height:12
 .money-row{border-top:1px solid ${PALETTE.sage};padding:6pt 0;break-inside:avoid}.money-row p{margin:2pt 0}.money-row .guard{font-size:9pt;color:${PALETTE.ink}}.money-row .meta{font-size:9pt;color:${PALETTE.forest}}
 /* New Blueprints only (edition 2): tables set a little tighter and a week or a table tail never strands on its own page. */
 .e2 #blueprint-finished-work+.section{break-before:auto;margin-top:22pt}
+#blueprint-your-agent{break-before:auto;break-inside:avoid;margin-top:22pt}
 .e2 #blueprint-executive-summary table.fields{font-size:9pt;line-height:12pt}.e2 #blueprint-executive-summary table.fields th,.e2 #blueprint-executive-summary table.fields td{padding-top:3pt;padding-bottom:3pt}.e2 #blueprint-executive-summary>p.intro:last-child{font-size:9pt;line-height:12pt;margin:0}.e2 .week{break-inside:avoid}.e2 .spec tr:nth-last-child(-n+3){break-before:avoid}`;
 
 function contents(entries){
@@ -479,7 +484,10 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  addB('Executive summary',`<p class="ready">${esc(READY_LINE)}</p>${id?`<p class="blueprint-id">Blueprint ID: ${esc(id)}</p>`:''}${tilesHtml}<p class="intro">${para(exec.outcome)}</p><div class="callout r4b"><p>${esc(coverLine)}</p></div>${recordTable('Executive summary',[Object.fromEntries(Object.entries(exec).filter(([k])=>k!=='outcome'))],nm)}${basis}`);
  // The dashboard we picked for an unsure buyer is named here: page 1 is full, and one more row prints it on two sheets.
  const dash=unsurePick(answers?.v2||answers),dashHtml=dash?`<p class="dashboard-line"><b>Your dashboard:</b> ${esc(UNSURE_DASH_LINES[dash.home])}</p>`:'';
- addB('First five weeks',weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
+ // Who says yes, once, near the front (owner ruling 27 Dec 2026): every page after it says "the Approver".
+ const who=approverList(answers,{family,decisions:data.decisions||null,ids:arr(data.sections['Workflow inventory']).map(r=>r.workflow_id),names:nm});
+ const whoHtml=who?`<div class="callout approval who-says-yes"><p class="callout-label">${esc(LIST_TITLE)}</p><p>Where these pages say “the Approver”, this is who that is.</p><ul>${approverLines(who).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
+ addB('First five weeks',whoHtml+weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
  if(figures.length){bOut.push({kind:'section',title:FIGURES_TITLE,id:'blueprint-figures'});bBody.push(figuresHtml(figures,'blueprint-figures'));}
  const finished=arr(data.sections['Finished work']);
  if(finished.length){bOut.push({kind:'section',title:'Finished work',id:'blueprint-finished-work'});
@@ -511,7 +519,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // The one closing offer and the free call (nextStepHtml), before the notices.
  const closing=nextStepHtml({family,c1:allAnswers?.v2?.c1,plans:cards.slice(0,3).map((c,i)=>cardTitle(c,i,nm)),complimentary,paidCents,blueprintId:id===data.blueprint_id?id:''});
  bOut.push({kind:'section',title:CLOSING_TITLE,id:'blueprint-next-step'});bBody.push(`<section class="section" id="blueprint-next-step"><h1>${CLOSING_TITLE}</h1>${closing}</section>`);
- bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary!==false}));
+ bOut.push({kind:'section',title:'Important notices',id:'blueprint-notices'});bBody.push(noticesSection(list,{complimentary:complimentary===true}));
  const cover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">Your AI Blueprint</p><p class="meta">Prepared for ${esc(customer)}<br>Published ${esc(plainDate(data.published_at)||'')}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const blueprint={html:doc('SPRY AI Blueprint',cover+contents(bOut)+bBody.join(''),{edition:data.wording_edition}),outline:bOut};
 
@@ -541,7 +549,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  // Blueprint printed them (linesFor had no caller) and the founder digest flagged every set as missing.
  const words=pinnedWords(answers,[...bBody,...wBody].join(' ')+' '+list.map(n=>n.lead+' '+n.body).join(' '));
  if(words){wOut.push({kind:'section',title:WORDS_TITLE,id:'workbook-words-to-keep'});wBody.push(words);}
- wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary!==false}).replace('id="blueprint-notices"','id="workbook-notices"'));
+ wOut.push({kind:'section',title:'Important notices',id:'workbook-notices'});wBody.push(noticesSection(list,{complimentary:complimentary===true}).replace('id="blueprint-notices"','id="workbook-notices"'));
  const wCover=`<div class="cover"><p class="mark">spry.</p><div><p class="display">${lane==='personal'?'Your Personal Workbook':'Your Workbook'}</p><p class="meta">Prepared for ${esc(customer)}${id?`<br>Blueprint ID ${esc(id)}`:''}</p></div><p class="cover-line">${esc(coverLine)}</p></div>`;
  const workbook={html:doc(lane==='personal'?'SPRY AI Personal Workbook':'SPRY AI Blueprint Workbook',wCover+contents(wOut)+wBody.join(''),{edition:data.wording_edition}),outline:wOut};
  return {blueprint,workbook,notices:list,version:CURRENT_VERSION};

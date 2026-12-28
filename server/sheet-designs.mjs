@@ -14,6 +14,7 @@ export const DESIGN_USES=Object.freeze(['periodic-report','clock-log','follow-up
 export const DESIGN_TEXT_MAX=5200;
 // Formulas are filled to FILL_ROWS in the supplied file; summaries read to LAST_ROW and count any row typed past the
 // formulas, so a log that outgrows them says so instead of dropping rows from its figures.
+import {APPROVER} from './approver.mjs';
 const FILL_ROWS=500,LAST_ROW=5000;
 
 const str=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/gu,' ').trim():'';
@@ -42,9 +43,20 @@ const settingsTab=()=>({name:'Settings',note:'As of date and time in B1: leave i
 const holidaysTab=list=>({name:'Holidays',note:'Holiday dates in column A from row 1, no heading.',cells:arr(list).map((d,i)=>({ref:'A'+(i+1),v:serial(d),fmt:'date'}))});
 
 // Columns by key, in order. col(key) is the column letter; typed columns take the buyer's own name (labels) and filler.
+// The yes columns are filled by the person who gives the final yes, said the same way everywhere: "the Approver" (approver.mjs).
+// A heading that named them by title takes the word too; a business of one ("You") keeps it. Other columns keep their titles.
+const YES_COLUMNS=new Set(['yes','yes_at']);
+function yesColumn(label,filler){
+ if(!filler||/^you$/i.test(filler))return {label,filler};
+ const titles=filler.split(/\s+or\s+|\/|,\s*/i).map(x=>x.trim().replace(/^the\s+/i,'')).filter(x=>x&&x.toLowerCase()!=='approver');
+ let out=label;
+ for(const t of titles)out=out.replace(new RegExp('(?<![A-Za-z])'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z])','g'),'Approver');
+ return {label:out.replace(/Approver(?:\s*(?:or|\/|,)\s*Approver)+/g,'Approver'),filler:APPROVER};
+}
 function table(spec,defs){
  const labels=spec.labels||{},who=spec.who||{};
- const named=([key,name,fmt,extra={}])=>({key,name:str(labels[key])||name,who:extra.f?'formula':str(who[key])||'typed',fmt,...extra});
+ const named=([key,name,fmt,extra={}])=>{const given={label:str(labels[key]),filler:str(who[key])},x=YES_COLUMNS.has(key)?yesColumn(given.label,given.filler):given;
+  return {key,name:x.label||name,who:extra.f?'formula':x.filler||'typed',fmt,...extra};};
  // An extra heading the design already carries (a second "Brief line") is that column, not a new one.
  const own=new Set(defs.filter(d=>!/^more\d/.test(d[0])).map(d=>named(d).name.toLowerCase()));
  const columns=defs.filter(d=>!(/^more\d/.test(d[0])&&own.has(named(d).name.toLowerCase()))).map(named);
@@ -278,10 +290,14 @@ function build(spec){
 // The text for Build specifications: tabs, columns, who fills each, and the formulas, in one paragraph.
 // The sheet's file in the kit, named as the plan names it (characters no computer allows in a file name become a space).
 export const sheetName=file=>`${(str(file).replace(/\.(xlsx|xls|csv)$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim()||'Plan sheet').slice(0,80)}.xlsx`;
-function words(file,made,name=sheetName(file)){
+// How the buyer opens the sheet, in the office suite their own intake named (c9). A Microsoft 365 buyer was told to
+// upload it to Google Drive (buyer read, 27 Dec 2026). Mixed or not said: no tool is named.
+const OPEN_IN={google:'Upload it to Google Drive and open it in Google Sheets.',microsoft:'Open it in Excel.',apple:'Open it in Numbers.'};
+const openIn=app=>Object.hasOwn(OPEN_IN,app)?OPEN_IN[app]:'Open it in the spreadsheet app you already use.';
+function words(file,made,name=sheetName(file),app){
  // The kit ships this sheet already built (handoff-zip.mjs), so the plan says open it, never build it: a second set of
  // typed steps beside the file read as a second sheet (buyer read, 27 Dec 2026).
- const out=[`Open ${name}, already built, in the workflows folder of your setup kit. In Google Sheets, upload it to Google Drive and open it there. It is its own file: the tabs, headings, dropdowns and formulas are already set, so the only typing is your data.`];
+ const out=[`Open ${name}, already built, in the workflows folder of your setup kit. ${openIn(app)} It is its own file: the tabs, headings, dropdowns and formulas are already set, so the only typing is your data.`];
  for(const tab of made.tabs){
   if(tab.columns){
    out.push(`${tab.name} tab, row 1 headings: ${tab.columns.map((c,i)=>`${colLetter(i)} ${c.name}${c.f?' (fills itself)':c.who==='typed'?'':' (filled by '+(c.who==='You'?'you':c.who)+')'}${c.choices?' ('+c.choices.join(' or ')+')':''}`).join('; ')}.`);
@@ -304,8 +320,8 @@ export function designFor(sheet,name){
  try{
   const made=build(spec),file=str(sheet.file)||'the sheet',own=sheetName(file);
   // The limit is judged on the sheet's own name, so a second sheet of one name never loses its design to the suffix.
-  if(words(file,made,own).length>DESIGN_TEXT_MAX)return null;
-  return {file,name:name||own,...made,text:words(file,made,name||own)};
+  if(words(file,made,own,sheet.app).length>DESIGN_TEXT_MAX)return null;
+  return {file,name:name||own,...made,text:words(file,made,name||own,sheet.app)};
  }catch{return null;}
 }
 // The one name each built sheet has, everywhere it is named (the plan, the workflow file, the kit): two workflows with
@@ -324,11 +340,12 @@ export function designProblem(spec){
 // What the shared call is asked for, inside each workflow's sheet record. A design that cannot be built is simply not
 // used (never a refusal): that sheet stays the writer's to design, because it carries no code-stamped columns.
 export const DESIGN_ASK='"design":<the tested design that fits this sheet, or null when none does; never force one. {"use":"<'+DESIGN_USES.join('|')+'>","item":"<what one row is, such as claim>","labels":{"<column key>":"<the buyer\'s own heading>"},"who":{"<column key>":"<the role that fills it>"},"more":["<extra typed headings>"]} plus only what that use needs. clock-log, work with a clock in working hours (keys item, logged, drafted, reviewed, yes, yes_at, sent): "day_start":"hh:mm","day_end":"hh:mm","weekend":"<7 digits, Monday first, 1 = closed>","holidays":["yyyy-mm-dd"],"target_hours":<working hours from logged to sent> (calendar hours are 00:00 to 24:00 with 0000000). follow-up, an open list to chase (keys item, owner, due, status, latest, blocker, updated): "soon_days":<days>,"stale_days":<days>,"done_word":"<the status word a finished row gets, the same one sheet.closed uses>"; when dated export rows (a date, a name, an amount) become one question a line, also "export_lines":{"date":"<heading>","text":"<heading>","amount":"<heading>"}, and the sheet\'s Lines tab writes each line with no AI. checklist, steps each month or client (keys item, month, open, difference, closed): "steps":["<each step>"],"due_day":<working day of the next month>,"money_check":<true when a money difference must be zero>,"holidays":[]. reminder-log, dated reminders or renewals (keys item, date, settled): "offsets":[<days from the date, rising, negative before it>]. periodic-report, exports added each week or month (keys file_date, c0, c1): "period":"week|month","columns":["<export headings>"],"measures":[{"name":"<figure>","sum":"<a column>" or "count":true,"per":"<a column or empty>","where":{"column":"<a column>","value":"<cell text>"} or null,"target":<number> or "target_column":"<a column>","lower_is_better":<true|false>}]. time-log, minutes before and after (keys date, who, workflow, items, minutes): "workflows":["<names>"],"before":["yyyy-mm-dd","yyyy-mm-dd"],"after":["yyyy-mm-dd","yyyy-mm-dd"]>';
-export const SHEET_DESIGN_RULE=' SHEET DESIGN RULE: a sheet in decisions that carries columns is its own spreadsheet file, already built by code and shipped in the setup kit; its tabs and headings are printed in that workflow\'s Build specifications steps. Never write a formula, column list, tab, cell address, test row or build step for it, never tell the buyer to make it, and use those headings wherever one is named, with a status word only from the list its record gives under shows (never another word such as Check). A sheet without columns has no tested design: write its columns and every formula in full, each one right on a blank row, a weekend, a second period and a period saved or pasted twice (count the newest save only, and tie each total to a figure typed from the source before anything is sent).';
+export const SHEET_DESIGN_RULE=' SHEET DESIGN RULE: a sheet in decisions that carries columns is its own spreadsheet file, already built by code and shipped in the setup kit; its tabs and headings are printed in that workflow\'s Build specifications steps. Never write a formula, column list, tab, cell address, test row or build step for it, never tell the buyer to make it, and use those headings wherever one is named, with a status word only from the list its record gives under shows (never another word such as Check). A sheet without columns has no tested design: write its columns and every formula in full, each one right on a blank row, a weekend, a second period and a period saved or pasted twice (count the newest save only, and tie each total to a figure typed from the source before anything is sent). A clock-log counts working hours only: wherever its goal or time is named, say working hours (24 working hours), never plain hours or days.';
 // Which sheets code built, stamped on the decisions every later call reads. Anything a model typed there is dropped.
-export function stampSheets(workflows,today){
+export function stampSheets(workflows,today,suite){
  return arr(workflows).map(w=>{if(!w?.sheet||typeof w.sheet!=='object')return w;
-  const {columns,choices,summary,shows,...sheet}=w.sheet;
+  const {columns,choices,summary,shows,app,...sheet}=w.sheet;
+  if(Object.hasOwn(OPEN_IN,suite))sheet.app=suite;
   // The month the plan is made is the first one run from a checklist; code sets it, never the writer.
   if(sheet.design&&typeof sheet.design==='object'){const {from,...design}=sheet.design;sheet.design=design.use==='checklist'&&/^\d{4}-\d\d-\d\d$/.test(today)?{...design,from:today.slice(0,8)+'01'}:design;}
   const d=designFor(sheet);

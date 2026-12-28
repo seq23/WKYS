@@ -5,6 +5,7 @@
 import {regulatedBuyer,securityLevel,hasSite,phonePath,homePick} from '../assets/intake-v2.js';
 import {VENDOR_LIBRARY} from './vendor-prices.mjs';
 import {dataRules,CONSUMER_PLANS} from './decided-facts.mjs';
+import {oneBuyer,yesOf,LIST_TITLE} from './approver.mjs';
 
 export const CHECKED_ON='December 2026';
 // Every tool a swap may name, with the vendor's own pricing page and the day it was read. A kit check fails a swap that
@@ -109,8 +110,11 @@ export function setupFacts(answers={},{lane='',family='solo',inside=false,newToo
  const sells=a.site_action==='buy'||has(a.site_features,'store','members','bookings')||a.site_platform==='shopify';
  const site=hasSite(a)||a.site_has==='want';
  const level=securityLevel(a).level;
- const work=inside?'maximum':level==='strict'||regulated?'maximum':level==='convenience'?'fast':'balanced';
- const sides=inside?[['company',work]]:family==='combined'?[['business',work],['personal','fast']]:personal?[['personal',level==='strict'?'maximum':level==='balanced'?'balanced':'fast']]:[['business',work]];
+ // One source for the safety setting: the intake answer, the same one the Blueprint's security table names (27 Dec 2026: a
+ // Balanced pick read "maximum protection" in the kit because a company or regulated buyer was quietly moved up).
+ // What a company or regulated records still require is stated as a fact beside it, never as a different setting.
+ const work=level==='strict'?'maximum':level==='convenience'?'fast':'balanced';
+ const sides=inside?[['company',work]]:family==='combined'?[['business',work],['personal',work]]:personal?[['personal',work]]:[['business',work]];
  const ai=aiOf(a,inside,{newTools,workflowTools});
  // The one monthly figure: every new tool the Blueprint prices, plus the AI plan when the Blueprint priced none and it is new to them.
  const newCost=inside?0:newTools.reduce((n,t)=>n+t.usd_month,0)+(ai.priced||ai.have||zero?0:20);
@@ -121,21 +125,22 @@ export function setupFacts(answers={},{lane='',family='solo',inside=false,newToo
 }
 
 export const SAFETY_WORDS={
- maximum:'maximum protection: work accounts only, approved tools only, a separate account for the AI, nothing leaves approved tools, every send approved',
+ maximum:'strict: work accounts only, approved tools only, a separate account for the AI, nothing leaves approved tools, every send approved',
  balanced:'balanced: my own accounts, the AI reads and drafts, every send, payment and delete approved',
- fast:'fast and practical: connect my real email and calendar, no separate account for the AI, it drafts and reads but never sends, pays or deletes without my yes, keys in my password manager'};
+ fast:'convenience-first: connect my real email and calendar, no separate account for the AI, it drafts and reads but never sends, pays or deletes without my yes, keys in my password manager'};
 /** Whether this buyer's work files live in GitHub. Personal records, phone-only setups and company systems never do. */
 // A private equity operating partner works on a portfolio company's files, so those stay in the company's own system.
 export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal&&f.family!=='pe';
 const COMPANY_FILES={microsoft:'SharePoint or OneDrive',google:'a shared Drive'};
 const SIDE_NAMES={company:'For my company',business:'For my business',personal:'For me personally'};
 // The fast setting offers a connected mailbox only where the plan's data rules allow one.
-const FAST_APART='fast and practical: no separate account for the AI, my email, calendar and files are not connected to it, it drafts from what I give it and never sends, pays or deletes without my yes, keys in my password manager';
-export const safetyWords=(f,level)=>level==='fast'&&f.inbox&&!f.inbox.ok?FAST_APART:SAFETY_WORDS[level];
-export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${safetyWords(f,level)}.`);
+const FAST_APART='convenience-first: no separate account for the AI, my email, calendar and files are not connected to it, it drafts from what I give it and never sends, pays or deletes without my yes, keys in my password manager';
+export const safetyWords=(f,level)=>(level==='fast'&&f.inbox&&!f.inbox.ok?FAST_APART:SAFETY_WORDS[level]).replace('without my yes',oneBuyer(f.family,f.a)?'without my yes':"without the Approver's yes");
+const companyWords=(f,words)=>f.inside?words.replace('my own accounts','my accounts')+', only in tools my company approved':words;
+export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${companyWords(f,safetyWords(f,level))}.`);
 
 const recordsLine=f=>f.inside?'Regulated and personal records stay only in my company\'s approved tools.':f.phone?'Regulated and personal records stay only in tools approved for them.':'Regulated and personal records stay on my computer or in approved tools.';
-export const alwaysOn=f=>['Nothing is sent, posted, paid, deleted or filed without my yes.',
+export const alwaysOn=f=>[`Nothing is sent, posted, paid, deleted or filed without ${oneBuyer(f.family,f.a)?'my yes':"the Approver's yes"}.`,
  'Never ask me for a password, code, card number or key in this chat. Secrets go in my password manager or in the tool\'s own secret store.',
  'Never go over the spend cap written in PLAN.md, and never switch on auto-reload. Anything over it is held, not suggested.',
  recordsLine(f)];
@@ -148,6 +153,7 @@ export function ruleBlock(f){
   'I can change pace at any time by saying "switch to fast" or "switch to step by step": rewrite the Pace line when I do.',
   'Before you set up a workflow, read which way is ticked for it under "Build or buy" in YOUR-SETUP.md and follow that way in its workflow file. When I say "switch W1 to BUY" (or CONFIGURE, BUILD, HYBRID), move the tick first.',
   'Always on, whatever I pick:',...alwaysOn(f).map(x=>`- ${x}`),
+  ...(oneBuyer(f.family,f.a)?[]:[`"The Approver" is the person named in YOUR-SETUP.md under "${LIST_TITLE}".`]),
   `Money: ${f.money.line}`,...safetyLines(f),
   ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, send only the columns the job needs, never card, bank, tax or ID numbers or passwords, and check the data settings of my AI plan before the first real record.`]:[]),
   ...(f.phone?[]:['Night shift: off unless PLAN.md says a computer stays on and your-ai-system/skills/night-shift/SKILL.md is in my folder. Then ask me to switch it on as the AI setup step ends, after IT allows scheduled runs where IT decides. Never switch it on while every open item waits on me.']),
@@ -164,7 +170,7 @@ export function interviewParts(f){
   '- $0, shoestring: only what I already pay for\n- A little: up to $__ a month\n- My company pays\n- Not sure: suggest one for me',
   `**Safety.** We have: ${safetyLines(f).join(' ')}`,
   f.sides.length>1?'Pick one for each side; they can differ:':'Pick one:',
-  `- Maximum protection, the strongest setting: ${SAFETY_WORDS.maximum.replace('maximum protection: ','')}\n- Balanced: ${SAFETY_WORDS.balanced.replace('balanced: ','')}\n- Fast and practical: ${safetyWords(f,'fast').replace('fast and practical: ','')}\n- Suggest one for me`,
+  `- Strict, the strongest setting: ${SAFETY_WORDS.maximum.replace('strict: ','')}\n- Balanced: ${SAFETY_WORDS.balanced.replace('balanced: ','')}\n- Convenience-first: ${safetyWords(f,'fast').replace('convenience-first: ','')}\n- Suggest one for me`,
   `Always on, whatever you pick: ${alwaysOn(f).join(' ')}`,
   '## Part 2: how do you want to work?',
   '- (a) Fast: gather everything once, then your AI works through the plan without stopping and marks anything that needs you\n- (b) Step by step: one thing at a time, your AI checks with you after each step\n- (c) Not sure: suggest one for me',
@@ -283,7 +289,7 @@ function rows(f,{dashboard}){
  return r;
 }
 
-export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false}={}){
+export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,approvers=[]}={}){
  const kind={solo:'a one-person practice',owner:'your business',personal:'your household',multi_venture:'several ventures',combined:'your business and your household',functional:'your function',division:'your division',pe:'a portfolio',champion:'your team',ai_leader:'your AI program',technology:'your technology team'}[f.family]||'your work';
  const venture=(Array.isArray(f.a.mv1)?f.a.mv1:[]).map(v=>String(v?.nick||'').replace(/\|/g,'/').trim()).filter(Boolean);
  const swaps=[];
@@ -304,10 +310,12 @@ export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false}=
  return ['# Your setup',
   `This is the setup we recommend for ${kind}. It is the same shape our own operation runs on. We changed only the parts your answers called for, and each one is marked.`,
   `${costLine(f)} ${capLine(f.money)}`,
+  // The one place the person behind "the Approver" is named: the buyer edits this list and nothing else.
+  ...(approvers.length?[`## ${LIST_TITLE}`,'Where your files say “the Approver”, this is who that is. This list is the one place to change when the person changes.',approvers.map(x=>`- ${x}`).join('\n')]:[]),
   ['| Part | Yours | Why |','|---|---|---|',...rows(f,{dashboard}).map(r=>`| ${r.join(' | ')} |`)].join('\n'),
   ...(f.family==='multi_venture'&&venture.length?['## Which setup runs which venture',`${venture.join(', ')}: all on the setup above, each in its own private folder.${dashboard?` On the dashboard, start each number with the venture's name and a bar, such as \`${venture[0]} | leads\`, so each venture gets its own section.`:''}`]:[]),
   ...(order?['## Team roll-out order',`${order.title?`**${String(order.title).trim()}.** `:''}${String(order.body).trim()}`]:[]),
-  ...(f.family==='functional'||f.family==='division'?['## What runs without you, and what waits for you','Reading, sorting, drafting and checking run without you. Anything sent, paid, deleted or filed waits for your approval.']:[]),
+  ...(f.family==='functional'||f.family==='division'?['## What runs without you, and what waits for you','Reading, sorting, drafting and checking run without you. Anything sent, paid, deleted or filed waits for '+yesOf(f.family,f.a)+'.']:[]),
   ...(f.family==='pe'?['## Across your portfolio companies','Use this same setup in each company. Write down which parts you changed for a company and why, so the next one starts from the same default.']:[]),
   ...picks,
   '## What never changes',alwaysOn(f).map(x=>`- ${x.replace(/\bmy\b/g,'your').replace('Never ask me for','Your AI never asks for').replace('without my yes','without your yes')}`).join('\n'),

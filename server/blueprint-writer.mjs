@@ -162,7 +162,7 @@ export function checkShared(raw,decided=null,{answers=null,evidence=null,today=i
   const flags=soft?[]:null;
   const issue=decisionsIssue(decisions,ids,{flags,roles:teamRoles(doc.sections['Executive summary']?.[0]?.team_roles),data:decided.data_rules||null,planned,answers,evidence,token_prices,holidays:planHolidays(today),busy:decided.busy||null,today});if(issue)fail(issue);
   for(const f of flags||[])soft.push({section:'Workflow inventory',issue:f});
-  if(decisions)decisions={...decisions,workflows:stampSheets(shareSetup(decisions.workflows,decided.setup?.hours),today)};
+  if(decisions)decisions={...decisions,workflows:stampSheets(shareSetup(decisions.workflows,decided.setup?.hours),today,(answers?.v2||answers)?.c9)};
   applyFills(doc.sections,{decisions,planned:namedPlan(planned,doc.sections),today,data:decided.data_rules||null,token_prices});
   delete doc.decisions;}
  return {doc,ids,decisions};

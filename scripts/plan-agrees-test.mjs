@@ -24,6 +24,10 @@ assert.doesNotMatch(d.text,/(^| )=[A-Z]+\(|Build |by hand|Pass bar:/);
 assert.match(d.text,/Where to read the result: /);
 
 // What later calls are told: a file of its own, its headings, its status words and what its summary reads.
+// Open-it steps name only the buyer's own office suite (intake c9), never one the writer typed on the sheet.
+for(const [suite,says,never] of [['microsoft',/Open it in Excel\./,/Google|Numbers/],['google',/open it in Google Sheets\./,/Excel|Numbers/],['apple',/Open it in Numbers\./,/Google|Excel/],['mixed',/spreadsheet app you already use/,/Google|Excel|Numbers/],[undefined,/spreadsheet app you already use/,/Google|Excel|Numbers/]]){
+ const [made]=stampSheets([{workflow_id:'W2',sheet:{...chase,app:'google'}}],'2026-12-27',suite),text=designFor(made.sheet).text;
+ assert.match(text,says,String(suite));assert.doesNotMatch(text,never,String(suite));}
 const stamped=stampSheets([{workflow_id:'W2',sheet:chase},{workflow_id:'W3',sheet:close}]);
 assert.equal(stamped[0].sheet.file,'Requests');
 assert.deepEqual(stamped[0].sheet.choices.Status,['Open','Blocked','Complete']);

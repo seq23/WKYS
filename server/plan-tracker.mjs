@@ -10,6 +10,7 @@ import {leadershipDeck,sentences} from './assessment-leadership-deck.mjs';
 import {cardFrames} from './card-parts.mjs';
 import {line} from './line-sets.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
+import {legalGateIn} from './decided-fills.mjs';
 import {offerCopy} from './blueprint-html.mjs';
 import {IMPLEMENTATION_TOTAL_CENTS,usd as usdCents} from './prices.mjs';
 import {citeIds} from '../assets/blueprint-view.js';
@@ -29,7 +30,9 @@ function goLive(row,week){
  if(!week)return '';
  const effort=str(row.effort),end=effort.indexOf(`(week ${week})`),start=end<0?-1:effort.lastIndexOf('live in ',end);
  const when=start<0?'':effort.slice(start+8,end).trim();
- return when?`${when[0].toUpperCase()}${when.slice(1)} (week ${week})`:`Week ${week}`;
+ const said=when?`${when[0].toUpperCase()}${when.slice(1)} (week ${week})`:`Week ${week}`;
+ // A workflow that waits on counsel never prints a bare go-live date.
+ return legalGateIn(effort)?`${said}, only with counsel's written answer in hand`:said;
 }
 // "What it waits on": one row per workflow, never the same wait twice. A later roadmap wait already said in an earlier
 // column is left out, and so is a column that only says none.
@@ -109,7 +112,8 @@ export function slideGroups(data,answers={}){
   ...(monday.length?[{callout:{label:'First Monday',text:monday.join(' ')}}]:[])],{foot:`Want it built with you? The SPRY AI Transformation is ${price}. Details on the last slide.`});
  add('What changes',[{bullets:points(exec.strategy)}]);
  add('Plan at a glance',[columns(['Workflow','Owner','Hours a week','Goes live','Number to watch'],[3.0,1.7,0.9,2.4,4.0],
-  opp.map(r=>[nm(r.workflow_id),str(r.owner),hours(r),goLive(r,weeks.get(r.workflow_id))||'Set before go-live',str(cards.get(r.workflow_id)?.one_number)||'Set in step 6']),alone?1:-1)]);
+  opp.map(r=>[nm(r.workflow_id),str(r.owner),hours(r),goLive(r,weeks.get(r.workflow_id))||'Set before go-live',str(cards.get(r.workflow_id)?.one_number)||'Set in step 6']),alone?1:-1),
+  ...opp.filter(r=>legalGateIn(r.effort)).map(r=>({callout:{label:nm(r.workflow_id),text:legalGateIn(r.effort)}}))]);
  // One yes for every workflow is said once, above the checks; different ones get their own column.
  const yes=opp.map(r=>str(frames.get(r.workflow_id)?.approval?.line)||'Approval point set before go-live');
  const checks=new Map(arr(s['Security and permissions']).map(r=>[r.workflow_id,str(r.human_review||r.permission)]));

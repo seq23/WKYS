@@ -33,3 +33,20 @@ Use the existing P0 consolidated acceptance runbook and exact candidate environm
 
 ## Repo Operator handoff and rollback
 Use the supplied private outer archive, exact source manifest and current START-HERE. Import only nested `WKYS-Repository.zip` into the verified isolated `seq23/WKYS` target using the installed governed Repo Operator updater. Run `repo help` to confirm the actual runtime commands; no deployment, merge or provider mutation authorized. No database schema change. Rollback is the prior P1.3 source snapshot under the existing governed release process; preserve all published reports and customer records. Existing exports remain unchanged by the additive formats. If actual acceptance fails, retain the evidence, repair the exact affected source, rerun acceptance and rebind to the next candidate.
+
+## Settled decisions
+
+### The person who gives the final yes is "the Approver" (owner ruling, 27 Dec 2026)
+
+Status: built (PR #398): code prints the list, and the writer, editor and review are told the rule. Words saved before the rule still name titles until a fresh writer run. Her words: "instead of killing ourselves trying to make sure the role is right we can just find a pov exerpt opinion on a name to call the person who says yes in any company", then "go" on this design:
+
+- One word everywhere for the person who gives the final yes: "the Approver". Every page, prompt, rule, sheet, slide and handoff line says it, e.g. "Nothing is sent until the Approver says yes."
+- One short list near the front of the Blueprint names who that is per workflow (W1 Weekly board report: CFO), from the buyer's own answers (decisions `approver` / `c5_approvals`), never from the workflow's owner.
+- The kit carries the same list once, in the file the buyer's AI reads first (YOUR-SETUP or its equal), marked as the one line to edit when the person changes. Other kit files point to it.
+- Buyer did not say who approves: "Approver: you choose", with a blank to fill in. Never a guess.
+- Business of one: "you", never "the Approver", and no list.
+- Two people may approve ("CFO or COO"): the list says so; the text still says "the Approver". Approval by kind (spending, bank details, messages) goes in the same list.
+- The person who does the work keeps their title; only the yes is renamed. A column such as "CFO sign-off" becomes "Approver sign-off"; the formulas, tests and sheet rules that read the name change with it.
+- Checks that compare approver titles across files are retired where this makes them pointless: replace, do not add.
+- The writer is told the rule. Prose is never fixed by blind find-and-replace ("the CFO reviews margins" is not an approval). Saved words are re-rendered only where code made the line, so an old saved sample looks mixed until a fresh writer run.
+- Tests: the owner is never shown as Approver; a missing answer gives the blank; a business of one says "you"; two approvers; every buyer type in `sim:11`.

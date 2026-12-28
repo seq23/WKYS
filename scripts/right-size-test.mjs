@@ -139,8 +139,8 @@ for(const [buyer,one] of [['buyer-solo',true],['buyer-owner',false]]){
  const kit=Object.fromEntries([...readStoredZip(new Uint8Array(await (await get('handoff-zip')).arrayBuffer()))].map(([n,v])=>[n,Buffer.from(v).toString('utf8')]));
  const setup=kit['YOUR-SETUP.md'],all=Object.values(kit).join('\n'),single=await (await get('llm-handoff')).text();
  assert.ok(setup.includes('Our 30-day plan is $10,000'),buyer);assert.equal(setup.includes('$25,000'),!one,buyer+' multi-team price');
- assert.equal(single.includes('The owner signs off every workflow.'),one,buyer);assert.equal(single.includes('Who signs off: W1'),!one,buyer);
- assert.equal(/its (own )?owner signs/.test(single),!one,buyer+' a sole owner is not a second person');
+ assert.equal(single.includes('The owner signs off every workflow.'),one,buyer);assert.equal(single.includes('Who does each: W1'),!one,buyer);
+ assert.equal(/the Approver/.test(single),!one,buyer+' a sole owner is not a second person');
  assert.equal(/(its (own )?|, )owner signs/.test(all),!one,buyer+' the start prompts too');assert.equal(all.includes('I sign it off'),one&&p.data.sections['Workflow inventory'].length>1,buyer);
  assert.ok(all.includes('until you, or whoever is named for that workflow, says yes'),buyer);
  const slides=await get('leadership-slides'),label=deliveryFiles(p.answers).find(x=>x.format==='leadership-slides').label;
@@ -162,7 +162,7 @@ assert.match(readFileSync(new URL('../assets/funnel-client.js',import.meta.url),
  const other=[...kit.keys()].find(n=>n.startsWith(`workflows/${w2}-`));
  assert.ok(!Buffer.from(kit.get(other)).toString('utf8').includes('already built'));
  const {designFor}=await import('../server/sheet-designs.mjs');
- assert.ok(designFor(sheet).text.startsWith('Open Claims log.xlsx, already built, in the workflows folder of your setup kit. In Google Sheets, upload it'),'the plan step says open it first');
+ assert.ok(designFor(sheet).text.startsWith('Open Claims log.xlsx, already built, in the workflows folder of your setup kit. Open it in the spreadsheet app'),'the plan step says open it first');
  // The file ships built, so the plan prints no second build to type in: two builds of one sheet disagreed.
  assert.doesNotMatch(designFor(sheet).text,/build it by hand|Build Claims log with|(^|¶ )=[A-Z]+\(/,'no typed build beside the ready-made file');}
 // 7b. Two workflows with one sheet name: two files, and the plan, the workflow file and the kit name the same one.

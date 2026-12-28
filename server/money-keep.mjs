@@ -39,7 +39,7 @@ export const ROW_TEXT=Object.freeze({
  paper_checks:'Check whether clients will pay by link or bank transfer instead; mailing and depositing checks takes time.',
  deposit_check:'Consider taking a deposit or the first month up front on new work; check any rules for your trade first.',
  separate_accounts:'If business and personal spending share an account, ask your accountant whether to separate them.',
- own_accounts:'Your domain, website, Google Business Profile, ad accounts, social pages, AI plan and every tool admin should be in the business\'s own account, with you as an owner and a second admin you trust. Where a designer, agency or former staff member holds a login, ask for owner access (script included).',
+ own_accounts:'Your domain, website, Google Business Profile, AI plan, every tool admin and any ad or social accounts should be in the business\'s own account, with you as an owner and a second admin you trust. Where a designer, agency or former staff member holds a login, ask for owner access (script included).',
  exit_check:'Before you buy: can you export your data and leave without a penalty? (check the terms).',
  phones:'Check: compare your phone bill with the phone add-on in your suite or a business phone app; keep your numbers by porting them, and never cancel before the port completes.',
  renewal:(tool,month)=>`Decide before ${month}: keep, renegotiate or cancel ${tool}. Ask for the price in writing.`,

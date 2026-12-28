@@ -4,7 +4,7 @@ import {VENDOR_PRICES,PRICE_LIST_MAX_AGE_DAYS,priceListEvidence,quoteOnlyFinding
 import {limits,durableAssessmentResearch,withPriceList,priceListRow,explicitPriceLines,priceBasis,evidenceIdentity,validateEvidenceIndex,publicProvenance,explicitCapabilityLines,researchAppendix,publicationResearch,discoveryPlan,projectEvidence} from '../server/assessment-research.mjs';
 
 // now: the day after the newest row was read (the imported library rows are newer than the hand rows).
-const day=86400000,listed=Date.parse(VENDOR_PRICES[0].checked_at),now=Math.max(...VENDOR_PRICES.map(e=>Date.parse(e.checked_at)))+day;
+const day=86400000,listed=Date.parse(VENDOR_PRICES.find(e=>e.product==='Claude Team').checked_at),now=Math.max(...VENDOR_PRICES.map(e=>Date.parse(e.checked_at)))+day;
 // V1 every entry's price lines are admitted by the same extractor research uses, each a recurring price, and the page
 // words are kept beside them so a reader can check the transcription.
 for(const e of VENDOR_PRICES){
@@ -28,7 +28,7 @@ const index=rows.map((r,i)=>({id:'E'+(i+1),product:r.product,source_url:r.source
 validateEvidenceIndex(index);
 assert.ok(index.every(e=>e.price_lines.length>0&&e.capability_lines.length===0),'prices, and no page furniture read as a capability');
 // V3 stale: past PRICE_LIST_MAX_AGE_DAYS (quarterly, 95 days) the entry is ignored; under it is still used.
-assert.deepEqual(await withPriceList([],pool,listed+(PRICE_LIST_MAX_AGE_DAYS+1)*day),[],'a stale list adds nothing');
+assert.deepEqual(await withPriceList([],pool.filter(p=>p!=='ChatGPT Business'),listed+(PRICE_LIST_MAX_AGE_DAYS+1)*day),[],'a stale list adds nothing');
 assert.equal((await withPriceList([],['Claude Team'],listed+(PRICE_LIST_MAX_AGE_DAYS-1)*day)).length,1,'within quarterly window is still used');
 // V4 a scraped page with no admitted price is replaced by its entry; one with an admitted price is kept as scraped.
 const scraped={product:'Google Workspace',source_url:'https://workspace.google.com/pricing.html',evidence:'Business Standard: contact sales for pricing\n'+'x'.repeat(120),evidence_hash:'0'.repeat(64),checked_at:new Date(now).toISOString()};
@@ -41,12 +41,12 @@ assert.ok(evidenceIdentity(rows[0]));
 assert.ok(!evidenceIdentity({...rows[0],source_url:'https://openai.com/chatgpt/pricing/'}),'another page is refused');
 assert.ok(!evidenceIdentity({...rows[0],product:'Copilot Business'}),'an unlisted vendor is refused');
 // V6 the appendix says where the price came from and when.
-assert.match(researchAppendix(index,{x:'E1'}),/Source type: our dated price list, read on the vendor's public page on 2026-12-06/);
+assert.match(researchAppendix(index,{x:'E1'}),/Source type: our dated price list, read on the vendor's public page on 2026-12-27/);
 // V7 publication re-checks the stored snapshot: fresh is served, stale asks for regeneration, an altered row is refused.
 const snapshot=at=>async(path)=>path.includes('spry_assessment_research_snapshots')?[{id:'11111111-1111-4111-8111-111111111111',client_id:'22222222-2222-4222-8222-222222222222',source_records:rows}]:[];
 const a={status:'review',revision:1,client_id:'22222222-2222-4222-8222-222222222222'};
 assert.equal((await publicationResearch(snapshot(),a,now)).evidence.length,pool.length);
-assert.equal((await publicationResearch(snapshot(),a,listed+20*day)).evidence.length,pool.length,'a 20-day-old list entry is still fresh (the 7-day page cache rule does not apply)');
+assert.equal((await publicationResearch(snapshot(),a,now+20*day)).evidence.length,pool.length,'a 20-day-old list entry is still fresh (the 7-day page cache rule does not apply)');
 await assert.rejects(publicationResearch(snapshot(),a,listed+(PRICE_LIST_MAX_AGE_DAYS+1)*day),/stale or altered/);
 await assert.rejects(publicationResearch(async p=>p.includes('snapshots')?[{id:'11111111-1111-4111-8111-111111111111',client_id:a.client_id,source_records:[{...rows[0],evidence:rows[0].evidence.replace('USD 20','USD 2')}]}]:[],a,now),/stale or altered/);
 // V8 AI seat vendors are prioritized ahead of baseline tools when AI work is present.
@@ -103,3 +103,6 @@ console.log(`Vendor price list: ${VENDOR_PRICES.length} dated entries admitted a
  assert.equal(quoteOnlyFindings(row('Loop Returns is USD 155 per month.'),L).length,1,'a plain price is found');
  assert.equal(quoteOnlyFindings(row('Refunds over USD 100 go to a lead; Loop Returns runs about $2,000.'),L).length,1,'one real figure in the sentence is enough');
  console.log('quote-only: limits are not prices');}
+// The dated seat line is the vendor's own (27 Dec 2026): a finished Blueprint said no seat minimum was shown.
+{const row=VENDOR_PRICES.find(e=>e.product==='ChatGPT Business'&&e.page_words);assert.ok(row,'ChatGPT Business carries the vendor page words');
+ assert.match(row.page_words.join(' '),/with 1 paid Standard or Premium seat/);assert.match(row.note,/a new workspace can start with 1 paid seat/);}

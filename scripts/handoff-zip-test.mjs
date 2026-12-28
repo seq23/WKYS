@@ -2,6 +2,7 @@
 // handoff zip"). Proven through the real export route: the zip opens, every set-up path, paste-in file, START-HERE and a
 // file per workflow is there, every vendor step names its dated official source, and an incomplete tree is refused.
 // HANDOFF_ZIP_OUT=<path> also writes the fixture zip for a person to open.
+import {slideGroups,trackerRows} from '../server/plan-tracker.mjs';
 import assert from 'node:assert/strict';
 import {weekOneSteps} from '../server/handoff-zip.mjs';
 import {execFileSync} from 'node:child_process';
@@ -141,6 +142,24 @@ for(const n of ['your-ai-system/CLAUDE.md','your-ai-system/AGENTS.md','your-ai-s
 // a terminal command in a non-technology buyer's recommended mode, a coach step naming a file not in the tree, an
 // affiliate link (notice 2).
 const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answers,{preparedFor:'Brightline Studio'});
+// One word and one list (owner ruling 27 Dec 2026): every rule says the Approver; who that is stands once, in the file
+// the buyer's AI reads first, from the plan's decided approver and never the person who runs the work.
+{const id=data.sections['Workflow inventory'][0].workflow_id;
+ const kit=decisions=>handoffZipFiles(data,answers,{decisions}).files;
+ const k=kit({workflows:[{workflow_id:id,approver:'Portco CFO or COO'}]});
+ assert.match(k['governance/rules.md'].split('\n## ')[1],/- Who says yes: the Approver\n/);
+ assert.match(k['YOUR-SETUP.md'],new RegExp(`${id} [^\\n]*: Portco CFO or COO`),'two people may approve: the list says so');
+ assert.deepEqual(Object.keys(k).filter(f=>f.endsWith('.md')&&k[f].includes('Portco CFO or COO')),['YOUR-SETUP.md'],'the name stands in one file only');
+ const blank=kit({workflows:[]});
+ assert.match(blank['YOUR-SETUP.md'],/Approver: you choose ______/);
+ assert.doesNotMatch(blank['YOUR-SETUP.md'],new RegExp(`Approver[^\\n]*${data.sections['Workflow inventory'][0].owner}`),'no answer: a blank, never the owner');}
+// The legal gate the plan row carries is in the kit's rules, on the slides and in the tracker's go-live cell.
+{const gate="Legal gate before this goes live (owner: CFO, due Thursday 31 December 2026): get counsel's written answer to this question. Is consent needed? It does not go live until that answer is in.";
+ const gated=structuredClone(data),row=gated.sections['Prioritized opportunities'][0],id=row.workflow_id;row.effort=`1 hour of setup in week 1; live in week of Mon 4 Jan 2027 (week 3). ${gate}`;
+ gated.decisions={workflows:[{workflow_id:id,go_live_week:3}]};
+ assert.ok(handoffZipFiles(gated,answers,{decisions:gated.decisions}).files['governance/rules.md'].includes(gate),'kit rules');
+ assert.ok(JSON.stringify(slideGroups(gated,answers)).includes(gate),'slides');
+ assert.ok(JSON.stringify(trackerRows(gated,answers)).includes("(week 3), only with counsel's written answer in hand"),'tracker go-live');}
 const opts={rec:built.rec,technical:built.technical};
 // The plan's evidence codes never reach the buyer bare: the sign-up table shows the Blueprint's source numbers (solo read 9).
 {const d=structuredClone(data);d.sections['Cost assumptions'][0].verification='E2 lists this seat at USD 7';
@@ -247,9 +266,9 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   // presented as their words (hostile review 14 Dec 2026).
   for(const kind of ['handoff-zip','kit-personal']){const r=await exportResponse(cPub,saved,kind,{preparedFor:'Brightline Studio'});assert.equal(r.status,200,kind);
    const z=readStoredZip(new Uint8Array(await r.arrayBuffer())),one=Buffer.from(z.get(`your-ai-system/${ONE_FILE}`)).toString('utf8');
-   assert.doesNotMatch(one,/"Security level:|Never: "Start:|in your words: "Needs a yes|In (my|our) words: "(Security level|Needs a yes)/i,kind+': a code summary quoted as the buyer\'s words');
+   assert.doesNotMatch(one,/"Security level:|Never: "Start:|in your words: "Needs a yes|In (my|our) words: "(Security level|Needs (a|the Approver's) yes)/i,kind+': a code summary quoted as the buyer\'s words');
    if(v2.c7a_other)assert.ok(one.includes(`In your words: "${v2.c7a_other.trim()}"`),kind+': their own data line is quoted');
-   assert.match(one,/Needs a yes first \(from your intake\)/,kind+': approvals come from the intake');
+   assert.match(one,/Needs (a|the Approver's) yes first \(from your intake\)/,kind+': approvals come from the intake');
    assert.doesNotMatch(one,/AI budget: "/,kind+': a v2 band summary is never quoted as their budget');
    // The combined model's figures are the business's; the personal kit has no budget of its own here, so it says so.
    if(kind==='kit-personal'){assert.doesNotMatch(one,/AI budget: USD/,'personal kit never takes the business budget');assert.match(one,/No AI budget is set in this file/);}

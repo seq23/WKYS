@@ -8,11 +8,12 @@
 // same sentence), so applying twice changes nothing. A missing decision holds the draft by name; code never guesses one.
 // What a fill cannot settle (free prose that says otherwise) is still found: decidedFindings, and the review step.
 import {need} from './funnel.mjs';
-import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay,moveCheckDates,TOGETHER} from './plan-facts.mjs';
+import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay,moveCheckDates,TOGETHER,workingDayBefore} from './plan-facts.mjs';
 import {tokenPriceFor} from './decided-facts.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
 import {designFor,kitNames,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
+import {APPROVER,namedApprover} from './approver.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
@@ -122,6 +123,20 @@ const isYou=t=>/^you$/i.test(t);
 const accessLine=(c,a)=>{const by=isYou(one(a.given_by))?'you give':`${one(a.given_by)} gives`,to=isYou(one(a.person))?'you':one(a.person);
  return `Access: by the end of week 1 (${weekLabel(c.dates.start,1).replace(/^Week/,'the week')}), ${by} ${to} ${one(a.role)} in ${one(a.tool)}; the step is done when ${to} can open it.`;};
 const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
+// A counsel question the writer says must be answered before go-live is a step, not a note (buyer read, 27 Dec 2026:
+// "Ask counsel whether ... before the first live send" sat on one Workbook page with no owner, date or stop, and in no
+// other file). Code adds who owns it (the Approver), the date (the last working day before the go-live week) and the
+// stop, and every file that carries the go-live prints this one sentence.
+const LEGAL_LEAD='Legal gate before this goes live',LEGAL_STOP='It does not go live until that answer is in.';
+export const legalGateIn=text=>{const t=str(text),i=t.indexOf(LEGAL_LEAD),j=i<0?-1:t.indexOf(LEGAL_STOP,i);return j<0?'':t.slice(i,j+LEGAL_STOP.length);};
+const legalChecks=sections=>new Map(arr(sections?.['Workflow inventory']).filter(r=>str(r?.legal_check)).map(r=>[r.workflow_id,str(r.legal_check)]));
+// A business of one: every decided workflow is both done and signed by the buyer.
+const alone=c=>[...c.ws.values()].every(w=>isYou(str(w.owner))&&isYou(namedApprover(w.approver)||str(w.owner)));
+function legalGate(c,w){
+ const asked=w&&c.legal?.get(w.workflow_id);if(!asked)return null;
+ const due=Math.max(workingDayBefore(c.dates.week(num(w.go_live_week))),c.dates.start);
+ return `${LEGAL_LEAD} (owner: ${alone(c)?'you':APPROVER}, due ${longDate(due)}): get counsel's written answer to this question. ${/[.?!]$/.test(asked)?asked:asked+'.'} ${LEGAL_STOP}`;
+}
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
 const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;
 
@@ -193,7 +208,7 @@ export const FILLS=Object.freeze([
  // v8 P1 (panel 16 Dec 2026): the aim is a measure, never a promise; one fixed sentence, written by code.
  {section:'Prioritized opportunities',field:'outcome',mode:'lead',compose:(c,w)=>w&&aimLine(c,w)},
  {section:'Executive summary',field:'outcome',mode:'lead',compose:c=>totalLine(c)},
- {section:'Prioritized opportunities',field:'effort',mode:'lead',compose:(c,w)=>w&&`${hrs(num(w.setup_hours))} of setup in week 1; live in ${goLive(c,num(w.go_live_week))} (week ${num(w.go_live_week)}).`},
+ {section:'Prioritized opportunities',field:'effort',mode:'lead',compose:(c,w)=>w&&[`${hrs(num(w.setup_hours))} of setup in week 1; live in ${goLive(c,num(w.go_live_week))} (week ${num(w.go_live_week)}).`,legalGate(c,w)].filter(Boolean).join(' ')},
  {section:'Security and permissions',field:'tool_data_rules',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
  {section:'Architecture',field:'access_boundary',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
  {section:'AI workforce blueprint',field:'permissions',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
@@ -217,7 +232,8 @@ export const FILLS=Object.freeze([
   // a go-live; a period that holds none (HVAC owner run 20 Dec 2026: "Light week: Peak heating season." printed on weeks
   // that each went live) says only that it continues.
   const busy=arr(c.blackouts).filter(b=>k>=b.from_week&&k<=b.to_week).map(b=>k===b.from_week?b.sentence:arr(b.holds).length||arr(b.waits).length?`Light week: ${b.name}.`:`${b.name} continues.`);
-  return [setup,live.length?`Live this week: ${list(live)}.`:'',...said,...busy].filter(Boolean).join(' ')||null;}},
+  const gated=ws.filter(w=>num(w.go_live_week)===k&&c.legal?.has(w.workflow_id)).map(w=>w.name);
+  return [setup,live.length?`Live this week: ${list(live)}.`:'',gated.length?`${list(gated)}: live only with counsel\'s written answer in hand.`:'',...said,...busy].filter(Boolean).join(' ')||null;}},
  // ...and the 30/60/90 window that covers the holiday's day carries the same sentence once, in the first workflow's row
  // (HVAC, 16 Dec 2026: "which day do we run it MLK week?" had no answer in the 30/60/90 rows).
  {section:ROADMAP,field:'action',mode:'lead',compose:(c,_w,r)=>{if(r.workflow_id&&r.workflow_id!==[...c.ws.keys()][0])return null;const said=[...arr(c.holidays).filter(h=>String(h.window)===String(r.window)).map(h=>h.sentence),...arr(c.blackouts).filter(b=>b.windows.map(String).includes(String(r.window))).map(b=>b.sentence)];return said.length?said.join(' '):null;}},
@@ -229,7 +245,7 @@ export const FILLS=Object.freeze([
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
  // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
- {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name),t=[...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;}},
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name),t=[legalGate(c,w),...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);
@@ -273,12 +289,14 @@ export function applyOrder(x){
 export function applyFills(sections,decided){
  applyOrder(sections);
  const c=fillContext(decided);if(!c)return sections;
+ c.legal=legalChecks(sections);
  moveCheckDates(sections,c.dates,c.blackouts);
  each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,unrepeated(without(r[f.field],value),value)].filter(Boolean).join(' ');});
  return sections;
 }
 export function stripFills(sections,decided){
  const c=fillContext(decided);if(!c)return sections;
+ c.legal=legalChecks(sections);
  each(sections,c,(f,r,value)=>{if(value&&f.mode==='lead'&&r[f.field]!==undefined)r[f.field]=without(r[f.field],value);});
  return sections;
 }
