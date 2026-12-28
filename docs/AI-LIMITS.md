@@ -899,6 +899,7 @@ why: grounding of plan cards and price lines in the research and intake | decide
 
 - No new tools with a monthly price;
 - No new tools; everything uses what you already pay for.
+- No new tools{}; everything else uses what you already pay for.
 
 ### `server/blueprint-plan.mjs` · pageOneTiles
 why: grounding of plan cards and price lines in the research and intake | decided: 2026-12-13 | verdict: keep
@@ -1735,7 +1736,8 @@ why: a correction to prose alone left the old sentence code prints from the reco
 
 - Code prints sentences from decisions (the access line, the sheet row rules, what a legal gate holds), so to change what one of them says, change the record; changing only the passage leaves the old sentence printed beside it. access is the whole list with the same people and tools (only role and given_by change); legal_waits is ai_step or workflow.
 - Who may see what: code applies only a change that gives no more access: a row taken away, a lower level (Editor to Viewer), a bare level limited (Editor to Editor on one folder only), or a grant the record already holds for that person and tool.
-- A new grant, a higher or differently worded level, a changed folder access rule and a changed paste rule that is not none are not applied, so do not return them: change the pages to match the record. decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill.
+- A new grant, a higher or differently worded level, a role naming a second level or folder, and a looser or reworded rule are not applied, so do not return them: change the pages to match the record.
+- A tighter rule is applied when the paste rule keeps its whole remove list and only adds to it, or the folder access rule becomes "Only the owner opens the folders". decisions#plan field seat_check takes the exact tool name of an already paid seat and makes the page say to check the bill.
 
 ### `server/legal-gate.mjs` · LEGAL_GATES
 why: the printed gate says exactly what waits; used only when the writer recorded ai_step, and the whole workflow is held when it did not say (28 Dec 2026) | decided: 2026-12-28 | verdict: keep
@@ -1987,6 +1989,9 @@ why: the owner ruling is that the AI is not choked and a difference goes to the 
 | `server/assessment-research.mjs` | explicitCapabilityLines | 2 | picks which vendor-page sentence may be quoted as capability; reads no buyer words, and dynamic vendor retrieval is off | no | meaning | keep | 2026-12-27 |
 | `server/assessment-structure.mjs` | RECOMMENDED | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `server/assessment-structure.mjs` | parseStructure | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
+| `server/blueprint-editor.mjs` | REMOVE | 1 | the remove list of a paste rule, so a longer list can be taken; a rule it cannot read is left as it was and noted to the founder | no | safety | keep | 2026-12-28 |
+| `server/blueprint-editor.mjs` | LOOSENS | 1 | words that would loosen a longer paste rule; it only ever refuses the change, which is noted to the founder, and holds nothing | no | safety | keep | 2026-12-28 |
+| `server/blueprint-editor.mjs` | OWNER_ALONE | 1 | the one folder rule code can prove tighter than any other; anything else is left as it was and noted to the founder | no | safety | keep | 2026-12-28 |
 | `server/blueprint-founder-digest.mjs` | figureRole | 3 | only which percents the founder's internal list shows as unsourced; rewrites, drops and holds nothing, and the fact checker reads every claim with a model, so no second paid call | no | meaning | keep | 2026-12-27 |
 | `server/blueprint-html.mjs` | CRITERION_LEAD | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-13 |
 | `server/blueprint-lanes.mjs` | businessLeaks | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-27 |
