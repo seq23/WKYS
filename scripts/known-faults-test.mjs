@@ -61,6 +61,16 @@ fault(4);
  const [line,costs]=said({c10:[]});assert.match(costs,/check your bill/);
  assert.match(line,/check your bill before week 1, the plan counts on .+ seats? /);assert.doesNotMatch(line,/everything uses/);
  assert.equal(pageOneFor(answers,{}).options_line,'No new tools; everything uses what you already pay for.');}
+// 4c: a seat is shown as paid only by their own software row, on that plan; a tick ("pay for or may use") is not proof.
+{const {seatsShown}=await import('../server/decided-facts.mjs'),five={tool:'ChatGPT Business seats',count:5},one={tool:'Microsoft Copilot',count:1};
+ assert.equal(seatsShown({tool:'ChatGPT Plus',count:1},{v2:{wf:[],c8:['chatgpt_plus'],c10:[]}}),false,'a tick alone');
+ assert.equal(seatsShown(five,{c10:[{tool:'ChatGPT',plan:'Free',seats:5}]}),false,'free seats are not business seats');
+ assert.equal(seatsShown(five,{c10:[{tool:'ChatGPT',plan:'Plus',seats:5}]}),false,'another plan');
+ assert.equal(seatsShown(five,{c8:['chatgpt_free'],c10:[{tool:'ChatGPT',seats:5}]}),false,'the only plan they ticked is free');
+ assert.equal(seatsShown(five,{c8:['chatgpt_business'],c10:[{tool:'ChatGPT',seats:5}]}),true);
+ assert.equal(seatsShown(five,{c10:[{tool:'ChatGPT',plan:'Business',seats:4}]}),false,'too few seats');
+ assert.equal(seatsShown(one,{c8:['copilot'],c10:[{tool:'Microsoft Copilot',usd:30}]}),true);
+ assert.equal(seatsShown({tool:'Claude Pro',count:1},{c10:[{tool:'Claude',plan:'Pro',usd:20}]}),true);}
 // A seat still to be checked takes the one free record ahead of one already shown, so its line is printed.
 {const {seatCarriers}=await import('../server/decided-fills.mjs'),s=(tool,more={})=>({tool,count:1,already_paid:true,...more});
  assert.equal(seatCarriers({seats:[s('A'),s('B',{paid_check:true})],ws:new Map([['W1',{workflow_id:'W1',client_text_tool:'A',other_ai_tools:['B']}]])}).at.get('W1').tool,'B');}
@@ -68,7 +78,8 @@ fault(4);
 // 8: the number to watch is the cell the plan names.
 fault(8);
 {const text=designFor(clock,'Claims log.xlsx',{aim:{metric:'share logged to sent in time',where:'Claims log, Summary B11'}}).text;
- assert.match(text,/The number you watch is Summary B11 \([^)]+\): share logged to sent in time\./);
+ assert.match(text,/The number you watch is Summary B11: [^.]+\. Sheet checks: /);
+ assert.doesNotMatch(text,/share logged to sent in time/,'the cell is named by its own label only');
  assert.match(designFor(clock,'Claims log.xlsx',{aim:{metric:'x',where:'the log'}}).text,/Where to read the result: /);}
 
 // 9: the folder rule has one owner, the record: the writer's own word never changes it, the founder is told what was asked,

@@ -45,6 +45,16 @@ assert.ok(editableFindings([{section:'Global',issue:'x'},{section:A,issue:'y'}])
 for(const s of ['Costs and capacity','Implementation proposal'])assert.ok(!editableFindings([{section:A,issue:'x'},{section:s,issue:'y'}]),s+' is never the editor\'s');
 // 7b. The record moves with the document, its descriptive facts only, and never on its own.
 {const decided={decisions:{c5_approver:'Owner',redaction_rule:'none',folder_access_rule:'none',seats:[],workflows:[{workflow_id:'W1',owner:'Owner',setup_hours:2,cutoff:'on demand',canonical_fields:['Item'],canonical_files:['Log'],output_unit:'one per week'}]}};
+ // Design 4.1: the before-count, how it is taken and the aim are facts of the record the editor may correct, held to the
+ // rules admission holds them to. Go-live, hours, people and tools are refused by name.
+ {const base={decisions:{...decided.decisions,workflows:[{...decided.decisions.workflows[0],go_live_week:2,baseline_week:1,baseline_how:'You time one run.',hours_now:4,hours_freed:2,aim:null}]}};
+  const one=(field,value)=>editRecord(base,[edit('decisions#W1',field,value)],{answers:{}}),w1=x=>x.decided.decisions.workflows[0];
+  const aim={metric:'late invoices',where:'the Log sheet',read_week:6};
+  assert.deepEqual(w1(one('aim',aim)).aim,aim);assert.equal(w1(one('baseline_week',2)).baseline_week,2);
+  assert.equal(w1(one('baseline_how','You count last week\'s runs in the Log.')).baseline_how,'You count last week\'s runs in the Log.');
+  for(const [field,value] of [['baseline_week',3],['baseline_week',0],['baseline_week','1'],['aim',{...aim,read_week:2}],['aim',{...aim,read_week:14}],['aim',{...aim,where:'your inbox'}],['aim',{...aim,metric:''}],
+    ['go_live_week',1],['setup_hours',9],['hours_freed',4],['owner','Sam'],['approver','Sam'],['client_text_tool','ChatGPT']]){
+   const x=one(field,value);assert.deepEqual(x.decided,base,field+' '+JSON.stringify(value));assert.equal(x.applied.length,0);assert.equal(x.refused[0].field,field);}}
  const rec=x=>editRecord(decided,x),field=edit('decisions#W1','canonical_fields',['Item','Status']);
  assert.deepEqual(rec([field]).decided.decisions.workflows[0].canonical_fields,['Item','Status']);assert.deepEqual(decided.decisions.workflows[0].canonical_fields,['Item'],'the record given in is never changed');
  // A paste rule is a free sentence: the writer never changes it, not even where the record has none.
@@ -112,12 +122,15 @@ console.log('BLUEPRINT_EDITOR_WRITER_PASS an unusable editor answer leaves the d
  assert.match(editorPrompt(answersFixture,'2026-12-14',{findings:[f]}),/code re-checks every named section on the edited draft/);
  assert.match(editorPrompt(answersFixture,'2026-12-14',{findings:[f]}),/plan_rules never change here/,'a plan rule is settled in the rule\'s own words');}
 // P5 wiring: editDraft re-runs the code checks on the patched draft itself.
-{const pasted=structuredClone(doc);pasted.sections[A][0].data_flow=flow+' Paste it in under the paste rule.';
- const f=[{section:'Global',sections:[A],issue:'The paste rule is used before it is defined.'}];
- const left=await editDraft(async()=>JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',flow+' Paste it in under the paste rule, as before.')]}),pasted,{...ctx,findings:f});
+{const pasted=structuredClone(doc);pasted.sections[A][0].data_flow=flow+' Legal gate before X. Legal gate before Y.';
+ const f=[{section:'Global',sections:[A],issue:'Two legal gates on one row.'}];
+ const left=await editDraft(async()=>JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',flow+' Legal gate before X. Legal gate before Y, as before.')]}),pasted,{...ctx,findings:f});
  assert.deepEqual(left.unrepaired.map(u=>u.sections),[[A]],'an edit code still finds fault in leaves the section open');
  const fixed=await editDraft(async()=>good,pasted,{...ctx,findings:f});
- assert.deepEqual(fixed.unrepaired,[],'a section code re-checks clean is answered');}
+ assert.deepEqual(fixed.unrepaired,[],'a section code re-checks clean is answered');
+  // A small difference code notes never keeps a section open (her words 28 Dec 2026).
+  const small=await editDraft(async()=>JSON.stringify({version:1,edits:[edit(A+'#1','data_flow',flow+' Paste it in under the paste rule.')]}),pasted,{...ctx,findings:f});
+  assert.deepEqual(small.unrepaired,[],'a noted slip does not leave the section open');}
 console.log('BLUEPRINT_EDITOR_CONTRADICTION_PASS a contradiction is repaired in every section it names, or stays open');
 
 // 6b re-run 19 Dec 2026 (owner): the editor's repair named Microsoft 365 Copilot in Technology alternatives, a tool in no
@@ -177,7 +190,7 @@ console.log('editor batches passed.');
   const record={decisions:{...decided.decisions,workflows:decided.decisions.workflows.map((w,i)=>i?w:{...w,access:[{...old,role:was}]})}};
   const x=editRecord(record,[{...edit('decisions#W1','access',[{...old,role:asked}]),narrows:true,quote:'give them everything they ask for'}],{answers:{a:'give them everything they ask for'}});
   assert.deepEqual(x.decided,record,`"${was}" must not become "${asked}"`);assert.equal(x.applied.length,0);
-  if(!asked.startsWith('<'))assert.ok(x.held[0]?.startsWith('W1 Not applied')&&x.held[0].includes(asked)&&x.held[0].includes(was),JSON.stringify(x.held));}
+  if(!asked.startsWith('<'))assert.ok(x.held[0]?.startsWith('Not applied: W1 ')&&x.held[0].includes(asked)&&x.held[0].includes(was),JSON.stringify(x.held));}
  // Re-checks of 408: a new wording is taken in one closed form only, so no phrasing needs to be on a list of banned words.
  for(const tail of ['who approves payments in Payroll only','able to upload files to Payroll only','\u2013 full rights on Payroll only','then administrators of the drive only','\u2014 may modify the Payroll sheet only','as superuser for Payroll only','in the drive while changing rows in the tracker only']){
   const asked=(tail.startsWith('in ')?'Viewer ':'Viewer on the tracker ')+tail;
@@ -193,6 +206,12 @@ console.log('editor batches passed.');
  const two={decisions:{...decided.decisions,workflows:[...decided.decisions.workflows,{workflow_id:'W9',access:[{person:'Dana',tool:'Payroll',role:'Editor',given_by:'You'}]}]}};
  assert.equal(access([old,{person:'dana',tool:'payroll',role:'Viewer',given_by:'You'}],two).decided.decisions.workflows[0].access[1].person,'Dana','a grant the record holds is copied');
  assert.equal(access([old,{person:'Dana',tool:'Payroll',role:'Owner',given_by:'You'}],two).applied.length,0,'never at a higher level');
+ // Who gives access: only the earlier giver, "You" or a person in the record; every change is told, none holds.
+ {const by=(name,record=two)=>access([{...old,given_by:name}],record),giverOf=(x,i=0)=>x.decided.decisions.workflows[0].access[i].given_by;
+  const named=by('Dana');assert.equal(giverOf(named),'Dana');assert.match(named.flags.join(' '),/now given by Dana, it was You/);assert.equal(named.held.length,0);
+  const stranger=by('Mallory');assert.equal(giverOf(stranger),'You');assert.ok(stranger.flags.some(f=>f.startsWith('Not applied: ')&&f.includes('"Mallory"')),'a refused giver opens with Not applied, after the record id');assert.equal(stranger.held.length,0);
+  const same=by('you');assert.equal(giverOf(same),'You');assert.doesNotMatch(same.flags.join(' '),/given by/);
+  const added=access([old,{person:'Dana',tool:'Payroll',role:'Viewer',given_by:'Mallory'}],two);assert.equal(giverOf(added,1),'You');assert.ok(added.flags.some(f=>f.startsWith('Not applied: ')&&f.includes('"Mallory"')));}
  // Taking a row away is taken; a swapped name changes nothing, so the person who had it keeps it.
  assert.equal(access([old,{person:'Dana',tool:'Payroll',role:'Viewer',given_by:'You'}],two).held.length,0);
  assert.deepEqual(access([{...old,person:'Client owner Jr'}]).decided,decided);
@@ -243,24 +262,33 @@ console.log('BLUEPRINT_EDITOR_GATE_PASS a reworded gate replaces the old one and
    const w=writerReply(doc,messages);if(w!==undefined)return w;assert.ok(c<checks.length);return JSON.stringify(checks[c++]);});
   const out=await advancedDraft(env,{answers},[],h.call,h.job);return {review:JSON.parse(out.review),seen};};
  try{
-  const cleanup=await runJob([{version:1,verdict:'pass',findings:[{section:A,issue:'Tidy the data flow line.',class:'cleanup'}]}],['{"version":1,"edits":[]}']);
-  assert.ok(cleanup.seen[0].some(f=>lostLine.test(f.issue)),'the cleanup round is told what never landed: '+JSON.stringify(cleanup.seen));
+  // A passing draft with small findings is finished: no editor round for them; the notes and the lost desk edit are both named.
+  const cleanup=await runJob([{version:1,verdict:'pass',findings:[{section:A,issue:'Tidy the data flow line.',class:'cleanup'},{section:A,issue:'One line could read shorter.',class:'flag'}]}],['{"version":1,"edits":[]}']);
+  assert.equal(cleanup.seen.length,0,'no extra editor round for small findings: '+JSON.stringify(cleanup.seen));
   assert.equal(cleanup.review.verdict,'pass');
+  assert.deepEqual([cleanup.review.cleanup?.map(f=>f.issue),cleanup.review.flagged?.map(f=>f.issue)],[['Tidy the data flow line.'],['One line could read shorter.']],'both are noted for the founder');
   assert.deepEqual(cleanup.review.edits_left_out.map(e=>[e.stage,e.at,e.field]),[['desk',A+'#1','workflow_id']]);assert.match(cleanup.review.edits_left_out[0].why,/names no editable field/);
   const lc=structuredClone(doc.sections['Learning curriculum']);lc[0].success='All 5 of 5 test rows match, the same pass bar as Architecture.';
-  const bad=structuredClone(lc);bad[0].success='See Finished work item for W1.';
+  const bad=structuredClone(lc);bad[0].success='Legal gate before X. Legal gate before Y.';
   const arch=structuredClone(doc.sections[A]);arch[0].data_flow+=' Route approved inputs through a restricted workspace.';
   const half=JSON.parse(asEdits(doc,{sections:{[A]:arch,'Learning curriculum':bad}}));half.edits.push(refusedEdit);
   const contra={version:1,verdict:'fail',findings:[{section:'Global',issue:'The pass bar reads all 5 of 5 in Architecture but at least 4 of 5 in Learning curriculum.'}]};
   const open=await runJob([contra,{version:1,verdict:'pass',findings:[]}],[JSON.stringify(half),asEdits(doc,{sections:{'Learning curriculum':lc}})]);
+  const ride=await runJob([{version:1,verdict:'fail',findings:[{section:'Global',issue:contra.findings[0].issue},{section:A,issue:'Tidy the data flow line.',class:'cleanup'},{section:A,issue:'One line could read shorter.',class:'flag'}]},{version:1,verdict:'pass',findings:[]}],[asEdits(doc,{sections:{'Learning curriculum':lc}})]);
+  assert.ok(ride.seen[0].some(f=>/pass bar reads all 5 of 5/.test(f.issue)),'the finding that holds is sent');
+  assert.ok(!ride.seen[0].some(f=>/Tidy the data flow line|could read shorter/.test(f.issue)),'small findings never ride along: '+JSON.stringify(ride.seen[0]));
+  assert.equal(ride.review.cleanup,undefined,'the last check is the record of what is still noted');
   assert.match(open.seen[1][0].issue,/Your edit to Architecture#1 workflow_id|Code still finds in Learning curriculum/);
   assert.ok(open.seen[1].some(f=>/Code still finds in Learning curriculum/.test(f.issue)),'the open section');
-  assert.ok(open.seen[1].some(f=>lostLine.test(f.issue)),'and the edit that was refused in the same round: '+JSON.stringify(open.seen[1]));}
+  assert.ok(open.seen[1].some(f=>lostLine.test(f.issue)),'and the edit that was refused in the same round: '+JSON.stringify(open.seen[1]));
+  // Review item 10: a round whose every edit is refused does not end the repairs; the reason goes to the next try.
+  const again=await runJob([contra,{version:1,verdict:'pass',findings:[]}],[JSON.stringify({version:1,edits:[refusedEdit]}),asEdits(doc,{sections:{'Learning curriculum':lc}})]);
+  assert.equal(again.seen.length,2,'the next try is used');assert.ok(again.seen[1].some(f=>lostLine.test(f.issue)),'with the reason');assert.equal(again.review.verdict,'pass');}
  finally{globalThis.fetch=original;}}
 console.log('BLUEPRINT_EDITOR_LEFT_OUT_PASS a lost edit is named on the review record and handed to the next round');
 
 // 12. A kept round that narrows a counsel stop to the AI step tells the founder, once; a round set aside tells nothing.
-{const {advancedDraft}=await import('../server/automation.mjs'),{jobEnv,blueprintJob}=await import('./blueprint-job-harness.mjs'),{writerReply,isDeskRead,isEditorCall,structureFixtureV3}=await import('./assessment-structure-fixture.mjs'),{narrowedStopNotes}=await import('../assets/held-findings.js');
+{const {advancedDraft}=await import('../server/automation.mjs'),{recordChangeNotes}=await import('../assets/held-findings.js'),{fitReview}=await import('../server/review-storage.mjs'),{jobEnv,blueprintJob}=await import('./blueprint-job-harness.mjs'),{writerReply,isDeskRead,isEditorCall,structureFixtureV3}=await import('./assessment-structure-fixture.mjs'),{narrowedStopNotes}=await import('../assets/held-findings.js');
  // Answers with a listed workflow, so the writer makes the decided record the stop is printed from.
  const v={...answers,intake_version:2,v2:{c1:'owner',c1b:'home_services',o1_size:'6_15',c2:'TEST Heating',wf:[{id:'w1',name:'Dispatch calls'}]}};
  const d=structureFixtureV3(v,{n:1}),row=d.sections['Workflow inventory'][0],question='Does counsel allow TEST texts to past customers?';row.legal_check=question;
@@ -276,18 +304,27 @@ console.log('BLUEPRINT_EDITOR_LEFT_OUT_PASS a lost edit is named on the review r
  const clean={version:1,verdict:'pass',findings:[]},tidy={version:1,verdict:'pass',findings:[{section:'Prioritized opportunities',issue:'Tidy the effort line.',class:'cleanup'}]};
  const fail={version:1,verdict:'fail',findings:[{section:'Prioritized opportunities',issue:'The counsel stop holds more than the question needs.'}]};
  try{
-  for(const [round,checks,replies] of [['desk',[clean],{desk:narrow}],['repair',[fail,clean],{repair:narrow}],['cleanup',[tidy,clean],{repair:narrow}]]){
+  for(const [round,checks,replies] of [['desk',[clean],{desk:narrow}],['repair',[fail,clean],{repair:narrow}]]){
    const got=await runJob(checks,replies);assert.equal(got.review.verdict,'pass',round+' never holds');
    assert.deepEqual(got.review.legal_stops_narrowed?.map(w=>[w.workflow_id,w.question]),[[row.workflow_id,question]],round);
    assert.equal(got.notes.length,1,round);assert.match(got.notes[0].text,/only the AI step waits\. Question: Does counsel allow TEST texts/);}
-  const aside=await runJob([tidy,fail],{repair:narrow});
-  assert.ok(aside.review.warnings?.includes('CLEANUP_EDIT_NOT_KEPT'));assert.ok(aside.review.edits_left_out?.some(e=>/re-check did not pass/.test(e.why)),'set aside by its own check, not by a crash');assert.equal(aside.review.legal_stops_narrowed,undefined,'a set-aside round says nothing');assert.deepEqual(aside.notes,[]);
-  const down=await runJob([tidy,'throw'],{repair:narrow});
-  assert.ok(down.review.edits_left_out?.some(e=>e.field==='legal_waits'&&/did not finish/.test(e.why)),'a re-check that throws still names the edit');assert.equal(down.review.legal_stops_narrowed,undefined);
+  const small=await runJob([tidy],{repair:narrow});
+  assert.equal(small.review.verdict,'pass');assert.equal(small.review.legal_stops_narrowed,undefined,'a small finding buys no editor round, so nothing is narrowed');assert.equal(small.review.cleanup?.length,1,'it is noted');
   // Asked for and not taken: the founder reads it whatever else the round did, and it never holds the draft by itself.
   const rule=JSON.stringify({version:1,edits:[{at:'decisions#plan',field:'redaction_rule',value:'TEST paste the card numbers.'}]}),noted=review=>review.record_changes?.some(n=>n.includes('TEST paste the card numbers.'));
-  for(const [round,checks,replies] of [['desk',[clean],{desk:rule}],['cleanup',[tidy],{repair:rule}]]){
+  for(const [round,checks,replies] of [['desk',[clean],{desk:rule}]]){
    const got=await runJob(checks,replies);assert.equal(got.review.verdict,'pass',round+' never holds');assert.ok(noted(got.review),round+' '+JSON.stringify(got.review.record_changes));}
+  // Review item 9: a long list says how many it left out, on the founder's screen too.
+  const long=JSON.stringify({version:1,edits:Array.from({length:27},(_,i)=>({at:'decisions#plan',field:'redaction_rule',value:'TEST paste rule number '+i+'.'}))});
+  const many=(await runJob([clean],{desk:long})).review;assert.equal(many.record_changes.length,20);assert.equal(many.record_changes_more,7,'the rest are counted');
+  const shown=recordChangeNotes({ai_review:JSON.stringify(many),export_json:{report_sha256:many.report_sha256}});
+  assert.equal(shown.length,21);assert.equal(shown.at(-1).text,'and 7 more, not listed here');
+  const tight=JSON.parse(fitReview(JSON.stringify(many),{max:40,bytes:256000,chars:3000}));assert.equal(tight.record_changes.length,5);assert.equal(tight.record_changes_more,22,'a second cut adds to the count');
+  // Review item 11: a change is told as made only when the draft holding it was checked.
+  const owner=JSON.stringify({version:1,edits:[{at:'decisions#plan',field:'folder_access_rule',value:'Only the owner opens the folders.'}]}),madeNote=r=>!!r.record_changes?.some(n=>n.includes('Only the owner opens the folders.'));
+  assert.ok(madeNote((await runJob([fail,clean],{repair:owner})).review),'a checked round tells its change');
+  const unchecked=await runJob([fail,'throw'],{repair:owner}).then(()=>assert.fail('the finding still holds'),e=>JSON.parse(e.review));
+  assert.ok(!madeNote(unchecked),'the draft that ships never had the change: '+JSON.stringify(unchecked.record_changes));
   // With a checker finding still standing the draft is held for that finding, as before, and the note is filed with it.
   const stuck=await runJob([fail],{repair:rule}).then(()=>assert.fail('the checker finding still holds'),e=>({code:e.code,review:JSON.parse(e.review),findings:e.findings}));
   assert.equal(stuck.code,'REVIEW_UNRESOLVED');assert.ok(noted(stuck.review),'a repair round that changed nothing still files the note');

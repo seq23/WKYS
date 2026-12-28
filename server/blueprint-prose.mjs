@@ -189,7 +189,7 @@ function emergencyHits(sections){
   out.push({kind:'emergency',section,row,field,offers,hard:found.some(([,,hard])=>hard),word,text:rest.trim(),key:hitKey('emergency',word,rest.trim())});}
  return out;
 }
-export const emergencyReplyFindings=(sections,ctx={})=>emergencyHits(sections).filter(h=>h.hard||!ctx.cleared?.has(h.key)).map(({section,row,field,offers})=>({section,issue:`${where(row,field)} carries the emergency line but also offers ${offers.join(', ')}: a reply with the emergency line is safety only, with no appointment time or slot, booking link, call-back or voicemail; put booking in a separate non-emergency reply.`}));
+export const emergencyReplyFindings=(sections,ctx={})=>emergencyHits(sections).filter(h=>h.hard||!ctx.cleared?.has(h.key)).map(({section,row,field,offers})=>({section,red:true,issue:`${where(row,field)} carries the emergency line but also offers ${offers.join(', ')}: a reply with the emergency line is safety only, with no appointment time or slot, booking link, call-back or voicemail; put booking in a separate non-emergency reply.`}));
 
 // ---- the calendar every writer call carries ----
 export function calendarNote(answers={},today=undefined){
@@ -208,13 +208,15 @@ export function summarySymbolFindings(sections){
 }
 // Each prose slip on its own ({section,issue}); proseFindings groups them by section for the checker, and the editor
 // compares them before and after an edit (blueprint-editor.mjs applyEdits).
-export const proseIssues=(sections={},ctx={})=>[...numberFindings(sections,ctx),...summarySymbolFindings(sections),...productFindings(sections,ctx),...ownerFindings(sections,ctx),...internalFindings(sections,ctx),...emergencyReplyFindings(sections,ctx)];
+const noted=list=>list.map(f=>({...f,note:true}));
+export const proseIssues=(sections={},ctx={})=>[...noted(numberFindings(sections,ctx)),...noted(summarySymbolFindings(sections)),...productFindings(sections,ctx),...noted(ownerFindings(sections,ctx)),...internalFindings(sections,ctx),...emergencyReplyFindings(sections,ctx)];
 // The headings a later call wrote are checked against the writer's facts and the other sections.
 // The split the checker uses, as [the checked sections, their ctx]; names is the run's wordCheck, when there is one.
 export const splitCtx=(sections={},{facts=[],checked=[],names=null}={})=>{const c=new Set(checked),part=own=>Object.fromEntries(Object.entries(sections||{}).filter(([h])=>c.has(h)===own));return [part(true),{facts,shared:part(false),cleared:names?.cleared}];};
 export const splitProse=(sections={},prose={})=>proseIssues(...splitCtx(sections,prose));
 export function proseFindings(sections={},ctx={}){
  const all=proseIssues(sections,ctx),by=new Map();
- for(const f of all){const was=by.get(f.section)||[];if(!was.includes(f.issue))by.set(f.section,[...was,f.issue]);}
- return [...by].map(([section,issues])=>({section,issue:'Facts sheet (prose check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:'')}));
+ // Serious slips and notes are grouped apart, so a note never rides into a rewrite inside a serious finding.
+ for(const f of all){const k=f.section+'\u0000'+(f.note?1:0)+(f.red?1:0),was=by.get(k)||{section:f.section,note:!!f.note,red:!!f.red,issues:[]};if(!was.issues.includes(f.issue))was.issues.push(f.issue);by.set(k,was);}
+ return [...by.values()].map(({section,note,red,issues})=>({section,...(red?{red}:{}),issue:'Facts sheet (prose check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:''),...(note?{note}:{})}));
 }

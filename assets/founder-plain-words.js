@@ -19,10 +19,11 @@ export function fieldWords(id){
 }
 
 /** A digest flag as {what, where, fix}: three plain sentences, never a code. `labels` maps a legal set id to its buyer words. */
-export function plainFlag(b,{labels={}}={}){
+export function plainFlag(b,{labels={},advisory=false}={}){
  const kind=str(b?.kind),text=str(b?.text).trim(),places=Array.isArray(b?.places)?b.places.length:0;
  const where=str(b?.where)||'the Blueprint';
- const out=(what,fix,extra={})=>({what,where,fix,...extra});
+ // A note never asks her to tick anything.
+ const out=(what,fix,extra={})=>({what,where,fix:advisory?'Ships as it is. If it reads wrong to you, open that section and regenerate it.':fix,...extra});
  if(kind==='flag'||kind==='red_flag'){
   const m=/^([^:]{1,40}):\s*([\s\S]*)$/.exec(text),code=m?m[1].trim():'',rest=m?m[2].trim():text;
   const known=CODE_WORDS[code]||CODE_WORDS[rest];
@@ -134,7 +135,8 @@ export function pushReadiness(info,state){
  if(info.gate_off)return {text:'Approve is open (the digest gate is off).',tone:'amber'};
  const n=Array.isArray(info.digest?.blocking)?info.digest.blocking.length:0;
  if(state!=='ready_for_founder_review')return {text:'',tone:'quiet'};
- if(n===0)return {text:'No flags. You can approve and send now.',tone:'green'};
+ const noted=Array.isArray(info.digest?.advisory)?info.digest.advisory.length:0;
+ if(n===0)return {text:`No flags. You can approve and send now.${noted?` ${noted} note${noted===1?'':'s'} in the Review digest above.`:''}`,tone:'green'};
  if(info.cleared)return {text:`${n} flag${n===1?'':'s'} cleared. You can approve and send now.`,tone:'green'};
  return {text:`Approve is locked: ${n} flag${n===1?'':'s'} to clear in the Review digest above first.`,tone:'red'};
 }

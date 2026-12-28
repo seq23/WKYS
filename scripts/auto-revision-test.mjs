@@ -115,6 +115,12 @@ const env={};
  await autorevTick(env,w.call,d);
  assert.equal(w.bound.p_flags_clear,false);assert.equal(w.released||0,0);assert.equal(w.job.state,'ready');
 }
+// 3b2. A note in the digest does not lock her one click, but it does stop a release with nobody looking.
+{const w=world({switchOn:true}),d=deps(w);d.buildDigest=()=>({one_click:true,blocking:[],advisory:[{id:'flag:00000001',kind:'flag',where:'Notes',text:'TEST a week label'}]});
+ await autorevTick(env,w.call,d);
+ assert.equal(w.bound.p_flags_clear,false,'a noted item is read by her before anything is sent by itself');assert.equal(w.released||0,0);assert.equal(w.job.state,'ready');
+ assert.match(w.mails[0].text,/with notes in the digest/);assert.ok(!/flags you must clear/.test(w.mails[0].text),'a note is never called a flag to clear');
+}
 // 3c. A failed QA verdict (hold class) is a hold, with the switch on or off: never bound clear, never released.
 for(const sw of [false,true]){
  const w=world({switchOn:sw}),d=deps(w,{verdict:f=>f==='report'?{version:1,verdict:'fail',findings:[{section:'Executive summary',issue:'Names a vendor the client never listed'}]}:null});

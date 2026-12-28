@@ -20,6 +20,11 @@ export function fitFindings(findings,limits=FULL){
  const list=(Array.isArray(findings)?findings:[]).filter(f=>f&&typeof f==='object').slice(0,limits.max);
  return bytes(list)<=limits.bytes?list:shorten(list,l=>bytes(l)>limits.bytes);
 }
+// A cut list of change notes keeps the newest and counts the rest, so the founder is told there are more.
+export function cutNotes(v,max){
+ const all=v?.record_changes,left=Array.isArray(all)?all.length-max:0;
+ return left>0?{...v,record_changes:all.slice(-max),record_changes_more:(Number(v.record_changes_more)||0)+left}:v;
+}
 // The saved review text of a held draft.
 export function fitReview(review,limits=FULL){
  if(typeof review!=='string')return review;
@@ -28,7 +33,7 @@ export function fitReview(review,limits=FULL){
  if(review.length<=limits.chars&&!(Array.isArray(v.findings)&&v.findings.length>limits.max))return review;
  const size=x=>JSON.stringify(x).length;
  if(Array.isArray(v.writer_flags)&&size(v)>limits.chars)v={...v,writer_flags:v.writer_flags.slice(0,3)};
- if(Array.isArray(v.record_changes)&&size(v)>limits.chars)v={...v,record_changes:v.record_changes.slice(0,5)};
+ if(size(v)>limits.chars)v=cutNotes(v,5);
  // What was left open is kept as long as it fits: the reasons are shortened before anything is cut.
  if(Array.isArray(v.edits_left_out)&&size(v)>limits.chars)v={...v,edits_left_out:v.edits_left_out.slice(-8).map(e=>({...e,why:String(e?.why||'').slice(0,80)}))};
  if(Array.isArray(v.sections_left_unrepaired)&&size(v)>limits.chars)v={...v,sections_left_unrepaired:v.sections_left_unrepaired.slice(0,5)};

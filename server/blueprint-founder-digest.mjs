@@ -8,8 +8,9 @@ import {agentReview} from './agent-pack.mjs';
 import {consistencyIssues,allowedFigures,dollarAmounts,MONEY_SOURCE} from './blueprint-consistency.mjs';
 import {FINISHED} from './assessment-structure.mjs';
 import {renderFinancialModel} from './assessment-financial.mjs';
-import {heldFindings,reviewFlags,leftOutNotes,narrowedStopNotes,unconfirmedSeatNotes,recordChangeNotes} from '../assets/held-findings.js';
+import {heldFindings,reviewFlags,leftOutNotes,smallNotes,narrowedStopNotes,unconfirmedSeatNotes,recordChangeNotes,codeOnlyMatches} from '../assets/held-findings.js';
 import {printedLegalLines} from './render-records.mjs';
+import {claimText} from './assessment-review.mjs';
 import {maskCellRefs} from './buyer-voice.mjs';
 import {SET_USE} from './line-sets.mjs';
 import {customerRevisionNote} from '../assets/founder-plain-words.js';
@@ -213,6 +214,11 @@ export function traceFigures(sections,answers={},evidence=[],financialBlock='',c
  return out;
 }
 const daysOld=(iso,now)=>{const t=Date.parse(iso);return Number.isFinite(t)?(now-t)/86400000:Infinity;};
+// What still holds approval until she clears it (her rulings 19 and 28 Dec 2026: only the red list waits for her; the rest is
+// a note and ships): a red-list problem still open, a held section or finding, a check that did not run (never read as a
+// pass), a required legal or safety line that is missing, and a problem nobody has sorted into red or note.
+const HOLDS=new Set(['red_flag','held','held_finding','fit_check_missing','legal_set_missing','trade_safety_line_missing','trade_no_rule_rows']);
+export const holdsApproval=b=>HOLDS.has(b?.kind)||(b?.kind==='flag'&&/^unlabelled\b/.test(String(b.text||'')));
 function tradeBlock(trade,blocking){
  if(!trade)return null;
  const n=trade.normaliser&&typeof trade.normaliser==='object'?trade.normaliser:{},inserted=trade.inserted&&typeof trade.inserted==='object'?trade.inserted:{};
@@ -256,13 +262,15 @@ export function buildDigest(candidate,{now=new Date()}={}){
  // A red flag (the red list, still open after three tries; root fix 19 Dec 2026) is its own kind, listed first, and its
  // clearance needs a reason as long as the override button's (blueprint-founder.mjs digest/clear).
  // Length is information, never a lock (her ruling 21 Dec 2026: petty refusals are stripped at the root): it is shown as a note.
- const notes=[...narrowedStopNotes(candidate),...unconfirmedSeatNotes(candidate),...recordChangeNotes(candidate),...leftOutNotes(candidate)],INFO_ONLY=/\bMAIN_READ_LONG\b/;
+ const notes=[...narrowedStopNotes(candidate),...unconfirmedSeatNotes(candidate),...recordChangeNotes(candidate),...leftOutNotes(candidate),...smallNotes(candidate)],INFO_ONLY=/\bMAIN_READ_LONG\b/;
  for(const f of list(rec?.flags))if(!/^RED\b/.test(str(f?.kind))&&INFO_ONLY.test(`${str(f?.kind)} ${str(f?.text)}`))notes.push({where:str(f?.section)||'Blueprint',text:'The main read is longer than the length we aim for. Nothing to do unless you want it shorter.'});
   else block(/^RED\b/.test(str(f?.kind))?'red_flag':'flag',str(f?.section)||'Blueprint',`${str(f?.kind)||'warning'}: ${str(f?.text)}`);
  try{for(const i of consistencyIssues(sections,{...allowedFigures(answers,evidence,fb),eligibleHours:Number(answers?.finance_eligible_hours_week)}))block('check',i.section,i.issue);}
- catch(e){block('check','Code checks','The cross-section checks could not run on this revision: '+String(e?.message||e).slice(0,160));}
+ catch(e){block('fit_check_missing','Code checks','The cross-section checks could not run on this revision: '+String(e?.message||e).slice(0,160));}
  for(const c of list(rec?.contradictions))block('contradiction',str(c?.where)||'Blueprint','Two sections disagree.',{a:str(c?.a),b:str(c?.b)});
- for(const h of list(rec?.held))block('held',str(h?.section)||'Blueprint',str(h?.text)||'A section was held.');
+ // The held records are sealed before the check reads the draft: a match the checker did not confirm is left to its flag.
+ const match=(section,text)=>claimText(section)+'\u0000'+claimText(text),unread=new Set(codeOnlyMatches(candidate).map(f=>match(f.section,f.issue)));
+ for(const h of list(rec?.held))if(!unread.has(match(h?.section,h?.text)))block('held',str(h?.section)||'Blueprint',str(h?.text)||'A section was held.');
  // Class H: every finding that held this draft (checker and code, assets/held-findings.js), by section and issue.
  for(const f of heldFindings(candidate))block('held_finding',f.section,f.issue,f.sections?{sections:f.sections}:{});
  // Three levels: a checker flag (not harmful enough to hold) ships with the Blueprint once she clears it here.
@@ -283,18 +291,19 @@ export function buildDigest(candidate,{now=new Date()}={}){
  const unsure=[...list(rec?.low_confidence).map(x=>({where:str(x?.where)||'Blueprint',text:str(x?.text)})),...vendor.filter(v=>v.to_confirm).map(v=>({where:v.row,text:'"to confirm" vendor row: the plan prints the "check your plan" path.'}))];
  const legalCalls=[...list(rec?.legal_calls).map(c=>({where:str(c?.where)||'Blueprint',text:str(c?.text)})),...(trade?.legal_calls||[]).map(text=>({where:'Trade',text}))];
  const dedup=[...new Map(blocking.map(b=>[b.id,b])).values()].sort((x,y)=>(y.kind==='red_flag')-(x.kind==='red_flag'));
+ const must=dedup.filter(holdsApproval),advisory=dedup.filter(b=>!holdsApproval(b));
  const agent=agentReview(answers);
  return {
   ...(agent?{agent}:{}),
   version:DIGEST_VERSION,client_id:candidate?.client_id,revision:candidate?.revision,report_sha256:ex.report_sha256||null,
-  one_click:dedup.length===0,blocking:dedup,
+  one_click:must.length===0,blocking:must,advisory,
   asks_heard:list(rec?.asks_heard).map(a=>({ask:str(a?.ask),landed:str(a?.landed)})),page_one:str(rec?.page_one)||null,
   revision_block:revision?{revision_used:true,note:revisionNote||str(rec?.revision_note)||null}:null,
   trade,
   legal_lines:{fired,expected:list(legal.expected).map(String),labels:Object.fromEntries(Object.keys(fired).concat(list(legal.expected).map(String)).filter(k=>SET_USE[k]).map(k=>[k,SET_USE[k]]))},legal_calls:legalCalls,low_confidence:unsure,notes,
   numbers:{total:numbers.length,flagged:numbers.filter(f=>f.status!=='sourced'),all:numbers},
   money_rows:money,calls:{used:callsUsed,limit:null,left:null},
-  counts:{flags:dedup.length,figures:numbers.length,unsourced:numbers.filter(f=>f.status!=='sourced').length,legal_calls:legalCalls.length,
+  counts:{flags:must.length,figures:numbers.length,unsourced:numbers.filter(f=>f.status!=='sourced').length,legal_calls:legalCalls.length,
    legal_lines_fired:Object.values(fired).reduce((a,b)=>a+(Number(b)||0),0),held:list(rec?.held).length,money_rows:money?.printed??null,money_rows_from_buyer:money?.from_buyer??null,calls_used:callsUsed,revision_used:revision}
  };
 }

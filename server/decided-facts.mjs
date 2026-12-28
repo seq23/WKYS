@@ -23,16 +23,17 @@ const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
 const v2Of=a=>a?.v2&&typeof a.v2==='object'?a.v2:a&&typeof a==='object'&&Array.isArray(a.wf)?a:null;
 const plainText=x=>str(x).toLowerCase().replace(/\s+/g,' ');
-// Whether the intake itself shows these seats are paid for: their software row gives that many seats, or, for one seat, a
-// paid AI plan they ticked or a row with a price. A writer saying so is not enough (buyer read, 28 Dec 2026: seats the plan
-// called "already paid for" with a count the buyer never gave).
+// Whether the intake itself shows these seats are paid for: their software row gives that many seats (or, for one seat, a
+// price), on that plan. The AI ticks (c8) ask what they "already pay for or may use", so a tick alone is never proof; it
+// only says which plan a row with a blank plan means. A writer saying so is not enough (buyer read, 28 Dec 2026: seats the
+// plan called "already paid for" with a count the buyer never gave; 5 free seats proved 5 business seats).
+const planTier=x=>plainText(x).replace(/_/g,' ').match(/\b(free|plus|pro|team|business|enterprise)\b/g)?.pop()||'';
 export function seatsShown(seat,answers){
  const v=v2Of(answers)||answers||{},tool=plainText(seat?.tool).replace(/\s+seats?$/,''),n=num(seat?.count);if(!tool)return false;
- const rows=arr(v.c10).filter(r=>{const t=plainText(r?.tool);return t&&(t===tool||t.includes(tool)||tool.includes(t));});
- if(rows.some(r=>num(r.seats)>=Math.max(n,1)))return true;
- if(n>1)return false;
- const slug=tool.replace(/[^a-z0-9]+/g,'_');
- return rows.some(r=>num(r.usd)>0)||arr(v.c8).some(id=>str(id)===slug&&!/_free$|^none$/.test(slug));
+ const want=planTier(tool),ticked=arr(v.c8).map(str).filter(id=>id!=='none'&&tool.includes(id.split('_')[0])).map(planTier);
+ const samePlan=r=>{const has=planTier(`${str(r.tool)} ${str(r.plan)}`);if(has==='free')return want==='free';if(!want)return true;return has?has===want:!ticked.length||ticked.includes(want);};
+ return arr(v.c10).some(r=>{const t=plainText(r?.tool);
+  return t&&(t===tool||t.includes(tool)||tool.includes(t))&&samePlan(r)&&(num(r.seats)>=Math.max(n,1)||n<=1&&num(r.usd)>0);});
 }
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
@@ -407,25 +408,29 @@ const BAR=/\b(?:pass(?:es|ed|ing)?|pass bar|passing|accept(?:ed|ance)?|go-?live 
 const ruleKind=r=>{const quote=flat(r.kind_quote);return ['pass_bar','other'].includes(r.kind)&&quote&&flat(r.rule).includes(quote)?r.kind:null;};
 // Code's holiday sentences (decided-fills prints them) are code's words: checks on the writer's own words read the text without them.
 const withoutCode=(text,hs)=>hs.reduce((t,h)=>t.split(h.sentence).join(' '),text);
+// note:true is a small difference (her ruling 28 Dec 2026: "we cant be petty if the ai diverges a little we have to flag
+// for founder and move on"): the founder reads it and the draft ships. red:true is her red list (exposed data, a risky
+// legal claim, the wrong venture, money wrong): still open after the tries, it holds for her own override, checker pass
+// or not. Neither mark: it is rewritten within the tries and, still open with a passing check, ships as a flag.
 export function planRuleFindings(sections={},decisions=null,evidence=[],today=null){
- const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
+ const out=[],add=(section,issue,note=false,red=false)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue,...(note?{note}:{}),...(red?{red}:{})});};
  const rules=arr(decisions?.plan_rules).filter(r=>r&&typeof r==='object'&&str(r.rule)),all=strings(sections);
  // Code's own sentences are taken out first; what is left may not name a holiday the plan holds (one matcher per holiday, plan-facts HOLIDAYS).
  const hs=today?decidedHolidays(today,decisions):[],held=today?planHolidays(today):[];
  for(const s of all){const t=withoutCode(s.text,hs);
   for(const h of held){if(!HOLIDAYS.find(x=>x.id===h.id).re.test(t))continue;const own=hs.find(x=>x.id===h.id);
-   add(s.section,`${s.id?s.id+' ':''}${s.field} names ${h.name} in its own words: code prints the one sentence for it in its week row and its 30/60/90 row`+(own?`, word for word ("${own.sentence}")`:'')+`; leave ${h.name} out here.`);}}
+   add(s.section,`${s.id?s.id+' ':''}${s.field} names ${h.name} in its own words: code prints the one sentence for it in its week row and its 30/60/90 row`+(own?`, word for word ("${own.sentence}")`:'')+`; leave ${h.name} out here.`,true);}}
  const unread=rules.filter(r=>!ruleKind(r)).length;
  if(unread)console.warn(`decided facts: ${unread} plan rules with no quoted kind, their words decide the pass bar`);
  const bars=rules.filter(r=>{const kind=ruleKind(r);return kind?kind==='pass_bar':BAR.test(str(r.topic)+' '+str(r.rule));}),allowed=bars.flatMap(r=>ratios(r.rule));
  if(allowed.length)for(const s of all)for(const sentence of s.text.split(/(?<=[.!?;])\s+|\n+/)){if(!BAR.test(sentence))continue;
-  for(const [a,b,what] of ratios(sentence))if(allowed.some(([,y,w])=>y===b&&same(what,w))&&!allowed.some(([x,y,w])=>x===a&&y===b&&same(what,w)))add(s.section,`${s.id?s.id+' ':''}${s.field} states a pass bar of ${a} of ${b}, but the plan rule is "${str(bars.find(r=>ratios(r.rule).some(([,y])=>y===b)).rule)}": use that rule's words.`);}
+  for(const [a,b,what] of ratios(sentence))if(allowed.some(([,y,w])=>y===b&&same(what,w))&&!allowed.some(([x,y,w])=>x===a&&y===b&&same(what,w)))add(s.section,`${s.id?s.id+' ':''}${s.field} states a pass bar of ${a} of ${b}, but the plan rule is "${str(bars.find(r=>ratios(r.rule).some(([,y])=>y===b)).rule)}": use that rule's words.`,true);}
  for(const seat of arr(decisions?.seats)){if(seat?.already_paid===true||!str(seat?.evidence_id)||!(num(seat?.unit_usd_month)>0))continue;
   const e=arr(evidence).find(x=>x?.id===str(seat.evidence_id));if(!e)continue;
   const label=l=>(/^([^:]{3,60}):/.exec(str(l))||[])[1]?.trim()||'',lines=arr(e.price_lines).map(String);
   const chosen=lines.find(l=>[...l.matchAll(/\d+(?:\.\d+)?/g)].some(m=>Number(m[0])===num(seat.unit_usd_month))),mine=label(chosen);if(!mine||BILLING.test(mine))continue;
   const mineU=flat(unbilled(mine));for(const other of new Set(lines.map(label).filter(x=>x&&!BILLING.test(x)).map(unbilled).filter(x=>x&&flat(x)!==mineU&&!mineU.includes(flat(x))))){const re=new RegExp(`(?<![\\w-])${esc(other)}(?![\\w-])`,'i');
-   for(const s of all)if(s.section!=='Technology alternatives'&&re.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} names ${other}, but the plan buys ${mine} (decisions seats, ${str(e.id)}): name the tier the plan buys, or move ${other} to Technology alternatives.`);}}
+   for(const s of all)if(s.section!=='Technology alternatives'&&re.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} names ${other}, but the plan buys ${mine} (decisions seats, ${str(e.id)}): name the tier the plan buys, or move ${other} to Technology alternatives.`,false,true);}}
  return out;
 }
 // v8 D-N2 (panel 16 Dec 2026): a rule, file or tab is called by the one name decisions gives it. Code finds the names it
@@ -433,13 +438,13 @@ export function planRuleFindings(sections={},decisions=null,evidence=[],today=nu
 // decisions never defined ("Week Plan Log" beside Time Log). Letter case alone ("time log") is not a second name. Whether other words restate a named rule is meaning: the review judges it (DECIDED_CHECK).
 const NAMED_FILE=/\b(?!(?:The|A|An|Each|Every|This|That|These|Your|Our|My|One|Its|Their|Open|Update|Add|Use|Check|See|In|On|From|To|Log)\b)((?:[A-Z][\w&'’-]*\s+){1,3}(?:Log|Tracker|Tab|Register))\b/g;
 export function nameFindings(all,decisions){
- const out=[],add=(s,issue)=>out.push({section:s.section,issue:`${s.id?s.id+' ':''}${s.field} ${issue}`});
+ const out=[],add=(s,issue,note=false)=>out.push({section:s.section,issue:`${s.id?s.id+' ':''}${s.field} ${issue}`,...(note?{note}:{})});
  const ws=arr(decisions?.workflows),names=[...new Set(ws.flatMap(w=>[...arr(w?.canonical_files),w?.sheet?.file,...arr(w?.messages).map(m=>m?.name)]).map(str).filter(Boolean))];
  const low=names.map(n=>n.toLowerCase());
  const accessNone=!str(decisions?.folder_access_rule)||isNone(decisions.folder_access_rule);
  for(const s of all){
-  if(/\bredaction rule\b/i.test(s.text))add(s,'calls the plan\'s paste rule "redaction rule": its one name is the Paste rule.');
-  if(accessNone&&/\bfolder access rule\b/i.test(s.text))add(s,'refers to "the folder access rule" without defining it in decisions.folder_access_rule: state the concrete rule in plain words.');
+  if(/\bredaction rule\b/i.test(s.text))add(s,'calls the plan\'s paste rule "redaction rule": its one name is the Paste rule.',true);
+  if(accessNone&&/\bfolder access rule\b/i.test(s.text))add(s,'refers to "the folder access rule" without defining it in decisions.folder_access_rule: state the concrete rule in plain words.',true);
   // A tool word before the name ("Excel Renewal Tracker" for Renewal Tracker workbook) is the same name: any tail of two or more words that a defined name holds is that name.
   for(const m of s.text.matchAll(NAMED_FILE)){const w=m[1].toLowerCase().split(/\s+/),tails=w.slice(0,-1).map((_,i)=>w.slice(i).join(' '));if(low.some(n=>tails.some(t=>n.includes(t)||t.includes(n))))continue;
    add(s,`names "${m[1]}", a file or tab decisions does not define (${names.join(', ')||'none'}): use a canonical_files name or add it to canonical_files.`);}
@@ -447,45 +452,45 @@ export function nameFindings(all,decisions){
  return out.filter((f,i)=>out.findIndex(x=>x.section===f.section&&x.issue===f.issue)===i);
 }
 export function decidedFindings(sections={},{decisions=null,ventures=null,data=null,evidence=[],today=null}={}){
- const out=[],add=(section,issue)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue});};
+ const out=[],add=(section,issue,note=false,red=false)=>{if(!out.some(x=>x.section===section&&x.issue===issue))out.push({section,issue,...(note?{note}:{}),...(red?{red}:{})});};
  const all=strings(sections);
  for(const s of all){
-  if(/\bFinished work item for W\d+\b/i.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} sends the reader to "Finished work item for W..." by heading/code: name the template in plain words instead.`);
-  if(s.text.split('Legal gate before').length>2||Object.values(LEGAL_GATES).reduce((n,g)=>n+s.text.split(g.stop).length-1,0)>1)add(s.section,`${s.id?s.id+' ':''}${s.field} carries two legal gates: keep the one code writes, remove the other, and set that workflow's decisions legal_waits to what really waits.`);
-  if(/\bunder the paste rule\b/i.test(s.text)&&(!decisions?.redaction_rule||isNone(decisions.redaction_rule)))add(s.section,`${s.id?s.id+' ':''}${s.field} refers to "the paste rule" without defining it in decisions.redaction_rule: state the concrete rule in plain words.`);
+  if(/\bFinished work item for W\d+\b/i.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} sends the reader to "Finished work item for W..." by heading/code: name the template in plain words instead.`,true);
+  if(s.text.split('Legal gate before').length>2||Object.values(LEGAL_GATES).reduce((n,g)=>n+s.text.split(g.stop).length-1,0)>1)add(s.section,`${s.id?s.id+' ':''}${s.field} carries two legal gates: keep the one code writes, remove the other, and set that workflow's decisions legal_waits to what really waits.`,false,true);
+  if(/\bunder the paste rule\b/i.test(s.text)&&(!decisions?.redaction_rule||isNone(decisions.redaction_rule)))add(s.section,`${s.id?s.id+' ':''}${s.field} refers to "the paste rule" without defining it in decisions.redaction_rule: state the concrete rule in plain words.`,true);
  }
- if(decisions)for(const f of nameFindings(all,decisions))add(f.section,f.issue);
+ if(decisions)for(const f of nameFindings(all,decisions))add(f.section,f.issue,f.note);
  for(const name of arr(ventures?.excluded)){const re=new RegExp(`(?<![\\w-])${esc(name)}(?![\\w-])`,'i');
-  for(const s of all)if(!EXCLUDED_OK.has(s.section)&&re.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} plans for ${name}, a venture the buyer excluded from this Blueprint: leave it out.`);}
+  for(const s of all)if(!EXCLUDED_OK.has(s.section)&&re.test(s.text))add(s.section,`${s.id?s.id+' ':''}${s.field} plans for ${name}, a venture the buyer excluded from this Blueprint: leave it out.`,false,true);}
  const ws=new Map(arr(decisions?.workflows).map(w=>[w.workflow_id,w])),hs=today?decidedHolidays(today,decisions):[];
  for(const s of all){const w=ws.get(s.id);if(!w)continue;
   const sh=num(w.setup_hours);
   for(const m of s.text.matchAll(new RegExp(`${NUMBER}(?:\\s*(?:to|-|–)\\s*${NUMBER})?\\s+(?:setup hours|hours? (?:of|for) set-?up|set-?up hours)`,'gi'))){
-   if(m[2]||Math.abs(Number(m[1])-sh)>1e-9)add(s.section,`${s.id} ${s.field} says "${m[0]}", but the plan decided ${sh} setup hours for ${s.id}: use the decided figure.`);}
+   if(m[2]||Math.abs(Number(m[1])-sh)>1e-9)add(s.section,`${s.id} ${s.field} says "${m[0]}", but the plan decided ${sh} setup hours for ${s.id}: use the decided figure.`,true);}
   // Only go-live stated as the week ("Go-live is week 3", "goes live in week 3", "week 3 go-live"): a measure week after it
   // ("since go-live at Time log, read in week 8") or a holiday row ("(week 6): go-lives stay on schedule") is not one (18 Dec 2026).
   for(const m of withoutCode(s.text,hs).matchAll(/\bgo(?:es)?[- ]live(?::|(?:\s+(?:is|in|on|starts|happens))+)\s+(?:in\s+)?week (\d)\b|\bweek (\d)\s+go[- ]live\b/gi)){const k=Number(m[1]||m[2]);
-   if(k!==num(w.go_live_week))add(s.section,`${s.id} ${s.field} puts go-live in week ${k}, but the plan decided week ${num(w.go_live_week)} for ${s.id}: use the decided week.`);}
+   if(k!==num(w.go_live_week))add(s.section,`${s.id} ${s.field} puts go-live in week ${k}, but the plan decided week ${num(w.go_live_week)} for ${s.id}: use the decided week.`,true);}
   const fields=PATH_FIELDS[s.section];
   if(fields?.includes(s.field)){const allowed=[w.client_text_tool,...arr(w.other_ai_tools)].map(str).filter(t=>t&&!isNone(t));
    // The writer names no undecided plan here, not even to forbid it: code's own first sentence (decided-fills.mjs
    // toolLine) says what consumer plans get, so any name left is a route or a contradiction.
-   for(const p of CONSUMER_PLANS)if(new RegExp(`(?<![\\w-])${esc(p)}(?![\\w-])`,'i').test(s.text)&&!allowed.some(a=>a.toLowerCase().startsWith(p.toLowerCase())))add(s.section,`${s.id} ${s.field} routes work to ${p}, which is not one of the AI tools the plan decided for ${s.id} (${allowed.join(', ')||'none'}): use the decided tools only.`);
-   if(data?.customer_text==='approved'&&consumer(w.client_text_tool))add(s.section,`${s.id} sends customer text to ${w.client_text_tool}, a consumer plan, but the buyer allows customer records only in approved tools under confidentiality terms.`);}
+   for(const p of CONSUMER_PLANS)if(new RegExp(`(?<![\\w-])${esc(p)}(?![\\w-])`,'i').test(s.text)&&!allowed.some(a=>a.toLowerCase().startsWith(p.toLowerCase())))add(s.section,`${s.id} ${s.field} routes work to ${p}, which is not one of the AI tools the plan decided for ${s.id} (${allowed.join(', ')||'none'}): use the decided tools only.`,false,true);
+   if(data?.customer_text==='approved'&&consumer(w.client_text_tool))add(s.section,`${s.id} sends customer text to ${w.client_text_tool}, a consumer plan, but the buyer allows customer records only in approved tools under confidentiality terms.`,false,true);}
  }
  // The access step: each decided access row appears as one Build specifications sentence of its own workflow naming the
  // person, the tool and the role, with a date or week (decided names only; how it is worded is the writer's).
  for(const r of arr(sections['Build specifications'])){const w=ws.get(str(r?.workflow_id));if(!w)continue;
   const sentences=str(r.steps).split(/(?<=[.!?;])\s+|\n+/),has=(t,x)=>t.toLowerCase().includes(str(x).replace(/[.;\s]+$/,'').replace(/[;!?]|\.(?=\s)/g,',').toLowerCase());
   for(const a of arr(w.access))if(!sentences.some(t=>has(t,a.person)&&has(t,a.tool)&&has(t,a.role)&&/\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,? \d{1,2} [A-Z][a-z]+|\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b|\bweek \d\b/i.test(t)))
-   add('Build specifications',`${w.workflow_id} steps never give ${str(a.person)} the ${str(a.role)} role in ${str(a.tool)}: add one step sentence naming ${str(a.person)}, ${str(a.tool)} and ${str(a.role)}, with the date in week 1 by which ${str(a.given_by)} sets it up and ${str(a.person)} confirms they can open it.`);}
+   add('Build specifications',`${w.workflow_id} steps never give ${str(a.person)} the ${str(a.role)} role in ${str(a.tool)}: add one step sentence naming ${str(a.person)}, ${str(a.tool)} and ${str(a.role)}, with the date in week 1 by which ${str(a.given_by)} sets it up and ${str(a.person)} confirms they can open it.`,true);}
  // The one setup: week 1 of First five weeks holds every workflow's decided setup hours (25% margin), not a later week.
  const setupTotal=[...ws.values()].reduce((a,w)=>a+(num(w.setup_hours)||0),0),w1=arr(sections[FIRST_WEEKS]).find(r=>String(r?.week)==='1');
- if(w1&&setupTotal>0&&planHours(w1.hours)<0.75*setupTotal)add(FIRST_WEEKS,`week 1 plans ${w1.hours} hours, but the decided setup is ${setupTotal} hours across the workflows: all configuration is done in the one setup in week 1; later weeks hold use, review and tuning only.`);
+ if(w1&&setupTotal>0&&planHours(w1.hours)<0.75*setupTotal)add(FIRST_WEEKS,`week 1 plans ${w1.hours} hours, but the decided setup is ${setupTotal} hours across the workflows: all configuration is done in the one setup in week 1; later weeks hold use, review and tuning only.`,true);
  for(const seat of arr(decisions?.seats)){const tool=str(seat.tool),n=num(seat.count);if(!tool)continue;const re=new RegExp(`(?<![\\w-])${esc(tool)}(?![\\w-])`,'i');
   for(const s of all)for(const m of s.text.matchAll(/\b(\d{1,4})\s+(?:(?:named|paid|user|new|monthly|annual|business|team)\s+){0,2}(?:seats?|licen[cs]es?)\b/gi)){
    const near=s.text.slice(Math.max(0,m.index-60),m.index+m[0].length+60);
-   if(re.test(near)&&Number(m[1])!==n&&!/\b(?:of|out of)\s+$/.test(s.text.slice(Math.max(0,m.index-8),m.index)))add(s.section,`${s.id?s.id+' ':''}${s.field} says "${m[0]}" for ${tool}, but the plan decided ${n}: use the decided seat count everywhere.`);}}
+   if(re.test(near)&&Number(m[1])!==n&&!/\b(?:of|out of)\s+$/.test(s.text.slice(Math.max(0,m.index-8),m.index)))add(s.section,`${s.id?s.id+' ':''}${s.field} says "${m[0]}" for ${tool}, but the plan decided ${n}: use the decided seat count everywhere.`,false,true);}}
  out.push(...planRuleFindings(sections,decisions,evidence,today).filter(f=>!out.some(x=>x.section===f.section&&x.issue===f.issue)));
  return out;
 }

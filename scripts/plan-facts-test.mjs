@@ -67,8 +67,11 @@ const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fa
 // One finding per section, and the checks ride into the review rounds (structureFindings) with evidence and the date.
 {const bad={...rec('Acceptance and rollback',{check_at_30_days:'On day 30 (Wednesday 13 January), check.',stop_rule:'If by day 60 (Friday 12 February) the gate fails, drop it.'})};
  const f=factsFindings(bad,{today});assert.equal(f.length,1);assert.match(f[0].issue,/^Facts sheet \(code check\): .*day 30.*day 60/);
- const s=structureFindings({},bad,null,{evidence:[],today});assert.ok(s.findings.some(x=>/Facts sheet/.test(x.issue)),'the review rounds get the facts findings');
- assert.ok(!structureFindings({},bad,null).findings.some(x=>/Facts sheet/.test(x.issue)),'no facts read without the facts input');}
+ const s=structureFindings({},bad,null,{evidence:[],today});assert.ok(s.shape.some(x=>/Facts sheet/.test(x.issue)),'the code layer notes a date slip');
+ assert.ok(!s.findings.some(x=>/Facts sheet/.test(x.issue)),'a date slip never holds');
+ const none=structureFindings({},bad,null);assert.ok(![...none.shape,...none.findings].some(x=>/Facts sheet/.test(x.issue)),'no facts read without the facts input');
+ const money=structureFindings({},rec('Cost assumptions',{recurring_cost:'USD 30 per seat x 80 seats = USD 2,600 a month'}),null,{evidence:[],today});
+ assert.ok(money.findings.some(x=>/Facts sheet/.test(x.issue)),'money actually wrong reaches the review rounds as a finding that holds');}
 
 // The facts sheet: what the shared sections decided, per workflow, plus the dates and the buyer's own tools.
 {const doc=structureFixtureV3(multiAnswersFixture,{n:3}),pf=planFacts(doc.sections,{...multiAnswersFixture,tools:'Microsoft 365 E5'},[{id:'E1',product:'Claude Team'}],today);
@@ -88,16 +91,22 @@ const today='2026-12-11',rec=(section,fields)=>({[section]:[{workflow_id:'W1',fa
 
 // The writer: every part and the finishing call get plan_facts and the facts rule; a part that departs from the facts is
 // rewritten (that call only) while the budget lasts; past it, the part is kept and the review rounds carry the finding.
+// Only a serious departure (money that does not add up) buys that rewrite; a date slip ships and is noted.
 const bad=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback'][0].check_at_30_days='On day 30 (Wednesday 13 January), compare against the baseline.';return d;};
 {const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[];let partCalls=0;
  const out=await writeBlueprint(async(m,purpose)=>{calls.push([m,purpose]);const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
   if(/WORKFLOW PART/.test(sys)&&!/failed structure admission: facts sheet/.test(sys)){partCalls++;return writerReply(bad(good),m);}return writerReply(good,m);},' R',JSON.stringify({answers:a}),{left:1},{retryDelayMs:0,today});
  const sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
+ assert.equal(calls.filter(([m])=>/failed structure admission: facts sheet/.test(sys(m))).length,0,'a date slip buys no rewrite');assert.match(JSON.parse(out.raw).sections['Acceptance and rollback'][0].check_at_30_days,/Wednesday 13 January/,'it ships as written');
  const part=calls.find(([m])=>/WORKFLOW PART/.test(sys(m)))[0],fin=calls.find(([m])=>/FINISHING PART/.test(sys(m)))[0];
  for(const m of [part,fin]){assert.ok(sys(m).includes(FACTS_RULE));assert.equal(JSON.parse(m[1].content).plan_facts.calendar.day_30,'Tuesday 12 January 2027');}
+}
+{const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[],sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
+ const wrong=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback'][0].check_at_30_days='Seats: USD 30 per seat x 80 seats = USD 2,600 a month.';return d;};
+ const out=await writeBlueprint(async(m,purpose)=>{calls.push([m,purpose]);return writerReply(/WORKFLOW PART/.test(sys(m))&&!/failed structure admission: facts sheet/.test(sys(m))?wrong(good):good,m);},' R',JSON.stringify({answers:a}),{left:1},{retryDelayMs:0,today});
  const rewrite=calls.filter(([m])=>/failed structure admission: facts sheet/.test(sys(m)));
- assert.equal(rewrite.length,1,'the departing part is rewritten once');assert.equal(rewrite[0][1],'repair');assert.match(sys(rewrite[0][0]),/day 30 is Tuesday 12 January 2027/);
- assert.equal(out.repairs,1);assert.match(JSON.parse(out.raw).sections['Acceptance and rollback'][0].check_at_30_days,/^(?!.*Wednesday 13 January)/,'the rewritten part is used');}
+ assert.equal(rewrite.length,1,'the departing part is rewritten once');assert.equal(rewrite[0][1],'repair');assert.match(sys(rewrite[0][0]),/USD 2,600/);
+ assert.equal(out.repairs,1);assert.doesNotMatch(JSON.parse(out.raw).sections['Acceptance and rollback'][0].check_at_30_days,/2,600/,'the rewritten part is used');}
 {const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[];
  const out=await writeBlueprint(async(m,purpose)=>{calls.push(purpose);const sys=m.filter(x=>x.role==='system').map(x=>x.content).join('\n');return writerReply(/WORKFLOW PART/.test(sys)?bad(good):good,m);},' R',JSON.stringify({answers:a}),{left:0},{retryDelayMs:0,today});
  assert.ok(!calls.includes('repair'),'no budget: no rewrite');assert.match(JSON.parse(out.raw).sections['Acceptance and rollback'][0].check_at_30_days,/Wednesday 13 January/,'kept for the review rounds');

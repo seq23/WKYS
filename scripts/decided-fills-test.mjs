@@ -14,6 +14,7 @@ import {planHolidays,decidedHolidays,planDates,checkDay,longDate,moveCheckDates,
 import {sharedPrompt,writeBlueprint,writerFindings} from '../server/blueprint-writer.mjs';
 import {validateAssessmentQuality} from '../server/assessment-qa.mjs';
 import {repairSections} from '../server/assessment-review.mjs';
+import {recordChangeNotes} from '../assets/held-findings.js';
 import {multiAnswersFixture,structureFixtureV3,writerReply} from './assessment-structure-fixture.mjs';
 import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
 
@@ -27,15 +28,18 @@ const P='Prioritized opportunities',S='Security and permissions',C='Cost assumpt
 {const d=make(2,{w:i=>({client_text_tool:'ChatGPT Business',rows:i===1?{what:'client requests',kind:'Customer records and contact details',columns:['Date','Amount','Note'],never:['Account number'],by:'ai'}:{what:'client ledgers',kind:'not listed',columns:['Date','Payee','Amount'],never:[],by:'sheet'}})});
  d.decisions.redaction_rule='Mask names first.';
  const s=applyFills(blank(2),d),text=JSON.stringify(s);
- const c1='From client requests, paste only Date, Amount, Note into ChatGPT Business; names may stay. Never paste Account number from them. Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.';
+ const c1='From client requests, paste only Date, Amount, Note into ChatGPT Business. Never paste Account number from them. Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.';
  const c6='Do not paste client ledgers into an AI, even with the names out. This workflow uses the sheet instead.';
- assert.ok(s['Executive summary'][0].constraints.startsWith(`Paste rule: ${c1} ${c6.slice(0,-1)}.`),s['Executive summary'][0].constraints);
- assert.ok(!text.includes('Mask names first'),'the model\'s own paste rule is replaced, not added to');
+ const both=`Mask names first. ${c1} ${c6} Where these differ, the stricter rule applies.`;
+ assert.ok(s['Executive summary'][0].constraints.startsWith(`Paste rule: ${both.slice(0,-1)}.`),s['Executive summary'][0].constraints);
+ assert.ok(!text.includes('names may stay'),'beside the plan\'s own rule code gives no permission of its own');
+ assert.equal(d.decisions.redaction_rule,both,'one copy: the record holds the printed paste rule');
+ assert.equal(d.decisions.stated_redaction_rule,'Mask names first.','the original stays on the record');
  const rule=s[S].map(r=>r.tool_data_rules);
  assert.ok(!rule[0].includes('Do not paste'),'a workflow whose rows may go in carries no ban');
  assert.ok(rule[1].startsWith(c6),rule[1]);
  // One source: the workflow's own data line (governance/rules.md, the workflow file) says what the Paste rule says.
- assert.equal(s[S][0].data_classification,'From client requests, only Date, Amount, Note go into ChatGPT Business; names may stay. Never pasted into any AI: Account number, card, bank, tax or ID numbers, passwords, health details.');
+ assert.equal(s[S][0].data_classification,'From client requests, only Date, Amount, Note go into ChatGPT Business. Never pasted into any AI: Account number, card, bank, tax or ID numbers, passwords, health details. The plan\'s own rule also applies: Mask names first.');
  assert.equal(s[S][1].data_classification,'Never pasted into any AI: client ledgers. This workflow uses the sheet instead.');
  // An older decision (no never list) keeps the writer's own line.
  const old=structuredClone(d);for(const w of old.decisions.workflows)delete w.rows.never;
@@ -412,3 +416,38 @@ console.log('Legal gate: owner, date, question and stop wherever the go-live is 
  assert.ok(decidedFindings(two,{}).some(f=>f.section==='Build specifications'&&/two legal gates/.test(f.issue)));
  assert.ok(!decidedFindings(s,{}).some(f=>/two legal gates/.test(f.issue)),'one gate per workflow is no finding');}
 console.log('Legal gate scope: the record says what waits, strict when it does not say.');
+
+// The plan's own paste rule is never replaced by a looser one (review of #412, 28 Dec 2026): a solo, a team and a
+// regulated buyer. It survives word for word in every copy, stays on the record, and the founder is told once.
+for(const [who,n,stated] of [
+ ['a business of one',1,'Never paste customer phone numbers into any AI tool.'],
+ ['a team',3,'Remove every customer name before anything is pasted.'],
+ ['a regulated firm',2,'Never paste investor names or deal terms into any AI tool.']]){
+ const d=make(n,{w:()=>({client_text_tool:'ChatGPT Business',rows:{what:'the job list',kind:'Customer records and contact details',columns:['Job','Date'],never:['Phone'],by:'ai'}})});
+ d.decisions.redaction_rule=stated;
+ const s=applyFills(blank(n),d),rule=d.decisions.redaction_rule,word=stated.slice(0,-1);
+ assert.ok(rule.startsWith(stated)&&rule.includes('paste only Job, Date into ChatGPT Business'),who+': '+rule);
+ assert.ok(s['Executive summary'][0].constraints.startsWith('Paste rule: '+word),who+': the printed page');
+ assert.ok(s[S].every(r=>r.data_classification.includes(word)&&!r.data_classification.includes('names may stay')),who+': every workflow\'s data line');
+ assert.ok(!JSON.stringify(s).includes('names may stay'),who);
+ assert.equal(d.decisions.stated_redaction_rule,stated,who+': the original stays on the record');
+ // Printed again (an edit round strips and refills): the same words, never doubled.
+ stripFills(s,d);assert.ok(!String(s['Executive summary'][0].constraints).includes(word),who+': the printed lead line strips');
+ assert.deepEqual(applyFills(s,d),applyFills(blank(n),d),who);
+ assert.equal(d.decisions.redaction_rule,rule,who+': the record does not grow');
+}
+// No rule of the plan's own, or a record printed before this fix: nothing to keep and nothing doubled.
+for(const redaction_rule of ['none',`From the job list, paste only Job, Date into ChatGPT Business; names may stay. Never paste Phone from them. Never paste card, bank, tax or ID numbers, passwords, health details, or anything a client contract keeps out.`]){
+ const d=make(1,{w:()=>({client_text_tool:'ChatGPT Business',rows:{what:'the job list',columns:['Job','Date'],never:['Phone'],by:'ai'}})});d.decisions.redaction_rule=redaction_rule;
+ applyFills(blank(1),d);
+ assert.equal(d.decisions.stated_redaction_rule,undefined);
+ assert.equal(d.decisions.redaction_rule.match(/paste only Job, Date/g).length,1);
+ assert.ok(d.decisions.redaction_rule.includes('names may stay'));
+}
+{const review=v=>({ai_review:JSON.stringify({verdict:'pass',report_sha256:'x',...v}),export_json:{report_sha256:'x'}});
+ const notes=recordChangeNotes(review({paste_rule_kept:'Never paste investor names.',record_changes:['W1 aim: changed','Not applied: the editor asked for it and code cannot tell that it gives no more access: a','Not applied: W1 access given by "Mallory", that person is not in the record (it stays You)']}));
+ assert.equal(notes.length,4);
+ assert.match(notes[0].text,/stricter applies\. Check they read together: Never paste investor names\./);
+ assert.match(notes[1].text,/^A repair changed it: W1 aim/);
+ for(const n of notes.slice(2))assert.match(n.text,/^Not applied: /,'a change code refused is never also called a change: '+n.text);}
+console.log('Paste rule: the plan\'s own words survive beside the sheet\'s, on the page and on the record.');

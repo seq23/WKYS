@@ -72,47 +72,51 @@ assert.equal(typeof EMERGENCY_LINE,'string');assert.ok(EMERGENCY_LINE.length>20)
 
 // proseFindings groups one finding per section, first issues in full.
 {const f=proseFindings({...row({failure_action:'Saves 37 hours. CHECK: ok.'}),'30/60/90 roadmap':[{workflow_id:'W1',owner:'Chief revenue officer'}]},ctx);
- assert.deepEqual(f.map(x=>x.section).sort(),['30/60/90 roadmap','Acceptance and rollback']);assert.match(f.find(x=>x.section==='Acceptance and rollback').issue,/37 hours[\s\S]*internal line/);}
+ assert.deepEqual(f.map(x=>[x.section,!!x.note]).sort(),[['30/60/90 roadmap',true],['Acceptance and rollback',false],['Acceptance and rollback',true]],'a slip is a note, never mixed into a serious finding');
+ const at=note=>f.find(x=>x.section==='Acceptance and rollback'&&!!x.note===note).issue;assert.match(at(true),/37 hours/);assert.match(at(false),/internal line/);assert.doesNotMatch(at(false),/37 hours/);}
 
 // Wiring 1: writerFindings runs the prose checks when the facts sheet is supplied (each later call's rewrite reason).
 assert.ok(writerFindings(row({failure_action:'Saves 37 hours a week.'}),{today,...ctx}).some(f=>/prose check/.test(f.issue)));
 assert.ok(!writerFindings(row({failure_action:'Saves 37 hours a week.'}),{today}).some(f=>/prose check/.test(f.issue)),'no facts sheet: no prose check');
 
-// Wiring 2: the real writer path. A workflow part that states a figure no answer holds is rewritten (that call only), with
-// the prose finding in the rewrite; every call carries the server's calendar note.
-{const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[];
- const bad=d0=>{const d=structuredClone(d0);d.sections['Acceptance and rollback'][0].failure_action='Stop the run; this frees 73,919 hours a week.';return d;};
+// Wiring 2: the real writer path. A serious slip (a tool the buyer never named) is rewritten, that call only, with the prose
+// finding in the rewrite. A figure no answer holds is a note: never a rewrite. Every call carries the calendar note.
+for(const [planted,want] of [['Move the chase into HubSpot.',1],['Stop the run; this frees 73,919 hours a week.',0]]){const a=multiAnswersFixture,good=structureFixtureV3(a,{n:3}),calls=[];
+ const bad=d0=>{const d=structuredClone(d0);d.sections['Acceptance and rollback'][0].failure_action=planted;return d;};
  const sys=m=>m.filter(x=>x.role==='system').map(x=>x.content).join('\n');
  const out=await writeBlueprint(async(m,purpose)=>{calls.push([m,purpose]);
   if(/WORKFLOW PART/.test(sys(m))&&!/failed structure admission: facts sheet/.test(sys(m)))return writerReply(bad(good),m);return writerReply(good,m);},' R',JSON.stringify({answers:a}),{left:1},{retryDelayMs:0,today});
- const rewrite=calls.filter(([m])=>/failed structure admission: facts sheet/.test(sys(m)));
- assert.equal(rewrite.length,1,'the part with the untraced figure is rewritten once');assert.match(sys(rewrite[0][0]),/prose check[^|]*73,919 hours/);
- assert.doesNotMatch(JSON.stringify(JSON.parse(out.raw).sections['Acceptance and rollback']),/73,919 hours/,'the rewritten part is used');
+ const rewrite=calls.filter(([m])=>/failed structure admission: facts sheet/.test(sys(m))),text=JSON.stringify(JSON.parse(out.raw).sections['Acceptance and rollback']);
+ assert.equal(rewrite.length,want,'rewrites for: '+planted);
+ if(want){assert.match(sys(rewrite[0][0]),/prose check[^|]*HubSpot/);assert.doesNotMatch(text,/HubSpot/,'the rewritten part is used');}
+ else assert.match(text,/73,919 hours/,'a small difference ships as written');
  for(const [m,p] of calls)if(p!=='repair')assert.match(sys(m),/CALENDAR NOTE \(computed by the server/,'every writer call carries the calendar note');}
 
-// Wiring 3: still open after the writer, the finding rides into the review rounds; shared sections are the facts sheet,
-// never checked against themselves.
+// Wiring 3: still open after the writer, a serious finding rides into the review rounds and a note into the founder's
+// notes; shared sections are the facts sheet, never checked against themselves.
 {const a=multiAnswersFixture,doc=structureFixtureV3(a,{n:3}),checked=[...PART_SECTIONS,...FINISH_SECTIONS,...GROWTH_SECTIONS,...SPONSOR_SECTIONS];
- const facts=s=>({today,prose:{facts:[JSON.stringify({answers:a})],checked}});
- const base=structureFindings(a,doc.sections,null,facts()).findings.filter(f=>/prose check/.test(f.issue));
- const d=structuredClone(doc);d.sections['Acceptance and rollback'][0].failure_action='Stop the run; this frees 73,919 hours a week.';
- const got=structureFindings(a,d.sections,null,facts()).findings.filter(f=>/prose check/.test(f.issue));
- assert.ok(got.some(f=>f.section==='Acceptance and rollback'&&/73,919 hours/.test(f.issue)),'the merged draft carries the prose finding');
- assert.ok(!base.some(f=>/73,919/.test(f.issue)));
+ const facts=s=>({today,prose:{facts:[JSON.stringify({answers:a})],checked}}),prose=list=>list.filter(f=>/prose check/.test(f.issue));
+ const base=structureFindings(a,doc.sections,null,facts()),d=structuredClone(doc);
+ d.sections['Acceptance and rollback'][0].failure_action='Move the chase into HubSpot. This frees 73,919 hours a week.';
+ const got=structureFindings(a,d.sections,null,facts()),row=f=>f.section==='Acceptance and rollback';
+ assert.ok(prose(got.findings).some(f=>row(f)&&/HubSpot/.test(f.issue)),'the merged draft carries the serious prose finding');
+ assert.ok(prose(got.shape).some(f=>row(f)&&/73,919 hours/.test(f.issue)),'the figure is noted');
+ assert.ok(!prose(got.findings).some(f=>/73,919/.test(f.issue)),'and never holds');
+ assert.ok(![...base.findings,...base.shape].some(f=>/73,919|HubSpot/.test(f.issue)));
  const s=structuredClone(doc);s.sections['Executive summary'][0].outcome='Frees 73,919 hours a week.';
  assert.ok(!structureFindings(a,s.sections,null,facts()).findings.some(f=>/73,919 hours/.test(f.issue)),'a shared section is the facts sheet');}
 
 // Wiring 4: the real job path (advancedDraft) hands the review rounds the writer's input as the facts sheet: a part figure
-// no answer states, kept after the writer's one rewrite, holds the draft with the prose finding.
+// no answer states is a small difference: the draft ships and the founder gets the note.
 {const {advancedDraft}=await import('../server/automation.mjs');const {jobEnv,blueprintJob}=await import('./blueprint-job-harness.mjs');
  const a=multiAnswersFixture,d=structureFixtureV3(a,{n:3});d.sections['Acceptance and rollback'][0].failure_action='Stop the run; this frees 73,919 hours a week.';
  const jenv=await jobEnv(),original=globalThis.fetch;
  try{const h=await blueprintJob(jenv,(m,vendor)=>vendor==='gemini'?'{"version":1,"verdict":"pass","findings":[]}':writerReply(d,m));
-  // Root fix 19 Dec 2026: a code prose finding still open after the rounds is a founder flag, never a hold, when the checker
-  // itself passed (the checker judges money that is actually wrong; the word checks only add a flag).
+  // The checker judges money that is actually wrong; a figure the code cannot trace is a note for the founder.
   const r=await advancedDraft(jenv,{answers:a},[],h.call,h.job);const rv=JSON.parse(r.review);
-  assert.equal(rv.verdict,'pass');assert.ok((rv.flagged||[]).some(f=>f.section==='Acceptance and rollback'&&/prose check[\s\S]*73,919 hours/.test(f.issue)),'the prose finding rides as a flag');
-  assert.ok(rv.warnings.includes('CODE_FINDINGS_FLAGGED'));}
+  assert.equal(rv.verdict,'pass');assert.ok((rv.cleanup||[]).some(f=>f.section==='Acceptance and rollback'&&/prose check[\s\S]*73,919 hours/.test(f.issue)),'the prose finding is noted: '+r.review.slice(0,600));
+  const {smallNotes}=await import('../assets/held-findings.js'),sha='a'.repeat(64);
+  assert.ok(smallNotes({ai_review:{...rv,report_sha256:sha},export_json:{report_sha256:sha}}).some(n=>n.where==='Acceptance and rollback'&&/73,919 hours/.test(n.text)),'and reaches the founder\'s notes');}
  finally{globalThis.fetch=original;}}
 // Free run 18 Dec 2026 (solo): the summary showed "50 working hours a week / 22 clients = about 2.3". Symbols are a finding;
 // the same sum in words, dates and a 50/50 split are not. It reaches the writer's and the editor's findings.

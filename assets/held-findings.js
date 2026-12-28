@@ -38,12 +38,26 @@ export function narrowedStopNotes(c){
 export function unconfirmedSeatNotes(c){
  return list(boundReview(c)?.seats_unconfirmed).map(s=>({where:'Seats',text:`The plan marks ${String(s?.count||'')} ${String(s?.tool||'')} seats as already paid for, and the intake does not show them. The page tells the buyer to check their bill.`}));
 }
+// A red-list match only code made, which the checker's model did not confirm: a flag to read (reviewFlags), never a hold.
+export const codeOnlyMatches=c=>list(boundReview(c)?.code_only).map(row).filter(Boolean);
 // What a repair changed in who sees what, or in a folder or paste rule, old and new: told to the founder.
 export function recordChangeNotes(c){
- return list(boundReview(c)?.record_changes).map(t=>({where:'Decided record',text:`A repair changed it: ${String(t||'')}`}));
+ const ai=boundReview(c),more=Number(ai?.record_changes_more)||0;
+ const kept=String(ai?.paste_rule_kept||'');
+ // A change code refused says so itself ("Not applied, ..."): it is never also called a change.
+ return [...(kept?[{where:'Paste rule',text:`The plan's own rule is printed word for word beside the sheet's column rule, and the stricter applies. Check they read together: ${kept}`}]:[]),
+  ...list(ai?.record_changes).map(t=>String(t||'')).map(t=>({where:'Decided record',text:t.startsWith('Not applied')?t:`A repair changed it: ${t}`})),
+  ...(more>0?[{where:'Decided record',text:`and ${more} more, not listed here`}]:[])];
 }
 // A correction a code check left out is told, not held: the earlier text stands, and a fault still there is the checker's
 // own flag.
+// Small differences the checks noted and let ship (her words 28 Dec 2026: flag for founder and move on). One note a
+// section, the first two in full and the rest counted, so the list is short enough to read. Nothing here holds.
+export function smallNotes(c){
+ const by=new Map();
+ for(const f of list(boundReview(c)?.cleanup)){const issue=String(f?.issue||'').trim(),section=String(f?.section||'Blueprint');if(issue)by.set(section,(by.get(section)||new Set()).add(issue));}
+ return [...by].map(([where,set])=>{const all=[...set],more=all.length-2;return {where,text:`Noted, nothing held: ${all.slice(0,2).map(t=>t.slice(0,240)).join(' | ')}${more>0?` and ${more} more`:''}`};});
+}
 export function leftOutNotes(c){
  return list(boundReview(c)?.edits_left_out).map(e=>{const at=String(e?.at||'');return {where:at.startsWith('decisions#')?'Decided record':at.split('#')[0]||'Blueprint',text:`A correction to ${at}${e?.field?' '+e.field:''} was left out by a check, so the earlier text stands: ${String(e?.why||'')}`};});
 }

@@ -1,6 +1,7 @@
 /* Founder approval screen in plain words (20 Dec 2026). Kept apart from client.css so the buyer portal's styles stay untouched. */
 .cockpit-flag-body{display:flex;flex-direction:column;gap:2px;min-width:0}
 .cockpit-digest-flag .cockpit-flag-body>span{flex:0 0 auto;padding-left:0}
+div.cockpit-digest-flags>.cockpit-flag-body{margin:10px 0 4px;overflow-wrap:anywhere}
 .cockpit-flag-what{font-weight:600}
 .cockpit-flag-fix{color:var(--ink,inherit)}
 .cockpit-clear-status{min-height:1.4em;margin:6px 0 0;font-size:14px}

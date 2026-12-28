@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {heldFindings,reviewFlags} from '../assets/held-findings.js';
-import {buildDigest,traceFigures,figureRole,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
+import {buildDigest,holdsApproval,traceFigures,figureRole,stuckQueue,replyDue,heldClock,VENDOR_STALE_DAYS} from '../server/blueprint-founder-digest.mjs';
 import {blueprintFounder} from '../server/blueprint-founder.mjs';
 import {digestHeadline,batchEligible,renderDigestCard,renderStuckQueue,digestCountsLine} from '../assets/blueprint-founder.js';
 
@@ -14,7 +14,7 @@ const client='11111111-1111-4111-8111-111111111111',sha='a'.repeat(64),dsha='d'.
 const records={flags:[],asks_heard:[{ask:'TEST cut quoting time',landed:'Prioritized opportunities'}],money_rows:{printed:3,from_buyer:2},legal_lines:{fired:{money:1},expected:['money']}};
 const candidate=(over={})=>({client_id:client,revision:2,assessment_revision:0,state:'ready_for_founder_review',intake:{budget_usd:'2000',notes:'we spend $450 a month on software'},
  export_json:{report_sha256:sha,sections:{Notes:[{text:'TEST budget of $2,000 and $450 of software'}]},evidence:[],render_records:records},...over});
-const ids=d=>d.blocking.map(b=>b.kind);
+const ids=d=>d.blocking.map(b=>b.kind),noted=d=>d.advisory.map(b=>b.kind);
 
 // H. Every finding that held a draft shows to the founder by section and issue (class H, 16 Dec 2026). A draft held by a
 // code finding alone (the checker passed it) showed no flag: qa_findings carries only the checker's stored verdict.
@@ -33,8 +33,8 @@ const ids=d=>d.blocking.map(b=>b.kind);
  const minor={section:'Architecture',issue:'Week 3 is labelled the second sampled week.'};
  const passed=candidate({state:'ready_for_founder_review',qa_findings:[],ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],flagged:[minor],report_sha256:sha})});
  assert.deepEqual(heldFindings(passed),[],'a flag never holds');assert.deepEqual(reviewFlags(passed),[minor]);
- const pd=buildDigest(passed);assert.equal(pd.one_click,false,'a flagged Blueprint is never one-click approved');
- assert.deepEqual(pd.blocking.filter(b=>b.kind==='review_flag').map(b=>[b.where,b.text]),[[minor.section,minor.issue]],'the digest lists the flag');
+ const pd=buildDigest(passed);assert.equal(pd.one_click,true,'a minor reviewer flag is noted, never a lock');assert.deepEqual(pd.blocking,[]);
+ assert.deepEqual(pd.advisory.filter(b=>b.kind==='review_flag').map(b=>[b.where,b.text]),[[minor.section,minor.issue]],'the digest lists the flag');
  assert.deepEqual(reviewFlags(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],flagged:[minor],report_sha256:'b'.repeat(64)})})),[],'a flag from another draft adds nothing');}
 
 // A correction a check left out is a note to the founder, never a lock (read, 28 Dec 2026).
@@ -50,14 +50,21 @@ const ids=d=>d.blocking.map(b=>b.kind);
  assert.equal(d.one_click,true,'neither note locks approval');assert.deepEqual(d.notes.map(n=>n.where),['Seats','Decided record']);
  assert.match(d.notes[0].text,/2 TEST Drive seats as already paid for/);assert.match(d.notes[1].text,/A repair changed it: TEST Sam was given access/);}
 
+// Small differences the checks let ship reach the founder's notes, one a section, never a lock.
+{const small=[{section:'Architecture',issue:'TEST first small difference here.',note:true},{section:'Architecture',issue:'TEST second small difference here.'},{section:'Architecture',issue:'TEST third small difference here.'},{section:'Notes',issue:'TEST other section difference.'}];
+ const d=buildDigest(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],cleanup:small,report_sha256:sha})}));
+ assert.equal(d.one_click,true,'a small difference never locks approval');assert.deepEqual(d.notes.map(n=>n.where),['Architecture','Notes']);
+ assert.match(d.notes[0].text,/TEST first small difference here\. \| TEST second small difference here\. and 1 more$/);
+ assert.deepEqual(buildDigest(candidate({ai_review:JSON.stringify({version:1,verdict:'pass',findings:[],cleanup:small,report_sha256:'b'.repeat(64)})})).notes,[],'another report\'s differences are not shown');}
+
 // C. Figures: every figure the model wrote has a source, or it is flagged.
 {
  const clean=buildDigest(candidate());
  assert.equal(clean.one_click,true,'complete records and sourced figures: one-click allowed: '+JSON.stringify(clean.blocking));
  assert.equal(clean.numbers.total,2);assert.deepEqual(clean.numbers.flagged,[]);
  const unsourced=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Notes:[{text:'TEST saves $9,999 a year'}]}}}));
- assert.equal(unsourced.one_click,false);assert.deepEqual(ids(unsourced),['figure_unsourced']);
- assert.match(unsourced.blocking[0].where,/^Notes › row 1 › text$/);
+ assert.equal(unsourced.one_click,true,'an unsourced figure is noted, never a lock');assert.deepEqual(noted(unsourced),['figure_unsourced']);
+ assert.match(unsourced.advisory[0].where,/^Notes › row 1 › text$/);
  // Sources: intake field (bare _usd number too), library price line, the code money block, shown arithmetic.
  const t=traceFigures({S:[{a:'$2,000',b:'$19 per seat',c:'25%',d:'$2,000 + $450 = $2,450',e:'$7 + $8 = $15'}]},{budget_usd:'2000',x:'spend $450'},[{id:'ev1',price_lines:['Plan: $19 per seat']}],'Payback 25%');
  const by=k=>t.filter(f=>f.where.endsWith(k));
@@ -80,7 +87,7 @@ const ids=d=>d.blocking.map(b=>b.kind);
  assert.equal(traceFigures({S:[{x:'costs USD 40'}]},{})[0].status,'unsourced','USD figures are traced, not skipped');
  // Multi-venture: each venture's figure is traced separately; only the unsourced one is flagged.
  const mv=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Ventures:[{venture:'TEST Bakery',text:'$2,000'},{venture:'TEST Studio',text:'$3,100'}]}}}));
- assert.deepEqual(mv.blocking.filter(b=>b.kind==='figure_unsourced').map(b=>b.where),['Ventures › TEST Studio › text']);
+ assert.deepEqual(mv.advisory.filter(b=>b.kind==='figure_unsourced').map(b=>b.where),['Ventures › TEST Studio › text']);
  // Numbers default view shows only flagged figures; the full trace is kept one click away (PD85).
  assert.equal(mv.numbers.flagged.length,1);assert.equal(mv.numbers.all.length,2);
 }
@@ -92,13 +99,13 @@ const ids=d=>d.blocking.map(b=>b.kind);
  const noAsks=buildDigest(candidate({export_json:{...candidate().export_json,render_records:{...records,asks_heard:undefined}}}));assert.ok(ids(noAsks).includes('fit_check_missing'));
  const noSections=buildDigest(candidate({export_json:{...candidate().export_json,sections:{}}}));assert.ok(ids(noSections).includes('fit_check_missing'));
  const r=(extra)=>buildDigest(candidate({export_json:{...candidate().export_json,render_records:{...records,...extra}}}));
- assert.deepEqual(ids(r({flags:[{kind:'repair',section:'Notes',text:'TEST repaired'}]})),['flag']);
- assert.deepEqual(ids(r({contradictions:[{where:'tile 1 vs G2',a:'TEST 10 h',b:'TEST 12 h'}]})),['contradiction']);
- assert.deepEqual(r({contradictions:[{where:'x',a:'TEST A',b:'TEST B'}]}).blocking[0].a,'TEST A','both sentences side by side');
+ assert.deepEqual(noted(r({flags:[{kind:'repair',section:'Notes',text:'TEST repaired'}]})),['flag']);
+ assert.deepEqual(noted(r({contradictions:[{where:'tile 1 vs G2',a:'TEST 10 h',b:'TEST 12 h'}]})),['contradiction']);
+ assert.deepEqual(r({contradictions:[{where:'x',a:'TEST A',b:'TEST B'}]}).advisory[0].a,'TEST A','both sentences side by side');
  assert.deepEqual(ids(r({held:[{section:'Notes',text:'TEST held'}]})),['held']);
  assert.deepEqual(ids(r({legal_lines:{fired:{},expected:['R5']}})),['legal_set_missing']);
- assert.deepEqual(ids(r({money_rows:{printed:0,from_buyer:0}})),['money_rows_zero']);
- assert.deepEqual(ids(r({money_rows:undefined})),['money_rows_zero'],'Money rows unknown is flagged, never clean');
+ assert.deepEqual(noted(r({money_rows:{printed:0,from_buyer:0}})),['money_rows_zero']);
+ assert.deepEqual(noted(r({money_rows:undefined})),['money_rows_zero'],'Money rows unknown is flagged, never clean');
  // Listed for her eye, never a block: low-confidence items and star legal calls.
  const long=r({flags:[{kind:'warning',section:'Blueprint',text:'MAIN_READ_LONG'}]});assert.equal(long.one_click,true,'length alone never locks approval');assert.equal(long.notes.length,1);assert.equal(r({flags:[{kind:'RED',section:'Blueprint',text:'MAIN_READ_LONG'}]}).one_click,false,'a red flag always locks');
  const eye=r({low_confidence:[{where:'card 3',text:'TEST unsure'}],legal_calls:[{where:'card 2',text:'TEST legal call'}]});
@@ -112,14 +119,25 @@ const ids=d=>d.blocking.map(b=>b.kind);
  const now=new Date('2026-12-12T15:00:00Z'),ago=n=>new Date(Date.parse('2026-12-12T00:00:00Z')-n*86400000).toISOString();
  const v=(e)=>buildDigest(candidate({export_json:{...candidate().export_json,evidence:[e]}}),{now});
  assert.equal(v({id:'v1',product:'TEST CRM',price_lines:['$9 a seat'],checked_at:ago(VENDOR_STALE_DAYS)}).one_click,true,'exactly 180 days: allowed');
- assert.deepEqual(ids(v({id:'v1',product:'TEST CRM',price_lines:['$9 a seat'],checked_at:ago(VENDOR_STALE_DAYS+1)})),['vendor_stale']);
+ assert.deepEqual(noted(v({id:'v1',product:'TEST CRM',price_lines:['$9 a seat'],checked_at:ago(VENDOR_STALE_DAYS+1)})),['vendor_stale']);
  assert.equal(v({id:'v1',product:'TEST CRM',price_lines:['$9 a seat'],checked_at:ago(400),status:'to_confirm'}).one_click,true);
  assert.equal(v({id:'v1',product:'TEST CRM',price_lines:['$9 a seat'],checked_at:ago(400),status:'to_confirm'}).low_confidence.length,1);
  // Deterministic: the same records give the same digest and the same flag ids (the database hashes the content).
  assert.equal(JSON.stringify(buildDigest(candidate(),{now})),JSON.stringify(buildDigest(candidate(),{now})));
  const a=r({flags:[{kind:'soft',section:'Notes',text:'TEST one'}]}),b=r({flags:[{kind:'soft',section:'Notes',text:'TEST one'}]});
- assert.deepEqual(a.blocking.map(x=>x.id),b.blocking.map(x=>x.id));assert.match(a.blocking[0].id,/^[a-z0-9_]{1,40}:[a-f0-9]{8}$/,'ids fit the database check');
+ assert.deepEqual(a.advisory.map(x=>x.id),b.advisory.map(x=>x.id));assert.match(a.advisory[0].id,/^[a-z0-9_]{1,40}:[a-f0-9]{8}$/,'ids fit the database check');
 }
+
+// What holds approval, and what is only noted (28 Dec 2026: a small AI difference is flagged and shipped; harm stays held).
+{const held=['red_flag','held','held_finding','fit_check_missing','legal_set_missing','trade_safety_line_missing','trade_no_rule_rows'];
+ for(const kind of held)assert.equal(holdsApproval({kind,text:'TEST'}),true,kind+' holds approval');
+ for(const kind of ['review_flag','flag','contradiction','money_rows_zero','figure_unsourced','figure_mismatch','vendor_stale','trade_low_confidence','trade_pack_mismatch'])assert.equal(holdsApproval({kind,text:'TEST'}),false,kind+' is noted');
+ assert.equal(holdsApproval({kind:'flag',text:'unlabelled customer text: TEST'}),true,'unlabelled text holds');
+ const g=extra=>buildDigest(candidate({export_json:{...candidate().export_json,render_records:{...records,...extra}}}));
+ const mixed=g({flags:[{section:'Global',kind:'RED: still open after three tries',text:'TEST a tool that does not exist'},{section:'Global',kind:'still open after three tries',text:'TEST a week label'}]});
+ assert.deepEqual([mixed.one_click,ids(mixed),noted(mixed)],[false,['red_flag'],['flag']],'the red list holds; the small one is noted beside it');
+ const small=g({contradictions:[{where:'x',a:'TEST A',b:'TEST B'}]});
+ assert.deepEqual([small.one_click,small.blocking.length,small.advisory.length,small.counts.flags],[true,0,1,0],'a noted item never counts as a flag to clear');}
 
 // PD49 Trade block: every normaliser field with what it switched on, and the four flags that stop one-click.
 {
@@ -130,8 +148,8 @@ const ids=d=>d.blocking.map(b=>b.kind);
  assert.deepEqual(ok.trade.fields.find(f=>f.field==='unit_noun').inserted,['UNIT_WORD = tow']);
  assert.equal(ok.trade.questions.refused[0].reason,'asked already');
  assert.deepEqual(ids(t({regulated_acts:['release_property']},{research:{admitted:{rule:0}}})),['trade_no_rule_rows']);
- assert.deepEqual(ids(t({confidence:'low'})),['trade_low_confidence']);
- assert.deepEqual(ids(t({fits_pack:'no'})),['trade_pack_mismatch']);assert.match(t({fits_pack:'no'}).trade.pack_label,/^pack: dynamic \(towing\)$/);
+ assert.deepEqual(noted(t({confidence:'low'})),['trade_low_confidence']);
+ assert.deepEqual(noted(t({fits_pack:'no'})),['trade_pack_mismatch']);assert.match(t({fits_pack:'no'}).trade.pack_label,/^pack: dynamic \(towing\)$/);
  assert.deepEqual(ids(t({safety_flag:true,closest_pack:'other'})),['trade_safety_line_missing']);
  assert.equal(t({safety_flag:true,closest_pack:'home_services'}).one_click,true);
  assert.equal(t({safety_flag:true,closest_pack:'other'},{inserted:{safety_flag:['danger_911']}}).one_click,true);
@@ -148,7 +166,7 @@ const harness=({cand=candidate(),put,stuck=[],dbDigest=null}={})=>{
  const go=(path,method,body={},query=new URLSearchParams())=>blueprintFounder({path:'admin/blueprints'+path,method,body,query,ownerRpc,serviceRpc,env:{},user:{id:'u'}});
  return {calls,go,approved:()=>calls.filter(c=>['spry_blueprint_approve','spry_blueprint_approve_batch','spry_blueprint_schedule_release'].includes(c[0])).length};
 };
-const flaggedCand=candidate({export_json:{...candidate().export_json,sections:{Notes:[{text:'TEST saves $9,999'}]}}});
+const flaggedCand=candidate({export_json:{...candidate().export_json,sections:{Notes:[{text:'TEST saves $9,999'}]},render_records:{...records,legal_lines:{fired:{},expected:['R5']}}}});
 const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
 
 // A. A flagged order cannot be approved in one click, by any path.
@@ -190,11 +208,11 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
 {
  const redCand=candidate({export_json:{...candidate().export_json,render_records:{...records,flags:[{section:'Global',kind:'still open after three tries',text:'TEST a note'},{section:'Global',kind:'RED: still open after three tries',text:'TEST a tool that does not exist'}]}}});
  const d=buildDigest(redCand),all=d.blocking.map(b=>b.id);
- assert.equal(d.blocking[0].kind,'red_flag','the red flag is listed first');assert.ok(d.blocking.some(b=>b.kind==='flag'),'a plain flag stays a flag');
+ assert.equal(d.blocking[0].kind,'red_flag','the red flag is listed first');assert.ok(d.advisory.some(b=>b.kind==='flag'),'a plain flag stays a flag, noted beside the red one');assert.ok(!all.some(id=>id.startsWith('flag:')),'a noted flag is never asked to be cleared');
  const body={client_id:client,revision:2,digest_sha256:dsha,flag_ids:all};
  await assert.rejects(harness({cand:redCand}).go('/digest/clear','POST',{...body,note:'TEST ok now'}),e=>e.status===400&&/red flag/.test(e.message),'an 11-character note does not clear a red flag');
  const ok=harness({cand:redCand});await ok.go('/digest/clear','POST',{...body,note:'TEST checked the tool exists'});assert.ok(ok.calls.some(c=>c[0]==='spry_blueprint_digest_clear'));
- const plain=candidate({export_json:{...candidate().export_json,render_records:{...records,flags:[{section:'Global',kind:'still open after three tries',text:'TEST a note'}]}}});
+ const plain=candidate({export_json:{...candidate().export_json,render_records:{...records,legal_lines:{fired:{},expected:['R5']},flags:[{section:'Global',kind:'still open after three tries',text:'TEST a note'}]}}});
  const pd=buildDigest(plain);const hp=harness({cand:plain});await hp.go('/digest/clear','POST',{client_id:client,revision:2,digest_sha256:dsha,flag_ids:pd.blocking.map(b=>b.id),note:'TEST ok now'});
 }
 
@@ -261,10 +279,11 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  try{
   const walk=(n,out=[])=>{out.push(n);for(const k of n.children||[])walk(k,out);return out;};
   const text=n=>walk(n).map(x=>x.textContent).join(' ');
-  const d=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Notes:[{text:'TEST saves $9,999'},{text:'TEST and 40% more'}]}}}));
+  const d=buildDigest(candidate({export_json:{...candidate().export_json,sections:{Notes:[{text:'TEST saves $9,999'},{text:'TEST and 40% more'}]},render_records:{...records,legal_lines:{fired:{},expected:['R5']},held:[{section:'Notes',text:'TEST held'}]}}}));
+  assert.deepEqual([d.blocking.length,d.advisory.length],[2,2]);
   let sent=null;const card=renderDigestCard({digest:d,stored:true,cleared:false,digest_sha256:dsha,approvable:false},{onClear:async(ids,note,sha)=>{sent={ids,note,sha};}});
   const nodes=walk(card),boxes=nodes.filter(n=>n.tagName==='input'&&n.type==='checkbox'),btn=nodes.find(n=>n.tagName==='button'),note=nodes.find(n=>n.tagName==='textarea');
-  assert.equal(boxes.length,2);assert.equal(btn.disabled,true);
+  assert.equal(boxes.length,2,'only the holding flags have a box to tick');assert.equal(btn.disabled,true);assert.match(text(card),/Noted, nothing to clear \(2\)/);assert.match(text(card),/\$9,999/);
   assert.ok(nodes.some(n=>n.tagName==='legend')&&nodes.some(n=>n.tagName==='label'&&n.children.includes(note)),'checkboxes sit in a fieldset with a legend; the note has a label');
   assert.equal(nodes.find(n=>n.attrs.role==='status')?.textContent,digestHeadline({digest:d,stored:true}).text);
   boxes[0].checked=true;boxes[0].fire('change');note.value='TEST checked both figures';note.fire('input');assert.equal(btn.disabled,true,'one flag unticked: locked');
@@ -358,7 +377,7 @@ const item={client_id:client,revision:2,report_sha256:sha,reviewed:true};
  const tokBad=tf({'For your situation':[{body:price.replace('USD 0.132','USD 0.133')}]},{});assert.equal(tokBad.find(f=>f.figure==='USD 0.133').status,'unsourced','a wrong token cost flags');
  // One flag per figure: the same unsourced $777 in three sections is one flag naming the other places.
  const many=bd({client_id:'c',revision:1,intake:{},export_json:{sections:{A:[{workflow_id:'W1',x:'Pay $777 now.'}],B:[{workflow_id:'W2',y:'Pay $777 now.'}],C:[{workflow_id:'W3',z:'Pay $777.'}]}}});
- const f777=many.blocking.filter(b=>/\$777/.test(b.text));assert.equal(f777.length,1,JSON.stringify(f777));assert.match(f777[0].where,/and 2 more places/);
+ const f777=many.advisory.filter(b=>/\$777/.test(b.text));assert.equal(f777.length,1,JSON.stringify(f777));assert.match(f777[0].where,/and 2 more places/);
  // Item 28 (WKYS batch B): a target, a pass bar or a sample value the plan sets itself is not an unsourced claim; a claim still is.
  const st=t=>traceFigures({S:[{x:t}]},{})[0].status;
  for(const t of ['at least 90% of the escalations are routed','KPIs at 5% or more off budget','The 5% commentary threshold is proposed.','with the threshold at 5%, enter rows','Expected: 4110 gives 122,000, 9.8%, Explain; 7015 gives -8,000, -8.3%, Explain.','Changeover hours rose 25.0% (planted error: 18 over 120 is 15.0%)','Case 1: timeline "09:10 alert, payments-api 5xx over 5%, P2 opened"'])assert.equal(st(t),'sourced','target or sample: '+t);

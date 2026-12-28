@@ -62,7 +62,7 @@ export function fillContext(decided){
  const blackouts=planBlackouts(decided.today,d,new Map(arr(decided.planned).map(p=>[p.workflow_id,str(p.name)||p.workflow_id])));
  // A tool billed per token (AWS Bedrock) has no seats: a seat record for it is dropped, so its cost is the billed-by-use
  // line and never "None: … which you already pay for" (free run 19 Dec 2026: Bedrock use shown as free).
- return {ws,dates,holidays,blackouts,rules:rulesLine(d),pool:d.hours_pool||null,seats:arr(d.seats).filter(x=>!tokenPriceFor({client_text_tool:x?.tool},decided.token_prices)),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
+ return {ws,dates,holidays,blackouts,rules:rulesLine(d),stated:statedRule(d),pool:d.hours_pool||null,seats:arr(d.seats).filter(x=>!tokenPriceFor({client_text_tool:x?.tool},decided.token_prices)),token_prices:arr(decided.token_prices),setup:round2(d.workflows.reduce((a,w)=>a+num(w.setup_hours),0)),planned_finished:d.workflows.slice(0,3).map(w=>w.workflow_id)};
 }
 
 // A household plan has no customers: the same rule in its own words (trial of 14 Dec 2026).
@@ -86,15 +86,22 @@ const notAllowed=what=>`Do not paste ${what} into an AI, even with the names out
 // rendered into the Paste rule and into the workflow's own data line, so no two files can say different things.
 const pasted=r=>arr(r.columns).map(str).filter(Boolean),staysOut=r=>arr(r.never).map(str).filter(Boolean);
 const NEVER_ANY='card, bank, tax or ID numbers, passwords, health details';
-const pasteRule=d=>{const rows=arr(d?.workflows).filter(w=>w?.rows);if(!rows.length)return d?.redaction_rule;
+const sheetRows=d=>arr(d?.workflows).filter(w=>w?.rows);
+const rowRule=(rows,namesStay)=>{
  const ai=rows.filter(w=>w.rows.by==='ai').map(w=>{const no=staysOut(w.rows);
-  return `From ${str(w.rows.what)}, paste only ${pasted(w.rows).join(', ')} into ${str(w.client_text_tool)}; names may stay.${no.length?` Never paste ${list(no)} from them.`:''}`;});
+  return `From ${str(w.rows.what)}, paste only ${pasted(w.rows).join(', ')} into ${str(w.client_text_tool)}${namesStay?'; names may stay':''}.${no.length?` Never paste ${list(no)} from them.`:''}`;});
  return [...new Set([...ai,...(ai.length?[`Never paste ${NEVER_ANY}, or anything a client contract keeps out.`]:[]),
   ...rows.filter(w=>w.rows.by!=='ai').map(w=>notAllowed(str(w.rows.what)))])].join(' ');};
+// The plan's own paste rule (the buyer's answers as the writer decided them) is never replaced by a looser one (review of
+// #412, 28 Dec 2026: "Never paste investor names or deal terms" became "names may stay"). It stays on the record as
+// stated_redaction_rule, printed word for word beside the sheet's column rule, and code then claims no permission of its own.
+const statedRule=d=>{const t=str(d?.stated_redaction_rule??d?.redaction_rule);return t&&!none(t)&&t!==rowRule(sheetRows(d),true)?t:null;};
+const pasteRule=d=>{const rows=sheetRows(d);if(!rows.length)return d?.redaction_rule;
+ const stated=statedRule(d);return stated?`${bare(stated)}. ${rowRule(rows,false)} Where these differ, the stricter rule applies.`:rowRule(rows,true);};
 // Only rows that list what stays out replace the writer's line: an older decision keeps the words it was delivered with.
-const dataLine=w=>{const r=w?.rows;if(!r||!Array.isArray(r.never))return null;const no=staysOut(r);
+const dataLine=(w,stated)=>{const r=w?.rows;if(!r||!Array.isArray(r.never))return null;const no=staysOut(r);
  if(r.by!=='ai')return `Never pasted into any AI: ${str(r.what)}. This workflow uses the sheet instead.`;
- return `From ${str(r.what)}, only ${pasted(r).join(', ')} go into ${str(w.client_text_tool)}; names may stay. Never pasted into any AI: ${[...no,NEVER_ANY].join(', ')}.`;};
+ return `From ${str(r.what)}, only ${pasted(r).join(', ')} go into ${str(w.client_text_tool)}${stated?'':'; names may stay'}. Never pasted into any AI: ${[...no,NEVER_ANY].join(', ')}.${stated?` The plan's own rule also applies: ${bare(stated)}.`:''}`;};
 const rulesLine=d=>{const t=[['Paste rule',pasteRule(d)],['Folder access rule',d?.folder_access_rule]].filter(([,v])=>str(v)&&!none(v)).map(([k,v])=>`${k}: ${bare(v)}.`).join(' ');return t||null;};
 // v8 D-N1: a sheet's five edge-row rules, decided once, as the first sentence of its build steps.
 const bare=t=>str(t).replace(/[.;\s]+$/,'');
@@ -231,7 +238,7 @@ export const FILLS=Object.freeze([
  {section:'Architecture',field:'access_boundary',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
  {section:'AI workforce blueprint',field:'permissions',mode:'lead',compose:(_c,w)=>w&&toolLine(w)},
  {section:'Security and permissions',field:'human_review',mode:'lead',compose:(_c,w)=>w&&checkerLine(w)},
- {section:'Security and permissions',field:'data_classification',mode:'whole',when:'the workflow has rows',compose:(_c,w)=>dataLine(w)},
+ {section:'Security and permissions',field:'data_classification',mode:'whole',when:'the workflow has rows',compose:(c,w)=>dataLine(w,c.stated)},
  {section:ROADMAP,field:'exit_gate',mode:'lead',compose:(c,_w,r)=>/^(?:30|60|90)$/.test(String(r.window))?checkedOn(c,Number(r.window)):null},
  {section:'Acceptance and rollback',field:'check_at_30_days',mode:'lead',compose:c=>checkedOn(c,30)},
  // v8 T2 (16 Dec 2026): the decided record holds no one-time purchase (183 of 183 run rows said None in the model's
@@ -308,6 +315,10 @@ export function applyOrder(x){
 export function applyFills(sections,decided){
  applyOrder(sections);
  const c=fillContext(decided);if(!c)return sections;
+ // 408 later item 7: one copy of the paste rule. With sheet rows, code writes the record's redaction_rule from them, so the
+ // record, the founder's note and the printed page say the same words.
+ if(sheetRows(decided.decisions).length&&c.stated)decided.decisions.stated_redaction_rule=c.stated;
+ const rule=pasteRule(decided.decisions);if(str(rule))decided.decisions.redaction_rule=rule;
  c.legal=legalChecks(sections);
  moveCheckDates(sections,c.dates,c.blackouts);
  each(sections,c,(f,r,value)=>{if(!value)return;r[f.field]=f.mode==='whole'?value:[value,unrepeated(without(r[f.field],value),value)].filter(Boolean).join(' ');});

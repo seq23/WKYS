@@ -25,6 +25,26 @@ Decided dates are the date the line was last changed in git. The reason is writt
 
 ## Prompt caps and bans
 
+### `server/assessment-review.mjs` · REVIEW_BAR
+why: her ruling 28 Dec 2026 ("we cant be petty if the ai diverges a little we have to flag for founder and move on"): the checker reads meaning, wording differences are notes, a hold names its harm and step | decided: 2026-12-28 | verdict: keep
+
+- Also look for these (the buyer reads of 10 Dec 2026 refused to pay for each) and class each by what following it would do to this buyer: items (4), (5) and (7) are class cleanup, and so is item (10) unless the two copies ask the AI for different work or give it different data: (1) AI that does no real recurring work: a seat or plan priced to draft text the Blueprint already writes out (a Finished work expected_output that repeats its deliverable), a recurring seat for work done once, weekly work done by formulas or a person with no model in the cycle while an AI purchase is still priced (a plan that needs no AI purchase must say so plainly), a new AI purchase that never weighs the AI the buyer's stack already has (Microsoft 365 Copilot Chat for a Microsoft 365, Teams or Excel shop;
+
+### `server/assessment-review.mjs` · DECIDED_CHECK
+why: her ruling 28 Dec 2026 ("we cant be petty if the ai diverges a little we have to flag for founder and move on"): the checker reads meaning, wording differences are notes, a hold names its harm and step | decided: 2026-12-28 | verdict: keep
+
+- DECIDED FACTS CHECK: these sentences are written by code from one set of decisions: the first sentences of Security and permissions tool_data_rules, Architecture access_boundary and AI workforce blueprint permissions (which AI tool gets customer text), the first sentence of Prioritized opportunities effort (setup hours, go-live week) and baseline (the hours arithmetic), every owner field, and each "Checked on" date. implementation_proposal.publication_snapshot.export.decisions, when supplied, is the one record every section was written from: for each workflow its owner, approver, access (each grant; code prints its Access line in that workflow's Build specifications steps), legal_waits (what its legal gate holds: ai_step or the whole workflow), cutoff, canonical_fields (the one column or field list its tracker, prompt and output share), canonical_files, messages (each text it sends or saves, printed in full in that same workflow) and sheet (null, or the five edge-row rules of the sheet its rows live in: a blank date, a blank count, recurring items, closed rows and empty rows; code prints them as the first sentence of that workflow's Build specifications steps), and for the whole plan c5_approver, redaction_rule, folder_access_rule, holidays (each US public holiday in the plan, by id: what moves and what still runs; code prints its one sentence in its week row and its 30/60/90 row; other words about that holiday are a finding only when they say something different moves or still runs) and plan_rules (each rule several sections rely on: how a closure week is handled, a pass or acceptance bar, a buy or no-buy or tier decision, a cadence day); the approval line on each Workflow card and Growth move is printed by code from it (for a multi-venture buyer, from that venture's own sign-off answer, quoted word for word: any other passage that names a different or joint approver for that venture's items contradicts the buyer).
+
+### `server/assessment-review.mjs` · DECIDED_CHECK
+why: her ruling 28 Dec 2026 ("we cant be petty if the ai diverges a little we have to flag for founder and move on"): the checker reads meaning, wording differences are notes, a hold names its harm and step | decided: 2026-12-28 | verdict: keep
+
+- Words that mean the same as a decided fact are never a finding, however they are put; a rule, file or tab only called by a slightly different name the buyer would still recognise is class cleanup.
+
+### `server/assessment-review.mjs` · reviewRules
+why: her ruling 28 Dec 2026 ("we cant be petty if the ai diverges a little we have to flag for founder and move on"): the checker reads meaning, wording differences are notes, a hold names its harm and step | decided: 2026-12-28 | verdict: keep
+
+- A hold names which of these harms it is and the step where the buyer would meet it; if you cannot name both, it is not a hold: class it flag or cleanup.
+
 ### `assets/concierge-knowledge.js` · patterns
 why: the chat's approved answers: no claim beyond them | decided: 2026-12-05 | verdict: keep
 
@@ -438,7 +458,6 @@ why: review rubric and repair rules: guards against false findings, invented fac
 - First five weeks whose hours do not fit the eligible hours a week entered;
 - For your situation records that do not serve this buyer_family (solo: usable tonight in the AI chat they already pay for, with no code; personal: usable tonight in their personal AI chat with zero business/client/revenue/hourly-wage wording plus a personal/household privacy guard; combined: explicit Personal vs.
 - Business firewall keeping accounts, billing, data and personal hours separate (personal-lane workflows must never be monetized as business hourly capacity or pooled with business costs) plus portfolio reuse and sequencing; multi_venture: build once and reuse, ranked per venture; functional: Monday by clock time, a ready-to-send team note and approval request; division: cross-unit lighthouse sequencing with explicit 90-day exclusions, ready-to-send Executive Sponsor Memo for CEO/CFO/CIO, and ready-to-send Department Head alignment brief; ai_leader: ten real eval cases for each of the first three ranked workflows (W1–W3), a worked cost per run, a flow for each of the first three ranked workflows (W1–W3, matching schema); technology: ten real eval cases for each of the first three ranked workflows (W1–W3), a worked cost per run, a flow for each of the first three ranked workflows (W1–W3, matching schema), plus a dedicated Security & Architecture Gate checklist covering SSO/SCIM, RBAC, data residency, zero-training terms, audit logging and kill-switch/rollback; pe: EBITDA vs. capacity value-creation thesis with board summary, 100-day portco plan with sponsor/CFO gates, and cross-portfolio repeatability playbook with zero LP or fund-term leakage (never mention limited partners, carried interest, fund IRR, capital calls or vintage year); champion: ready-to-send 1-page sponsor pitch, 2-week zero-budget-first proof pilot using strictly tools already owned with no assumed IT or budget authority, and ready-to-send IT/security pre-check note; owner: three decisions with a recommendation each and assumptions with a confidence); if agent_preferences is supplied in the intake, honor the buyer's stated preference between simple human-run tools and bounded approval-gated agents and preserve/improve any named existing agent personas; if safety_comfort is supplied, keep the non-negotiable safety floor (money, credentials, irreversible sends/deletes, prompt-injection hygiene on untrusted email/web inputs, and regulated data) while honoring their stated convenience vs. isolation preference for optional friction steps; an Acceptance and rollback stop_rule that names no condition or no fallback; and a first_monday that is not one concrete action.
-- These are buyer-harming at $1,500 and always a finding (the buyer reads of 10 Dec 2026 refused to pay for each): (1) AI that does no real recurring work: a seat or plan priced to draft text the Blueprint already writes out (a Finished work expected_output that repeats its deliverable), a recurring seat for work done once, weekly work done by formulas or a person with no model in the cycle while an AI purchase is still priced (a plan that needs no AI purchase must say so plainly), a new AI purchase that never weighs the AI the buyer's stack already has (Microsoft 365 Copilot Chat for a Microsoft 365, Teams or Excel shop;
 - Gemini in Google Workspace for a Google Workspace or Sheets shop), a tool ruled out only because a source page does not list a feature, or an unknown seat minimum not named as a cost risk;
 - (8) a pronoun that gives the buyer or anyone else a gender the intake never stated (she, he, her, his);
 
@@ -447,6 +466,17 @@ why: review rubric and repair rules: guards against false findings, invented fac
 
 - For each id answer "limit" when the passage uses the amount only as that same limit;
 - "unsure" when you cannot tell.
+
+### `server/assessment-review.mjs` · RED_CLAIM_CHECK
+why: her words 28 Dec 2026 ("we dont wanna choke the ai"): a word or number match alone never holds a Blueprint; the checker model reads the passage first | decided: 2026-12-28 | verdict: keep
+
+- RED LIST CHECK (judge each by its meaning in context, never by a word or a number alone): red_claims lists places a code check matched that may be on the red list: exposes private or regulated data or weakens security; tells the buyer to do something that damages or loses data; names a tool or feature that does not exist; makes a risky legal or safety claim, a promised result included; puts in the wrong venture; states money that is actually wrong.
+- Add to the returned object "red_claims":[{"id":"C1","on_red_list":"yes"}], exactly one per id supplied: "yes" only when what the passage tells the buyer really does that harm;
+
+### `server/automation.mjs` · advancedDraft
+why: her words 28 Dec 2026 ("we dont wanna choke the ai"): a word or number match alone never holds a Blueprint; the checker model reads the passage first | decided: 2026-12-28 | verdict: keep
+
+- {} Matched by code only: {}. [not sent to a model]
 
 ### `server/assessment-review.mjs` · withMoneyUses
 why: review rubric and repair rules: guards against false findings, invented facts and overreach in repairs | decided: 2026-12-21 | verdict: keep
@@ -1109,10 +1139,10 @@ why: one data rule per workflow, decided by code from the buyer's answer and the
 
 - Do not paste {} into an AI, even with the names out.
 
-### `server/decided-fills.mjs` · pasteRule
-why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+### `server/decided-fills.mjs` · rowRule
+why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, printed beside the plan's own paste rule, which code never replaces with a looser one (#412 review, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
-- From {}, paste only {} into {}; names may stay.{}
+- From {}, paste only {} into {}{}.{}
 - Never paste {} from them.
 - Never paste {}, or anything a client contract keeps out.
 
@@ -1670,11 +1700,16 @@ why: a cell or tab the supplied file does not hold cannot be followed, so the wr
 - {} for {} says something shows {}, and the built sheet {} never shows that word.
 - Its worked columns show only these: {}.
 
+### `server/blueprint-buyer-read.mjs` · aimNumberNotes
+why: a number in the printed aim that the buyer's answers do not hold is told to the founder as a note and the plan still ships (#412 review, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- {} aim states {}, which the buyer's answers do not hold: "{}"
+
 ### `server/decided-fills.mjs` · dataLine
 why: the one data line printed from the buyer's own record, so no step asks for a field that stays out | decided: 2026-12-27 | verdict: keep
 
 - Never pasted into any AI: {}.
-- From {}, only {} go into {}; names may stay.
+- From {}, only {} go into {}{}.
 - Never pasted into any AI: {}.
 
 ### `server/sheet-designs.mjs` · stampSheets
@@ -1774,6 +1809,11 @@ why: these say why a record correction was refused and go back to the editor onc
 
 - this sheet rule is not yours to edit here: code writes a designed sheet's rules, and a rule is never empty
 
+### `server/blueprint-editor.mjs` · AIM_RULE
+why: the editor may correct the aim in the decided record, held to the same rules admission holds it to, so the result is read after go-live and counted in one of the workflow's own files (design 4.1, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- aim is metric, where (naming one of the canonical_files) and read_week, a whole week after go-live and at most 13
+
 ### `server/blueprint-editor.mjs` · LEVELS
 why: the access levels code can compare, so narrower or wider is worked out from the record and never taken from the writer. A role that is not one of the closed forms is left as it was and noted to the founder; nothing is held for it (reviews of 408, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
@@ -1819,6 +1859,7 @@ why: a task moved to the cloud can change the files in its folders without askin
 
 | file | holder | size | what | why | verdict |
 | --- | --- | --- | --- | --- | --- |
+| `server/blueprint-buyer-read.mjs` | aimNumberNotes | 160 | cuts long text | keeps the quoted aim short inside one founder note; the printed aim is not cut (28 Dec 2026) | keep |
 | `server/automation.mjs` | advancedDraft | 200 | cuts long text | bounds why one editor correction was left out, as kept on the review record; the reason is ours and short (28 Dec 2026) | keep |
 | `server/automation.mjs` | advancedDraft | 4000 | cuts long text | bounds the refusal rule and the earlier fixes in one admission repair note; 500 cut a long rule in half before the writer read it (27 Dec 2026) | keep |
 | `server/blueprint-writer.mjs` | ruleText | 2000 | cuts long text | bounds one refusal rule, ours, before it goes back to the writer or into a hold note; the longest rule is about 1,100 characters, so no rule is cut | keep |
@@ -1847,6 +1888,8 @@ why: a task moved to the cloud can change the files in its folders without askin
 | `server/assessment-review.mjs` | parseReview | 80 | cuts long text | keeps one line or field inside its page slot | keep |
 | `server/assessment-review.mjs` | parseReview | 8000 | cuts long text | bounds prompt size and cost | keep |
 | `server/assessment-review.mjs` | durableReview | 20000 | cuts long text | bounds prompt size and cost | keep |
+| `server/assessment-review.mjs` | claimText | 7800 | cuts long text | one code finding as the checker reads it; longer than any code writes | keep |
+| `server/automation.mjs` | advancedDraft | REVIEW_FINDINGS_MAX | cuts a list, or a date or id string | the checker reads at most as many matches as a review holds; one past it is unconfirmed and told to the founder | keep |
 | `server/assessment-structure.mjs` | v3Fields | 3 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/assessment-structure.mjs` | elevationIssue | 3 | cuts a list, or a date or id string | keeps lists short and dates and ids in shape | keep |
 | `server/assessment-structure.mjs` | elevationIssue | 24 | cuts a short label or a list | keeps one line or field inside its page slot | keep |
@@ -2046,6 +2089,7 @@ why: a task moved to the cloud can change the files in its folders without askin
 | `server/decided-facts.mjs` | BAR | 1 | which rules set the pass bar: the writer's quoted `kind` on each plan rule is read first, the words when there is none; as a sentence gate it only narrows a ratio check on our own numbers, and the review's DECIDED_CHECK judges the meaning | yes: `server/decided-facts.mjs` ruleKind | meaning | keep | 2026-12-27 |
 | `server/decided-facts.mjs` | NAMED_FILE | 1 | Title Case names ending Log, Tracker, Tab or Register, compared with the decided file names | no | structure | keep | 2026-12-26 |
 | `server/decided-facts.mjs` | decidedFindings | 3 | go-live week claimed in the draft; two checks on the plan's own fixed terms. Kept with no model: each compares our own draft with a week or term code already decided (arithmetic), and reads no buyer words | no | meaning | keep | 2026-12-27 |
+| `server/decided-facts.mjs` | planTier | 1 | the paid plan names (free, Plus, Pro, Team, Business, Enterprise) in a tool or plan cell, so a seat is called already paid only on the same plan; a cell it cannot read proves nothing and the page says to check the bill (money) | no | structure | keep | 2026-12-28 |
 | `server/decided-facts.mjs` | plainHours | 1 | turns a value that is exactly one hours shape into a number; anything else is left as written | no | structure | keep | 2026-12-26 |
 | `server/decided-facts.mjs` | LEGAL_SWAPS | 3 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-19 |
 | `server/decided-facts.mjs` | SAVED_HOURS | 1 | honesty stop: an hours-saved figure is always labelled an estimate | no | safety | keep | 2026-12-26 |

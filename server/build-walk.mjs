@@ -10,7 +10,7 @@ export const BUILD_WALK=' BUILD WALK, before you answer: take each workflow\'s s
 export const dayCountFindings=sections=>Object.entries(sections&&typeof sections==='object'?sections:{}).flatMap(([section,rows])=>
  (Array.isArray(rows)?rows:[]).flatMap(row=>Object.values(row||{}).filter(v=>typeof v==='string').flatMap(v=>v.split(/[.;¶](?=\s|$)/).flatMap(clause=>{
   const past=/\b(?:past|after|beyond) day (\d+)\b/i.exec(clause),cycle=/\b\d+\s*(?:-|to)\s*(\d+)[- ]day [a-z ]{0,20}cycle\b/i.exec(clause);
-  return past&&cycle&&Number(cycle[1])<Number(past[1])?[{section,issue:`"${past[0]}" does not follow from a ${cycle[0]}: it ends by day ${cycle[1]}, counted from week 1. Give the day the plan's own dates support, or the other reason.`}]:[];
+  return past&&cycle&&Number(cycle[1])<Number(past[1])?[{section,issue:`"${past[0]}" does not follow from a ${cycle[0]}: it ends by day ${cycle[1]}, counted from week 1. Give the day the plan's own dates support, or the other reason.`,note:true}]:[];
  }))));
 // Those two pages are cut into ticked steps from the writer's numbers (server/week-steps.mjs). A value without them still
 // prints whole; here it goes back through the normal repair round, and past that it is a founder flag, never a hold.

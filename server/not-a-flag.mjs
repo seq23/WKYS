@@ -23,7 +23,7 @@ export function findFlag(candidate,body,{now=new Date()}={}){
  const {kind,where,text}=body;
  if(typeof kind!=='string'||typeof where!=='string'||typeof text!=='string')return null;
  const digest=buildDigest(candidate,{now});
- const hit=(digest.blocking||[]).find(b=>b.kind===kind&&b.where===where&&b.text===text);
+ const hit=[...(digest.blocking||[]),...(digest.advisory||[])].find(b=>b.kind===kind&&b.where===where&&b.text===text);
  return hit?{kind,where,text,key:flagKey(hit),source:source(kind),label:label(hit)}:null;
 }
 export const markArgs=(client,revision,f,state)=>({p_client:client,p_revision:revision,p_flag_key:f.key,p_source:f.source,p_label:f.label,p_state:String(state||'').slice(0,40)});

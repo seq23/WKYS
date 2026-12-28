@@ -300,9 +300,10 @@ export async function writeBlueprint(run,system,input,budget={left:1},{today=new
  // the same code check rides into the review rounds as a finding (server/blueprint-buyer-read.mjs structureFindings).
  const checked=async(messages,purpose,check,mine,facts,key=null)=>{
   let doc=await once(messages,purpose,check,mine,key),issues=await facts(doc,mine);
-  while(issues.length&&mine.repairs<WRITER_CALL_REWRITES&&budget.left>0){
+  // Only a serious departure buys a rewrite; a note reaches the founder through the review's code layer.
+  while(issues.some(f=>!f.note)&&mine.repairs<WRITER_CALL_REWRITES&&budget.left>0){
    budget.left--;repairs++;mine.repairs++;
-   const list=issues.slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
+   const list=issues.filter(f=>!f.note).slice(0,8).map(f=>f.section+': '+String(f.issue).slice(0,900)).join(' | ');
    const again=await callWithTransientRetry([...messages,{role:'system',content:`The output failed structure admission: facts sheet. This is rewrite ${mine.repairs} of ${WRITER_CALL_REWRITES}. It departs from the plan facts in code checks: `+list+' Return the same part again, complete and in the required shape, with every date, evidence ID and figure as the facts sheet states. Return only the JSON.'}],'repair',mine);
    // A facts rewrite is kept only when it passes admission whole (no held slips); else the earlier draft stands.
    let next;try{next=check(again,null);}catch(e){if(e instanceof HttpError)break;throw e;}

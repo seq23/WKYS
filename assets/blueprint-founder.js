@@ -464,7 +464,8 @@ export function digestHeadline(info){
  const n=info.digest.blocking.length;
  if(info.gate_off)return {text:`The approval gate is off until the digest migration is applied, so approval works as before. ${n} flag${n===1?'':'s'} shown for your eye.`,tone:'amber'};
  if(!info.stored)return {text:'The digest could not be saved, so approval is locked. Reload to try again.',tone:'red'};
- if(n===0)return {text:'No flags. Ready for one-click approve.',tone:'green'};
+ const noted=info.digest.advisory?.length||0;
+ if(n===0)return {text:`No flags. Ready for one-click approve.${noted?` ${noted} note${noted===1?'':'s'} below.`:''}`,tone:'green'};
  return info.cleared?{text:`${n} flag${n===1?'':'s'} cleared. You can approve now.`,tone:'amber'}:{text:`${n} flag${n===1?'':'s'}: tick each one after checking it in the Blueprint, add a note, clear, then approve.`,tone:'red'};
 }
 export function batchEligible(queue,policy){return (queue||[]).filter(r=>r.state==='ready_for_founder_review'&&!r.has_hold&&!policy?.global_pause&&(r.digest?.one_click===true||r.digest?.gate_off===true));}
@@ -528,6 +529,14 @@ export function renderDigestCard(info,{onClear,onFix,onNotFlag,marks}={}){
    // Founder walk 2/58 (20 Dec 2026): every flag has a fix button next to it (outside the label, so it never ticks the box).
    if(onFix&&!info.cleared){const fix=el('button','Fix this','btn-quiet-sm cockpit-flag-fixbtn');fix.type='button';fix.addEventListener('click',()=>onFix(String(b.where||""),pf.what));box.append(fix);}
    // c1qnmy: on every flag, also after it was cleared (and in any state, the same button sits on the Reviewer Flags panel).
+   const nf=notAFlagControl({kind:b.kind,where:b.where,text:b.text},{onMark:onNotFlag,marks});if(nf)box.append(nf);}
+  card.append(box);}
+ // Small differences: told to her, nothing to tick, nothing waits for them.
+ if(d.advisory?.length){const box=el('div',null,'cockpit-digest-flags');box.append(el('h4',`Noted, nothing to clear (${d.advisory.length})`));
+  for(const b of d.advisory){const pf=plainFlag(b,{labels:d.legal_lines?.labels||{},advisory:true}),item=el('div',null,'cockpit-flag-body');
+   item.append(el('strong',pf.what,'cockpit-flag-what'),el('span',`Where: ${pf.where}`,'cockpit-flag-where muted'),el('span',`What to do: ${pf.fix}`,'cockpit-flag-fix'));
+   if(b.a||b.b)item.append(el('span',`“${b.a}” vs “${b.b}”`,'muted'));box.append(item);
+   if(onFix){const fix=el('button','Fix this','btn-quiet-sm cockpit-flag-fixbtn');fix.type='button';fix.addEventListener('click',()=>onFix(String(b.where||""),pf.what));box.append(fix);}
    const nf=notAFlagControl({kind:b.kind,where:b.where,text:b.text},{onMark:onNotFlag,marks});if(nf)box.append(nf);}
   card.append(box);}
  const fl=d.numbers.flagged;sec(`Numbers with no matching source (${fl.length} of ${d.numbers.total})`,fl,(li,f)=>li.textContent=`${f.figure} · ${f.where}`);
