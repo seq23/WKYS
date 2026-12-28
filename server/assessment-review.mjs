@@ -17,7 +17,7 @@ import {planFacts,FACTS_RULE} from './plan-facts.mjs';
 import {buyerReadPrompt} from './blueprint-buyer-read.mjs';
 import {BUILD_WALK} from './build-walk.mjs';
 import {OUTSIDE_HEADING,OUTSIDE_NOTE} from './outside-suggestion.mjs';
-import {FILES_RULE,EARLIER_RULE,HARMS,withFiles} from './finished-file-read.mjs';
+import {FILES_RULE,EARLIER_RULE,HARMS,HOLD_HARMS,fixedIds,withFiles} from './finished-file-read.mjs';
 import {MESSAGE_MAX} from './blueprint-limits.mjs';
 export const REVIEW_VERSION=1;
 // The $1,500 bar (elevation spec, 6 Dec 2026): the buyer pays for decisions made for them, finished work they can use
@@ -77,7 +77,8 @@ function withMoneyUses(v,uses,answers){
 // A sanity bound, not a budget: a Blueprint with more workflows has more to find, and the repair is given every finding.
 // It was 12, which refused a whole 13-finding review (26 Dec 2026). Only the stored founder copy is cut to 12.
 export const REVIEW_FINDINGS_MAX=FULL.max;
-export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
+// asked: the serious findings earlier reads made, which this reply answers in "earlier".
+export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[],asked=[]}={}){
  need(typeof raw==='string'&&raw.length<=64000,502,'Invalid assessment review size.');
  // A reply with words around one JSON object is read as that object (the contract below still checks every field); a
  // reply holding no JSON object at all is refused, never read as a pass.
@@ -85,13 +86,16 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
  let v;try{v=JSON.parse(text);}catch{try{v=from>=0&&to>from?JSON.parse(text.slice(from,to+1)):undefined;}catch{}need(v!==undefined,502,'Assessment review returned invalid JSON.');}
  const answered=uses.length?moneyAnswers(v,uses):null;if(uses.length&&v&&typeof v==='object')delete v.money_uses;
  const earlier=Array.isArray(v?.earlier)?v.earlier.filter(e=>e&&typeof e.id==='string'&&['fixed','open'].includes(e.status)).map(({id,status})=>({id,status})):[];if(v&&typeof v==='object')delete v.earlier;
- // A serious finding (finished-file-read.mjs) names the harm and the step, or it is a note. It does not hold the
- // Blueprint: the caller corrects it inside the repair rounds and flags it if it is still open.
+ // A finding that names a harm names the step too, or "serious" is only a note. Exposed data, a surprise charge and a
+ // misleading legal or money claim are on the red list whatever class came with them, so they hold. A broken workflow
+ // (class "serious") does not hold: the caller corrects it inside the repair rounds and flags it if it is still open.
  const serious=new Map();
  if(!proposalOnly&&Array.isArray(v?.findings))for(const f of v.findings){if(!f||typeof f!=='object'||Array.isArray(f))continue;
-  const {harm,step}=f;delete f.harm;delete f.step;if(f.class!=='serious')continue;
+  const {harm,step}=f;delete f.harm;delete f.step;
   const at=typeof step==='string'?step.replace(/[\u0000-\u001f\u007f\s]+/g,' ').trim().slice(0,300):'';
-  if(HARMS.includes(harm)&&at)serious.set(f,{harm,step:at});else f.class='flag';}
+  const named=HARMS.includes(harm)&&at!=='';
+  if(named&&HOLD_HARMS.includes(harm)){f.class='hold';serious.set(f,{harm,step:at});v.verdict='fail';}
+  else if(f.class==='serious'){if(named)serious.set(f,{harm,step:at});else f.class='flag';}}
  need(exact(v,['version','verdict','findings'])&&v.version===REVIEW_VERSION&&['pass','fail'].includes(v.verdict)&&Array.isArray(v.findings)&&v.findings.length<=REVIEW_FINDINGS_MAX,502,'Invalid assessment review contract.');
  // The hold rule, three levels (her words 18 Dec 2026: "any issues that are not super threatneing just get flagged and put
  // in my founder review with a flag and doesnt kill the entire blueprint"). The checker's model labels each finding:
@@ -100,7 +104,15 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
  // no editor round, nothing for her to clear first (her words 28 Dec 2026). A finding with no
  // class holds (fail closed). Pass means no finding that holds.
  const LIGHT=['flag','cleanup'];
- const holding=f=>proposalOnly||!(f&&(LIGHT.includes(f.class)||serious.has(f)));
+ const holding=f=>proposalOnly||!(f&&(LIGHT.includes(f.class)||(f.class==='serious'&&serious.has(f))));
+ // An earlier finding not answered "fixed" is still open, and the caller carries it. On the red list it is filed again
+ // here, so this check's receipt is a fail for as long as it is open.
+ const fixed=fixedIds(earlier),still=proposalOnly?[]:asked.filter(f=>!fixed.has(f.id));
+ const same=text=>String(text??'').replace(/[\r\n\t]+/g,' ').trim().normalize('NFKC').toLowerCase();
+ for(const {section,issue,harm} of still){if(!HOLD_HARMS.includes(harm))continue;
+  const again=v.findings.find(f=>same(f?.issue)===same(issue));
+  if(again){again.section=section;again.class='hold';serious.delete(again);}else v.findings.unshift({section,issue,class:'hold'});
+  v.verdict='fail';}
  // A pass whose findings carry no class: the checker has said nothing holds, so each unclassed finding is read as a flag
  // (noted on her founder digest), never a refusal of the whole Blueprint (free rerun 19 Dec 2026: a
  // multi-venture review passed with 8 unclassed findings and the run died on this check; her ruling: only the red list
@@ -109,7 +121,8 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
  // A fail whose findings are all labelled flag or cleanup: each label is the checker's own call that nothing holds, so the
  // draft is read as a pass and the flags ride to the founder (paid TEST run 19 Dec 2026: two buyers refused whole on a fail
  // carrying only flags; her ruling: only the red list holds). A fail with no findings, or any unclassed or hold finding, stays.
- if(!proposalOnly&&v.verdict==='fail'&&v.findings.length&&v.findings.every(f=>f&&typeof f==='object'&&!holding(f)))v.verdict='pass';
+ // A "fail" that lists nothing new while an earlier finding is still open is that finding, not a broken reply.
+ if(!proposalOnly&&v.verdict==='fail'&&(v.findings.length||still.length)&&v.findings.every(f=>f&&typeof f==='object'&&!holding(f)))v.verdict='pass';
  need((v.verdict==='pass')===(v.findings.filter(holding).length===0),502,'Inconsistent assessment review verdict.');
  for(const f of v.findings){
   // A line break inside an issue (a numbered list of contradictions) is layout, not a control payload: read as a space
@@ -123,6 +136,9 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[]}={}){
   // A short name for exactly one heading ("Security", "roadmap") is that heading, so the editor can repair it there; a name
   // matching none or several stays under Global with the name in front (a Global finding naming no heading escalates).
   if(!proposalOnly&&f&&typeof f.section==='string'&&f.section.trim()&&!okSection(f.section)&&typeof f.issue==='string'){const one=headingFor(f.section);if(one)f.section=one;else{f.issue=`(${f.section.trim().slice(0,80)}) ${f.issue}`;f.section='Global';}}
+  // Code prints the money sections, so no edit round takes a finding filed there. A hold or serious finding is filed under
+  // Global with that name in front: it gets its rounds in the record, and cost never blocks the other repairs.
+  if(!proposalOnly&&f&&(f.class==='hold'||f.class==='serious')&&isFinancialHeading(f.section)){f.issue=`(${f.section}) ${f.issue}`;f.section='Global';}
   const allowedSection=proposalOnly?f.section===PROPOSAL_SECTION:okSection(f.section);
   need((exact(f,['section','issue'])||(!proposalOnly&&exact(f,['section','issue','class'])&&['hold',...LIGHT,...(serious.has(f)?['serious']:[])].includes(f.class)))&&allowedSection&&typeof f.issue==='string'&&!/[\u0000-\u001f\u007f]/.test(f.issue),502,'Invalid assessment review finding.');assertNoSecrets(f.issue,'independent review',502);
   f.issue=f.issue.trim().slice(0,8000);
@@ -183,7 +199,7 @@ export async function reviewReport(run,answers,report,evidence=[],proposal=null,
  let user={answers,...told,report,official_pricing_evidence:evidence,...(uses.length?{money_uses:uses}:{}),...(earlierFindings?.length?{earlier_findings:earlierFindings}:{}),...(proposal!==null?{implementation_proposal:proposal}:{})},unread=[];
  // Room is left for the retry's added note.
  if(finished)({user,unread}=withFiles({system,user,files:finished.files,unread:finished.unread,max:MESSAGE_MAX-4000}));
- const out=parseReview(await run([{role:'system',content:system},{role:'user',content:JSON.stringify(user)}]),{proposal:proposal!==null,proposalOnly:false,uses});
+ const out=parseReview(await run([{role:'system',content:system},{role:'user',content:JSON.stringify(user)}]),{proposal:proposal!==null,proposalOnly:false,uses,asked:earlierFindings||[]});
  return unread.length?{...out,files_unread:unread}:out;
 }
 // Paid TEST p1 on 7ffa643 (10 Dec 2026, $1.65): the checker filed a seat-count contradiction spanning ten sections under

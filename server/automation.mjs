@@ -115,12 +115,12 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // floor) is a finding for the editor's rounds and a founder flag, so an unsettled one holds the draft for her, never fails it.
  pub.export.render_records.flags=[...(pub.export.render_records.flags||[]),...slips.map(f=>({section:f.section,kind:'held after three tries',text:f.issue})),...waivedFlags];
  const finished_files=await finishedFiles({report,exportJson:pub.export,answers:a.answers,preparedFor:enteredName(a.answers)});
- const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job,finished_files,earlier_findings:openSerious.map(({id,section,issue})=>({id,section,issue}))},'',false,pub);
+ const result=await durableReview(env,call,a.answers,report,evidence,{purpose,job,finished_files,earlier_findings:openSerious.map(({id,section,issue,harm})=>({id,section,issue,harm}))},'',false,pub);
  // The serious findings join the verdict until a read says they are fixed; an unread file is a founder note.
  openSerious=carrySerious(openSerious,result);if(openSerious.length)warnings.add('SERIOUS_FINDINGS_OPEN');else warnings.delete('SERIOUS_FINDINGS_OPEN');
  const unread=result.files_unread?[{section:'Global',issue:`Finished files the last check did not read: ${result.files_unread.join(', ')}. Open them before relying on them.`}]:[];if(unread.length)warnings.add('FINISHED_FILES_UNREAD'); structure.findings.push(...slips,...frames);for(const w of structure.warnings)warnings.add(w);
- const own=openSerious.map(seriousFinding),checkedVerdict=withStructure(result.verdict,structure);
- return {verdict:own.length?{...checkedVerdict,verdict:'fail',findings:[...own,...checkedVerdict.findings]}:checkedVerdict,modelPass:result.verdict?.verdict==='pass',red:new Set([...frames,...structure.findings.filter(f=>/carries the emergency line/.test(f.issue))].map(f=>f.section+'\u0000'+f.issue)),cleanup:[...(result.cleanup||[]),...structure.shape],flagged:[...(result.flagged||[]),...unread],publication:pub,receipt:result.receipt};};
+ const own=openSerious.map(seriousFinding),carried=new Set(openSerious.map(f=>f.section+'\u0000'+f.issue)),checkedVerdict=withStructure(result.verdict,structure);
+ return {verdict:own.length?{...checkedVerdict,verdict:'fail',findings:[...own,...checkedVerdict.findings.filter(f=>!carried.has(f.section+'\u0000'+f.issue))]}:checkedVerdict,modelPass:result.verdict?.verdict==='pass',red:new Set([...frames,...structure.findings.filter(f=>/carries the emergency line/.test(f.issue))].map(f=>f.section+'\u0000'+f.issue)),cleanup:[...(result.cleanup||[]),...structure.shape],flagged:[...(result.flagged||[]),...unread],publication:pub,receipt:result.receipt};};
  // Paid TEST p7 (10 Dec 2026): a network TypeError on the second check after 71 s was filed as REVIEW_UNRESOLVED. A check
  // that never answered is no verdict: it is retried once, and a second network failure ends the attempt as MODEL_TRANSIENT
  // (the job's retry allowance takes it; supabase/blueprint-review-rounds.sql lets each check purpose reserve its retry).
@@ -257,9 +257,11 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // the half-repaired draft is never checked: it goes back to the editor with what is still open (pending), inside the same
  // rounds and repair cap. Rounds that run out with it still open hold the last checked draft under its own verdict.
  let pending=null,told=written.record_changes,checkedRecord=written.decided;const notTaken=[];
- while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
+ // A finding no edit can reach (a money section code prints) is left out of the round and never stops the others' repair.
+ const answerable=()=>(pending?.findings||review.findings).filter(f=>editableFindings([f]));
+ while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&answerable().length){
   let next,nextReport;
-  try{const out=await editWith('repair',[...leftOut,...(pending?.findings||review.findings)].slice(0,40),pending?.doc||structured);repairs++;round++;notTaken.push(...(out.held||[]));noteLost('repair',out);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';if(leftOut.length)continue;break;}next=out.doc;noteChanges(out.flags);if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',[...leftOut,...answerable()].slice(0,40),pending?.doc||structured);repairs++;round++;notTaken.push(...(out.held||[]));noteLost('repair',out);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';if(leftOut.length)continue;break;}next=out.doc;noteChanges(out.flags);if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
