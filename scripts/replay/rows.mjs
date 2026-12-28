@@ -86,6 +86,6 @@ export const CODE_ROWS=Object.freeze([
 
 // Rows that need the model, or are built elsewhere. Each is reported NOT RUN, never passed.
 export const NOT_RUN_ROWS=Object.freeze([
- {id:'finished-file-reader',title:'Finished-file reader on seeded and past defects',why:'built on branch fix/wkys-finished-file-read'},
+ {id:'finished-file-reader',title:'Finished-file reader on seeded and past defects',why:'the reader is built (server/finished-file-read.mjs; its code is tested by scripts/finished-file-read-test.mjs); what its model catches needs a model call, so a $0 run cannot score it'},
  {id:'fresh-reader',title:'A fresh reader as each buyer',why:'needs a model call; this command makes none'},
 ]);
