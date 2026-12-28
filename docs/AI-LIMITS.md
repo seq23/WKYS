@@ -1931,6 +1931,8 @@ why: these say why a record correction was refused and go back to the editor onc
 | `assets/conversion-expense-import.js` | parseExpenseCsv | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `assets/conversion-expense-import.js` | parseOrderCostCsv | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-05 |
 | `assets/order-financials-founder.js` | FORBIDDEN_PROVIDER_RE | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-07 |
+| `functions/api/funnel/[[path]].js` | checkoutRefusal | 1 | Stripe's own structured error param and code naming a discount, coupon or promotion code, never anyone's words | no | structure | keep | 2026-12-28 |
+| `functions/api/funnel/[[path]].js` | onRequest | 1 | the names of our own three checkout routes | no | structure | keep | 2026-12-28 |
 | `functions/api/concierge.js` | hiddenPrice | 6 | an answer of Alex's that says our prices are hidden, private or only given on request (false: they are public on /solutions) | no | safety | keep | 2026-12-27 |
 | `functions/api/concierge.js` | claimsHistory | 1 | an answer of Alex's that claims past clients or work we did for other businesses (false: we cite none) | no | safety | keep | 2026-12-27 |
 | `functions/api/concierge.js` | makingVerb | 1 | blocks unsafe, private or forbidden content | no | safety | keep | 2026-12-23 |
