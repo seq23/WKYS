@@ -17,7 +17,7 @@ import {planFacts,FACTS_RULE} from './plan-facts.mjs';
 import {buyerReadPrompt} from './blueprint-buyer-read.mjs';
 import {BUILD_WALK} from './build-walk.mjs';
 import {OUTSIDE_HEADING,OUTSIDE_NOTE} from './outside-suggestion.mjs';
-import {FILES_RULE,EARLIER_RULE,HARMS,HOLD_HARMS,fixedIds,withFiles} from './finished-file-read.mjs';
+import {FILES_RULE,EARLIER_RULE,HARMS,HOLD_HARMS,fixedIds,withFiles,founderFlags,withReceiptFlags} from './finished-file-read.mjs';
 import {MESSAGE_MAX} from './blueprint-limits.mjs';
 export const REVIEW_VERSION=1;
 // The $1,500 bar (elevation spec, 6 Dec 2026): the buyer pays for decisions made for them, finished work they can use
@@ -94,6 +94,8 @@ export function parseReview(raw,{proposal=false,proposalOnly=false,uses=[],asked
   const {harm,step}=f;delete f.harm;delete f.step;
   const at=typeof step==='string'?step.replace(/[\u0000-\u001f\u007f\s]+/g,' ').trim().slice(0,300):'';
   const named=HARMS.includes(harm)&&at!=='';
+  // Without its step a harm cannot hold, but the founder still reads which one the check named.
+  if(at===''&&HOLD_HARMS.includes(harm)&&typeof f.issue==='string')f.issue=`(${harm.replace(/_/g,' ')}; step not named) ${f.issue}`.slice(0,8000);
   if(named&&HOLD_HARMS.includes(harm)){f.class='hold';serious.set(f,{harm,step:at});v.verdict='fail';}
   else if(f.class==='serious'){if(named)serious.set(f,{harm,step:at});else f.class='flag';}}
  need(exact(v,['version','verdict','findings'])&&v.version===REVIEW_VERSION&&['pass','fail'].includes(v.verdict)&&Array.isArray(v.findings)&&v.findings.length<=REVIEW_FINDINGS_MAX,502,'Invalid assessment review contract.');
@@ -273,7 +275,9 @@ export async function durableReview(env,call,answers,report,evidence,context,pro
   verdict=await review(messages=>ask([...messages,{role:'system',content:'Your previous reply was '+(e.message.startsWith('Assessment review')?'not the JSON verdict':'cut off before the verdict')+'. Keep your reasoning short and return only the JSON object {"version":1,"verdict":"pass" or "fail","findings":[...]}, with money_uses in it when it was asked for and earlier when earlier_findings was sent, and nothing before or after it.'}]));}
  // Cleanup findings (T5) go back to the caller for the editor; the recorded verdict holds only what holds.
  const {cleanup=[],flagged=[],serious=[],earlier:answeredEarlier=[],files_unread:unread=[],...held}=verdict;verdict=held;
- const record=held=>rpc(call,publication?'spry_record_bound_publication_review':'spry_record_assessment_review',{p_id:reservation.id,p_report_sha256:reportHash,p_proposal_sha256:proposalHash,p_approved:approved,p_verdict:held,...(publication?{p_snapshot:publication.snapshot_id,p_export:publication.export}: {})});
+ // A publication pass keeps what it flagged on its receipt: the founder's own QA stores it nowhere else.
+ const stored=v=>publication&&v.verdict==='pass'?withReceiptFlags(v,founderFlags({serious,files_unread:unread,flagged})):v;
+ const record=held=>rpc(call,publication?'spry_record_bound_publication_review':'spry_record_assessment_review',{p_id:reservation.id,p_report_sha256:reportHash,p_proposal_sha256:proposalHash,p_approved:approved,p_verdict:stored(held),...(publication?{p_snapshot:publication.snapshot_id,p_export:publication.export}: {})});
  // A database without supabase/review-findings-40.sql refuses more than 12 findings (null, or a 400 on publication): the
  // receipt is recorded cut to fit, with no second paid call, and the caller still gets every finding.
  let receipt;try{receipt=await record(verdict);}catch(e){if(!refusedByDatabase(e)||!verdictPastOld(verdict))throw e;receipt=null;}

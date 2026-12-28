@@ -176,3 +176,15 @@ export function carrySerious(open,{serious=[],earlier=[]}={}){
  return kept;
 }
 export const seriousFinding=f=>({section:f.section,issue:`Serious (${f.harm.replace(/_/g,' ')}; at: ${f.step}): ${f.issue}`.slice(0,8000)});
+export const uniqueFlags=list=>[...new Map(list.map(f=>[f.section+'\u0000'+f.issue,{section:f.section,issue:f.issue}])).values()];
+// Everything one passing review flags for the founder, files it could not read included.
+export const founderFlags=({serious=[],files_unread,flagged=[]})=>uniqueFlags([...serious.map(seriousFinding),...(files_unread?.length?[{section:'Global',issue:`Finished files the check did not read: ${files_unread.join(', ')}. Open them before relying on them.`}]:[]),...flagged]);
+// The receipt keeps them, so the console can still show them after a reload. Cut to fit the oldest database's verdict size
+// (16,000 bytes); what did not fit is counted, never dropped silently.
+export function withReceiptFlags(verdict,flags){
+ if(!flags.length)return verdict;
+ const all=uniqueFlags(flags),kept=[...all];
+ const noted=()=>kept.length<all.length?[...kept,{section:'Global',issue:`${all.length-kept.length} more notes did not fit and were not kept.`}]:kept;
+ while(kept.length&&new TextEncoder().encode(JSON.stringify({...verdict,flagged:noted()})).length>14000)kept.pop();
+ return {...verdict,flagged:noted()};
+}
