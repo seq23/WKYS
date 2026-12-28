@@ -189,7 +189,7 @@ function emergencyHits(sections){
   out.push({kind:'emergency',section,row,field,offers,hard:found.some(([,,hard])=>hard),word,text:rest.trim(),key:hitKey('emergency',word,rest.trim())});}
  return out;
 }
-export const emergencyReplyFindings=(sections,ctx={})=>emergencyHits(sections).filter(h=>h.hard||!ctx.cleared?.has(h.key)).map(({section,row,field,offers})=>({section,issue:`${where(row,field)} carries the emergency line but also offers ${offers.join(', ')}: a reply with the emergency line is safety only, with no appointment time or slot, booking link, call-back or voicemail; put booking in a separate non-emergency reply.`}));
+export const emergencyReplyFindings=(sections,ctx={})=>emergencyHits(sections).filter(h=>h.hard||!ctx.cleared?.has(h.key)).map(({section,row,field,offers})=>({section,red:true,issue:`${where(row,field)} carries the emergency line but also offers ${offers.join(', ')}: a reply with the emergency line is safety only, with no appointment time or slot, booking link, call-back or voicemail; put booking in a separate non-emergency reply.`}));
 
 // ---- the calendar every writer call carries ----
 export function calendarNote(answers={},today=undefined){
@@ -217,6 +217,6 @@ export const splitProse=(sections={},prose={})=>proseIssues(...splitCtx(sections
 export function proseFindings(sections={},ctx={}){
  const all=proseIssues(sections,ctx),by=new Map();
  // Serious slips and notes are grouped apart, so a note never rides into a rewrite inside a serious finding.
- for(const f of all){const k=f.section+'\u0000'+(f.note?1:0),was=by.get(k)||{section:f.section,note:!!f.note,issues:[]};if(!was.issues.includes(f.issue))was.issues.push(f.issue);by.set(k,was);}
- return [...by.values()].map(({section,note,issues})=>({section,issue:'Facts sheet (prose check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:''),...(note?{note}:{})}));
+ for(const f of all){const k=f.section+'\u0000'+(f.note?1:0)+(f.red?1:0),was=by.get(k)||{section:f.section,note:!!f.note,red:!!f.red,issues:[]};if(!was.issues.includes(f.issue))was.issues.push(f.issue);by.set(k,was);}
+ return [...by.values()].map(({section,note,red,issues})=>({section,...(red?{red}:{}),issue:'Facts sheet (prose check): '+issues.slice(0,3).join(' ')+(issues.length>3?` And ${issues.length-3} more like these in this section.`:''),...(note?{note}:{})}));
 }

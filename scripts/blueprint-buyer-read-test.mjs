@@ -115,3 +115,14 @@ async function run2(first,second,replies){
 const pub=[...readdirSync('.').filter(f=>f.endsWith('.html')),...readdirSync('assets').filter(f=>f.endsWith('.js')).map(f=>'assets/'+f)];
 for(const f of pub)assert.doesNotMatch(readFileSync(f,'utf8'),/BUYER READ|blueprint-buyer-read|structureFindings|internal gate|value gate/,f+' never mentions the internal gate');
 console.log(`BLUEPRINT_BUYER_READ_PASS: ${releaseProfiles.length} buyer types (${families.size} families) read by the readers on quality only; structural gaps rewritten then held; never judged on price; ${pub.length} customer-facing files free of the gate`);
+
+// An unsourced number in a workflow's aim is told to the founder, never rewritten or held (review of #412, 28 Dec 2026).
+{const answers={team_note:'4 people; about 12 late invoices a week'};
+ const read=metric=>structureFindings(answers,{},null,{decided:{decisions:{workflows:[{workflow_id:'W1',aim:{metric,where:'the Invoice log',read_week:6}}]}}});
+ const told=f=>f.shape.filter(x=>/ aim states /.test(x.issue));
+ const bad=read('40% fewer late invoices, down from 12 a week');
+ assert.equal(told(bad).length,1);
+ assert.match(told(bad)[0].issue,/^W1 aim states 40, which the buyer's answers do not hold: /);
+ assert.ok(!bad.findings.some(x=>/ aim states /.test(x.issue)),'a note, never a rewrite or a hold');
+ assert.equal(told(read('fewer late invoices, down from 12 a week')).length,0,'the buyer\'s own number is sourced');
+ console.log('Aim number: an unsourced figure is a founder note.');}

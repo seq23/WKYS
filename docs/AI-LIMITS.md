@@ -1128,10 +1128,10 @@ why: one data rule per workflow, decided by code from the buyer's answer and the
 
 - Do not paste {} into an AI, even with the names out.
 
-### `server/decided-fills.mjs` · pasteRule
-why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
+### `server/decided-fills.mjs` · rowRule
+why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, printed beside the plan's own paste rule, which code never replaces with a looser one (#412 review, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
 
-- From {}, paste only {} into {}; names may stay.{}
+- From {}, paste only {} into {}{}.{}
 - Never paste {} from them.
 - Never paste {}, or anything a client contract keeps out.
 
@@ -1684,11 +1684,16 @@ why: a cell or tab the supplied file does not hold cannot be followed, so the wr
 - {} for {} says something shows {}, and the built sheet {} never shows that word.
 - Its worked columns show only these: {}.
 
+### `server/blueprint-buyer-read.mjs` · aimNumberNotes
+why: a number in the printed aim that the buyer's answers do not hold is told to the founder as a note and the plan still ships (#412 review, 28 Dec 2026) | decided: 2026-12-28 | verdict: keep
+
+- {} aim states {}, which the buyer's answers do not hold: "{}"
+
 ### `server/decided-fills.mjs` · dataLine
 why: the one data line printed from the buyer's own record, so no step asks for a field that stays out | decided: 2026-12-27 | verdict: keep
 
 - Never pasted into any AI: {}.
-- From {}, only {} go into {}; names may stay.
+- From {}, only {} go into {}{}.
 - Never pasted into any AI: {}.
 
 ### `server/sheet-designs.mjs` · stampSheets
@@ -1823,6 +1828,7 @@ why: the owner ruling is that the AI is not choked and a difference goes to the 
 
 | file | holder | size | what | why | verdict |
 | --- | --- | --- | --- | --- | --- |
+| `server/blueprint-buyer-read.mjs` | aimNumberNotes | 160 | cuts long text | keeps the quoted aim short inside one founder note; the printed aim is not cut (28 Dec 2026) | keep |
 | `server/automation.mjs` | advancedDraft | 200 | cuts long text | bounds why one editor correction was left out, as kept on the review record; the reason is ours and short (28 Dec 2026) | keep |
 | `server/automation.mjs` | advancedDraft | 4000 | cuts long text | bounds the refusal rule and the earlier fixes in one admission repair note; 500 cut a long rule in half before the writer read it (27 Dec 2026) | keep |
 | `server/blueprint-writer.mjs` | ruleText | 2000 | cuts long text | bounds one refusal rule, ours, before it goes back to the writer or into a hold note; the longest rule is about 1,100 characters, so no rule is cut | keep |

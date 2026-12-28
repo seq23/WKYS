@@ -53,6 +53,11 @@ export const MAIN_READ_CHARS=90000;
 const APPENDIX=new Set(['Build specifications','Personalized prompt library','Learning curriculum','Ownership transfer','Technology alternatives']);
 // facts (optional): {evidence, today} for the facts sheet checks (server/plan-facts.mjs): dates beside day and week
 // numbers, evidence IDs beside products, equations shown.
+// A number in a workflow's aim that the buyer's answers do not hold is told to the founder; the plan still ships.
+const figures=t=>(String(t??'').match(/\d+(?:[.,]\d+)*/g)||[]).map(n=>n.replaceAll(',',''));
+const aimNumberNotes=(answers,decisions)=>{const known=new Set(figures(JSON.stringify(answers??{})));
+ return (Array.isArray(decisions?.workflows)?decisions.workflows:[]).flatMap(w=>{const metric=String(w?.aim?.metric??''),missing=figures(metric).filter(n=>!known.has(n));
+  return missing.length?[{section:'Decided record',issue:`${w.workflow_id} aim states ${[...new Set(missing)].join(', ')}, which the buyer's answers do not hold: "${metric.slice(0,160)}"`,note:true}]:[];});};
 export function structureFindings(answers={},sections={},report=null,facts=null){
  const findings=[],warnings=[],family=buyerFamily(answers);
  const rows=Array.isArray(sections?.['Prioritized opportunities'])?sections['Prioritized opportunities']:[];
@@ -79,6 +84,7 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
  if(facts?.decided)findings.push(...decidedFindings(sections,{...facts.decided,evidence:facts.evidence||[],today:facts.today||facts.decided.today||null}));
  // Every message or template a workflow names is printed in that workflow (class D, decided-facts.mjs messageFindings).
  if(facts?.decided)findings.push(...messageFindings(sections,facts.decided.decisions));
+ if(facts?.decided)findings.push(...aimNumberNotes(answers,facts.decided.decisions));
  // facts.prose ({facts:[the writer's input], checked:[headings a later call wrote]}): the #103 prose checks read those
  // sections against the facts sheet (the input and every other section, the shared ones), as the writer did per call.
  if(facts?.prose)findings.push(...proseFindings(...splitCtx(sections,facts.prose)));
@@ -94,7 +100,9 @@ export function structureFindings(answers={},sections={},report=null,facts=null)
 export function withStructure(verdict,structure){
  if(!structure?.findings?.length)return verdict;
  const seen=new Set(verdict.findings.map(f=>f.section+'\u0000'+f.issue)),add=structure.findings.filter(f=>!seen.has(f.section+'\u0000'+f.issue));
- return {...verdict,verdict:'fail',findings:[...verdict.findings,...add].slice(0,FULL.max)};
+ // A red one is never cut off by a long checker list; the red mark is code's own and leaves here (automation.mjs keeps it).
+ const reds=add.filter(f=>f.red),all=[...verdict.findings.slice(0,Math.max(0,FULL.max-reds.length)),...reds,...add.filter(f=>!f.red)];
+ return {...verdict,verdict:'fail',findings:all.slice(0,FULL.max).map(({red,...f})=>f)};
 }
 
 // Layer (a) on what the buyer reads (her bar, 10 Dec 2026: "judge the presentation as well"): the Blueprint as the web view
@@ -124,7 +132,7 @@ export function renderedFindings(report){
 // the buyer's answers and fixed lines; their text goes through the banned-claim checks like every model field. A frame
 // that carries one is a finding on its section; no rewrite can change code text, so it holds the draft for the founder.
 export function frameFindings(exp={}){
- const out=[],add=(section,t)=>{const c=claimFindings(t);if(c.length)out.push({section,issue:`The code-printed frame for this section carries ${c.join(', ')} (from the buyer's own words or a fixed line): the founder edits it before release.`});};
+ const out=[],add=(section,t)=>{const c=claimFindings(t);if(c.length)out.push({section,red:true,issue:`The code-printed frame for this section carries ${c.join(', ')} (from the buyer's own words or a fixed line): the founder edits it before release.`});};
  if(Array.isArray(exp.card_frames))add(CARD,cardFramesText(exp.card_frames));
  if(exp.growth_frames)add(GROWTH,growthFramesText(exp.growth_frames));
  if(exp.sponsor_frame)add(SPONSOR,sponsorFrameText(exp.sponsor_frame));
