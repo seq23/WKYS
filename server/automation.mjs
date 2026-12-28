@@ -137,9 +137,11 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // still knows; it rides on the review record and result.json, never into the buyer's files (PE sample read 28 Dec 2026:
  // only a count was logged, so a lost correction shipped with nobody able to say which).
  let lost=[];
- const noteLost=(stage,out)=>{const at=e=>e.at+'\u0000'+e.field,landed=new Set(out.applied.map(at));
-  lost=[...lost.filter(e=>!landed.has(at(e))),...out.refused.map(e=>({stage,at:String(e.at),field:String(e.field||''),why:String(e.why||'').slice(0,200)}))].slice(-20);};
- const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(written.whole?.length?{whole:written.whole}:{}),...(lost.length?{lost}:{})}}):null;
+ // A change to the decided record (who has access, what a folder rule says) is kept for the founder, once each.
+ const noteChanges=list=>{if(list?.length)written.record_changes=[...new Set([...(written.record_changes||[]),...list.map(x=>String(x).slice(0,300))])].slice(-20);};
+ const noteLost=(stage,out)=>{const at=e=>e.at+'\u0000'+e.field,landed=new Set(out.applied.map(at)),again=new Set(out.refused.map(at));
+  lost=[...lost.filter(e=>!landed.has(at(e))&&!again.has(at(e))),...out.refused.map(e=>({stage,at:String(e.at),field:String(e.field||''),why:String(e.why||'').slice(0,200)}))].slice(-20);};
+ const keep=(n,doc)=>saved?saved.put('draft:'+n,{structured:doc,repairs,edited,...(warnings.has('EDITOR_NOT_APPLIED')?{editor_not_applied:true}:{}),...(desk_notes&&!edited?{desk_notes}:{}),written:{repairs:written.repairs,calls:written.calls,rewrites:written.rewrites,names:names.dump(),...(written.flags?.length?{flags:written.flags}:{}),...(written.decided?{decided:written.decided}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(written.whole?.length?{whole:written.whole}:{}),...(lost.length?{lost}:{})}}):null;
  // Held, never failed (her words 16 Dec 2026: "fix all of this and then just re-run all 11"; three strikes, 15 Dec): a draft
  // refusal still standing after its rewrites never ends a job. The latest draft is filed for the founder exactly as an
  // unresolved review is (REVIEW_UNRESOLVED: the draft and its findings saved privately, never sent), with the refusal as a
@@ -219,7 +221,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // The managing editor (blueprint-editor.mjs): the desk readers and the editor go over the whole admitted draft before anyone judges it. An answer
  // that cannot be used leaves the admitted draft as it was, says so on the review record, and the check still decides.
  const runPart=async messages=>{try{return await run(messages,'generation_part');}catch(err){if(!transient(err))throw err;await new Promise(r=>setTimeout(r,4000));return await run(messages,'generation_part');}};
- const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:prose(),underWaiver,notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);},keepBatch:findings?null:async(d,rest,dec)=>{structured=d;desk_notes=rest;if(dec)written.decided=dec;await keep(0,structured);}});
+ const editWith=(purpose,findings=null,base=structured)=>editDraft(messages=>(purpose==='repair'?runRepair(messages):runPart(messages)),base,{answers:a.answers,evidence,decided:written.decided||null,today:resume?.today,findings,input:JSON.parse(input),prose:prose(),underWaiver,notes:findings?null:desk_notes,keepNotes:async n=>{desk_notes=n;await keep(0,structured);},keepBatch:findings?null:async(d,rest,dec,so)=>{structured=d;desk_notes=rest;if(dec)written.decided=dec;if(so){noteLost('desk',so);noteChanges(so.flags);}await keep(0,structured);}});
  // An edit the admission checks left out goes back to the editor with the reason, in the next round (individual free run,
  // 18 Dec 2026: the same step-7 fix was refused in four rounds, unseen, and the blank step shipped to the checker each time).
  // A repair that narrows a counsel stop to the AI step alone is named on the review record for the founder: a note, never
@@ -227,7 +229,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  written.whole||=legalStops(structured.sections,'workflow').map(w=>w.workflow_id);
  let leftOut=[];
  if(!edited&&round===0){
-  try{const out=await editWith('generation_part');structured=out.doc;edited=true;noteLost('desk',out);if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);leftOut=leftOutFindings(out.refused);}
+  try{const out=await editWith('generation_part');structured=out.doc;edited=true;noteLost('desk',out);noteChanges(out.flags);if(out.decided)written.decided=out.decided;if(out.refused.length)console.warn('EDITOR_EDITS_LEFT_OUT',out.refused.length);leftOut=leftOutFindings(out.refused);}
   // An editor answer that cannot be used still ends the desk stage, saved, so a resumed run goes on to the check instead of
   // paying for the editor again, and a run that pauses after it has saved progress (paid TEST 20 Dec 2026: the unsaved
   // stage left the pause refused, so the run spent one of the order's tries).
@@ -248,7 +250,7 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let pending=null;
  while(review.verdict==='fail'&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(pending?.findings||review.findings)){
   let next,nextReport;
-  try{const out=await editWith('repair',[...leftOut,...(pending?.findings||[...review.findings,...flagged,...cleanup])].slice(0,40),pending?.doc||structured);repairs++;round++;noteLost('repair',out);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;if(out.decided)written.decided=out.decided;
+  try{const out=await editWith('repair',[...leftOut,...(pending?.findings||[...review.findings,...flagged,...cleanup])].slice(0,40),pending?.doc||structured);repairs++;round++;noteLost('repair',out);leftOut=leftOutFindings(out.refused);if(!out.applied.length){repairError='EDITOR_CHANGED_NOTHING';break;}next=out.doc;noteChanges(out.flags);if(out.decided)written.decided=out.decided;
    if(out.unrepaired?.length){pending={doc:next,findings:stillOpen(out.unrepaired)};repairError='EDITOR_LEFT_SECTIONS_UNREPAIRED';console.warn('EDITOR_LEFT_SECTIONS_UNREPAIRED',out.unrepaired.length);continue;}
    pending=null;repairError=null;nextReport=render(next);if(round<=2)await keep(round,next);}
   catch(e){if(job){repairError=e instanceof AssessmentJobError?e.code:admissionCode(e);if(pauses(e))pausedBy=e.code;break;}throw e;}
@@ -263,15 +265,18 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  let cleanupOpen=null;
  if(job&&review.verdict==='pass'&&light.length&&round<REVIEW_REPAIRS_MAX&&written.repairs+repairs<CALL_CAPS.repair&&editableFindings(light)){
   // The refused edits still open ride along; one the editor leaves open again never throws away the rest of this round.
-  try{const out=await editWith('repair',[...leftOut,...light].slice(0,40),structured);repairs++;round++;
+  let unnamed=null;
+  try{const out=await editWith('repair',[...leftOut,...light].slice(0,40),structured);repairs++;round++;unnamed=out;
    const open=(out.unrepaired||[]).filter(u=>!leftOut.includes(u.finding));
    let kept=false;
    if(out.applied.length&&!open.length){const nextReport=render(out.doc),c=await runReview(nextReport,'repair_review');
-    if(c.verdict.verdict==='pass'){kept=true;structured=out.doc;report=nextReport;review=c.verdict;cleanup=c.cleanup;flagged=c.flagged;({publication,receipt}=c);if(out.decided)written.decided=out.decided;}
+    if(c.verdict.verdict==='pass'){kept=true;structured=out.doc;report=nextReport;review=c.verdict;cleanup=c.cleanup;flagged=c.flagged;({publication,receipt}=c);noteChanges(out.flags);if(out.decided)written.decided=out.decided;}
     else warnings.add('CLEANUP_EDIT_NOT_KEPT');}
-   noteLost('cleanup',kept?out:{applied:[],refused:[...out.refused,...out.applied.map(e=>({...e,why:'the whole edit was set aside: its own re-check did not pass'}))]});
+   unnamed=null;noteLost('cleanup',kept?out:{applied:[],refused:[...out.refused,...out.applied.map(e=>({...e,why:'the whole edit was set aside: its own re-check did not pass'}))]});
    if(out.unrepaired?.length)cleanupOpen=stillOpen(out.unrepaired);}
-  catch(e){warnings.add('CLEANUP_EDIT_NOT_KEPT');console.warn('CLEANUP_EDIT_NOT_KEPT',e instanceof AssessmentJobError?e.code:admissionCode(e));}
+  catch(e){warnings.add('CLEANUP_EDIT_NOT_KEPT');
+   // A re-check that throws never loses the names of the edits that were waiting on it.
+   if(unnamed)noteLost('cleanup',{applied:[],refused:[...unnamed.refused,...unnamed.applied.map(x=>({...x,why:'the whole edit was set aside: its re-check did not finish'}))]});console.warn('CLEANUP_EDIT_NOT_KEPT',e instanceof AssessmentJobError?e.code:admissionCode(e));}
  }
  // Code-layer findings still open after the rounds (structure, frames, buyer-read layout) are never the red list: when the
  // checker itself passed, they ride to founder review as flags and the draft finishes (root fix 19 Dec 2026). The receipt
@@ -279,7 +284,8 @@ export async function advancedDraft(env,a,evidence=[],call=null,job=null,candida
  // A banned claim in a code-printed frame (a guarantee, a payback promise) is the red list: it still holds for her override.
  if(review.verdict!=='pass'&&job&&checked?.modelPass&&review.findings.length&&!review.findings.some(f=>checked.red?.has(f.section+'\u0000'+f.issue))){flagged=[...flagged,...review.findings];review={...review,verdict:'pass',findings:[]};warnings.add('CODE_FINDINGS_FLAGGED');}
  const narrowed=legalStops(structured.sections,'ai_step').filter(w=>written.whole.includes(w.workflow_id));
- const reviewJson=JSON.stringify({...review,...(narrowed.length?{legal_stops_narrowed:narrowed}:{}),...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(lost.length?{edits_left_out:lost}:{}),...(pending||cleanupOpen?{sections_left_unrepaired:(pending?.findings||cleanupOpen).map(f=>({sections:f.sections,issue:String(f.issue).slice(0,300)}))}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
+ const unconfirmed=(written.decided?.decisions?.seats||[]).filter(x=>x?.paid_check===true).map(x=>({tool:String(x.tool||''),count:Number(x.count)||0}));
+ const reviewJson=JSON.stringify({...review,...(narrowed.length?{legal_stops_narrowed:narrowed}:{}),...(unconfirmed.length?{seats_unconfirmed:unconfirmed}:{}),...(written.record_changes?.length?{record_changes:written.record_changes}:{}),...(publication?.export?.report_sha256?{report_sha256:publication.export.report_sha256}:{}),...(repairError?{repair_error:repairError}:{}),...(cleanup.length?{cleanup}:{}),...(flagged.length?{flagged}:{}),repairs:repairs+written.repairs,writer_calls:written.calls,writer_rewrites:written.repairs,...(written.flags?.length?{writer_flags:written.flags}:{}),...(lost.length?{edits_left_out:lost}:{}),...(pending||cleanupOpen?{sections_left_unrepaired:(pending?.findings||cleanupOpen).map(f=>({sections:f.sections,issue:String(f.issue).slice(0,300)}))}:{}),...(warnings.size?{warnings:[...warnings]}:{})});
  if(review.verdict!=='pass'&&job)throw new AssessmentJobError('REVIEW_UNRESOLVED','Assessment review unresolved after bounded repair; founder resolution required.',{findings:review.findings,report,review:reviewJson,structured,publication,receipt,pause:pausedBy});
  need(review.verdict==='pass',502,'Assessment review unresolved after bounded repair; founder resolution required.');
  return {report,review:reviewJson,structured,publication,receipt};

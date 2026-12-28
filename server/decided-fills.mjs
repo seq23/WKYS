@@ -206,7 +206,7 @@ function main(c,w,s){
  if(!s&&byUse)return `Billed by use: ${byUse.product} use for ${w.name}, with the cost of one run worked out in For your situation`;
  if(!s){const shared=c.seats.find(x=>num(x.count)>0&&uses(w,x));if(!shared)return null;
   const home=[...at].find(([,x])=>x===shared);return home?`None: uses the plan's ${num(shared.count)} ${str(shared.tool)} seat${num(shared.count)===1?'':'s'}, counted once under ${c.ws.get(home[0]).name}`:null;}
- if(s.already_paid===true)return `None: uses ${plainSeat(s)}, which you already pay for`;
+ if(s.already_paid===true)return s.paid_check===true?`None: uses ${plainSeat(s)}, taken as already paid for: check your bill covers ${Number(s.count)===1?'it':'all of them'} before week 1`:`None: uses ${plainSeat(s)}, which you already pay for`;
  if(priced(s))return `USD ${usd(round2(num(s.count)*num(s.unit_usd_month)))} a month: ${plainSeat(s)}, the whole plan's seats, at USD ${usd(num(s.unit_usd_month))} per user per month, source ${str(s.evidence_id)}`;
  return `Quote needed: ${plainSeat(s)} (priced on request)`;
 }
@@ -263,7 +263,7 @@ export const FILLS=Object.freeze([
   return m.length?`${m.join(', ')} ${m.length===1?'is a marketing email':'are marketing emails'}: send ${m.length===1?'it':'them'} only from an email tool that adds a working unsubscribe link and your business's postal address to every send, and stop sending to anyone who unsubscribes within 10 business days (US CAN-SPAM Act).`:null;}},
  // The access step (champion free run, 18 Dec 2026: five rounds of "steps never give X the Y role"): code writes one
  // sentence per decided access row, dated in week 1, so it is never left to the writer and the check below it always holds.
- {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name,w.approver),t=[legalGate(c,w),...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;}},
+ {section:'Build specifications',field:'steps',mode:'lead',compose:(c,w)=>{if(!w)return null;const d=designFor(w.sheet,w.sheet_name,w),t=[legalGate(c,w),...arr(w.access).map(a=>accessLine(c,a)),w.sheet&&!d?sheetLine(w.sheet):'',d?.text||''].filter(Boolean).join(' ');return t||null;}},
  {section:'Executive summary',field:'constraints',mode:'lead',compose:c=>c.rules},
  {section:QUICK_WINS,field:'steps',mode:'lead',compose:(c,w)=>w&&c.planned_finished.includes(w.workflow_id)?`Open the finished text for ${w.name}: it is printed with that workflow in this Blueprint, and saved ready to paste in the workflows folder of your kit.`:null}
 ]);

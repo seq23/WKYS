@@ -47,7 +47,8 @@ for(const s of ['Costs and capacity','Implementation proposal'])assert.ok(!edita
 {const decided={decisions:{c5_approver:'Owner',redaction_rule:'none',folder_access_rule:'none',seats:[],workflows:[{workflow_id:'W1',owner:'Owner',setup_hours:2,cutoff:'on demand',canonical_fields:['Item'],canonical_files:['Log'],output_unit:'one per week'}]}};
  const rec=x=>editRecord(decided,x),field=edit('decisions#W1','canonical_fields',['Item','Status']);
  assert.deepEqual(rec([field]).decided.decisions.workflows[0].canonical_fields,['Item','Status']);assert.deepEqual(decided.decisions.workflows[0].canonical_fields,['Item'],'the record given in is never changed');
- assert.equal(rec([edit('decisions#plan','redaction_rule','Remove card numbers.')]).decided.decisions.redaction_rule,'Remove card numbers.');
+ assert.equal(rec([{...edit('decisions#plan','redaction_rule','Remove card numbers.'),narrows:true}]).decided.decisions.redaction_rule,'Remove card numbers.');
+ assert.equal(rec([edit('decisions#plan','redaction_rule','Remove card numbers.')]).applied.length,0,'a privacy rule is never changed without saying it tightens, or the buyer\'s words');
  for(const bad of [edit('decisions#W1','setup_hours',9),edit('decisions#W1','owner','Someone'),edit('decisions#plan','c5_approver','Someone'),edit('decisions#plan','seats',[]),edit('decisions#W9','cutoff','Friday'),edit('decisions#W1','canonical_fields',[]),edit('decisions#W1','canonical_fields',['']),edit('decisions#W1','cutoff','<when>')]){const x=rec([bad]);assert.deepEqual(x.decided,decided,JSON.stringify(bad));assert.equal(x.refused.length,1);}
  assert.equal(rec([field,edit(A+'#1','data_flow','x')]).rest.length,1,'the document\'s own edits go on');
  // 6b free run 18 Dec 2026 (owner): "unlocked" columns in an edited folder rule reached only the publication check.
@@ -145,7 +146,8 @@ console.log('editor batches passed.');
  const printed=structuredClone(doc);applyFills(printed.sections,decided);
  const steps=d=>d.sections['Build specifications'].map(r=>r.steps).join(' ');
  assert.match(steps(printed),/Editor on their own client folder only/);
- const role='Editor on the Uploads subfolder only',fix=edit('decisions#W1','access',[{...old,role}]);
+ const role='Editor on the Uploads subfolder only',fix={...edit('decisions#W1','access',[{...old,role}]),narrows:true};
+ assert.equal(editRecord(decided,[edit('decisions#W1','access',[{...old,role}])]).applied.length,0,'a role change that is not said to take away, with no words of the buyer, is refused');
  const moved=editRecord(decided,[fix]);
  assert.equal(moved.applied.length,1,JSON.stringify(moved.refused));
  const out=applyEdits(printed,[],{answers,decided:moved.decided,prior:decided});
@@ -221,7 +223,7 @@ console.log('BLUEPRINT_EDITOR_LEFT_OUT_PASS a lost edit is named on the review r
   const h=await blueprintJob(env,messages=>{const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n');
    if(isDeskRead(sys))return JSON.stringify({version:1,faults:[{where:[A+'#1'],fault:'two dates',fix:'pick one'}]});
    if(isEditorCall(sys))return /filed checker_findings/.test(sys)?repair:desk;
-   const w=writerReply(d,messages);if(w!==undefined)return w;assert.ok(c<checks.length);return JSON.stringify(checks[c++]);});
+   const w=writerReply(d,messages);if(w!==undefined)return w;assert.ok(c<checks.length);const next=checks[c++];if(next==='throw')throw new Error('TEST the checker is down');return JSON.stringify(next);});
   const out=await advancedDraft(env,{answers:v},[],h.call,h.job),review=JSON.parse(out.review);
   return {review,notes:narrowedStopNotes({ai_review:out.review,export_json:{report_sha256:review.report_sha256}})};};
  const clean={version:1,verdict:'pass',findings:[]},tidy={version:1,verdict:'pass',findings:[{section:'Prioritized opportunities',issue:'Tidy the effort line.',class:'cleanup'}]};
@@ -233,6 +235,8 @@ console.log('BLUEPRINT_EDITOR_LEFT_OUT_PASS a lost edit is named on the review r
    assert.equal(got.notes.length,1,round);assert.match(got.notes[0].text,/only the AI step waits\. Question: Does counsel allow TEST texts/);}
   const aside=await runJob([tidy,fail],{repair:narrow});
   assert.ok(aside.review.warnings?.includes('CLEANUP_EDIT_NOT_KEPT'));assert.ok(aside.review.edits_left_out?.some(e=>/re-check did not pass/.test(e.why)),'set aside by its own check, not by a crash');assert.equal(aside.review.legal_stops_narrowed,undefined,'a set-aside round says nothing');assert.deepEqual(aside.notes,[]);
+  const down=await runJob([tidy,'throw'],{repair:narrow});
+  assert.ok(down.review.edits_left_out?.some(e=>e.field==='legal_waits'&&/did not finish/.test(e.why)),'a re-check that throws still names the edit');assert.equal(down.review.legal_stops_narrowed,undefined);
   const untouched=await runJob([clean]);assert.equal(untouched.review.legal_stops_narrowed,undefined,'no repair, no flag');}
  finally{globalThis.fetch=original;}}
 console.log('BLUEPRINT_EDITOR_NARROWED_STOP_PASS a kept round that narrows a counsel stop is flagged to the founder, never held');

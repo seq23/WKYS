@@ -22,6 +22,24 @@ import {LEGAL_GATES,LEGAL_WAITS_RULE} from './legal-gate.mjs';
 const str=v=>typeof v==='string'?v.trim():'';
 const arr=v=>Array.isArray(v)?v:[];
 const v2Of=a=>a?.v2&&typeof a.v2==='object'?a.v2:a&&typeof a==='object'&&Array.isArray(a.wf)?a:null;
+// The buyer's own words: a quote counts only when it is, word for word, part of one answer they gave.
+const plainText=x=>str(x).toLowerCase().replace(/\s+/g,' ');
+export function buyerSaid(quote,answers){
+ const q=plainText(quote).replace(/^["'“‘]+|["'”’.]+$/g,'');if(q.length<12)return false;
+ const walk=x=>typeof x==='string'?plainText(x).includes(q):!!x&&typeof x==='object'&&Object.values(x).some(walk);
+ return walk(answers);
+}
+// Whether the intake itself shows these seats are paid for: their software row gives that many seats, or, for one seat, a
+// paid AI plan they ticked or a row with a price. A writer saying so is not enough (buyer read, 28 Dec 2026: seats the plan
+// called "already paid for" with a count the buyer never gave).
+export function seatsShown(seat,answers){
+ const v=v2Of(answers)||answers||{},tool=plainText(seat?.tool).replace(/\s+seats?$/,''),n=num(seat?.count);if(!tool)return false;
+ const rows=arr(v.c10).filter(r=>{const t=plainText(r?.tool);return t&&(t===tool||t.includes(tool)||tool.includes(t));});
+ if(rows.some(r=>num(r.seats)>=Math.max(n,1)))return true;
+ if(n>1)return false;
+ const slug=tool.replace(/[^a-z0-9]+/g,'_');
+ return rows.some(r=>num(r.usd)>0)||arr(v.c8).some(id=>str(id)===slug&&!/_free$|^none$/.test(slug));
+}
 const esc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
 // ---- what code decides from the answers ----
@@ -311,6 +329,9 @@ export function decisionsIssue(d,ids,{flags=null,roles=null,data=null,planned=[]
  const wids=new Set(d.workflows.map(w=>str(w.workflow_id)));
  for(const s of d.seats)if(s.already_paid!==true&&num(s.count)>0&&!arr(s.workflows).some(id=>wids.has(str(id)))&&!d.workflows.some(w=>[w.client_text_tool,...arr(w.other_ai_tools)].some(t=>str(t).toLowerCase()===str(s.tool).toLowerCase())))
   return `decisions seats ${str(s.tool)} is a new purchase no workflow uses: list in its workflows the workflow_id of each workflow that needs it`;
+ // "Already paid for" is printed as fact only when the intake shows those seats; otherwise the plan says to check the bill.
+ // Never a retry: the seat stays as written, marked.
+ if(answers)for(const s of d.seats)if(s.already_paid===true&&num(s.count)>0&&!seatsShown(s,answers))s.paid_check=true;
  // Several priced tools on one workflow are normal (her ruling 19 Dec 2026: "priced tools should not stop a blue print and
  // it should not be an issue"): the second rides as a cited "Plus USD" tail on the record (decided-fills seatCarriers),
  // never a refusal here.
