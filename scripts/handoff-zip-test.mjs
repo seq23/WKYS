@@ -267,6 +267,22 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   assert.match(pt,/AI Blueprint \(personal\)/);assert.match(btx,/AI Blueprint \(business\)/);}
  {const pc=Buffer.from(pk.get('SETUP-GUIDE-PROMPT.md')).toString('utf8');assert.doesNotMatch(pc,/logins? for your domain|who else must sign off/i,'a household coach asks neither the domain nor the sign-off question');}
  // Household week-1 steps leave the studio coach and reach the household coach: the writer marks them "(personal)".
+ // Paid run 11: a saved draft named the buyer "Owner", and the profile's buyer-type label printed as their title.
+ {const named=structuredClone(cPub.export_json.sections);let set=0;
+  for(const rows of Object.values(named))if(Array.isArray(rows))for(const r of rows)for(const k of ['owner','supervisor'])if(typeof r?.[k]==='string'){r[k]='Owner';set++;}
+  assert.ok(set>3,'the fixture has owner fields to rename');
+  const nAnswers={...cAnswers,profile:'Personal and business together, plan name Sam (Brightline Studio)'};
+  const nReport=attachFinancialModel(renderStructure({version:cDoc.version,sections:named}),nAnswers,{draft:true}),nDigest=await hash(nReport);
+  const nPub={...cPub,report:nReport,report_sha256:nDigest,export_json:{...cPub.export_json,report_sha256:nDigest,sections:named}};
+  for(const kind of ['handoff-zip','kit-personal']){const r=await exportResponse(nPub,nAnswers,kind,{preparedFor:'Brightline Studio'});assert.equal(r.status,200,kind);
+   const files=[...readStoredZip(new Uint8Array(await r.arrayBuffer()))].filter(([f])=>/\.(md|txt)$/.test(f)).map(([f,b])=>[f,Buffer.from(b).toString('utf8')]);
+   assert.ok(files.some(([,t])=>/Owner: you\b/.test(t)),kind+' names the buyer "you" as the owner');
+   for(const [f,t] of files){assert.doesNotMatch(t,/Owner: Owner\b/,kind+' '+f);
+    assert.ok(!t.includes('you (Personal and business together)'),kind+' '+f+': the buyer-type label is not a title');
+    assert.ok(!/Owner: you\. Hand this file/.test(t),kind+' '+f+': the buyer is not told to hand themselves a file');}}
+  const fields=async a=>Object.values((await publicationExport(nPub,a)).sections).flat().flatMap(r=>[r?.owner,r?.supervisor]);
+  assert.ok((await fields(nAnswers)).includes('You')&&!(await fields(nAnswers)).includes('Owner'),'combined: the buyer is You');
+  assert.ok((await fields({...nAnswers,buyer_family:'functional'})).includes('Owner'),'for a department lead, Owner is someone else and stays');}
  {const coach=async(pub,kind)=>{const r=await exportResponse(pub,cAnswers,kind,{preparedFor:'Brightline Studio'});assert.equal(r.status,200,kind);return Buffer.from(readStoredZip(new Uint8Array(await r.arrayBuffer())).get('SETUP-GUIDE-PROMPT.md')).toString('utf8');};
   const note=/A week-1 step that is about the household rather than the business/;
   const marked=structuredClone(cPub.export_json.sections),row=marked['First five weeks'].find(r=>String(r.week)==='1');

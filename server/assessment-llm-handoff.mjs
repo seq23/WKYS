@@ -16,6 +16,7 @@ const MISSING='Not specified in the Blueprint';
 let citeReport=null;
 const evidence=v=>buyerSourceCitations(v,citeReport);
 const flat=v=>evidence(String(v??'').replace(/[\r\n]+/g,' ').replace(/\s+/g,' ')).replace(/\.;/g,';').trim();
+const inSentence=o=>o==='You'?'you':o; // the buyer, set by publicationExport, reads mid-sentence
 const line=v=>flat(v)||MISSING;
 const item=(title,value)=>`${title}: ${line(value)}`;
 // Finished work is copied as written (pilcrow markers and line breaks become real newlines); only evidence codes are rewritten.
@@ -176,7 +177,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  const roadmapRows=oneCheckRows(s['30/60/90 roadmap']);
  const order=[...new Set([...roadmapRows.map(r=>r.workflow_id).filter(id=>names[id]),...workflows.map(w=>w.workflow_id)])];
  const start=order[0],startRow=roadmapRows.find(r=>r.workflow_id===start)||{};
- const owner=id=>flat(first('Build specifications',id).owner||first('Acceptance and rollback',id).owner||first('AI workforce blueprint',id).supervisor);
+ const owner=id=>inSentence(flat(first('Build specifications',id).owner||first('Acceptance and rollback',id).owner||first('AI workforce blueprint',id).supervisor));
  // "Done when" names the check to run, not a bare test-case title (hostile read 24 Dec 2026: "Done when: Missing project identifier").
  const done=id=>{const t=first('Acceptance and rollback',id);return `this check passes. Test: ${line(t.test)} Expected: ${line(t.expected)}`;};
  const theirRules=v2?[...new Set(['c7a_other','security_notes'].map(typed).filter(Boolean))]:[...new Set(['approval_boundary','security','personal_permissions'].map(ans).filter(Boolean))];
@@ -336,9 +337,10 @@ function aiWorks(c){
  const bf=buyerFamily(a),family=RECOMMEND[bf]?bf:solo?'solo':'owner';
  // The buyer's own role, the first clause of the role they typed ("Director of Customer Experience; I own ...").
  const role=clip((ans('profile').split(/[;,(]/)[0]||'').trim(),70);
- const you=solo||!role?'you':`you (${role})`;
+ // a combined buyer's profile opens with the intake's buyer-type label ("Personal and business together"), never a role
+ const you=solo||!role||bf==='combined'?'you':`you (${role})`;
  const wfOwner=id=>solo?'you':owner(id)||you;
- const checker=id=>solo?'you':flat(first('AI workforce blueprint',id).supervisor)||wfOwner(id);
+ const checker=id=>solo?'you':inSentence(flat(first('AI workforce blueprint',id).supervisor))||wfOwner(id);
  // Trial 15 Dec 2026 (combined, hostile architect): the review point printed only human_review, so the gate's own yes
  // ("No booking, payment or message goes anywhere without your own yes") never reached the rules. Both lines print.
  const reviewPoint=id=>{const r=flat(first('Security and permissions',id).human_review),g=flat(first('Automation inventory',id).human_gate);
