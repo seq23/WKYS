@@ -70,13 +70,13 @@ export function faqFor(e) {
   const fields = e.ind.filter(i => i !== 'any').map(i => indName[i].toLowerCase());
   const who = !fields.length ? 'Owners of any kind of business: it does not depend on your industry.'
     : `${e.ind.includes('any') ? 'Any business, and especially' : 'It is written for'} ${new Intl.ListFormat('en-US').format(fields)}.`;
-  return [
-    ['Do I need tech skills for this?', `${level(e)}. There are ${e.steps.length} steps, and the first one is: ${e.steps[0]}`],
+  return e.faq ?? [
+    ['Do I need tech skills for this?', level(e)],
     ['What does it cost?', `${e.cost}. The tools named here are ${new Intl.ListFormat('en-US').format(e.tools.map(([n]) => n))}. Check each one's own pricing before you sign up.`],
     ['Who is this for?', who],
   ];
 }
-const faqSection = faq => `<section class="dir-faq"><h2>Questions about this one-pager</h2>${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</section>`;
+const faqSection = faq => `<section class="dir-faq"><h2>Frequently asked questions</h2><dl>${faq.map(([q, a]) => `<dt><strong>${esc(q)}</strong></dt><dd><p>${esc(a)}</p></dd>`).join('')}</dl></section>`;
 
 const search = e => [e.title, e.summary, kindShort[e.kind], ...e.ind.map(i => indName[i]), ...e.tools.map(([n]) => n)].join(' ').toLowerCase();
 const card = e => `<article class="dir-card" data-kind="${e.kind}" data-ind="${e.ind.join(' ')}" data-text="${esc(search(e))}"><a href="${entryPath(e)}">${tags(e, 2)}<h3>${esc(e.title)}</h3><p>${esc(e.summary)}</p><p class="dir-meta"><span class="dir-level dir-level-${e.level === 'Beginner' ? 'easy' : 'some'}">${esc(level(e))}</span><span>${esc(e.cost)}</span></p></a></article>`;
@@ -112,6 +112,10 @@ export function hubBody() {
 <p class="dir-suggest-link">Can't find your task? <a href="#suggest">Suggest a workflow</a></p>
 <section class="dir-start" aria-labelledby="dir-start-h"><div><p class="dir-label" id="dir-start-h">New to AI? Start here</p><p>Never set up an AI tool before? Read the <a href="${START_PATH}">five-step start-here guide</a>, then try one of these. Each takes an afternoon or less.</p></div>
 <ol>${starts.map(e => `<li><a href="${entryPath(e)}">${esc(e.title)}</a></li>`).join('')}</ol></section>
+${faqSection([
+  ['How do I find a workflow for my business?', 'Search for the job you want to do, such as invoices or missed calls. Use the industry filter if you want examples for your line of work.'],
+  ['How can I tell what a workflow costs?', 'Each card shows its starting cost. Open the guide to see which tools it uses and check their current prices before signing up.'],
+])}
 <div class="dir-grid">${ENTRIES.map(card).join('')}</div>
 <p class="dir-empty" data-dir-empty role="status" hidden>Nothing matches yet. Try another word, "All industries" or "Everything". Or <a href="#suggest">suggest it</a>.</p>
 </section>

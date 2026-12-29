@@ -297,7 +297,7 @@ console.log('DIRECTORY_NEWSLETTER_PASS');
     const pages = entryJsonld(e, p => 'https://x.test' + p)['@graph'].filter(n => n['@type'] === 'FAQPage');
     assert.equal(pages.length, 1, `${e.slug}: one FAQPage`);
     assert.deepEqual(pages[0].mainEntity.map(q => q.name), faqFor(e).map(([q]) => q));
-    for (const [q, a] of faqFor(e)) assert.ok(article.includes(`<summary>${esc(q)}</summary><p>${esc(a)}</p>`), `${e.slug}: "${q}" is visible`);
+    for (const [q, a] of faqFor(e)) assert.ok(article.includes(`<dt><strong>${esc(q)}</strong></dt><dd><p>${esc(a)}</p></dd>`), `${e.slug}: "${q}" and its answer are visible without opening a disclosure`);
   }
 }
 console.log('DIRECTORY_PAGE_SHAPE_PASS');
