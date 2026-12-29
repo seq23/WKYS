@@ -19,6 +19,7 @@ import {moneyKeep} from './money-keep.mjs';
 import {pageOneFigures,newToolsFromSections} from './assessment-financial.mjs';
 import {personalIds} from './blueprint-lanes.mjs';
 import {buyerFamily,UNPLANNED} from './assessment-structure.mjs';
+import {buyerState} from './us-state.mjs';
 
 // The bound export is capped at 200,000 bytes (supabase/assessment-auto-publication.sql): the figure list is bounded so the
 // records never push a full Blueprint past it (the digest traces every figure itself beyond these).
@@ -79,7 +80,7 @@ function asksHeard(sections,answers){
 export function legalLines(text,answers,trade,edition=HEALTH_EDITION){
  // Expected = the sets the Workbook prints for this order (line-sets.mjs pinnedSetsFor, the same call the renderer makes).
  const pack=PACKS[cardPackId(answers)]||PACKS.other,n=trade?.normaliser&&typeof trade.normaliser==='object'?trade.normaliser:{};
- const groups=pinnedSetsFor(pack,{normaliserSets:arr(n.line_sets),safetyFlag:n.safety_flag===true,hipaaTick:pack.lane!=='personal'&&healthSignal(answers?.v2)});
+ const groups=pinnedSetsFor(pack,{normaliserSets:arr(n.line_sets),safetyFlag:n.safety_flag===true,hipaaTick:pack.lane!=='personal'&&healthSignal(answers?.v2),state:buyerState(answers)});
  const expected=['notices',...groups.map(g=>g.set)];
  const fired={};
  if(text===null)return {fired,expected};

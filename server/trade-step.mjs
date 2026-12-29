@@ -4,6 +4,7 @@
 // The model calls, the endpoint and storage live in server/trade-route.mjs; public research in server/trade-research.mjs.
 // Every model string is treated as hostile: exact keys, enums only, length caps, the PD81 lexicon, and plain text only.
 import {line,NORMALISER_SETS,expertLens} from './line-sets.mjs';
+import {US_STATES} from './us-state.mjs';
 import {REGULATED_PATTERNS,PACKS,INDUSTRY_PACK_IDS} from './packs.mjs';
 import {refusalReason} from './trade-lexicon.mjs';
 import {HttpError} from './funnel.mjs';
@@ -90,7 +91,7 @@ export const questionCap=mode=>mode==='gap'?5:10;
 // ---- the seven fixed questions (PD36) ---------------------------------------------------------------------------------
 const MONTHS=[['jan','January'],['feb','February'],['mar','March'],['apr','April'],['may','May'],['jun','June'],['jul','July'],['aug','August'],['sep','September'],['oct','October'],['nov','November'],['dec','December'],['weather_events','Peaks follow weather or events, not months']];
 export const VOLUME_MAX=1000000;
-export const US_STATES=Object.freeze('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR'.split(' '));
+export {US_STATES};
 const opts=(...a)=>a.map(([id,label])=>({id,label}));
 export const FIXED_QUESTIONS=Object.freeze([
  {id:'licences',concept:'licence',label:'Licences or registrations your business holds',format:'multi',options:opts(['state_licence','State licence'],['local_licence','County or city licence'],['federal_registration','Federal registration'],['professional_licence','Professional licence'],['none','None'],[NOT_SURE,'Not sure']),line:120},

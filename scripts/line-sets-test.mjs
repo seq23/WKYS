@@ -195,4 +195,19 @@ for(const id of ['auto_renewal_line','licence_number_placeholder','financing_pla
   assert.ok(!/\bPD\d+\b|`(?:c\d+[a-z]?|[a-z]+_[a-z_]+)`|§\s?\d{1,2}(?:\s?[A-Z])?(?![\d.])|\bcase [a-d]\b|settings library|Regime obligations/.test(l.text),`${l.id} prints a design reference: ${l.text.slice(0,90)}`);
   if(!FRAGMENTS.has(l.id))assert.ok(/^[^a-z]/.test(l.text),`${l.id} starts lowercase but is not a listed fragment: ${l.text.slice(0,60)}`);}
  for(const id of FRAGMENTS)assert.ok(LINES.some(l=>l.id===id),'fragment list names a real line: '+id);}
+// A state's own example prints only for a buyer in that state, or one whose state we do not know (paid run 11: a
+// Tennessee company read California's deposit cap). The row in the keep-or-switch table and the pinned words both follow it.
+{
+ const {pinnedWords}=await import('../server/blueprint-html.mjs');
+ const {moneyKeep}=await import('../server/money-keep.mjs');
+ const where=(c3_region,c3_country='US')=>({c3_region,c3_country});
+ const pinned=at=>pinnedWords({v2:{c1:'business',c1b:'home_services',...at}},'').replace(/<[^>]+>/g,' ');
+ const row=at=>moneyKeep({answers:{c1:'business',c1b:'home_services',c6:['deposits'],...at},pack:'home_services',now:Date.parse('2026-12-29')}).rows.find(r=>r.kind==='deposits').lines.join(' ');
+ for(const [name,at,ca,fl] of [['Tennessee',where('TN'),false,false],['Florida',where('FL'),false,true],['California',where('CA'),true,true],['not said',{},true,true],['outside the US',where('Ontario','CA'),false,false]]){
+  assert.equal(pinned(at).includes('for example California and Florida'),ca||fl,`${name}: the collections example`);
+  assert.equal(pinned(at).includes('California: 10% of the price'),ca,`${name}: the deposit cap example`);
+  assert.equal(row(at).includes('California'),ca,`${name}: the deposits row`);
+  assert.ok(row(at).includes('Some states cap deposits on home-improvement work')&&row(at).includes("Check your state's contractor rules"),`${name}: the rule itself stays`);
+ }
+}
 console.log(`Line sets: ${LINES.length} pinned lines from one source; R5 only for ${PACK_IDS.filter(id=>PACKS[id].safety_critical).join(' and ')}; health lines only for health practices; no copy outside it except the SHA-256-frozen archive.`);

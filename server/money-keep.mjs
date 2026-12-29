@@ -2,7 +2,8 @@
 // arithmetic on the buyer's own answers and dated library list prices (server/vendor-prices.mjs datedRow); no figure
 // is estimated, averaged or invented, and a row with no figure says what to check instead. The model writes only the
 // one-line why per row, later, and never a number. The pinned words come from server/line-sets.mjs.
-import {line} from './line-sets.mjs';
+import {line,stateLine} from './line-sets.mjs';
+import {buyerState} from './us-state.mjs';
 import {datedRow,PRINT_MAX_AGE_DAYS} from './vendor-prices.mjs';
 
 const str=v=>typeof v==='string'?v.trim():'';
@@ -154,7 +155,7 @@ export function moneyKeep({answers={},pack='other',new_tools=[],doers=0,cards=[]
   const smallFirm=!fund&&!individual&&!LARGE_HEADCOUNT.includes(v.p1_size);
   // Deposits, late fees and the MEP are owner-business moves: a division or team inside a company sets none of them (paid run
   // 3e81cc9, 20 Dec 2026: a corporate packaging division was told to take deposits and apply to its state MEP).
-  if(!inside&&(!fresh||!fund&&!individual&&depositWork))add({kind:'deposits',what:ROW_TEXT.deposit_check,from:'industry',where:'check',lines:[...(DEPOSIT_PACKS.includes(pack)?[line('deposits_line')]:[]),line('late_fee_line')]});
+  if(!inside&&(!fresh||!fund&&!individual&&depositWork))add({kind:'deposits',what:ROW_TEXT.deposit_check,from:'industry',where:'check',lines:[...(DEPOSIT_PACKS.includes(pack)?[stateLine('deposits_line',buyerState({v2:v}))]:[]),line('late_fee_line')]});
   if(['solo','owner','combined'].includes(type))add({kind:'separate',what:pack==='accounting'?ROW_TEXT.separate_accounts.replace('ask your accountant whether to','decide whether to'):ROW_TEXT.separate_accounts,from:'buyer type',where:'check'});
   // PD135: phones and renewals.
   if(owns('phones')&&arr(v.phone_setup).some(p=>['landline','multi_line'].includes(p)))add({kind:'phones',what:ROW_TEXT.phones,from:'phone_setup',where:'check'});

@@ -36,6 +36,7 @@ import {figureShape} from './benchmarks.mjs';
 import {monthYear} from './trade-research.mjs';
 import {weekParts,formulaParts,clauses} from './week-steps.mjs';
 import {plainDate,NOT_QUOTED,splitApproach,parseBlueprint,sourceLinkLabel} from '../assets/blueprint-view.js';
+import {buyerState} from './us-state.mjs';
 
 export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
 export const FONTS_SLOT='/*@font-faces*/';
@@ -437,7 +438,7 @@ export function pinnedWords(answers={},printedHtml=''){
  const pack=PACKS[packOf(answers)];if(!pack)return '';
  const n=answers?.v2?.trade?.normaliser&&typeof answers.v2.trade.normaliser==='object'?answers.v2.trade.normaliser:{};
  const seen=unhtml(printedHtml),groups=[];
- for(const g of pinnedSetsFor(pack,{normaliserSets:Array.isArray(n.line_sets)?n.line_sets:[],safetyFlag:n.safety_flag===true,hipaaTick:pack.lane!=='personal'&&healthSignal(answers?.v2)})){
+ for(const g of pinnedSetsFor(pack,{normaliserSets:Array.isArray(n.line_sets)?n.line_sets:[],safetyFlag:n.safety_flag===true,hipaaTick:pack.lane!=='personal'&&healthSignal(answers?.v2),state:buyerState(answers)})){
   const fresh=g.lines.filter(t=>!seen.includes(t.replace(/\s+/g,' ')));if(fresh.length)groups.push({...g,lines:fresh});
  }
  if(!groups.length)return '';

@@ -384,6 +384,13 @@ if(BY_ID.size!==LINES.length)throw new Error('LINE_ID_DUPLICATE');
 export const LINE_IDS=Object.freeze([...BY_ID.keys()]);
 // The words of one pinned line. An unknown id throws: a caller can never print a line that is not here.
 export function line(id){const l=BY_ID.get(id);if(!l)throw new Error(`UNKNOWN_LINE ${id}`);return l.text;}
+// A state named as an example prints only for a buyer in that state, or one whose state we do not know: a Tennessee business
+// reading California's deposit cap is reading another state's rule (paid run 11).
+const STATE_EXAMPLE=Object.freeze({
+ deposits_line:{states:['CA'],words:' (California: 10% of the price or $1,000, whichever is less)'},
+ money_owed_reminders:{states:['CA','FL'],words:' (for example California and Florida)'},
+});
+export function stateLine(id,state){const x=STATE_EXAMPLE[id];return x&&state&&!x.states.includes(state)?line(id).replace(x.words,''):line(id);}
 // Build markers: a root HTML page or a browser asset cannot import this module (serving it would publish the source
 // notes), so it holds <!--@line:<id>--> and scripts/build.mjs writes only that line's words in its place. In a browser
 // asset the marker is a whole string literal ('<!--@line:<id>-->'), replaced by the quoted words. An unknown id throws.
@@ -581,9 +588,9 @@ export function pinnedSetsFor(pack,opts={}){
  if(!pack||typeof pack!=='object'||typeof pack.id!=='string')return [];
  const {ids}=linesFor(pack,opts),out=[];
  const inSet=new Set(Object.values(A3_SETS).flat());
- for(const [set,members] of Object.entries(A3_SETS)){const chosen=ids.filter(id=>members.includes(OWN_LINE[id]||id));if(chosen.length)out.push({set,use:SET_USE[set],lines:chosen.map(line)});}
+ for(const [set,members] of Object.entries(A3_SETS)){const chosen=ids.filter(id=>members.includes(OWN_LINE[id]||id));if(chosen.length)out.push({set,use:SET_USE[set],lines:chosen.map(id=>stateLine(id,opts.state))});}
  // The pack's own lines (pack.lines), which belong to no A3 set, print as one group.
  // A notice line a pack lists prints only in Important notices, where the customer's name is filled in (household notices 6 and 7).
- const own=ids.filter(id=>!inSet.has(OWN_LINE[id]||id)&&!id.startsWith('notice_'));if(own.length)out.push({set:'industry',use:pack.lane==='personal'?HOUSEHOLD_USE:INDUSTRY_USE,lines:own.map(line)});
+ const own=ids.filter(id=>!inSet.has(OWN_LINE[id]||id)&&!id.startsWith('notice_'));if(own.length)out.push({set:'industry',use:pack.lane==='personal'?HOUSEHOLD_USE:INDUSTRY_USE,lines:own.map(id=>stateLine(id,opts.state))});
  return out;
 }
