@@ -124,6 +124,7 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  const two=approverList(v2(),{family:'owner',decisions:d,names});
  assert.equal(approverLines(two)[1],'W2 Vendor pay: '+BY_KIND);assert.ok(!approverLines(two).slice(0,2).join(' ').includes(' or '),approverLines(two).join('\n'));
  assert.equal(approverIntro(two,'your files say'),'Where your files say “the Approver”, it means the person named below for that piece of work.');
+ assert.ok(approverLines(two)[1].includes('if none of those fits, you choose ______'),'a workflow no listed kind covers still has an approver to fill in: '+approverLines(two)[1]);
  const one=approverList(v2(),{family:'owner',decisions:{...d,c5_approver:'COO',c5_approvals:[{who:'COO',touches:labels}]},names});
  assert.equal(approverLines(one)[1],'W2 Vendor pay: COO','one person in the split: that person');
  assert.equal(approverIntro(one,'these pages say'),'Where these pages say “the Approver”, this is who that is.');

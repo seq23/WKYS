@@ -98,6 +98,17 @@ assert.equal(kits,36,'11 buyer types by 3 modes, with combined twice');
  const n=kitOf('owner','web').files[SKILL];assert.ok(n.indexOf('### Web:')<n.indexOf('--max-turns'),'an owner on web mode sees the web steps before the optional script');
  assert.match(n,/Checked against these pages on 23 December 2026:\n- https:\/\/help\.openai\.com/);}
 
+// A platform with no scheduled chat task described here: an inside buyer is never handed another product's scheduling steps.
+for(const [c8,name] of [['copilot','Copilot'],['bedrock','Amazon Bedrock'],['grok','Grok']]){const t=kitOf('functional','web',{c8:[c8]}).files[SKILL];
+ assert.ok(t.includes(`No scheduled chat task on ${name} is described here`),`${name}: the IT line names their own AI`);
+ assert.match(t,/## 4\. How to run it \(by hand, or leave it off\)/,`${name}: by hand or off`);
+ assert.doesNotMatch(t,/### (Web|Desktop|Terminal)|claude -p/,`${name}: no other product's scheduling steps`);}
+{const t=kitOf('functional','web',{c8:['claude']}).files[SKILL];assert.match(t,/### Web: scheduled tasks/,'an AI with scheduled tasks keeps the steps');}
+// The run pages follow the same fact: no page promises an AI scheduled tasks it does not have.
+for(const c8 of ['copilot','bedrock','grok','claude'])for(const page of ['RUN-WHERE.md','RUN-LEAN.md']){const t=kitOf('functional','web',{c8:[c8]}).files[page];
+ assert.match(t,/Use your AI plan for the work you do yourself/,`${c8} ${page}: the plan line stays`);
+ assert.equal(t.includes('for its own scheduled tasks'),c8==='claude',`${c8} ${page}: scheduled tasks promised only where the AI has them`);}
+
 // IT request: only inside kits carry the line; the owner kit has no IT request line about it.
 {const o=kitOf('owner','web').files;assert.ok(!o[IT]||!/Scheduled runs/.test(o[IT]),'owner kit: no scheduled-runs line');}
 

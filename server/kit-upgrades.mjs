@@ -165,7 +165,7 @@ export function websiteSkillFile(answers={}){
 const RIVALS=/\n?<!--rivals-->[\s\S]*?<!--\/rivals-->/g;
 export function rivalsAllowed(answers={}){const w=websiteFrame(answers);return !!w&&w.sites.length>0&&w.sites.every(s=>s.comparisons);}
 // A method may carry render(ctx): a skill that reads the buyer's own setup (the modes their IT allows, their lane and family).
-// ctx = {personal, family, lane, modes:[recommended first], inside}; a plain method ignores it.
+// ctx = {personal, family, lane, modes:[recommended first], inside, noScheduleOn:approved platform with no scheduled chat task described, or ''}; a plain method ignores it.
 export function methodSkill(m,answers={},ctx={}){
  const v=answers?.v2&&typeof answers.v2==='object'?answers.v2:answers;
  // A link the buyer typed prints without its query or fragment: a tracking or referral tail would trip the kit's own

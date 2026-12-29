@@ -65,7 +65,7 @@ export const MODES=Object.freeze([
 export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} mode`]));
 export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_safety_no_keys','terminal_safety_empty_folder','terminal_safety_read_deletes'].map(line));
 import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
-import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub,slowComputer,ownComputer,PLAN_OR_KEY} from './your-setup.mjs';
+import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub,slowComputer,ownComputer,planOrKey} from './your-setup.mjs';
 import {pickRows,pickSection,pickList} from './kit-picks.mjs';
 import {bossNote,BOSS_NOTE_FILE} from './boss-note.mjs';
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
@@ -430,7 +430,7 @@ const leanGuide=({personal,builds,setup})=>{const out=['# Run your AI lean',
  'Slow, oversized runs and jobs nobody reads are what use up an AI plan. These habits keep yours quick and its cost predictable. Your AI already has the same rules in its instructions.',
  '## 1. Use your plan for the work you do yourself',
  `Planning, drafting and checking in the chat belong on the AI plan this Blueprint names: one known price a month.${ownComputer(setup)?'':' Most plans also have usage limits that reset, so long jobs are best started when you do not need the chat for something else.'}`,
- ...(personal?[]:[PLAN_OR_KEY,`If a job runs on an API key, set these before its first run: a monthly spending limit in the provider's billing page, one run at a time, and a time limit. If it is told to slow down, it waits as long as the provider says. If it reaches the spending limit, it stops and tells you. Start low, and raise the limit only after a normal week's bill. A new key is a new place your data goes, so follow your Security summary.`]),
+ ...(personal?[]:[planOrKey(setup),`If a job runs on an API key, set these before its first run: a monthly spending limit in the provider's billing page, one run at a time, and a time limit. If it is told to slow down, it waits as long as the provider says. If it reaches the spending limit, it stops and tells you. Start low, and raise the limit only after a normal week's bill. A new key is a new place your data goes, so follow your Security summary.`]),
  ...slowComputer(setup),
  '## 2. Fit the model to the job',
  '- Sorting, tagging, pulling out details, short summaries: the fast, light model.\n- Messages to customers and reports people act on: the standard model.\n- Hard decisions and anything with money or legal weight: the strongest model, and a person decides.',
@@ -475,6 +475,8 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const setup=setupFacts(answers,{lane,family,inside:!!byFamily.inside,newTools:newToolsFromSections(approved.sections),
   workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'')),decisions,order:p.order}),rules=ruleBlock(setup);
  const rec=modeForAi(byFamily,answers,setup.ai);
+  // A company-approved AI with no scheduled tasks of its own: no page may promise or set one up.
+  setup.noSchedule=rec.inside&&NO_OWN_TOOLS.includes(setup.ai?.name);
  const lean={personal:setup.personal,builds:rec.mode==='terminal',setup};
  const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
@@ -546,7 +548,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
  Object.assign(files,dashboardFiles(rec,answers,lane));
  const dashboard=!!files['dashboard/SETUP.md'];
  // The six saved-links upgrades (16 Dec 2026): corrections log, operating habits, build specs, AI search, legal checklist.
- const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard,ctx:{family,lane,modes:modeOrder(rec).filter(m=>rec.allowed.has(m)),inside:!!rec.inside}});Object.assign(files,upgrades.files);
+ const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard,ctx:{family,lane,modes:modeOrder(rec).filter(m=>rec.allowed.has(m)),inside:!!rec.inside,noScheduleOn:setup.noSchedule?setup.ai.name:''}});Object.assign(files,upgrades.files);
  // The agent pack (agent panel, 27 Dec 2026). Picks only; null for an order placed before the three questions existed.
  const agent=agentPack(agentPick(answers),{company:p.company,startName});
  if(agent){

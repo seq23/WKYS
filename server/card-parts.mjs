@@ -90,7 +90,7 @@ export function approvalPoint(answers,{family}={}){
  return {who,line:`${who} ${word==='you'?'approve':'must approve'} before any step goes ahead that touches: ${labels.join('; ')}.`,acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
 // A workflow nobody was named for, in a plan split by kind of item: the split below answers it, so no "A or B or C".
-export const BY_KIND='by what it touches, as listed below';
+export const BY_KIND='by what it touches, as listed below; if none of those fits, '+UNNAMED;
 // The one "who says yes" list, printed near the front of the Blueprint and once in the kit's setup file: for each workflow
 // the plan's decided approver (never the workflow's owner; no answer leaves a blank), then the buyer's own split by kind of
 // item, then each venture's own sign-off answer in the buyer's words. null for a business of one.

@@ -30,6 +30,8 @@ export const RUN_SOURCES=Object.freeze({checked:'28 December 2026',
 // Printed in both RUN-LEAN.md and RUN-WHERE.md, so the two pages cannot disagree (14 Dec 2026 ruling: the plan for
 // hands-on work, a spend-capped key for unattended jobs).
 export const PLAN_OR_KEY='Use your AI plan for the work you do yourself and for its own scheduled tasks that draft from things like public news; a job you build or run with code, with nobody watching, uses an API key with a spending limit.';
+// The same sentence for a company-approved AI with no scheduled tasks of its own.
+export const planOrKey=f=>f.noSchedule?PLAN_OR_KEY.replace(' and for its own scheduled tasks that draft from things like public news',''):PLAN_OR_KEY;
 export const APPROVAL_LINE='Before you save a scheduled task, look at its approval setting. In Claude, choose Manual (older screens call it Manually approve): a task Claude makes for you may start in Auto, which uses its tools without asking. In any app, leave sending, paying and deleting tools off. The task writes the draft. You send it.';
 // Manual does not cover a task's folder once the task moves to the cloud, and the desktop app can move it by itself.
 export const FOLDER_LINE='If a task uses a folder: the Claude desktop app can move the task to the cloud, by itself while the app is open or when you choose Move to cloud. After that, its runs can read, change and run commands on the files in that folder without asking you, even on Manual. So give a task only a folder you could afford to have changed: copies, never the only original, and no client, patient, tenant, family, employee, investor, health or money records.';
@@ -384,7 +386,7 @@ const jobTable=(f,builds)=>['| The job | Where it runs |','|---|---|',
 // The default for where jobs run, plus only the one swap this buyer can pick. Never a menu of options.
 export function runWherePage(f,{builds=false}={}){
  const head=['# Where your jobs run'];
- const plan=f.personal?[]:[PLAN_OR_KEY],approval=[APPROVAL_LINE,`Checked on ${RUN_SOURCES.checked}: ${RUN_SOURCES.claude_tasks}`];
+ const plan=f.personal?[]:[planOrKey(f)],approval=[APPROVAL_LINE,`Checked on ${RUN_SOURCES.checked}: ${RUN_SOURCES.claude_tasks}`];
  if(f.runner==='company')head.push('Your jobs run in your company\'s approved tools. Ask your IT team which scheduler they allow, and use the IT request in this kit. Nothing goes to a personal GitHub or Cloudflare account.',...plan,IT_JOB_LINE);
  else if(f.runner==='phone'||f.runner==='chromebook')head.push('Your jobs run as scheduled tasks inside your AI plan. Each result waits in your AI app, so turn on its notification. Nothing needs a computer left on.',
   ...(f.locked?['Regulated and personal records never go into a scheduled task, because it runs in the AI company\'s cloud. Use them only in a tool already approved for them.']:[]),

@@ -9,7 +9,7 @@ import {KIT_METHODS} from '../data/kit-methods/index.mjs';
 import {readdirSync} from 'node:fs';
 import {fixturePublication} from './render-fixture-data.mjs';
 import {fixtureKits} from './kit-fixture-kits.mjs';
-import {PLAN_OR_KEY,APPROVAL_LINE,FOLDER_LINE,IT_JOB_LINE,ONE_HEAVY_RULE} from '../server/your-setup.mjs';
+import {PLAN_OR_KEY,planOrKey,APPROVAL_LINE,FOLDER_LINE,IT_JOB_LINE,ONE_HEAVY_RULE} from '../server/your-setup.mjs';
 
 const {data,answers}=await fixturePublication();
 const owner={...answers,daily_how:['own_site']};
@@ -175,7 +175,9 @@ console.log('kit: a business of one is never given a team');
  // Inside a company: a line for IT, no computer advice anywhere, no table.
  for(const buyer of ['buyer-functional','buyer-champion','buyer-division','buyer-ai-leader','buyer-technology']){const k=await kitOf(buyer);
   assert.ok(where(k).includes(IT_JOB_LINE),buyer+': the IT line');assert.match(lean(k),/usage limits that reset/,buyer);assert.doesNotMatch(all(k),SLOW,buyer);assert.doesNotMatch(all(k),HEAVY,buyer);assert.doesNotMatch(where(k),/\| The job \||hosted runner|ANTHROPIC_API_KEY/,buyer);
-  assert.ok(lean(k).includes(PLAN_OR_KEY)&&where(k).includes(PLAN_OR_KEY),buyer+': the same sentence in both pages');}
+  // An approved AI with no scheduled tasks of its own (the fixture AI leader) is not told the plan pays for them.
+  const want=buyer==='buyer-ai-leader'?planOrKey({noSchedule:true}):PLAN_OR_KEY;assert.ok(lean(k).includes(want)&&where(k).includes(want),buyer+': the same sentence in both pages');}
+ assert.notEqual(planOrKey({noSchedule:true}),PLAN_OR_KEY);assert.doesNotMatch(planOrKey({noSchedule:true}),/scheduled task/);
  {const k=await kitOf('buyer-technology');assert.match(lean(k),/\*\*Guard any job on your company's GitHub Actions\.\*\*/);assert.doesNotMatch(where(k),TEST_ROW);}
  // A phone or a Chromebook: scheduled tasks and the approval setting, nothing about a computer.
  // Their scheduled tasks run in the vendor's cloud, so a buyer with regulated or personal records reads the limit on the page.
