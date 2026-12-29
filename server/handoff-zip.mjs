@@ -531,7 +531,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
    '## Done-test',`- Test: ${a.test}\n- Expected: ${a.expected}\n- If it fails: ${a.failure}\n- Rollback: ${a.rollback}`,
    ...(rows.length?['## When',oneCheckRows(rows).map(r=>`- Days ${r.window||'?'}: ${r.action} (exit gate: ${r.exit_gate})`).join('\n')]:[]),
    ...(pick?[pickSection(pick,setup)]:[]),
-   '## Steps, settings and prompts',paras(p.plannedById[id]),'## Made-up cases','When a step says to try it on made-up cases, ask your AI to write them first: as many as the step says, shaped like its inputs, with no real names, customers or figures.'].join('\n\n')+'\n';
+   '## Steps, settings and prompts',paras(p.plannedById[id]),'## Made-up cases','When a step says to try it on made-up cases, ask your AI to write them first: as many as the step says, shaped like its inputs, with no real names, customers or figures.',...(p.v.solo?[]:['## Stepping in for someone','If a step asks you to enter figures or give a yes and you cannot open or edit the file it names, put it in writing in a file you can edit, or send it to the file\'s owner, with your name and the date. Ask for the text itself before you say yes to anything you cannot open.'])].join('\n\n')+'\n';
  }
  // Each tested spreadsheet, already built, beside its workflow file. A workflow with no tested design has none.
  for(const s of sheetFiles(decisions).filter(s=>p.order.includes(s.workflow_id))){

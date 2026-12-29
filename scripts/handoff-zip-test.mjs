@@ -74,6 +74,8 @@ for(const id of ids){const f=[...entries.keys()].find(n=>n.startsWith(`workflows
  const t=get(f);assert.match(t,/## Done-test/);assert.match(t,/## Steps, settings and prompts/);
  // The kit holds no practice cases, so every workflow file says who writes them (the division kit of 28 Dec 2026).
  assert.match(t,/ask your AI to write them first: as many as the step says/);
+ // A fallback that names a person without edit access has a way through that widens nobody's access.
+ assert.match(t,/## Stepping in for someone\n\nIf a step asks you to enter figures or give a yes and you cannot open or edit the file it names/);
  const accept=doc.sections['Acceptance and rollback'].find(r=>r.workflow_id===id);if(accept)assert.ok(t.includes(String(accept.test).slice(0,30)),id+' file lacks its acceptance test');}
 assert.deepEqual(JSON.parse(get('your-answers.json')),answers,'your-answers.json is the buyer\'s own answers');
 

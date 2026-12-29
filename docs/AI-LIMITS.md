@@ -1084,6 +1084,7 @@ why: one decision record across the whole document, and buyer data safety | deci
 - ONE SETUP RULE: every piece of configuration the plan itself writes (prompts, saved views, filters, columns, macros, rules, templates, access, workbook formulas) is done in the one setup in week 1 (decided_facts.setup: about one to two working days, with pause points); outside clocks (an IT approval, a vendor review) are named as waiting on others; later weeks and the 60 and 90 day windows hold use, review and tuning only, never new configuration.
 - Names being removed changes nothing: never tell the buyer to mask, redact or anonymize, and never call data anonymous, de-identified or compliant.
 - Nothing in columns is also in never.
+- Anyone the plan asks to enter figures or give a yes in a file, stand-ins included, is someone who can already open it, and edit it if they enter anything, under the Folder access rule.
 - Every section, prompt and step says the same: a field in never is never pasted, typed into a prompt or asked for. by is ai only when the kind is in data_rules approved_tools_only or fine, data_rules.customer_text is approved or fine, and client_text_tool is a business plan; otherwise it is sheet, and every step, prompt, hour and deadline of that workflow works without putting those records into any AI.
 
 ### `server/decided-facts.mjs` · DECISIONS_SHAPE
@@ -1339,6 +1340,8 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 - personal AI account, never the one you use for work
 - work AI account, never your personal one
 - Modes your IT has not allowed are marked "
+- If a step asks you to enter figures or give a yes and you cannot open or edit the file it names, put it in writing in a file you can edit, or send it to the file's owner, with your name and the date.
+- Ask for the text itself before you say yes to anything you cannot open.
 
 ### `server/handoff-zip.mjs` · openWorkList
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-24 | verdict: keep
