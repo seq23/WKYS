@@ -329,13 +329,14 @@ function dayOne(p,answers,rec,ai){
 }
 
 // The Blueprint's own week-1 steps, verbatim, from "First five weeks" (hostile read 15 Dec 2026: a generic step list
-// contradicted the Blueprint's dates and pause points). Returns [{n,text,pause}]; one step when the row has no "Step n:".
+// contradicted the Blueprint's dates and pause points). Returns [{n,text,pause,household}]; one step when the row has no "Step n:". The writer ends a combined plan's household
+// steps with "(personal)", so each side's coach walks only its own.
 export function weekOneSteps(approved){
  const row=(approved?.sections?.['First five weeks']||[]).find(r=>String(r.week).trim()==='1');
  const a=String(row?.actions||'').replace(/\s+/g,' ').trim();if(!a)return [];
  const parts=a.split(/\bStep (\d+): /);
- if(parts.length<3)return [{n:'1',text:a,pause:false}];
- const out=[];for(let i=1;i<parts.length;i+=2){const t=parts[i+1].trim();out.push({n:parts[i],text:t,pause:/\(pause\)\.?$/i.test(t)});}
+ if(parts.length<3)return [{n:'1',text:a,pause:false,household:false}];
+ const out=[];for(let i=1;i<parts.length;i+=2){const raw=parts[i+1].trim(),household=/\(personal\)\.?$/i.test(raw),t=household?raw.replace(/\s*\(personal\)(\.?)$/i,'$1'):raw;out.push({n:parts[i],text:t,pause:/\(pause\)\.?$/i.test(t),household});}
  return out;
 }
 // The step list the coach walks: the AI plan, then the Blueprint's week-1 steps as written, then the kit's AI setup on made-up examples.
@@ -362,6 +363,7 @@ function coachPrompt(p,answers,rec,files){
    // Asked only where the kit needs them (hostile read 14 Dec 2026): a household or a buyer with no page has no domain, and a solo buyer has no one else to sign off.
    ...(files['dashboard/SETUP.md']?['- Do you have the logins for your domain and website?']:[]),...(p.v.solo?[]:['- Who else must sign off?']),...(inside?['- Do you sign in with your work account and your company\'s two-step?']:[])].join('\n'),
   `Walk the steps in the order below. The week-1 steps are the Blueprint's own, with its dates: going live and using real records stay on those dates. On "Pace: step by step": ${(p.week1||[]).some(w=>w.pause)?'pause where a step ends with "(pause)", and after step A.':'pause after step A.'} Before each step, ask what they see on screen. After each step, ask whether it is finished as the step says. On "Pace: fast": keep going; mark a step that needs them "waits: you", say what you are doing meanwhile, and move on.`,
+  ...(p.unmarkedHousehold&&(p.week1||[]).length?['This kit is the business side. A week-1 step that is about the household rather than the business (a personal account, a personal browser profile, personal planning) is not set up here: say so in one line and go to the next step.']:[]),
   '## Rules',['- On "Pace: step by step", one action per message. On "Pace: fast", work on and report what changed.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.',`- At each pause point, write a "where we stopped" note and print the whole updated ${OPEN_WORK} list, for them to save or paste back next time.`,'- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
   '## The steps, and the files each needs',coachSteps(p,answers,rec,files).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
 }
@@ -461,7 +463,7 @@ const firstStepBlock=(row,decisions)=>{if(!row?.action)return [];
  const {steps,dated}=firstSteps(row.action,decisions),list=steps.length?steps:[String(row.action)];
  return [`First step (days ${row.window||'1-30'}), in order:\n\n${list.map((t,i)=>`${i+1}. ${t}`).join('\n')}`,
   ...(dated?[`The holiday and busy-season dates that move these days are in ${AI}/rollout.md.`]:[])];};
-export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decisions=approved?.decisions,stamped=stored?.agent_quiz===1}={}){
+export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decisions=approved?.decisions,stamped=stored?.agent_quiz===1,week1=null,unmarked=false}={}){
  const answers=intakeAnswers(stored,lane);
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
@@ -475,7 +477,9 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
  const folder=slug(p.company?`${p.company} ai${lane?' '+lane:''}`:`spry ai kit${lane?' '+lane:''}`,40)||'spry-ai-kit';
  p.wfFile=id=>`workflows/${id}-${slug(p.names[id])||'workflow'}.md`;
- p.week1=weekOneSteps(approved);
+ p.week1=week1||weekOneSteps(approved);
+ // A plan written before household steps were marked still lists them on the business side: the coach is told to leave them.
+ p.unmarkedHousehold=lane==='business'&&unmarked;
  const picks=pickRows(approved,p.order);
  const ready=p.situation.filter(r=>READY[r.kind]&&String(r.body||'').trim());
  const readyFile=r=>`ready-to-send/${slug(READY[r.kind])}.md`;
@@ -663,7 +667,8 @@ export async function handoffZip(approved,answers={},opts={}){
  if(lane&&!isCombined(answers))throw Object.assign(Error('Only a combined buyer has a business and a personal kit.'),{status:409});
  const data=lane?laneData(approved,lane):approved,ans=lane?laneAnswers(answers,lane):answers;
  // Read the stamp from the order itself: the personal side's re-read answers do not carry it.
- const {name,files,workflowIds,rec,technical,setup}=handoffZipFiles(data,ans,{...opts,lane,stamped:answers?.agent_quiz===1});
+ const steps=lane?weekOneSteps(approved):[],week1=lane?steps.filter(s=>s.household===(lane==='personal')):undefined;
+ const {name,files,workflowIds,rec,technical,setup}=handoffZipFiles(data,ans,{...opts,lane,week1,unmarked:!steps.some(s=>s.household),stamped:answers?.agent_quiz===1});
  checkHandoffTree(files,workflowIds,{rec,technical,setup});
  if(lane==='business')assertNoPersonalInBusiness(files,{data:approved,answers});
  const all=await withChecksums(files,{blueprintId:approved?.blueprint_id??null,preview:approved?.preview===true});

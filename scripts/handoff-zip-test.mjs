@@ -21,6 +21,7 @@ import {legacyProjection} from '../assets/intake-v2.js';
 import {readFileSync} from 'node:fs';
 import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
+import {finishPrompt} from '../server/blueprint-writer.mjs';
 import {renderDelivery} from './replay/saved-drafts.mjs';
 import {listItems} from '../server/card-parts.mjs';
 
@@ -255,6 +256,23 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   assert.match(btx,/sign in with your work account/,'business kit guides name the work account');
   assert.match(pt,/AI Blueprint \(personal\)/);assert.match(btx,/AI Blueprint \(business\)/);}
  {const pc=Buffer.from(pk.get('SETUP-GUIDE-PROMPT.md')).toString('utf8');assert.doesNotMatch(pc,/logins? for your domain|who else must sign off/i,'a household coach asks neither the domain nor the sign-off question');}
+ // Household week-1 steps leave the studio coach and reach the household coach: the writer marks them "(personal)".
+ {const coach=async(pub,kind)=>{const r=await exportResponse(pub,cAnswers,kind,{preparedFor:'Brightline Studio'});assert.equal(r.status,200,kind);return Buffer.from(readStoredZip(new Uint8Array(await r.arrayBuffer())).get('SETUP-GUIDE-PROMPT.md')).toString('utf8');};
+  const note=/A week-1 step that is about the household rather than the business/;
+  const marked=structuredClone(cPub.export_json.sections),row=marked['First five weeks'].find(r=>String(r.week)==='1');
+  row.actions='Step 1: Copy the client chats into the studio project. Step 2: Make a second browser profile for home (pause) (personal). Step 3: Add the invoice tracker. Step 4: Book the Sunday digest on the home calendar (personal).';
+  const mReport=attachFinancialModel(renderStructure({version:cDoc.version,sections:marked}),cAnswers,{draft:true}),mDigest=await hash(mReport);
+  const mPub={...cPub,report:mReport,report_sha256:mDigest,export_json:{...cPub.export_json,report_sha256:mDigest,sections:marked}};
+  const studio=await coach(mPub,'handoff-zip'),home=await coach(mPub,'kit-personal');
+  assert.deepEqual([...studio.matchAll(/- Step W1\.(\d+):/g)].map(m=>m[1]),['1','3'],'studio coach walks only studio steps');
+  assert.deepEqual([...home.matchAll(/- Step W1\.(\d+):/g)].map(m=>m[1]),['2','4'],'household coach walks the household steps');
+  assert.doesNotMatch(home,/\(personal\)/,'the marker is not read out as part of the step');
+  assert.match(home,/pause where a step ends with "\(pause\)"/,'a marked step keeps its pause');
+  assert.doesNotMatch(studio,note,'a marked plan needs no note');
+  // A plan written before the marker: the studio coach is told to leave household steps.
+  assert.match(await coach(cPub,'handoff-zip'),note);assert.doesNotMatch(await coach(cPub,'kit-personal'),note);
+  assert.match(finishPrompt([],'combined','2026-12-29'),/end each step that is for the household, not the business, with "\(personal\)"/);
+  assert.doesNotMatch(finishPrompt([],'solo','2026-12-29'),/\(personal\)/);}
  // The hard check goes red on a leak: a personal workflow id, a household bill, a household answer key.
  const cData=await publicationExport(cPub,cAnswers);
  for(const [what,file] of [['workflow',`See ${pid} for the Sunday digest.`],['bill','Pay Memphis Light Gas and Water on the 3rd.'],['answer','{"i_bills":["x"]}']])
