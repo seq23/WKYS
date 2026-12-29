@@ -28,6 +28,7 @@ const data=await publicationExport(pub,answers);
 const res=await exportResponse(pub,answers,'llm-handoff',{preparedFor:'Brightline Studio'});
 assert.equal(res.status,200);assert.match(res.headers.get('Content-Disposition'),new RegExp(HANDOFF_FILE.replace('.','\\.')));
 const txt=await res.text();
+assert.match(txt,/Amazon Bedrock, Grok or another: your setup kit \(\.zip\) has its own guide for it, in the your-ai-system\/web folder\./,'the standalone download points a Copilot or Bedrock buyer to their guide');
 const block=name=>{const m=new RegExp(`Where it goes: ([^\\n]+)\\n===== BEGIN ${name.replace(/[.()/]/g,'\\$&')} =====\\n([\\s\\S]*?)\\n===== END `).exec(txt);assert.ok(m,'setup file missing: '+name);return {where:m[1],text:m[2]};};
 
 // H1 their setup is built in, in their own words; nothing the intake answers prints as "Not specified".

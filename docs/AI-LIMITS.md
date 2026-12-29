@@ -1244,9 +1244,21 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 - In the sidebar, click **Customize** (if you do not see it, click **More** first), then click **Skills** at the top.
 
 ### `server/handoff-zip.mjs` · guides
-why: Amazon Bedrock takes at most five attached documents of 4.5 MB or less each, so a long kit file may be refused; the step names the one file to add instead | decided: 2026-12-29 | verdict: keep
+why: one Amazon Bedrock chat takes at most five documents and Day 1 attaches five (AWS Bedrock inference API restrictions), so the big file goes in as pasted text, one workflow file when it is too long, and is pasted again if it did not go in | decided: 2026-12-29 | verdict: keep
 
-- It is a long file: if the playground will not take it, add only the file in the workflows folder for the task you are doing.
+- If the text is too long to paste, paste only the file in the workflows folder for the task you are doing.
+- Paste it, do not attach it: one Bedrock chat takes five documents in total, and Day 1 uses all five.
+- If it says it cannot see the Blueprint, the text did not go in: paste it again.
+
+### `server/handoff-zip.mjs` · dayOne
+why: a Bedrock chat already holds its five documents after Day 1, so the AI asks for pasted text and never for a sixth attachment | decided: 2026-12-29 | verdict: keep
+
+- When you need another file, ask me to paste its text, never to attach it.
+
+### `server/handoff-zip.mjs` · coachPrompt
+why: a Bedrock chat takes five documents in total, so the setup guide never sends the buyer to attach a sixth | decided: 2026-12-29 | verdict: keep
+
+- Never ask them to attach another file: a Bedrock chat takes five in total.
 
 ### `server/handoff-zip.mjs` · setupPrompt
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-27 | verdict: keep
