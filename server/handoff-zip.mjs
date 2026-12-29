@@ -348,7 +348,7 @@ function coachSteps(p,answers,rec,files,off=''){
  s.push(['G','Gather everything once'+(inside?' (your company\'s approved AI first)':''),['GATHER-FIRST.md']]);
  // Night shift goes on as step A ends, never before the buyer says a computer stays on (journey 4.8); inside a company, only once IT allows scheduled runs.
  const night=!!files[`${AI}/skills/night-shift/SKILL.md`]&&!onPhone(answers);
- s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, ${off==='Copilot'?'only if IT has allowed scheduled prompts':`only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}`}: ${OVERNIGHT_AIS.includes(off)?'walk me through the optional Overnight setup in the night-shift skill, then ':''}switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
+ s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, ${off==='Copilot'?'only if IT has allowed scheduled prompts':off==='Grok'?'by hand only, never scheduled':`only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}`}: ${OVERNIGHT_AIS.includes(off)?'walk me through the optional Overnight setup in the night-shift skill, then ':''}switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
  for(const w of p.week1||[])s.push([`W1.${w.n}`,`Your Blueprint's week-1 step ${w.n}, as written: ${w.text.replace(/\.$/,'')}`,['workflows/']]);
  if(p.unmarkedPersonal)s.push(...ownWorkflowSteps(files));
  if(files['dashboard/SETUP.md'])s.push(['B','Your dashboard',['dashboard/SETUP.md']]);
@@ -480,10 +480,11 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
  const byFamily=recommendMode(answers),family=buyerFamily(answers);
  const setup=setupFacts(answers,{lane,family,inside:!!byFamily.inside,newTools:newToolsFromSections(approved.sections),
-  workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'')),decisions,order:p.order}),rules=ruleBlock(setup);
+  workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'')),decisions,order:p.order});
  const rec=modeForAi(byFamily,answers,setup.ai);
   // A company-approved AI with no scheduled tasks of its own: no page may promise or set one up.
   setup.noSchedule=rec.inside&&NO_OWN_TOOLS.includes(setup.ai?.name);
+ const rules=ruleBlock(setup);
  const lean={personal:setup.personal,builds:rec.mode==='terminal',setup};
  const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
@@ -606,7 +607,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
    `- ${OPEN_WORK} — your one list of what is not finished yet.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
-   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(agent?agent.index:[]),...(safe?[safe.index]:[]),...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"'+(onPhone(answers)?'':' (your coach asks as step A ends, if a computer stays on)')+'; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
+   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(agent?agent.index:[]),...(safe?[safe.index]:[]),...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"'+(onPhone(answers)?'':' (your coach asks as step A ends'+(!setup.noSchedule?', if a computer stays on':setup.ai.name==='Copilot'?', once IT has allowed scheduled prompts':'')+')')+'; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside||team?['- ready-to-send/ — notes and requests, ready to send.']:[]),...(team?[`- ${TEAM_LINE}`]:[]),
    '- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.',
    '- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),

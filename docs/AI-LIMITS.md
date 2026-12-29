@@ -1254,6 +1254,13 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 
 - only if PLAN.md says a computer stays on{}
 - only if IT has allowed scheduled prompts
+- by hand only, never scheduled
+
+### `server/your-setup.mjs` · nightRule
+why: an AI with no overnight way of its own offers night shift only when its night-shift steps are in the folder, after IT allows it, and never when every open item waits on the buyer | decided: 2026-12-29 | verdict: keep
+
+- {}, only once IT has allowed scheduled prompts.{}
+- Night shift: by hand only, never scheduled, and off unless {} is in my folder.
 
 ### `server/handoff-zip.mjs` · IT_NIGHT
 why: a company buyer's IT department decides whether anything runs unattended; the request says what the overnight run may and may not do so IT can answer it | decided: 2026-12-29 | verdict: keep

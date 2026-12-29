@@ -185,6 +185,15 @@ export const alwaysOn=f=>[`Nothing is sent, posted, paid, deleted or filed witho
  'Never ask me for a password, code, card number or key in this chat. Secrets go in my password manager or in the tool\'s own secret store.',
  'Never go over the spend cap written in PLAN.md, and never switch on auto-reload. Anything over it is held, not suggested.',
  recordsLine(f)];
+// What night shift needs depends on the AI (29 Dec 2026). A Copilot scheduled prompt runs with no computer left on,
+// and Grok has no scheduled way at all, so neither may wait for "a computer stays on".
+const NIGHT_SKILL='your-ai-system/skills/night-shift/SKILL.md';
+function nightRule(f){
+ const own=f.noSchedule?f.ai.name:'',ask='Then ask me to switch it on as the AI setup step ends',tail=' Never switch it on while every open item waits on me.';
+ if(own==='Copilot')return `Night shift: off unless ${NIGHT_SKILL} is in my folder. ${ask}, only once IT has allowed scheduled prompts.${tail}`;
+ if(own==='Grok')return `Night shift: by hand only, never scheduled, and off unless ${NIGHT_SKILL} is in my folder. ${ask}.${tail}`;
+ return `Night shift: off unless PLAN.md says a computer stays on and ${NIGHT_SKILL} is in my folder. ${ask}, after IT allows scheduled runs where IT decides.${tail}`;
+}
 // One rule block, the same in every AI's instructions. Both paces live here and the Pace line in PLAN.md picks one.
 export function ruleBlock(f){
  return ['## How we work: plan, pace, money and safety',
@@ -198,7 +207,7 @@ export function ruleBlock(f){
   `Money: ${f.money.line}`,...safetyLines(f),
   ...(ownComputer(f)?[ONE_HEAVY_RULE]:[]),
   ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, send only the columns the job needs, never card, bank, tax or ID numbers or passwords, and check the data settings of my AI plan before the first real record.`]:[]),
-  ...(f.phone?[]:['Night shift: off unless PLAN.md says a computer stays on and your-ai-system/skills/night-shift/SKILL.md is in my folder. Then ask me to switch it on as the AI setup step ends, after IT allows scheduled runs where IT decides. Never switch it on while every open item waits on me.']),
+  ...(f.phone?[]:[nightRule(f)]),
   'End every sitting with three lines at the top of PLAN.md: done, next, waits on you.'].join('\n');
 }
 

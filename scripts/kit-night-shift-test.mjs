@@ -141,6 +141,12 @@ for(const [c8,name] of [['copilot','Copilot'],['bedrock','Amazon Bedrock']]){con
  assert.doesNotMatch(t,/### (Web|Desktop|Terminal|Overnight)|claude -p/,'Grok: no scheduling steps');
  assert.doesNotMatch(files[IT],/overnight, only inside one folder/,'Grok: the IT request promises no overnight run');}
 {const t=kitOf('functional','web',{c8:['claude']}).files[SKILL];assert.match(t,/### Web: scheduled tasks/,'an AI with scheduled tasks keeps the steps');}
+// No file of a Copilot or Grok kit makes night shift wait for a computer left on: neither way of running it uses one.
+for(const [ai,rule] of [['copilot',/Night shift: off unless [^\n]*SKILL\.md is in my folder\.[^\n]*only once IT has allowed scheduled prompts/],['grok',/Night shift: by hand only, never scheduled/]]){
+ const files=companyKit(ai);
+ assert.deepEqual(Object.entries(files).filter(([,v])=>typeof v==='string'&&/\b(if|says) a computer stays on/i.test(v)).map(([n])=>n),[],`${ai}: no file waits for a computer that stays on`);
+ assert.match(files['your-ai-system/CLAUDE.md'],rule,`${ai}: the AI is told when to offer night shift`);}
+assert.match(companyKit('bedrock')['your-ai-system/CLAUDE.md'],/Night shift: off unless PLAN\.md says a computer stays on/,'Bedrock: runs on a computer, so the rule keeps that condition');
 // The run pages follow the same fact: no page promises an AI scheduled tasks it does not have.
 for(const c8 of ['copilot','bedrock','grok','claude'])for(const page of ['RUN-WHERE.md','RUN-LEAN.md']){const t=kitOf('functional','web',{c8:[c8]}).files[page];
  assert.match(t,/Use your AI plan for the work you do yourself/,`${c8} ${page}: the plan line stays`);
