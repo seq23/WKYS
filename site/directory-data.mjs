@@ -165,6 +165,11 @@ export const ENTRIES = [
     sources: [['Nanonets', 'https://www.nanonets.com/'], S.power, S.zapier] },
   { slug: 'po-email-to-order-draft', title: 'Turn emailed purchase orders into draft orders', kind: 'workflow', ind: ['distribution', 'manufacturing'], level: 'Intermediate', cost: 'Paid document reader; free trial usually available',
     summary: 'POs that arrive as PDFs are read automatically, and a draft order waits for someone to check and approve it.',
+    faq: [
+      ['What should I do when the reader cannot match a SKU?', 'Leave the order in draft. Compare the item code and unit of measure with the original purchase order before correcting the draft.'],
+      ['How do I avoid creating the same order twice?', 'Check the customer and purchase order number against existing drafts and orders before creating a draft. Send possible matches to the reviewer.'],
+      ['How do I test this before connecting my order system?', 'Run a small batch of past orders into a test sheet. Compare every line, quantity and shipping address with the original PDFs before enabling draft creation.'],
+    ],
     steps: ['Forward POs to one inbox (orders@).', 'Connect that inbox to a document reader and teach it your top customers\' PO layouts.', 'Send each extracted order to a sheet or your order system as a draft, never as final.', 'A person checks quantity, price and ship-to, then approves.'],
     tools: [T.nanonets, T.zapier, T.power], watch: 'Start with your three biggest customers\' layouts; add others only once those are reliable.',
     sources: [['Nanonets', 'https://www.nanonets.com/'], S.power] },

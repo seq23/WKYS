@@ -313,7 +313,11 @@ export default [
         ['Quote and lead follow-up', 'Drafts ready to send', 'Check and press send'],
         ['Tidying lists and files', 'Duplicates and gaps found', 'Decide what to remove'],
       ] } },
-      { h2: 'How do you pick the first job?', p: ['Look for one that repeats every week, takes you at least an hour and is easy to check. Then do the math with your own numbers: an hour a week at $30 an hour is about $130 a month, against $20 for [Claude Pro](https://claude.com/pricing). Checking the work takes some of that hour back.'] },
+      { h2: 'How do you pick the first job?', list: { type: 'ol', items: [
+        'Choose a task you repeat every week with an output you can verify, such as a report from a spreadsheet.',
+        'Time one manual run. Then time a trial with Claude Code, including setup, review and corrections.',
+        'Compare the time you save with the plan price. An hour saved per week at $30 an hour is about $130 a month. Check the current [Claude Pro price](https://claude.com/pricing) before subscribing.',
+      ] } },
       { h2: 'What changes for a team?', list: { items: ['A small tool may stop earning its fee once the AI does its job: check each one before you cancel.', 'A named person approves what goes to customers.', 'Jobs and rules are written down, so they do not live in one head.'] } },
     ],
     faq: [
