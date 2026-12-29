@@ -148,6 +148,7 @@ for(const [ai,rule] of [['copilot',/Night shift: off unless [^\n]*SKILL\.md is i
  assert.match(files['your-ai-system/CLAUDE.md'],rule,`${ai}: the AI is told when to offer night shift`);}
 assert.match(companyKit('bedrock')['INTERVIEW-ME.md'],/Is there a computer that stays on\?/,'Bedrock: the interview still asks, since its run needs one');
 assert.match(companyKit('bedrock')['your-ai-system/CLAUDE.md'],/Night shift: off unless PLAN\.md says a computer stays on/,'Bedrock: runs on a computer, so the rule keeps that condition');
+assert.match(companyKit('bedrock')['START-HERE.md'],/your coach asks as step A ends, if a computer stays on\)/,'Bedrock: START says night shift needs a computer that stays on');
 // The run pages follow the same fact: no page promises an AI scheduled tasks it does not have.
 for(const c8 of ['copilot','bedrock','grok','claude'])for(const page of ['RUN-WHERE.md','RUN-LEAN.md']){const t=kitOf('functional','web',{c8:[c8]}).files[page];
  assert.match(t,/Use your AI plan for the work you do yourself/,`${c8} ${page}: the plan line stays`);

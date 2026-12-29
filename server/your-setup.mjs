@@ -187,7 +187,7 @@ export const alwaysOn=f=>[`Nothing is sent, posted, paid, deleted or filed witho
  recordsLine(f)];
 // What night shift needs depends on the AI (29 Dec 2026). A Copilot scheduled prompt runs with no computer left on,
 // and Grok has no scheduled way at all, so neither waits for, records or asks about "a computer stays on".
-const noComputerQuestion=f=>f.phone||(f.noSchedule&&(f.ai.name==='Copilot'||f.ai.name==='Grok'));
+export const noComputerQuestion=f=>f.phone||(f.noSchedule&&(f.ai.name==='Copilot'||f.ai.name==='Grok'));
 const NIGHT_SKILL='your-ai-system/skills/night-shift/SKILL.md';
 function nightRule(f){
  const own=f.noSchedule?f.ai.name:'',ask='Then ask me to switch it on as the AI setup step ends',tail=' Never switch it on while every open item waits on me.';
