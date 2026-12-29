@@ -539,7 +539,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
    '## Done-test',`- Test: ${a.test}\n- Expected: ${a.expected}\n- If it fails: ${a.failure}\n- Rollback: ${a.rollback}`,
    ...(rows.length?['## When',oneCheckRows(rows).map(r=>`- Days ${r.window||'?'}: ${r.action} (exit gate: ${r.exit_gate})`).join('\n')]:[]),
    ...(pick?[pickSection(pick,setup)]:[]),
-   '## Steps, settings and prompts',paras(p.plannedById[id]).replace('Implementation steps (review, do not execute automatically):','Implementation steps (work through them with me, one at a time):')].join('\n\n')+'\n';
+   '## Steps, settings and prompts',paras(p.plannedById[id])].join('\n\n')+'\n';
  }
  // Each tested spreadsheet, already built, beside its workflow file. A workflow with no tested design has none.
  for(const s of sheetFiles(decisions).filter(s=>p.order.includes(s.workflow_id))){
@@ -618,7 +618,9 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
  const lineBreaks=t=>t.split('\n').map(l=>l.replace(/[ \t]*¶[ \t]*/g,'\n'+(/^\s*(?:- |\d+\. )/.test(l)?'  ':''))).join('\n');
  // In the kit the handoff is the file named everything-in-one.txt, so every file calls it by the name the buyer can find.
  const fileName=t=>t.replace(/\b[Tt]he handoff file\b/g,ONE_FILE);
- for(const [n,t] of Object.entries(files))if(n!=='your-answers.json'&&typeof t==='string')files[n]=fileName(lineBreaks(shortCheck(oneDoor(t))));
+ // The kit's guide walks these steps with the buyer, so no kit file may forbid running them.
+ const walked=t=>t.replaceAll('Implementation steps (review, do not execute automatically):','Implementation steps (work through them with me, one at a time):');
+ for(const [n,t] of Object.entries(files))if(n!=='your-answers.json'&&typeof t==='string')files[n]=walked(fileName(lineBreaks(shortCheck(oneDoor(t)))));
  return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology',setup};
 }
 // OPEN-WORK.md as it leaves us: every workflow not built yet with its real date, and the steps only the buyer can do.

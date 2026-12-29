@@ -51,7 +51,7 @@ assert.ok(texts.some(([,t])=>t.includes('Open everything-in-one.txt first.')),'t
 for(const [name,t] of texts)assert.doesNotMatch(t,/\b[Tt]he handoff file\b/,`${name} names a file that does not exist`);
 const workflows=texts.filter(([name])=>name.startsWith('workflows/')&&name.endsWith('.md'));
 assert.ok(workflows.some(([,t])=>t.includes('Implementation steps (work through them with me, one at a time):')),'the fixture kit has steps');
-for(const [name,t] of workflows)assert.doesNotMatch(t,/do not execute automatically/,name);
+for(const [name,t] of texts)assert.doesNotMatch(t,/do not execute automatically/,name);
 
 // The example job is one this kit has.
 const home=setupFacts({},{lane:'personal',family:'combined',order:['W3']});
