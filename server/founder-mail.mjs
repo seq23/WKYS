@@ -180,15 +180,22 @@ function disputeMail({problem,what,dispute,closed,charge,order,refunded}){
  const status=dispute?.status,part=order&&Number.isInteger(dispute?.amount)&&dispute.amount<order.amount?money(dispute.amount):'';
  const refundNote=refunded?' A refund is also on record, so check Stripe before you refund anything.':'';
  const noSecond=' If it becomes a dispute, Stripe takes the money then: do not count on a second alert from here, watch Stripe, Disputes.';
- const asking='their bank is asking about '+charge,free='Yes, and nothing is held back by this inquiry: ';
- if(status==='warning_needs_response')return problem(asking,free+'their bank is only asking for information. It is not a dispute.'+refundNote,'Open Stripe, Transactions, and answer before the deadline shown there'+(refunded?'.':', or refund the charge in full.')+noSecond);
+ const asking='their bank is asking about '+charge;
+ // With a refund on record the money is not simply "taken", so no inquiry line opens with a yes.
+ const taken=refunded?'It was taken, and a refund is on record (Stripe shows how much). Nothing':'Yes, and nothing',free=taken+' is held back by this inquiry: ';
+ // Stripe can take a fee of its own on a dispute, and usually keeps it: https://docs.stripe.com/disputes/how-disputes-work
+ const fee=' Stripe may also have taken a dispute fee.',held='holding '+(part?part+' of it':'it')+' back';
+ if(status==='warning_needs_response')return problem(asking,free+'their bank is only asking for information. It is not a dispute.','Open Stripe, Transactions, and answer before the deadline shown there'+(refunded?'.':', or refund the charge in full.')+noSecond);
  if(status==='warning_under_review')return problem(asking,free+'it is not a dispute. Their bank is reviewing the answer.','Nothing to send now. Check it in Stripe, Transactions.'+noSecond);
- if(status==='warning_closed')return problem('the bank inquiry on '+charge+' is closed','Yes, and nothing was held back by this inquiry: it closed without becoming a dispute.','Nothing to do for it.');
+ if(status==='warning_closed')return problem('the bank inquiry on '+charge+' is closed',taken+' was held back by this inquiry: it closed without becoming a dispute.','Nothing to do for it.');
  const disputed='they disputed '+charge;
- if(status==='needs_response')return problem(disputed,'Yes, and their bank is holding '+(part?part+' of it':'it')+' back.'+refundNote,'Open Stripe, Disputes, and answer before the deadline shown there.');
- if(status==='under_review')return problem(disputed,'Yes, and their bank is holding '+(part?part+' of it':'it')+' back while it decides.'+refundNote,'An answer is in. Nothing to send now; check Stripe, Disputes, for the result.');
- if(status==='won')return problem('you won the dispute on '+charge,'Yes. Their bank decided for you and returns the disputed money.','Nothing to do for it.');
- if(status==='lost')return problem('you lost the dispute on '+charge,'It was taken, and the disputed money'+(part?' ('+part+')':'')+' has gone back to them.','Stop any work you do not owe them, and check the amount in Stripe, Disputes.');
+ if(status==='needs_response')return problem(disputed,'Yes, and their bank is '+held+'.'+fee+refundNote,'Open Stripe, Disputes, and answer before the deadline shown there.');
+ if(status==='under_review')return problem(disputed,'Yes, and their bank is '+held+' while it decides.'+fee+refundNote,'An answer is in. Nothing to send now; check Stripe, Disputes, for the result.');
+ if(status==='appeal_needs_response')return problem('the dispute on '+charge+' is on appeal and needs your answer','Yes, and their bank is '+held+'.'+fee+refundNote,'Open Stripe, Disputes, and read the appeal before the deadline shown there. Answering an appeal can cost a further fee that is not returned; not answering loses the dispute.');
+ if(status==='appeal_under_review')return problem('the dispute on '+charge+' is on appeal','Yes, and their bank is '+held+' while the appeal is decided.'+fee+refundNote,'Nothing to send now; check Stripe, Disputes, for the result.');
+ if(status==='prevented')return problem('the dispute on '+charge+' did not become a chargeback','Not known from here. Stripe shows whether it was refunded to them or you still have it.','Open Stripe, Transactions, and check for a refund.');
+ if(status==='won')return problem('you won the dispute on '+charge,'Yes. Their bank decided for you and returns the disputed money. A dispute fee, if Stripe took one, usually does not come back.'+refundNote,'Nothing to do for it.');
+ if(status==='lost')return problem('you lost the dispute on '+charge,'It was taken, and the disputed money'+(part?' ('+part+')':'')+' has gone back to them.'+fee+refundNote,'Stop any work you do not owe them, and check the amount in Stripe, Disputes.');
  if(what==='charge.dispute.closed')return problem('the dispute on '+charge+' is closed','Stripe shows whether you kept it or lost it.','Open Stripe, Disputes, and check the result.');
  if(closed)return problem(disputed,'This dispute has since closed. Stripe shows whether you kept the money or lost it.','Open Stripe, Disputes, and check the result.');
  return problem('their bank is querying or disputing '+charge,'Not known from here. Stripe shows whether their bank is holding the money.','Open Stripe, check Disputes and Transactions, and answer before any deadline shown there.');
@@ -217,7 +224,10 @@ function moneyMail(env,{order,contact,exception,history=[],related=null,dispute=
   if(!current)return problem('one payment try failed — look in Stripe ('+item+')','Not by this attempt. '+unchecked,'Look in Stripe before you follow up.');
   return problem('their payment did not go through ('+item+')','No. Nothing was collected.','Nothing today. Follow up if you want the sale.');
  }
- if(what==='charge.refunded')return problem('a refund on '+ref,'It was taken and has been sent back (fully or partly; Stripe shows which).','Check the refund in Stripe and stop any work you do not owe them.');
+ if(what==='charge.refunded'){
+  const also=seen('charge.dispute.created')||seen('charge.dispute.closed');
+  return problem('a refund on '+ref,'It was taken and has been sent back (fully or partly; Stripe shows which).'+(also?' A dispute or bank inquiry is also on record.':''),'Check the refund '+(also?'and Stripe, Disputes,':'in Stripe')+' and stop any work you do not owe them.');
+ }
  if(what==='charge.dispute.created'||what==='charge.dispute.closed')return disputeMail({problem,what,dispute,closed:closedSince(history,exception),charge,order,refunded:seen('charge.refunded')});
  if(what==='checkout.rotation_paid_hold'||what==='checkout.canceled_paid_hold'){
   const where=what==='checkout.canceled_paid_hold'?'they paid for a canceled order':'they paid on an old checkout page';

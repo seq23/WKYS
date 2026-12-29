@@ -172,33 +172,47 @@ for(const f of [
  event('charge.refunded',{},{contact:{...BUYER,email:'a@example.invalid'}})
 ])assert.match(f.subject,/^TEST — NOT A SALE — test payment event/);
 
-const holding=/holding [^.]*back|has gone back/;
+const holding=/holding [^.]*back|has gone back/,fee=/Stripe may also have taken a dispute fee\./;
 const statuses={
  warning_needs_response:['their bank is asking about a $1,500 charge',/nothing is held back by this inquiry: their bank is only asking for information\. It is not a dispute\.[\s\S]*Stripe, Transactions, and answer before the deadline[\s\S]*or refund the charge in full\.[\s\S]*do not count on a second alert/],
  warning_under_review:['their bank is asking about a $1,500 charge',/nothing is held back by this inquiry: it is not a dispute\.[\s\S]*do not count on a second alert/],
  warning_closed:['the bank inquiry on a $1,500 charge is closed',/nothing was held back by this inquiry/],
  needs_response:['they disputed a $1,500 charge',/their bank is holding it back\.[\s\S]*Stripe, Disputes, and answer before the deadline/],
  under_review:['they disputed a $1,500 charge',/their bank is holding it back while it decides\./],
- won:['you won the dispute on a $1,500 charge',/decided for you and returns the disputed money/],
- lost:['you lost the dispute on a $1,500 charge',/the disputed money has gone back to them/]
+ won:['you won the dispute on a $1,500 charge',/decided for you and returns the disputed money\. A dispute fee, if Stripe took one, usually does not come back\./],
+ lost:['you lost the dispute on a $1,500 charge',/the disputed money has gone back to them/],
+ appeal_needs_response:['the dispute on a $1,500 charge is on appeal and needs your answer',/their bank is holding it back\.[\s\S]*read the appeal before the deadline[\s\S]*not answering loses the dispute/],
+ appeal_under_review:['the dispute on a $1,500 charge is on appeal',/their bank is holding it back while the appeal is decided\.[\s\S]*Nothing to send now/],
+ prevented:['the dispute on a $1,500 charge did not become a chargeback',/Not known from here\. Stripe shows whether it was refunded to them or you still have it\./]
 };
+const held=['needs_response','under_review','lost','appeal_needs_response','appeal_under_review'];
 for(const type of ['charge.dispute.created','charge.dispute.closed'])for(const [status,[headline,body]] of Object.entries(statuses)){
  const got=event(type,{},{dispute:{status,amount:150000}});
  assert.equal(got.subject,'⚠️ REAL CUSTOMER — '+headline,type+' '+status);
  assert.match(got.text,body,type+' '+status);
- if(!['needs_response','under_review','lost'].includes(status))assert.doesNotMatch(got.text,holding,type+' '+status);
+ if(!held.includes(status))assert.doesNotMatch(got.text,holding,type+' '+status);
+ // Stripe's own fee is named wherever the money is held or gone.
+ if(held.includes(status))assert.match(got.text,fee,type+' '+status);
 }
 // A dispute for part of the order says how much, not all of it.
-for(const [status,words] of [['needs_response',/holding \$500 of it back\./],['under_review',/holding \$500 of it back while it decides/],['lost',/the disputed money \(\$500\) has gone back/]])
+for(const [status,words] of [['appeal_needs_response',/holding \$500 of it back\./],['appeal_under_review',/holding \$500 of it back while the appeal/],['needs_response',/holding \$500 of it back\./],['under_review',/holding \$500 of it back while it decides/],['lost',/the disputed money \(\$500\) has gone back/]])
  assert.match(event('charge.dispute.created',{},{dispute:{status,amount:50000}}).text,words,status);
 // A status this mail does not know, or none read: never a claim that money is held, or that it is safe.
-for(const dispute of [null,{status:'prevented',amount:150000},{status:'something_new'}]){
+for(const dispute of [null,{status:'something_new'}]){
  const got=event('charge.dispute.created',{},{dispute});
  assert.match(got.text,/Not known from here\. Stripe shows whether their bank is holding the money\./,JSON.stringify(dispute));
  assert.doesNotMatch(got.text,/nothing is held|holding it back/,JSON.stringify(dispute));
 }
-// The inquiry mail does not offer a refund it already has on record.
-assert.doesNotMatch(event('charge.dispute.created',{},{dispute:{status:'warning_needs_response'},history:[{event_type:'charge.refunded'}]}).text,/or refund the charge/);
+// With a refund on record: no inquiry opens with "Money taken: Yes" or offers that refund again, and a settled dispute names it.
+const refundedBefore=status=>event('charge.dispute.created',{},{dispute:{status,amount:150000},history:[{event_type:'charge.refunded'}]}).text;
+for(const status of ['warning_needs_response','warning_under_review','warning_closed']){
+ assert.match(refundedBefore(status),/Money taken: It was taken, and a refund is on record \(Stripe shows how much\)\. Nothing (is|was) held back/,status);
+ assert.doesNotMatch(refundedBefore(status),/Money taken: Yes|or refund the charge/,status);
+}
+for(const status of [...held,'won'])assert.match(refundedBefore(status),/A refund is also on record/,status);
+// A refund mail says when a dispute or inquiry is on the same order, and not otherwise.
+for(const type of ['charge.dispute.created','charge.dispute.closed'])assert.match(event('charge.refunded',{},{history:[{event_type:type}]}).text,/A dispute or bank inquiry is also on record\.\nWhat to do: Check the refund and Stripe, Disputes,/,type);
+assert.doesNotMatch(event('charge.refunded').text,/dispute|inquiry/);
 
 // Reading the facts: the right row for each kind of notice, and an unreadable record is never a sale or a test.
 const tables=()=>({
