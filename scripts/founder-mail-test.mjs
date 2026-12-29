@@ -1,5 +1,7 @@
 // Every founder email, readable from the subject alone: real money, nothing happened, test, or a customer who needs her.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
 import {founderMail,founderVerdict,needsOrder,leadWith} from '../server/founder-mail.mjs';
 import {notificationTick} from '../server/fulfillment.mjs';
 import {autorevFounderMail,sendFounderMail} from '../server/auto-revision.mjs';
@@ -155,20 +157,64 @@ assert.equal(m.subject,'⚠️ REAL CUSTOMER — one payment try failed — thei
 assert.doesNotMatch(m.text,/Nothing was collected/);
 const real={
  'charge.refunded':'a refund on their $1,500 Blueprint order',
- 'charge.dispute.created':'they disputed a $1,500 charge',
+ 'charge.dispute.created':'their bank is querying or disputing a $1,500 charge',
  'charge.dispute.closed':'the dispute on a $1,500 charge is closed',
  'checkout.rotation_paid_hold':'they paid on an old checkout page and the money is on hold',
  'charge.other':'a payment problem (charge.other)'
 };
 for(const [type,words] of Object.entries(real))assert.equal(event(type).subject,'⚠️ REAL CUSTOMER — '+words,type);
 assert.equal(event('charge.refunded',null).subject,'⚠️ REAL CUSTOMER — a refund on a payment');
-assert.equal(event('charge.dispute.created',null).subject,'⚠️ REAL CUSTOMER — they disputed a charge');
+assert.equal(event('charge.dispute.created',null).subject,'⚠️ REAL CUSTOMER — their bank is querying or disputing a charge');
 assert.match(event('charge.refunded').text,/fully or partly/);
 for(const f of [
  event('charge.refunded',{stripe_session:'cs_test_a'}),
  event('charge.refunded',{},{exception:{event_type:'charge.refunded',provider_object:'cs_test_b'}}),
  event('charge.refunded',{},{contact:{...BUYER,email:'a@example.invalid'}})
 ])assert.match(f.subject,/^TEST — NOT A SALE — test payment event/);
+
+const holding=/holding [^.]*back|has gone back/,fee=/Stripe may also have taken a dispute fee\./;
+const statuses={
+ warning_needs_response:['their bank is asking about a $1,500 charge',/nothing is held back by this inquiry: their bank is only asking for information\. It is not a dispute\.[\s\S]*Stripe, Transactions, and answer before the deadline[\s\S]*or refund the charge in full\.[\s\S]*do not count on a second alert/],
+ warning_under_review:['their bank is asking about a $1,500 charge',/nothing is held back by this inquiry: it is not a dispute\.[\s\S]*do not count on a second alert/],
+ warning_closed:['the bank inquiry on a $1,500 charge is closed',/nothing was held back by this inquiry/],
+ needs_response:['they disputed a $1,500 charge',/their bank is holding it back\.[\s\S]*Stripe, Disputes, and answer before the deadline/],
+ under_review:['they disputed a $1,500 charge',/their bank is holding it back while it decides\./],
+ won:['you won the dispute on a $1,500 charge',/decided for you and returns the disputed money\. A dispute fee, if Stripe took one, usually does not come back\./],
+ lost:['you lost the dispute on a $1,500 charge',/the disputed money has gone back to them/],
+ appeal_needs_response:['the dispute on a $1,500 charge is on appeal and needs your answer',/their bank is holding it back\.[\s\S]*read the appeal before the deadline[\s\S]*Appealing costs a fee that is not returned\. If it goes to arbitration, the card network can add fees of more than \$600, usually charged to the side that loses\. Not answering loses the dispute\./],
+ appeal_under_review:['the dispute on a $1,500 charge is on appeal',/their bank is holding it back while the appeal is decided\.[\s\S]*Nothing to send now/],
+ prevented:['the dispute on a $1,500 charge did not become a chargeback',/Not known from here\. Stripe shows whether it was refunded to them or you still have it\./]
+};
+const held=['needs_response','under_review','lost','appeal_needs_response','appeal_under_review'];
+for(const type of ['charge.dispute.created','charge.dispute.closed'])for(const [status,[headline,body]] of Object.entries(statuses)){
+ const got=event(type,{},{dispute:{status,amount:150000}});
+ assert.equal(got.subject,'⚠️ REAL CUSTOMER — '+headline,type+' '+status);
+ assert.match(got.text,body,type+' '+status);
+ if(!held.includes(status))assert.doesNotMatch(got.text,holding,type+' '+status);
+ // Stripe's own fee is named wherever the money is held or gone.
+ if(held.includes(status))assert.match(got.text,fee,type+' '+status);
+}
+// A dispute for part of the order says how much, not all of it.
+for(const [status,words] of [['appeal_needs_response',/holding \$500 of it back\./],['appeal_under_review',/holding \$500 of it back while the appeal/],['needs_response',/holding \$500 of it back\./],['under_review',/holding \$500 of it back while it decides/],['lost',/the disputed money \(\$500\) has gone back/]])
+ assert.match(event('charge.dispute.created',{},{dispute:{status,amount:50000}}).text,words,status);
+// A status this mail does not know, or none read: never a claim that money is held, or that it is safe.
+for(const dispute of [null,{status:'something_new'}]){
+ const got=event('charge.dispute.created',{},{dispute});
+ assert.match(got.text,/Not known from here\. Stripe shows whether their bank is holding the money\./,JSON.stringify(dispute));
+ assert.doesNotMatch(got.text,/nothing is held|holding it back/,JSON.stringify(dispute));
+}
+// With a refund on record: no inquiry opens with "Money taken: Yes" or offers that refund again, and a settled dispute names it.
+const refundedBefore=status=>event('charge.dispute.created',{},{dispute:{status,amount:150000},history:[{event_type:'charge.refunded'}]}).text;
+for(const status of ['warning_needs_response','warning_under_review','warning_closed']){
+ assert.match(refundedBefore(status),/Money taken: It was taken, and a refund is on record \(Stripe shows how much\)\. Nothing (is|was) held back/,status);
+ assert.doesNotMatch(refundedBefore(status),/Money taken: Yes|or refund the charge/,status);
+}
+for(const status of [...held,'won'])assert.match(refundedBefore(status),/A refund is also on record/,status);
+assert.match(refundedBefore('prevented'),/Money taken: It was taken, and a refund is on record \(Stripe shows how much\)\.[\s\S]*before you refund anything more\./);
+assert.doesNotMatch(refundedBefore('prevented'),/Not known from here|check for a refund/);
+// A refund mail says when a dispute or inquiry is on the same order, and not otherwise.
+for(const type of ['charge.dispute.created','charge.dispute.closed'])assert.match(event('charge.refunded',{},{history:[{event_type:type}]}).text,/A dispute or bank inquiry is also on record\.\nWhat to do: Check the refund and Stripe, Disputes,/,type);
+assert.doesNotMatch(event('charge.refunded').text,/dispute|inquiry/);
 
 // Reading the facts: the right row for each kind of notice, and an unreadable record is never a sale or a test.
 const tables=()=>({
@@ -205,10 +251,16 @@ assert.match(led.html,/a &lt;b&gt;<\/div><p>detail<\/p>$/);
 assert.deepEqual(leadWith(null,{subject:'old'}),{subject:'old'});
 
 // End to end through the real notice sender.
-const sendEnv={SPRY_FULFILLMENT_ENABLED:'true',SPRY_SUPABASE_URL:'https://mock.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'pub',SPRY_FUNNEL_SERVICE_KEY:'service',SPRY_RESEND_KEY:'mock',SPRY_EMAIL_FROM:'SPRY <test@example.invalid>',SPRY_URGENT_ALERT_TO:'founder@mail.test'};
+const sendEnv={SPRY_FULFILLMENT_ENABLED:'true',SPRY_SUPABASE_URL:'https://mock.supabase.co',SPRY_SUPABASE_PUBLISHABLE_KEY:'pub',SPRY_FUNNEL_SERVICE_KEY:'service',SPRY_RESEND_KEY:'mock',SPRY_STRIPE_SECRET:'mock',SPRY_EMAIL_FROM:'SPRY <test@example.invalid>',SPRY_URGENT_ALERT_TO:'founder@mail.test'};
 const realFetch=globalThis.fetch;let sent=null;
 let closed=null,mails=0;
-globalThis.fetch=async(url,o)=>{sent=JSON.parse(o.body);mails++;return Response.json({id:'receipt'});};
+// Stripe's side of a dispute: open and needing an answer unless a case says otherwise.
+let bank={},reads=[];
+globalThis.fetch=async(url,o)=>{
+ // Every call to Stripe is counted, whatever it asks for.
+ const stripe=String(url).startsWith('https://api.stripe.com/'),id=stripe&&String(url).match(/\/v1\/disputes\/(\w+)$/)?.[1];
+ if(stripe){reads.push([id||String(url),o.headers.Authorization,o.method||'GET',o.body]);return bank.down||!id?Response.json({},{status:500}):Response.json({id,status:'needs_response',amount:150000,...bank[id]});}
+ sent=JSON.parse(o.body);mails++;return Response.json({id:'receipt'});};
 async function notice(category,{target=ID,event_key,t=tables(),attempts=1,down=''}={}){
  const read=db(t);sent=null;closed=null;mails=0;
  const call=async(path,...rest)=>{
@@ -251,10 +303,11 @@ const ev=(event_type,n,order_id=ID)=>({event_id:'evt_'+n,event_type,order_id,pro
 const history=(types,order={status:'pending',paid_at:null})=>{const t=tables();Object.assign(t.spry_orders[0],order);t.spry_payment_exceptions=types.map((type,n)=>ev(type,n));t.spry_checkout_exception_receipts=[];return t;};
 const alert=(t,event_key=LIVE_KEY)=>notice('payment_exception',{event_key,t});
 const unpaid=m=>/nobody was charged|no money|nothing was collected|did not pay/i.test(m.subject+' '+m.text);
-const byWeight=[[HOLD,'they paid on an old checkout page and the money is on hold'],[DISPUTE,'they disputed a $1,500 charge'],[REFUND,'a refund on their $1,500 Blueprint order'],[CLOSED,'the dispute on a $1,500 charge is closed'],[FAILED_PAY,'their payment did not go through (Blueprint)'],[GONE,null]];
+const byWeight=[[HOLD,'they paid on an old checkout page and the money is on hold'],[DISPUTE,'they disputed a $1,500 charge'],[REFUND,'a refund on their $1,500 Blueprint order'],[CLOSED,'you lost the dispute on a $1,500 charge'],[FAILED_PAY,'their payment did not go through (Blueprint)'],[GONE,null]];
 for(const [i,[heavy,headline]] of byWeight.entries())for(const [light] of byWeight.slice(i+1))for(const pair of [[heavy,light],[light,heavy]]){
  // A refund or a dispute on the order changes what the heavier event may say; those have their own lines below.
  if((heavy===HOLD&&[REFUND,DISPUTE,CLOSED].includes(light))||(heavy===DISPUTE&&light===CLOSED))continue;
+ bank=heavy===CLOSED?{dp_1:{status:'lost'}}:{};
  // The failed try is on the order's current page.
  const got=await alert(history(pair,{status:'pending',paid_at:null,stripe_session:'cs_live_'+pair.indexOf(FAILED_PAY)}));
  const moved=[HOLD,DISPUTE,REFUND,CLOSED].includes(heavy);
@@ -268,10 +321,15 @@ for(const pair of [[HOLD,REFUND],[REFUND,HOLD]]){
  assert.match(got.text,/A refund is also on record/);
 }
 for(const pair of [[DISPUTE,CLOSED],[CLOSED,DISPUTE]]){
+ bank={dp_1:{status:'lost'}};
  const got=await alert(history(pair));
- assert.equal(got.subject,'⚠️ REAL CUSTOMER — they disputed a $1,500 charge');
- assert.match(got.text,/has since closed/);
- assert.doesNotMatch(got.text,/is holding it back/);
+ assert.equal(got.subject,'⚠️ REAL CUSTOMER — you lost the dispute on a $1,500 charge');
+ assert.doesNotMatch(got.text,/holding it back/);
+ // Stripe not readable on the third try: the order history still shows it closed.
+ bank={down:true};
+ await notice('payment_exception',{event_key:LIVE_KEY,t:history(pair),down:'stripe',attempts:3});
+ assert.match(sent.text,/has since closed/);
+ bank={};
 }
 for(const pair of [[DISPUTE,REFUND],[REFUND,DISPUTE]])assert.match((await alert(history(pair))).text,/A refund is also on record/,pair.join(' then '));
 const canceledHold=await alert(history([CANCELED],{status:'canceled',paid_at:null}));
@@ -328,9 +386,11 @@ for(const down of ['spry_payment_exceptions','spry_orders','spry_contacts']){
 const missing=history([REFUND]);missing.spry_orders=[];
 assert.ok(await alert(missing));
 assert.deepEqual([mails,closed],[1,'sent']);
+bank={};
 // Two disputes on one order: the first closed, the second open, keeps its deadline.
 const dispute=(type,n,id)=>({...ev(type,n),provider_object:id});
 const two=[dispute(DISPUTE,0,'dp_a'),dispute(CLOSED,1,'dp_a'),dispute(DISPUTE,2,'dp_b')];
+bank={dp_a:{status:'lost'}};
 for(const events of [two,[...two].reverse()])for(const key of [LIVE_KEY,'spry_payment_exceptions:evt_2:payment_exception:']){
  const t=history([]);t.spry_payment_exceptions=events.map(e=>({...e}));
  const got=await alert(t,key);
@@ -345,10 +405,10 @@ for(const key of [LIVE_KEY,'spry_payment_exceptions:evt_0:payment_exception:']){
  assert.doesNotMatch(got.text,/on hold|either refund it/,key);
 }
 const refundNamed=heldRefund();refundNamed.spry_payment_exceptions.push(ev(REFUND,2));
-refundNamed.spry_payment_exceptions[1].event_type=DISPUTE;
+Object.assign(refundNamed.spry_payment_exceptions[1],{event_type:DISPUTE,provider_object:'dp_1'});
 assert.match((await alert(refundNamed,'spry_payment_exceptions:evt_1:payment_exception:')).text,/A refund is also on record/,'the payment id finds the order and its other events');
 // A hold on an order with a dispute never offers a bare refund.
-for(const [others,also] of [[[DISPUTE],'a dispute is'],[[CLOSED],'a dispute is'],[[REFUND,DISPUTE],'a refund and a dispute are']]){
+for(const [others,also] of [[[DISPUTE],'a dispute or bank inquiry is'],[[CLOSED],'a dispute or bank inquiry is'],[[REFUND,DISPUTE],'a refund and a dispute or bank inquiry are']]){
  const got=await alert(history([HOLD,...others]));
  assert.equal(got.subject,'⚠️ REAL CUSTOMER — they paid on an old checkout page, and '+also+' also on this order',also);
  assert.match(got.text,/check Disputes, and see what is still held before you refund anything/,also);
@@ -365,6 +425,41 @@ for(const table of ['spry_payment_exceptions','spry_checkout_exception_receipts'
 {const read=db(heldRefund()),call=async(path,...rest)=>{if(path.includes('payment_intent=in'))throw new Error('down');return read(path,...rest);};
  const got=await founderVerdict(env,call,{category:'payment_exception',eventId:'evt_0',attempts:3,owners:[OWNER]});
  assert.equal(got.subject,'CHECK — could not confirm whether money moved — look in Stripe');}
+
+// An early bank inquiry, through the real sender: read with a GET, by the id the event stored, and nothing called held.
+for(const id of ['dp_1','du_1MtJUT2eZvKYlo2CNaw2HvEv']){
+ const t=history([DISPUTE]);t.spry_payment_exceptions[0].provider_object=id;
+ bank={[id]:{status:'warning_needs_response'}};reads=[];
+ const got=await alert(t);
+ assert.equal(got.subject,'⚠️ REAL CUSTOMER — their bank is asking about a $1,500 charge',id);
+ assert.match(got.text,/nothing is held back by this inquiry/,id);
+ assert.doesNotMatch(got.text,/holding|they disputed/,id);
+ assert.deepEqual(reads,[[id,'Bearer mock','GET',undefined]]);
+}
+// Stripe down, no key, another dispute back, no status, or an id that is not a dispute's: the notice waits and is read
+// again; on the third try one mail goes and says it does not know.
+const unsure=async(name,t=history([DISPUTE]))=>{
+ await notice('payment_exception',{event_key:LIVE_KEY,t,down:'stripe'});
+ assert.deepEqual([mails,closed],[0,'queued'],name);
+ const got=await notice('payment_exception',{event_key:LIVE_KEY,t,down:'stripe',attempts:3});
+ assert.deepEqual([mails,closed],[1,'sent'],name);
+ assert.equal(got.subject,'⚠️ REAL CUSTOMER — their bank is querying or disputing a $1,500 charge',name);
+ assert.match(got.text,/Not known from here/,name);
+ assert.doesNotMatch(got.text,/nothing is held|holding it back/,name);
+};
+for(const [name,side] of [['Stripe down',{down:true}],['another dispute',{dp_1:{id:'dp_other'}}],['no status',{dp_1:{status:null}}]]){bank=side;await unsure(name);}
+bank={};delete sendEnv.SPRY_STRIPE_SECRET;reads=[];
+await unsure('no key');
+assert.deepEqual(reads,[]);
+sendEnv.SPRY_STRIPE_SECRET='mock';
+const notOne=history([DISPUTE]);notOne.spry_payment_exceptions[0].provider_object='../balance';
+await unsure('not a dispute id',notOne);
+assert.deepEqual(reads,[]);
+// A test checkout's dispute, and an event that is not a dispute, never call Stripe.
+const testDispute=await alert(history([DISPUTE],{stripe_session:'cs_test_a'}));
+assert.match(testDispute.subject,/^TEST — NOT A SALE — test payment event/);
+await alert(history([REFUND]));
+assert.deepEqual(reads,[]);
 
 // The auto-revision alert: what it is on the order first, then who.
 const job={job_id:'j1',client_id:CLIENT,state:'ready',customer:{business:'Acme'}};
@@ -407,6 +502,71 @@ tick=await exception(2,{store:read,down:true});
 assert.deepEqual([tick.state,tick.subject],['queued',null],'an unread retry of a readable first try waits, it never sends a second kind of mail');
 tick=await exception(2,{store:read,to:'other@mail.test'});
 assert.deepEqual([tick.state,tick.subject],['failed',null],'changed recipients are never resent');
+// A reply lost on the way back: the retry sends the first body byte for byte. The stand-in keeps Resend's rule
+// (resend.com/docs/dashboard/emails/idempotency-keys): same key and body, same answer; same key, new body, 409.
+{
+ const mockFetch=globalThis.fetch,resend=new Map(),posts=[];let lose=false;
+ globalThis.fetch=async(url,o)=>{
+  if(String(url)!=='https://api.resend.com/emails')return mockFetch(url,o);
+  const key=o.headers['Idempotency-Key'];posts.push(o.body);
+  if(resend.has(key)&&resend.get(key)!==o.body)return Response.json({name:'invalid_idempotent_request'},{status:409});
+  resend.set(key,o.body);
+  if(lose){lose=false;throw new Error('reply lost');}
+  return Response.json({id:'receipt'});
+ };
+ // The bank's answer changes between tries, so a freshly written mail would differ from the first.
+ const send=async(store,attempts,{status='warning_needs_response',to=OWNER,noStore=false,down=false}={})=>{
+  bank={dp_1:{status}};posts.length=0;
+  const read=db(history([DISPUTE]));
+  const call=async(path,method,body)=>{
+   if(path.includes('spry_keep_notice_payload')){
+    if(noStore)throw new Error('function does not exist');
+    assert.deepEqual([body.p_id,body.p_lease],[ROW,ROW]);
+    if(store.payload===undefined&&body.p_payload)store.payload=body.p_payload;
+    return store.payload??null;
+   }
+   if(path.includes('spry_wl_digest'))return null;
+   if(path.includes('spry_wl_claim'))return [{id:ROW,lease:ROW,category:'payment_exception',target:ID,attempts,event_key:LIVE_KEY}];
+   if(path.includes('spry_wl_notify_settings'))return [{enabled:true,categories:['*'],recipients:[to]}];
+   if(path.includes('spry_wl_notifications'))return [{id:ROW}];
+   if(down)throw new Error('database unread');
+   return read(path,method,body);
+  };
+  return (await notificationTick(sendEnv,call)).state;
+ };
+ const store={};lose=true;
+ assert.equal(await send(store,1),'queued');
+ const first=posts[0];
+ assert.match(JSON.parse(first).text,/nothing is held back by this inquiry/);
+ assert.equal(await send(store,2,{status:'needs_response'}),'done','the retry is never refused');
+ assert.deepEqual(posts,[first]);
+ // The kept mail needs no second read of the order or the bank.
+ assert.equal(await send(store,2,{down:true}),'done');
+ assert.deepEqual(posts,[first]);
+ // Changed recipients: the kept mail is never sent to the old list.
+ resend.clear();
+ assert.equal(await send(store,2,{to:'other@mail.test'}),'done');
+ assert.deepEqual(JSON.parse(posts[0]).to,['other@mail.test']);
+ // A first try that never reached the store (Stripe unread, say) writes and keeps the mail on the retry.
+ resend.clear();const late={};
+ assert.equal(await send(late,2),'done');
+ assert.equal(late.payload,posts[0]);
+ // No store yet (the SQL not applied) or a store that fails: the alert still goes, on the first try and a retry.
+ for(const attempts of [1,2]){
+  resend.clear();
+  assert.equal(await send({},attempts,{noStore:true}),'done');
+  assert.equal(posts.length,1);
+ }
+ globalThis.fetch=mockFetch;
+}
+// The store's SQL adds one function and its version row; the runners apply it, probe for it and run its fixture.
+const keepSql=readFileSync(new URL('../supabase/notice-payload-keep.sql',import.meta.url),'utf8').replace(/^--.*$/gm,'');
+assert.doesNotMatch(keepSql,/\b(drop|delete|truncate|alter|update\s+public)\b/i);
+assert.match(keepSql,/grant execute on function public\.spry_keep_notice_payload\(uuid,uuid,text\) to service_role;/);
+assert.ok(additiveMigrations.some(([k,x])=>k==='notice_payload_keep'&&x==='notice-payload-keep.sql'));
+assert.match(schemaProbeSQL,/spry_schema_version where migration='notice-payload-keep'\) as notice_payload_keep/);
+assert.ok(smokeFixtures.includes('notice-payload-keep-smoke.sql'));
+
 // Service alerts switch: a real customer's undelivered email alerts the founder; a test record never does,
 // and a contact that cannot be read sends nothing.
 sendEnv.SPRY_SERVICE_ALERTS_ENABLED='true';

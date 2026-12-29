@@ -32,6 +32,8 @@ eventVersion=-1;await assert.rejects(reconcileOne({SPRY_STRIPE_SECRET:'sk_live_m
 observationApplied=true;
 const dispute={id:'dp_123',charge:'ch_123',payment_intent:'pi_test123',livemode:true,status:'lost'};
 disputes={has_more:false,data:[dispute]};await reconcileOne({SPRY_STRIPE_SECRET:'sk_live_mock'},reconcileCall,order);assert.equal(calls.at(-1).body.p_dispute,'lost');
+// Stripe writes dispute ids two ways; its own API reference shows du_.
+dispute.id='du_1MtJUT2eZvKYlo2CNaw2HvEv';await reconcileOne({SPRY_STRIPE_SECRET:'sk_live_mock'},reconcileCall,order);assert.equal(calls.at(-1).body.p_dispute,'lost');dispute.id='dp_123';
 dispute.status='won';await reconcileOne({SPRY_STRIPE_SECRET:'sk_live_mock'},reconcileCall,order);assert.equal(calls.at(-1).body.p_dispute,'won');
 dispute.status='unknown_future_status';await reconcileOne({SPRY_STRIPE_SECRET:'sk_live_mock'},reconcileCall,order);assert.equal(calls.at(-1).body.p_dispute,'open');
 const before=calls.length;dispute.charge='ch_other';await assert.rejects(reconcileOne({SPRY_STRIPE_SECRET:'sk_live_mock'},reconcileCall,order),/Dispute evidence incomplete/);assert.equal(calls.length,before);

@@ -74,7 +74,7 @@ export async function reconcileOne(env,c,order,{scheduled=false}={}){
  need(p.livemode===true&&p.id===order.stripe_payment_intent&&p.currency==='usd'&&p.amount===order.amount&&p.status==='succeeded'&&charge?.livemode===true&&/^ch_[A-Za-z0-9]+$/.test(charge.id||'')&&charge.payment_intent===p.id&&charge.currency==='usd'&&charge.paid===true&&typeof charge.disputed==='boolean'&&Number.isSafeInteger(charge.amount_captured)&&Number.isSafeInteger(charge.amount_refunded)&&charge.amount_captured>=0&&charge.amount_captured<=order.amount&&charge.amount_refunded>=0&&charge.amount_refunded<=charge.amount_captured,502,'Payment evidence mismatch.');
  // Always check dispute history: a closed dispute may no longer set charge.disputed.
  const d=await s('/disputes?charge='+encodeURIComponent(charge.id)+'&limit=100');
- need(d.has_more===false&&Array.isArray(d.data)&&(!charge.disputed||d.data.length>0)&&d.data.every(x=>x.livemode===true&&x.charge===charge.id&&x.payment_intent===p.id&&/^dp_[A-Za-z0-9]+$/.test(x.id||'')&&typeof x.status==='string'),502,'Dispute evidence incomplete.');
+ need(d.has_more===false&&Array.isArray(d.data)&&(!charge.disputed||d.data.length>0)&&d.data.every(x=>x.livemode===true&&x.charge===charge.id&&x.payment_intent===p.id&&/^(dp|du)_[A-Za-z0-9]+$/.test(x.id||'')&&typeof x.status==='string'),502,'Dispute evidence incomplete.');
  dispute=d.data.some(x=>x.status==='lost')?'lost':d.data.some(x=>!['won','warning_closed'].includes(x.status))?'open':d.data.length?'won':'none';
  }catch(error){
   if(!scheduled)throw error;

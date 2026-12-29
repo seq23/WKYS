@@ -13,9 +13,10 @@ import {hash,catalog} from './commercial.mjs';
 import {figureShape} from './benchmarks.mjs';
 import {handoffZip,companySlug} from './handoff-zip.mjs';
 import {isCombined,laneData,laneAnswers} from './blueprint-lanes.mjs';
-import {planTracker,leadershipSlidesFile} from './plan-tracker.mjs';
+import {planTracker,leadershipSlidesFile,plainGates} from './plan-tracker.mjs';
 import {renderVolume,VOLUME_FILES} from './blueprint-render.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
+import {savedWording} from './saved-wording.mjs';
 const enc=new TextEncoder();
 const bytes=s=>enc.encode(s);
 const join=parts=>{const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
@@ -39,6 +40,12 @@ function buyerAsYou(sections,answers){
  if(!['owner','combined'].includes(buyerFamily(answers)))return sections;
  const row=r=>r&&typeof r==='object'?{...r,...(namesTheBuyer(r.owner)?{owner:'You'}:{}),...(namesTheBuyer(r.supervisor)?{supervisor:'You'}:{})}:r;
  return Object.fromEntries(Object.entries(sections).map(([k,rows])=>[k,Array.isArray(rows)?rows.map(row):rows]));
+}
+// Every file a person reads says a roadmap gate in words; the JSON file stays the verified publication, byte for byte.
+function readable(data,format){
+ if(format==='json')return data;
+ const walk=v=>typeof v==='string'?plainGates(v):Array.isArray(v)?v.map(walk):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,walk(x)])):v;
+ return {...data,report:plainGates(data.report),...(data.sections?{sections:{...data.sections,'30/60/90 roadmap':walk(data.sections['30/60/90 roadmap'])}}:{})};
 }
 export async function publicationExport(pub,answers={}){
  need(pub&&typeof pub.report==='string'&&pub.report.length>0&&pub.report.length<=REPORT_MAX,404,'Published assessment unavailable.');
@@ -92,7 +99,7 @@ export async function publicationExport(pub,answers={}){
    // mismatches are explicitly flagged, never silently rewritten.
    claims=evidenceClaimMap({version:1,sections:x.sections},publicEvidence,{strictBasis:false});
   }catch{fail();}
-  return {...base,format:'structured',...(storedName(x)?{prepared_for:storedName(x)}:{}),sections:buyerAsYou(x.sections,answers),financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Number.isSafeInteger(x.wording_edition)?{wording_edition:x.wording_edition}:{}),...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{}),...(Array.isArray(x.benchmarks)?{benchmarks:x.benchmarks.filter(figureShape)}:{}),...(x.growth_frames&&typeof x.growth_frames==='object'?{growth_frames:x.growth_frames}:{}),...(x.sponsor_frame&&typeof x.sponsor_frame==='object'?{sponsor_frame:x.sponsor_frame}:{}),...(x.module_frames&&!moduleFrameIssues(x.module_frames,answers).length?{module_frames:x.module_frames}:{})};
+  return {...base,format:'structured',...(storedName(x)?{prepared_for:storedName(x)}:{}),sections:savedWording(buyerAsYou(x.sections,answers),answers,x.decisions),financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Number.isSafeInteger(x.wording_edition)?{wording_edition:x.wording_edition}:{}),...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{}),...(Array.isArray(x.benchmarks)?{benchmarks:x.benchmarks.filter(figureShape)}:{}),...(x.growth_frames&&typeof x.growth_frames==='object'?{growth_frames:x.growth_frames}:{}),...(x.sponsor_frame&&typeof x.sponsor_frame==='object'?{sponsor_frame:x.sponsor_frame}:{}),...(x.module_frames&&!moduleFrameIssues(x.module_frames,answers).length?{module_frames:x.module_frames}:{})};
  }
  // Legacy structured records can be recovered losslessly; numerical exports
  // are admitted only if persisted intake reproduces the exact printed block.
@@ -107,7 +114,7 @@ export async function publicationExport(pub,answers={}){
   if(index<schema.length-1)expect('');
  }
  const remainder=lines.slice(i).join('\n').trim();if(remainder&&!remainder.startsWith('Research evidence (cached public vendor observations; not a customer quote)'))throw Error('legacy appendix');
- return {...base,format:'structured_legacy',sections:buyerAsYou(sections,answers),financial_model:withoutReturns(calculateFinancialModel(answers)),evidence:[],legacy_evidence_appendix:remainder||null};
+ return {...base,format:'structured_legacy',sections:savedWording(buyerAsYou(sections,answers),answers),financial_model:withoutReturns(calculateFinancialModel(answers)),evidence:[],legacy_evidence_appendix:remainder||null};
  }catch{}}
  {return {...base,format:'legacy_text',sections:null,financial_model:null,evidence:[],warning:'Legacy report lacks a verified structured publication snapshot. Exact published text is preserved; no numeric model is reconstructed.'};}
 }
@@ -160,7 +167,7 @@ export async function exportResponse(pub,answers,format,{preparedFor='',complime
  need(!RETIRED_FORMATS.includes(format),410,'This download was replaced by your current files. Reload the page to see them.');
  need(Object.hasOwn(EXPORT_MIME,format),400,'Invalid assessment export format.');
  need(deliveryFiles(answers).some(x=>x.format===format),404,'This file is not part of your Blueprint. Reload the page to see your files.');
- const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor});let body,filename='SPRY-assessment.'+format;
+ const data=readable(await publicationExport(pub,answers),format);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor});let body,filename='SPRY-assessment.'+format;
  if(format==='llm-handoff'||format==='llm-handoff-personal'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');
   // Combined buyers: each side's file is rendered from that side alone, the way its kit is.
   const lane=format==='llm-handoff-personal'?'personal':isCombined(answers)?'business':'';filename=lane?LANE_HANDOFF_FILES[lane]:HANDOFF_FILE;

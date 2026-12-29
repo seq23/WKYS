@@ -117,8 +117,12 @@ export async function notificationTick(env,call,{assessmentOnly=false}={}){
    // Persist the exact payload before sending. Changed settings and unbound
    // legacy retries are ambiguous; fail closed instead of resending.
    const bound=async p=>await rpc(call,'spry_bind_assessment_notice_payload',{p_id:job.id,p_lease:job.lease,p_payload:p})===true;
-   let payload=null,unread=null;
-   try{const p=await current();if(!assessment||await bound(p))payload=p;}catch(error){if(!assessment||job.attempts===1)throw error;unread=error;}
+   // Resend refuses a new body under a used key, so a retry after a lost reply resends the first body. A store that
+   // cannot be read (or is not there yet) never holds an alert back: the fresh mail goes.
+   const same=p=>{const m=JSON.parse(p);return m.from===env.SPRY_EMAIL_FROM&&JSON.stringify(m.to)===JSON.stringify(cfg.recipients);};
+   const kept=async p=>{try{const first=await rpc(call,'spry_keep_notice_payload',{p_id:job.id,p_lease:job.lease,p_payload:p});return typeof first==='string'&&first&&same(first)?first:p;}catch{return p;}};
+   let payload=!assessment&&job.attempts>1?await kept(null):null,unread=null;
+   try{if(!payload){const p=await current();if(!assessment)payload=p&&await kept(p);else if(await bound(p))payload=p;}}catch(error){if(!assessment||job.attempts===1)throw error;unread=error;}
    // A retry may instead match the could-not-check mail its first try bound: send that same one, never a new one.
    if(!payload&&assessment&&job.attempts>1){const p=mail(unreadVerdict(job.category,label2));if(await bound(p))payload=p;}
    if(!payload&&unread)throw unread;
