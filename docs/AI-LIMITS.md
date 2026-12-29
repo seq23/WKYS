@@ -1152,9 +1152,9 @@ why: one decision record across the whole document, and buyer data safety | deci
 - week 1 plans {} hours, but the decided setup is {} hours across the workflows: all configuration is done in the one setup in week 1; later weeks hold use, review and tuning only.
 
 ### `server/decided-fills.mjs` · kindsLine
-why: fill-in lines must match the decided record | decided: 2026-12-16 | verdict: keep
+why: fill-in lines must match the decided record | decided: 2026-12-29 | verdict: keep
 
-- {} receives only these kinds of information from your data rules: {}.
+- {} receives only these kinds of information, and only where a task needs one, as your data rules allow: {}.
 
 ### `server/decided-fills.mjs` · notAllowed
 why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
@@ -1242,6 +1242,23 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 - If it says it cannot see the Blueprint, it did not start inside the {} folder: go into that folder and start it again.
 - If it says it cannot see the Blueprint, the file did not upload: repeat the upload step.
 - In the sidebar, click **Customize** (if you do not see it, click **More** first), then click **Skills** at the top.
+
+### `server/handoff-zip.mjs` · guides
+why: one Amazon Bedrock chat takes at most five documents and Day 1 attaches five (AWS Bedrock inference API restrictions), so the big file goes in as pasted text, one workflow file when it is too long, and is pasted again if it did not go in | decided: 2026-12-29 | verdict: keep
+
+- If the text is too long to paste, paste only the file in the workflows folder for the task you are doing.
+- Paste it, do not attach it: one Bedrock chat takes five documents in total, and Day 1 uses all five.
+- If it says it cannot see the Blueprint, the text did not go in: paste it again.
+
+### `server/handoff-zip.mjs` · dayOne
+why: a Bedrock chat already holds its five documents after Day 1, so the AI asks for pasted text and never for a sixth attachment | decided: 2026-12-29 | verdict: keep
+
+- When you need another file, ask me to paste its text, never to attach it.
+
+### `server/handoff-zip.mjs` · coachPrompt
+why: a Bedrock chat takes five documents in total, so the setup guide never sends the buyer to attach a sixth | decided: 2026-12-29 | verdict: keep
+
+- Never ask them to attach another file: a Bedrock chat takes five in total.
 
 ### `server/handoff-zip.mjs` · setupPrompt
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-27 | verdict: keep

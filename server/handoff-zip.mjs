@@ -6,7 +6,7 @@
 import {legalGateIn} from './decided-fills.mjs';
 import {DASHBOARD_TEMPLATE} from './dashboard-template.mjs';
 import {oneCheckRows} from './plan-facts.mjs';
-import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits,COMPACT_MAX} from './assessment-llm-handoff.mjs';
+import {renderLLMHandoff,AI_WORKS,OPEN_WORK,workflowWaits,COMPACT_MAX,firstSteps} from './assessment-llm-handoff.mjs';
 import {storedZip} from './assessment-exports.mjs';
 import {sheetFiles} from './sheet-xlsx.mjs';
 import {buyerFamily} from './assessment-structure.mjs';
@@ -53,9 +53,11 @@ export const VENDOR_DOCS={checked:'2026-12-11',sources:{
  copilot_license:'https://support.microsoft.com/en-us/microsoft-365-copilot/how-copilot-chat-works-with-and-without-a-microsoft-365-copilot-license',
  bedrock_access:'https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html',
  bedrock_playgrounds:'https://docs.aws.amazon.com/bedrock/latest/userguide/playgrounds.html',
+ bedrock_logging:'https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html',
+ bedrock_documents:'https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_DocumentBlock.html',
+ bedrock_regions:'https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html',
  grok_projects:'https://grok.com/project'},
- read_on:Object.fromEntries(['copilot_notebooks','copilot_instructions','copilot_license','bedrock_access','bedrock_playgrounds','grok_projects'].map(k=>[k,'2026-12-29']))};
-const CHECKED=new Date(VENDOR_DOCS.checked+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+ read_on:Object.fromEntries(['copilot_notebooks','copilot_instructions','copilot_license','bedrock_access','bedrock_playgrounds','bedrock_logging','bedrock_documents','bedrock_regions','grok_projects'].map(k=>[k,'2026-12-29']))};
 export const ONE_FILE='everything-in-one.txt';
 // The three setup modes (frozen v7 design PD156). Every setup guide ships all three, the buyer's recommended mode first.
 export const MODES=Object.freeze([
@@ -151,27 +153,6 @@ const slug=(v,n=40)=>String(v||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'')
 export const companySlug=company=>String(company||'').normalize('NFKD').replace(/[^\x00-\x7f]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'');
 export const handoffZipName=(company,lane='')=>lane?`kit-${lane}.zip`:`SPRY-AI-Kit-${companySlug(company)||'Blueprint'}.zip`;
 const paras=t=>String(t||'').split('\n').map(l=>l.trimEnd()).join('\n\n').replace(/\n{3,}/g,'\n\n');
-// A roadmap action opens with the holiday and busy-season notes code wrote from the Blueprint's decisions
-// (server/decided-fills.mjs, plan-facts.mjs holidaySentence and planBlackouts), then the model's own steps. START-HERE
-// gets the steps only, one short line each; the notes stay in rollout.md. A note is cut only when it is exactly one of
-// those: the code's "(week N): " opening and the decision's own words. Nothing matched, nothing cut.
-const noteWords=t=>String(t||'').replace(/\s+/g,' ').trim().replace(/[.;,\s]+$/,'');
-const ABBREVIATED=/(?:^|[\s(])(?:[A-Z][a-z]?\.|(?:[A-Za-z]\.){2,})$/;
-export function firstSteps(action,decisions){
- let rest=String(action||'').trim();const before=rest;
- const holidays=(decisions?.holidays||[]).map(h=>[noteWords(h?.moves),noteWords(h?.live)].filter(Boolean).join('; ')).filter(Boolean).map(t=>t+'.');
- const busy=(decisions?.blackouts||[]).map(b=>noteWords(b?.moves)).filter(Boolean).map(t=>t+'.');
- for(;;){
-  const head=/^[^:]*?\(weeks? [0-9–-]+\): /.exec(rest)?.[0];if(!head)break;
-  const own=holidays.find(t=>rest.startsWith(t,head.length));
-  const ends=own?[head.length+own.length]:busy.map(t=>[rest.indexOf(t,head.length),t.length]).filter(([i])=>i>=0).map(([i,n])=>i+n);
-  if(!ends.length)break;
-  rest=rest.slice(Math.min(...ends)).trim();
- }
- const steps=[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(rest)].map(x=>x.segment.trim()).filter(Boolean)
-  .reduce((out,s)=>{if(ABBREVIATED.test(out.at(-1)||''))out[out.length-1]+=` ${s}`;else out.push(s);return out;},[]);
- return {steps,dated:rest!==before};
-}
 const steps=list=>list.map((s,i)=>`${i+1}. ${s}`).join('\n');
 // A guide added later carries the day its pages were read (VENDOR_DOCS.read_on), never the first batch's date.
 const dayOf=k=>new Date((VENDOR_DOCS.read_on?.[k]||VENDOR_DOCS.checked)+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
@@ -183,13 +164,13 @@ function guides(p){
  // A combined buyer's two kits go into two accounts (PD87, PD88): each guide says which one.
  const who=p.lane==='personal'?' with your personal account, not the one you use for work':p.lane==='business'?' with your work account, not your personal one':'';
  const check=`Check it works. Ask it: "What is my first workflow, who signs it off, and what will you never do without a yes first?" A good answer names ${p.start} — ${p.startName}, says ${p.solo?'you sign':'the Approver signs'} it off, and lists asking first before live data, sending anything, spending money, deleting anything and changing accounts or settings.`;
- const fix=mode=>mode==='terminal'?`If it says it cannot see the Blueprint, it did not start inside the ${AI} folder: go into that folder and start it again.`:'If it says it cannot see the Blueprint, the file did not upload: repeat the upload step.';
+ const fix=(mode,file)=>mode==='terminal'?`If it says it cannot see the Blueprint, it did not start inside the ${AI} folder: go into that folder and start it again.`:file==='web/bedrock'?'If it says it cannot see the Blueprint, the text did not go in: paste it again.':'If it says it cannot see the Blueprint, the file did not upload: repeat the upload step.';
  const unzip=`Unzip your kit (Mac: double-click it. Windows: right-click it and choose Extract All. Chromebook: open it in the Files app and copy the folder out). Keep the folder somewhere you can find it, such as Documents. The files below are in its ${AI} folder.`;
  const folder=`Unzip your kit into a folder of its own, for example Documents/${p.folder}. Its ${AI} folder already holds CLAUDE.md, AGENTS.md and GEMINI.md, so the tool reads your setup the moment it starts there.`;
  const cd=`In the terminal, go into that folder. Mac or Linux: cd ~/Documents/${p.folder}/${AI} — Windows PowerShell: cd $HOME\\Documents\\${p.folder}\\${AI}`;
  const firstPrompt=`Type your first prompt: "${first} Read ${ONE_FILE} and ../START-HERE.md first, then follow the three steps in START-HERE.md." It asks a few setup questions first. Nothing is sent, bought or connected without ${p.solo?'your':"the Approver's"} yes.`;
  const g=(file,who,needs,list,keys,extra='')=>{const [,mode,title,time]=SETUP_PATHS.find(x=>x[0]===file);
-  return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode)}${extra?`\n\n${extra}`:''}${keys.length?`\n\n---\n\n${sources(keys)}`:''}\n`];};
+  return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode,file)}${extra?`\n\n${extra}`:''}${keys.length?`\n\n---\n\n${sources(keys)}`:''}\n`];};
  return Object.fromEntries([
   g('web/chatgpt','For you if you already use ChatGPT at chatgpt.com.','a ChatGPT account. A project holds 5 files on Free, 25 on Go and Plus, 40 on Business and Enterprise; you add 1.',[
    unzip,`Go to chatgpt.com and sign in${who}.`,
@@ -230,11 +211,13 @@ function guides(p){
    `Then follow the three steps in START-HERE.md.`],['grok_projects']),
   g('web/bedrock','For you if your company runs AI through Amazon Bedrock on AWS. Your AWS administrator may need to give you access first.','a login to your company\'s AWS account with Amazon Bedrock access. Some models ask for a one-time use-case form the first time they are used; your administrator can fill it in.',[
    unzip,'Sign in to the AWS console with your work login and open **Amazon Bedrock**.',
-   'Select **Model catalog**, choose the model your company approved and open it in the playground.',
-   `Open ${AI}/AGENTS.md, copy all of it and paste it in as the system prompt, or as your first message if there is no system prompt box. Then attach ${AI}/${ONE_FILE} if the playground offers it, or paste its text.`,
+   'Check that the Region selected in the AWS console is one your company approved for this data.',
+   'Select **Model catalog**, choose the model your company approved and open it in the playground. If you are offered an inference profile, one for a geography (for example US) keeps processing inside it. A Global one can send your text to any commercial AWS Region, so ask before you choose it.',
+   'Before you paste company data, ask your AWS administrator about model invocation logging (**Amazon Bedrock**, then **Settings**). It is off until someone turns it on, for each account and Region. When it is on, what you send and what comes back are stored, so agree who may read those logs.',
+   `Open ${AI}/AGENTS.md, copy all of it and paste it in as the system prompt, or as your first message if there is no system prompt box. Then open ${AI}/${ONE_FILE}, copy all of it and paste it into the chat. Paste it, do not attach it: one Bedrock chat takes five documents in total, and Day 1 uses all five. If the text is too long to paste, paste only the file in the workflows folder for the task you are doing.`,
    `Send: "${first}"`,
    'The playground does not keep your setup between sessions, so keep AGENTS.md and the one file where you can paste them again, or ask your administrator for a saved app built on Bedrock.',
-   `Then follow the three steps in START-HERE.md.`],['bedrock_access','bedrock_playgrounds']),
+   `Then follow the three steps in START-HERE.md.`],['bedrock_access','bedrock_playgrounds','bedrock_logging','bedrock_documents','bedrock_regions']),
   g('web/any-ai','For any other AI your company approves, or one you choose. This kit works in any AI that takes a file or long instructions.','an account with that AI.',[
    unzip,'Open the AI and look for a place that keeps standing instructions and files. It is often called a project, notebook, workspace, gem or custom assistant.',
    `Open ${AI}/AGENTS.md, copy all of it and paste it into that place's instructions. If there is no instructions box, paste it as your first message.`,
@@ -315,18 +298,27 @@ function setupPrompt(p,guide){
 // The Day 1 box (PD157): routes by device (IF162 `device`; the live i2_computer = none maps to the phone or tablet path).
 const DEVICE={mac:'Mac: double-click the zip in Downloads; a folder with the same name appears beside it.',windows:'Windows: right-click the zip in Downloads and choose Extract All, then Extract.',chromebook:'Chromebook: open the Files app, double-click the zip, then copy the folder inside it to My files.'};
 const onPhone=a=>/tablet|ipad|phone/i.test(String(a.device||''))||a.i2_computer==='none';
+// The platform whose own limits the set-up steps follow: a Bedrock buyer's always, a Copilot buyer's inside a company.
+const platformOf=(rec,ai)=>ai?.name==='Amazon Bedrock'||(rec.inside&&ai?.name==='Copilot')?ai.name:null;
 function dayOne(p,answers,rec,ai){
  const d=String(answers.device||'').toLowerCase(),phone=onPhone(answers);
  const unzip=phone?'On your phone or tablet, download your setup kit (.zip) from your download page, then tap the zip in your Files app to open it (iPhone, iPad and Android can). Keep the folder there or in your own Drive. Nothing is hosted by us.'
   :`Download your files and unzip them. ${DEVICE[d]?DEVICE[d]:Object.values(DEVICE).join(' ')}`;
  // The one AI the whole kit names, never a list to choose from.
- const vendor=rec.inside?'your company\'s approved AI':`your AI (${ai.name} at ${new URL(ai.app).host})`;
+ // A company platform is named, with its own data check and attach limits (29 Dec 2026: a Bedrock buyer was told to turn
+ // off memory, which it has no setting for, and to attach a .json file its playground does not take).
+ const platform=platformOf(rec,ai),bedrock=platform==='Amazon Bedrock',copilot=platform==='Copilot';
+ const vendor=platform?`${rec.inside?"your company's":'your'} ${bedrock?platform:'Microsoft 365 Copilot'}`
+  :rec.inside?'your company\'s approved AI':`your AI (${ai.name} at ${new URL(ai.app).host})`;
+ const about=`your files describe ${buyerFamily(answers)==='personal'?'your household':'your business'}. Nothing in them is a customer record.`;
  return ['## Day 1: start here',steps([unzip,
-  `Turn off training${p.v.solo&&buyerFamily(answers)==='personal'?'':' and memory'} in ${vendor} before you attach anything: your files describe ${buyerFamily(answers)==='personal'?'your household':'your business'}. Nothing in them is a customer record.`,
-  `Open ${vendor}.`,
-  `Attach START-HERE.md (this file: the .md copy is the one your AI reads), your-answers.json, SETUP-GUIDE-PROMPT.md, INTERVIEW-ME.md, GATHER-FIRST.md and ${OPEN_WORK}. At each step the coach tells you which other file to attach.`,
-  'Paste the Day 1 prompt below.','Answer its questions.']),
-  '```\nYou are my setup guide. Use the files I attached. Follow SETUP-GUIDE-PROMPT.md exactly: ask your questions first, then take me through the steps at the pace I pick.\n```'].join('\n\n');
+  bedrock?`Before you paste or attach anything, ask your AWS administrator whether model invocation logging is on and who can read those logs: ${about}`
+   :platform?`Sign in with your work account, not a personal one, before you attach anything: ${about}`
+   :`Turn off training${p.v.solo&&buyerFamily(answers)==='personal'?'':' and memory'} in ${vendor} before you attach anything: ${about}`,
+  copilot?`Open ${vendor} and make your notebook, the way ${AI}/${AI_GUIDE[platform]}.md shows.`:platform?`Open ${vendor}, the way ${AI}/${AI_GUIDE[platform]}.md shows.`:`Open ${vendor}.`,
+  `${copilot?'In that notebook, add':'Attach'} START-HERE.md (this file: the .md copy is the one your AI reads), ${platform?'':'your-answers.json, '}SETUP-GUIDE-PROMPT.md, INTERVIEW-ME.md, GATHER-FIRST.md and ${OPEN_WORK}${copilot?' to References':''}. ${bedrock?'Five documents is the most one Bedrock chat takes in total, and not .json files: from here on, paste the text of any other file instead of attaching it. ':''}${platform?'If it will not take a file, open the file and paste its text instead.':''}${bedrock?'':`${platform?' ':''}At each step the coach tells you which other file to ${copilot?'add':'attach'}.`}`,
+  platform?`${copilot?'In a chat in that notebook, paste':'Paste'} the Day 1 prompt below, then under it the text of your-answers.json.`:'Paste the Day 1 prompt below.','Answer its questions.']),
+  `\`\`\`\nYou are my setup guide. Use the files ${copilot?'in this notebook':bedrock?'I attached and the text I pasted':'I attached'}. Follow SETUP-GUIDE-PROMPT.md exactly: ask your questions first, then take me through the steps at the pace I pick.${bedrock?' When you need another file, ask me to paste its text, never to attach it.':''}\n\`\`\``].join('\n\n');
 }
 
 // The Blueprint's own week-1 steps, verbatim, from "First five weeks" (hostile read 15 Dec 2026: a generic step list
@@ -359,9 +351,9 @@ function coachSteps(p,answers,rec,files,off=''){
 // each household workflow from that workflow's own file instead of walking no setup at all.
 const ownWorkflowSteps=files=>Object.keys(files).filter(f=>/^workflows\/W\d+-.+\.md$/.test(f)).sort().map(f=>[f.slice('workflows/'.length).split('-')[0],'Set up this household workflow as its file says, on the dates the file gives',[f]]);
 export const COACH_FILE=/`([A-Za-z0-9_./-]+)`/g;
-function coachPrompt(p,answers,rec,files,off=''){
- const inside=rec.inside;
- return ['# Your setup coach',`Attach this file to your AI with START-HERE.md, your-answers.json and ${OPEN_WORK}, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.`,
+function coachPrompt(p,answers,rec,files,off='',ai=null){
+ const inside=rec.inside,platform=platformOf(rec,ai);
+ return ['# Your setup coach',platform?`Set up as the Day 1 steps in START-HERE.md say: they list the files that go in ${platform==='Copilot'?'your notebook':'the chat'} (this one among them) and the prompt, and you paste the text of your-answers.json.`:`Attach this file to your AI with START-HERE.md, your-answers.json and ${OPEN_WORK}, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.`,
   '## Instructions for the AI',
   'You are this person\'s setup coach for their SPRY AI Blueprint. Ask before you tell. The interview in INTERVIEW-ME.md sets the Pace line at the top of PLAN.md. Before the first step, also ask (one per message on step by step, all in one message on fast):',
   ['- How much time do you have today?',onPhone(answers)?'- Which phone or tablet are you on?':'- Which computer are you on?',
@@ -369,7 +361,7 @@ function coachPrompt(p,answers,rec,files,off=''){
    ...(files['dashboard/SETUP.md']?['- Do you have the logins for your domain and website?']:[]),...(p.v.solo?[]:['- Who else must sign off?']),...(inside?['- Do you sign in with your work account and your company\'s two-step?']:[])].join('\n'),
   `Walk the steps in the order below. The week-1 steps are the Blueprint's own, with its dates: going live and using real records stay on those dates. On "Pace: step by step": ${(p.week1||[]).some(w=>w.pause)?'pause where a step ends with "(pause)", and after step A.':'pause after step A.'} Before each step, ask what they see on screen. After each step, ask whether it is finished as the step says. On "Pace: fast": keep going; mark a step that needs them "waits: you", say what you are doing meanwhile, and move on.`,
   ...(p.unmarkedHousehold&&(p.week1||[]).length?['This kit is the business side. A week-1 step that is about the household rather than the business (a personal account, a personal browser profile, personal planning) is not set up here: say so in one line and go to the next step.']:[]),
-  '## Rules',['- On "Pace: step by step", one action per message. On "Pace: fast", work on and report what changed.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.',`- At each pause point, write a "where we stopped" note and print the whole updated ${OPEN_WORK} list, for them to save or paste back next time.`,'- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
+  '## Rules',['- On "Pace: step by step", one action per message. On "Pace: fast", work on and report what changed.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.',`- At each pause point, write a "where we stopped" note and print the whole updated ${OPEN_WORK} list, for them to save or paste back next time.`,'- Refuse to take a password, card number, two-step code or key in the chat.',platform==='Amazon Bedrock'?'- Before you start a step, ask them to paste the text of the files it names. Never ask them to attach another file: a Bedrock chat takes five in total.':'- Ask for the files a step names before you start it.'].join('\n'),
   '## The steps, and the files each needs',coachSteps(p,answers,rec,files,off).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
 }
 
@@ -476,7 +468,7 @@ const firstStepBlock=(row,decisions)=>{if(!row?.action)return [];
   ...(dated?[`The holiday and busy-season dates that move these days are in ${AI}/rollout.md.`]:[])];};
 export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decisions=approved?.decisions,stamped=stored?.agent_quiz===1,week1=null,unmarked=false}={}){
  const answers=intakeAnswers(stored,lane);
- const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
+ const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true,dates:decisions});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
  const byFamily=recommendMode(answers),family=buyerFamily(answers);
  const setup=setupFacts(answers,{lane,family,inside:!!byFamily.inside,newTools:newToolsFromSections(approved.sections),
@@ -574,7 +566,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,interviewParts(setup),...(agent?[agent.interview]:[]),
   '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, '+(p.v.solo?'':'who the Approver is for my first workflow, ')+'and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labeled with today\'s date, and paste each one over the old one.',...(team?[team.interview.trim()]:[])].join('\n\n')+'\n';
- files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files,setup.noSchedule?setup.ai.name:'');
+ files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files,setup.noSchedule?setup.ai.name:'',setup.ai);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside,personal:setup.personal}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
  const who=p.v.solo?null:approverList(answers,{family,decisions,ids:p.order,names:p.names});
@@ -600,7 +592,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
   ...firstStepBlock(startRow,decisions),
   `Done when the check in ${p.wfFile(p.start)} passes.`,
   '## Nothing gets left behind',
-  `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat. You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without ${p.v.solo?'your':"the Approver's"} yes.`,
+  `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. ${platformOf(rec,setup.ai)==='Amazon Bedrock'?`Using the Bedrock playground? It keeps nothing between sessions: when your AI prints a newer list, save it over ${OPEN_WORK} and paste it into your next chat.`:platformOf(rec,setup.ai)==='Copilot'?`Using your Copilot notebook? Keep ${OPEN_WORK} in its References; when your AI prints a newer list, replace the file with it, or paste the list into your next chat.`:`Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat.`} You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without ${p.v.solo?'your':"the Approver's"} yes.`,
   '## Reference',
   `The three steps above are all you need to start. Everything else in this folder waits until a step names it.${onPhone(answers)?` The desktop-app and terminal steps in ${AI}/ are for a computer: skip them on your phone.`:''}`,
   [onPhone(answers)?`- ${AI}/ — your AI system: the web steps, the rules files, skills and prompts.`:`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
@@ -611,7 +603,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
    ...(ready.length||rec.inside||team?['- ready-to-send/ — notes and requests, ready to send.']:[]),...(team?[`- ${TEAM_LINE}`]:[]),
    '- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.',
    '- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
-  `Setup steps were checked against each vendor's own help pages on ${CHECKED}. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
+  `Where a setup guide was checked against a vendor's own help pages, it lists them, with the date, at its end. Questions about the Blueprint: hello@wekeepyouspry.com.`].join('\n\n')+'\n';
  // The order lists point at the workflow file for its test instead of carrying the whole test inline.
  const shortCheck=t=>t.replace(/^(\d+\. (W\d+)\b.*?) Done when this check passes\. Test: [^\n]*$/gm,(m,head,id)=>`${head} Done when the check in ${p.wfFile(id)} passes.`);
  // The writer keeps multi-line text on one line with " ¶ ": each is a line break in the kit too, and a list item's next lines stay indented.

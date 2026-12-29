@@ -96,7 +96,7 @@ export async function finishedFiles({report,exportJson,answers,preparedFor=''}){
  const files=[],unread=[];
  const add=async(name,build)=>{try{const lines=await build();if(!lines.length)throw new Error('no text');files.push([name,lines]);}catch(e){unread.push(name);console.warn('FINISHED_FILE_UNREAD',name,errorCode(e));}};
  let data;
- try{data=await publicationExport({report,export_json:exportJson,proposal:'',published_at:new Date().toISOString(),preview:true},answers);data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor});}
+ try{data=await publicationExport({report,export_json:exportJson,proposal:'',published_at:new Date().toISOString(),preview:true},answers);data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor,dates:exportJson?.decisions});}
  catch(e){console.warn('FINISHED_FILES_UNREAD',errorCode(e));return {files,unread:['every file']};}
  const combined=isCombined(answers),decisions=exportJson?.decisions,lanes=combined?['business','personal']:[''];
  for(const volume of ['blueprint','workbook',...(combined?['personal']:[])])await add({blueprint:'Blueprint',workbook:'Workbook',personal:'Personal Workbook'}[volume],()=>{const spec=volumeSpec(volume,answers);return htmlLines(blueprintVolumes(data,{answers,preparedFor,lane:spec.lane})[spec.key].html);});
@@ -106,7 +106,7 @@ export async function finishedFiles({report,exportJson,answers,preparedFor=''}){
   await add('Plan tracker'+side,()=>officeLines(planTracker({...data,decisions},answers,{lane})));
  }
  if(buyerFamily(answers)!=='personal')await add('Leadership slides',()=>officeLines(leadershipSlidesFile({...data,decisions,prepared_for:exportJson?.prepared_for},answers,{preparedFor})));
- await add('AI handoff file',()=>plainLines(renderLLMHandoff(data,answers,{preparedFor,setupFiles:true})));
+ await add('AI handoff file',()=>plainLines(renderLLMHandoff(data,answers,{preparedFor,setupFiles:true,dates:decisions})));
  return {files,unread};
 }
 

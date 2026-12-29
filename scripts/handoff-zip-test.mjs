@@ -371,5 +371,32 @@ console.log('handoff-zip-test: ok');
   assert.equal(web.split('\n').filter(l=>l.startsWith('- ')&&l.includes('(recommended for you)')).length,1,fam+': one recommended AI');
   for(const g of ['chatgpt','claude','gemini','copilot','grok','bedrock','any-ai'])assert.ok(web.includes(`your-ai-system/web/${g}.md`),fam+': lists '+g);
   assert.match(web,/only if your company approves it/,fam+': the others are offered, marked for approval');
-  assert.match(setup,/This kit works with any AI you choose\. Use the one your company approves\./,fam+': the any-AI note');}}
+  assert.match(setup,/This kit works with any AI you choose\. Use the one your company approves\./,fam+': the any-AI note');
+  const kit=handoffZipFiles(d2,{...answers,buyer_family:fam},{}).files,day1=kit['START-HERE.md'];
+  if(fam==='technology'){
+   const guide=kit['your-ai-system/web/bedrock.md'];
+   assert.match(guide,/Check that the Region selected in the AWS console is one your company approved/,'bedrock: region check');
+   assert.match(guide,/A Global one can send your text to any commercial AWS Region, so ask before you choose it/,'bedrock: global profile');
+   assert.match(guide,/model invocation logging[^\n]*It is off until someone turns it on/,'bedrock: logging');
+   assert.match(guide,/paste only the file in the workflows folder for the task you are doing/,'bedrock: long file');
+   assert.match(guide,/Paste it, do not attach it: one Bedrock chat takes five documents in total/,'bedrock: the big file is pasted, not a sixth document');
+   assert.match(guide,/the text did not go in: paste it again/,'bedrock: the fix for a paste is to paste again');
+   assert.match(day1,/ask your AWS administrator whether model invocation logging is on/,'bedrock day 1: logging, not a training switch');
+   assert.match(day1,/Before you paste or attach anything/,'bedrock day 1: logging is asked before the first paste');
+   assert.match(day1,/Five documents is the most one Bedrock chat takes in total, and not \.json files/,'bedrock day 1: five documents, answers are pasted');
+   assert.match(day1,/ask me to paste its text, never to attach it/,'bedrock day 1 prompt: no sixth attachment');
+   assert.doesNotMatch(day1,/At each step the coach tells you/,'bedrock: no attach-per-step line');
+   assert.match(day1,/Using the Bedrock playground\? It keeps nothing between sessions/,'bedrock: no project files to add the list to');
+   assert.match(kit['SETUP-GUIDE-PROMPT.md'],/Never ask them to attach another file/,'bedrock coach: pastes later files');
+   assert.doesNotMatch(kit['SETUP-GUIDE-PROMPT.md'],/Attach this file to your AI/,'bedrock coach: no second attach list');
+   assert.doesNotMatch(day1,/Turn off training/,'bedrock has no training switch to turn off');
+  }else{
+   assert.match(day1,/Sign in with your work account, not a personal one, before you attach anything/,'copilot day 1: work account');
+   assert.match(day1,/make your notebook[\s\S]*In that notebook, add START-HERE\.md[^\n]*to References[\s\S]*In a chat in that notebook, paste the Day 1 prompt below, then under it the text of your-answers\.json/,'copilot day 1: one path, a notebook');
+   assert.match(day1,/Use the files in this notebook\./,'copilot day 1 prompt names the notebook');
+   assert.match(day1,/Using your Copilot notebook\?/,'copilot: the list lives in the notebook');
+   assert.match(kit['SETUP-GUIDE-PROMPT.md'],/the files that go in your notebook/,'copilot coach: same path as Day 1');
+   assert.doesNotMatch(day1,/Turn off training/,'copilot work account has no training switch');
+  }
+  assert.match(day1,/Where a setup guide was checked against a vendor's own help pages, it lists them, with the date, at its end\./,fam+': no single check date over guides checked on different days');}}
 console.log('handoff-zip-test: major AIs ok');
