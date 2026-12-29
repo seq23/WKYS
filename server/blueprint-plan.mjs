@@ -470,7 +470,9 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),edition=2,cap
  const extra=[onRequest.length?`priced on request: ${onRequest.join('; ')}`:'',products.length?`billed by use: ${products.join('; ')}, the cost of one run is in For your situation`:''].filter(Boolean).join('; ');
  // The same fact as the cost line that says "check your bill" (billCheckSeats).
  // A seat shared by two people names them "A; B" on the cost line; inside this sentence that semicolon read as a new clause.
- const counted=billChecks.length?`; check your bill before week 1: the plan assumes it already includes ${billChecks.map(s=>s.split('; ').join(' and ')).join(', plus ')}`:'';
+ // The buyer's own seat is "You" on the cost line; inside this sentence it is "you".
+ const holder=h=>h==='You'?'you':h.endsWith(' for You')?h.slice(0,-3)+'you':h;
+ const counted=billChecks.length?`; check your bill before week 1: the plan assumes it already includes ${billChecks.map(s=>s.split('; ').map(holder).join(' and ')).join(', plus ')}`:'';
  const options=tools.length?`${tools.length} new tool${tools.length===1?'':'s'}, about $${Math.round(monthly).toLocaleString('en-US')} a month${extra?'; also '+extra:''}${counted}; everything else uses what you already pay for.`
   :extra?`No new tools with a monthly price; ${extra}${counted}; everything else uses what you already pay for.`
   :counted?`No new tools${counted}; everything else uses what you already pay for.`:'No new tools; everything uses what you already pay for.';
