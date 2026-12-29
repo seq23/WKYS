@@ -58,7 +58,7 @@ assert.match(pickSection(thin,SOLO),/do this next/);
 assert.deepEqual(pickList([thin],{names:{W1:'Booking'},wfFile:()=>''}),[]);
 
 const noCap=pickSection(thin,{...SOLO,money:{id:'suggest',line:'Not set yet: suggest one for me.'}});
-assert.match(noCap,/have not set a monthly spend cap yet/);
+assert.match(noCap,/Set a monthly spend cap before you buy anything/);
 assert.doesNotMatch(noCap,/spend cap: Not set/,'no doubled colon when no cap was given');
 
 // In a whole kit: the tick list, the section in each workflow file, and the rule the AI reads.
