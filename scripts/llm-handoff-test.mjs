@@ -262,11 +262,12 @@ console.log('llm-handoff-test: ok');
 // A household kit (paid-11 buyer read, 29 Dec 2026): no bare consumer-plan ban that its own tool rules contradict, no
 // business liability wording, and a budget written in the buyer's notes still holds.
 {const fs=await import('node:fs'),{legacyProjection}=await import('../assets/intake-v2.js');
- const j=JSON.parse(fs.readFileSync('scripts/fixtures/intake-v2/buyer-individual-v2.json','utf8')),v=j.v2||j.answers?.v2||j;
+ const j=JSON.parse(fs.readFileSync('scripts/fixtures/intake-v2/buyer-individual-v2.json','utf8')),v={...(j.v2||j.answers?.v2||j),c5:['customer_messages']};
  const a={...legacyProjection(v),v2:v},t=renderLLMHandoff({...mk(soloAnswers),lane:'personal'},a,{});
  assert.match(t,/A plan not named there stays on made-up examples/);assert.doesNotMatch(t,/A consumer plan \(ChatGPT Plus/);
  assert.match(t,/what you agree to, what it could cost and how to get out/);assert.doesNotMatch(t,/liability caps|litigation exposure/);
  assert.match(t,/If your own notes name a monthly limit, it holds\./);
+ assert.doesNotMatch(t,/customer_messages/,'a generic tick is never printed as a raw id');
  const b=renderLLMHandoff(mk(soloAnswers),soloAnswers,{});
  assert.match(b,/A consumer plan \(ChatGPT Plus/);assert.match(b,/liability caps, and litigation exposure/);assert.doesNotMatch(b,/your own notes name a monthly limit/);
  console.log('llm-handoff-test: household wording ok');}

@@ -1104,7 +1104,7 @@ export function legacyProjection(raw={}){
   customer_notes:[v.core_notes,v.pack_notes,v.final_notes,Array.isArray(v.extra_asks)&&v.extra_asks.length?'Also wants AI to handle: '+v.extra_asks.map(r=>r.item).filter(Boolean).join('; '):''].filter(Boolean).join('\n\n')};
  for(const k of ['business','personal'])out[k]=k==='personal'?(t==='individual'||t==='combined'?`Parts of life: ${g(t==='individual'?'i1':'cb1_personal')}.`:undefined):(t!=='individual'?`${pack}`:undefined);
  const scoped={personal:['personal_priorities','personal_permissions'],business:['business_scope','business_authority'],department:['department_scope','corporate_approvals'],division:['division_scope','corporate_approvals'],initiative:['initiative_scope','corporate_approvals'],portfolio_company:['portfolio_scope','corporate_approvals'],multi_venture:['venture_inventory','venture_1','venture_2','venture_isolation'],combined:['personal_priorities','venture_inventory','venture_1','venture_isolation','personal_permissions']}[scope]||[];
- for(const k of scoped)out[k]=k.includes('approval')||k.includes('authority')||k.includes('permissions')?`Needs a yes on: ${g('c5')}. ${pack}`:k==='venture_isolation'?`Keep separate: ${g(t==='combined'?'cb2':'mv4_separate')}.`:k==='venture_2'?`${g('mv1')}`:`${pack}`;
+ for(const k of scoped)out[k]=k.includes('approval')||k.includes('authority')||k.includes('permissions')?`Needs a yes on: ${many(F_('c5'),t,approvalsOf(v))}. ${pack}`:k==='venture_isolation'?`Keep separate: ${g(t==='combined'?'cb2':'mv4_separate')}.`:k==='venture_2'?`${g('mv1')}`:`${pack}`;
  Object.assign(out,moneyInputs(v));
  for(const k of Object.keys(out))if(out[k]===undefined||out[k]==='')delete out[k];
  return out;
