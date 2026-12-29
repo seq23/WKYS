@@ -39,8 +39,13 @@ function goLive(row,week){
 // column is left out, and so is a column that only says none.
 const NOTHING=/^(none|n\/a|no)$/i;
 const plain=v=>str(v).toLowerCase().replace(/[.;:,]+$/,'');
+// The writer's own gate notation ("W1 window 30 exit gate met"). A workflow's own earlier check is not a wait on
+// anyone; anywhere else it is said in words.
+const GATE=/\b(W\d+) window (30|60|90) (?:exit )?gate (?:is )?(?:met|passed)\b/gi;
+export const plainGates=text=>String(text??'').replace(GATE,(m,id,day,at,all)=>`${at===0||/[.!?]\s+$/.test(all.slice(0,at))?'The':'the'} Day ${day} check for ${id} has passed`);
+const otherWaits=(v,id)=>{const t=str(v).replace(GATE,(m,w)=>w===id?'':m).replace(/^[\s.;,]+|\band\s*(?=[.;,]|$)/g,'').trim();return /[a-z0-9]/i.test(t)?plainGates(t):'';};
 function waits(opp,road,id){
- const said=[],fresh=v=>{const t=plain(v);if(!t||NOTHING.test(t)||said.some(x=>x.includes(t)))return '';said.push(t);return str(v);};
+ const said=[],fresh=raw=>{const v=otherWaits(raw,id),t=plain(v);if(!t||NOTHING.test(t)||said.some(x=>x.includes(t)))return '';said.push(t);return v;};
  const mine=road.filter(r=>r.workflow_id===id),of=list=>list.map(r=>fresh(r.dependency)).filter(Boolean).join(' ');
  return [fresh(opp.dependency),of(mine.filter(r=>str(r.window)==='30')),of(mine.filter(r=>str(r.window)!=='30'))];
 }
@@ -66,6 +71,8 @@ export function trackerRows(data,answers={}){
  const found=opp.map(r=>({r,cells:waits(r,road,r.workflow_id)})).filter(x=>x.cells.some(Boolean));
  const waiting=[['Workflow','Before go-live','First 30 days','After day 30','Who switches it on','Status'],
   ...found.map(({r,cells})=>[`${r.workflow_id} — ${names.get(r.workflow_id)||''}`,...cells,str(r.owner)||'Set before go-live','Waiting'])];
+ // A sheet with a header and no rows reads as broken: it says so instead.
+ if(waiting.length===1)waiting.push(['Nothing: your plan lists no wait for any workflow.','','','','','']);
  return {plan:[head,...rows,...ranked].map(r=>who(r,4)),waiting:waiting.map(r=>who(r,4))};
 }
 export function planTracker(data,answers={},{lane=''}={}){

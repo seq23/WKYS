@@ -3,7 +3,7 @@
 // slides in fixed sections with unique titles for business buyers only; combined buyers split by lane.
 import assert from 'node:assert/strict';
 import {exportResponse} from '../server/assessment-exports.mjs';
-import {TRACKER_BANS,trackerRows,slideGroups} from '../server/plan-tracker.mjs';
+import {TRACKER_BANS,plainGates,trackerRows,slideGroups} from '../server/plan-tracker.mjs';
 import {TOGETHER} from '../server/plan-facts.mjs';
 import {businessLeaks} from '../server/blueprint-lanes.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
@@ -78,4 +78,21 @@ await assert.rejects(exportResponse(pub,{...answers,buyer_family:'individual'},'
  assert.equal(g.blocks[0].callout.label,'When this is checked',all);
  assert.equal(all.split('Monday 19 April 2027').length-1,1,'the date prints once: '+all);
  assert.match(all,/The day 60 count holds\. The day 90 count holds\./,all);}
+// Gate notation reads as a sentence; a workflow never waits on its own check; no waits says so.
+assert.equal(plainGates('W1 window 30 gate passed'),'The Day 30 check for W1 has passed');
+assert.equal(plainGates('Start once W2 window 60 exit gate is met'),'Start once the Day 60 check for W2 has passed');
+{const d=structuredClone(data);
+ for(const r of d.sections['Prioritized opportunities'])r.dependency='';
+ for(const r of d.sections['Workflows we ranked but did not plan in detail']||[])r.dependency='';
+ for(const r of d.sections['30/60/90 roadmap'])r.dependency=`${r.workflow_id} window 30 gate passed`;
+ const none=trackerRows(d,answers).waiting;
+ assert.deepEqual(none.slice(1).map(r=>r[0]),['Nothing: your plan lists no wait for any workflow.'],'a workflow\'s own check is not a wait: '+JSON.stringify(none));
+ d.sections['30/60/90 roadmap'][0].dependency='W9 window 30 gate met';
+ const other=JSON.stringify(trackerRows(d,answers).waiting);
+ assert.match(other,/The Day 30 check for W9 has passed/,other);assert.doesNotMatch(other,/Nothing: your plan|window 30/,other);}
+// The export route prints the same plain words in the files; the JSON record keeps what was saved.
+{const g=await fixturePublication({mutate:d=>{for(const r of d.sections['30/60/90 roadmap'])r.exit_gate='W9 window 30 gate met';return d;}});
+ const slidesText=Object.values(text(await (await exportResponse(g.pub,g.answers,'leadership-slides',{})).arrayBuffer())).join('');
+ assert.match(slidesText,/The Day 30 check for W9 has passed/);assert.doesNotMatch(slidesText,/window 30 gate/);
+ assert.match(await (await exportResponse(g.pub,g.answers,'json',{})).text(),/W9 window 30 gate met/);}
 console.log('plan-tracker-test: ok');
