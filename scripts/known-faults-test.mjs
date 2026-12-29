@@ -59,7 +59,12 @@ fault(4);
 {const {pageOneFor}=await import('../server/blueprint-plan.mjs'),answers={v2:{wf:[{id:'a',name:'Invoices'}]}};
  const said=shown=>{const d=make(2,{seats:[{...seat,already_paid:true}]});decisionsIssue(d.decisions,['W1','W2'],{answers:shown});const sections=applyFills(blank(2),d);return [pageOneFor(answers,sections).options_line,JSON.stringify(sections['Cost assumptions'])];};
  const [line,costs]=said({c10:[]});assert.match(costs,/check your bill/);
- assert.match(line,/check your bill before week 1, the plan counts on .+ seats? /);assert.doesNotMatch(line,/everything uses/);
+ assert.match(line,/check your bill before week 1: the plan assumes it already includes .+ seats? /);assert.doesNotMatch(line,/everything uses/);
+ // A seat two people share is one phrase in that sentence, never split by the cost line's own semicolon.
+ const two=d=>({'Cost assumptions':[{recurring_cost:`None: uses ${d}, taken as already paid for: check your bill covers all of them before week 1`}]});
+ assert.match(pageOneFor(answers,two('2 ChatGPT Business seats for Finance analyst; Claims lead')).options_line,/already includes 2 ChatGPT Business seats for Finance analyst and Claims lead; everything else/);
+ const both={'Cost assumptions':[...two('2 ChatGPT Business seats for Finance analyst; Claims lead')['Cost assumptions'],...two('1 Google Workspace seat for You')['Cost assumptions']]};
+ assert.match(pageOneFor(answers,both).options_line,/for Finance analyst and Claims lead, plus 1 Google Workspace seat for You; everything else/);
  assert.equal(pageOneFor(answers,{}).options_line,'No new tools; everything uses what you already pay for.');}
 // 4c: a seat is shown as paid only by their own software row, on that plan; a tick ("pay for or may use") is not proof.
 {const {seatsShown}=await import('../server/decided-facts.mjs'),five={tool:'ChatGPT Business seats',count:5},one={tool:'Microsoft Copilot',count:1};
