@@ -181,7 +181,7 @@ const statuses={
  under_review:['they disputed a $1,500 charge',/their bank is holding it back while it decides\./],
  won:['you won the dispute on a $1,500 charge',/decided for you and returns the disputed money\. A dispute fee, if Stripe took one, usually does not come back\./],
  lost:['you lost the dispute on a $1,500 charge',/the disputed money has gone back to them/],
- appeal_needs_response:['the dispute on a $1,500 charge is on appeal and needs your answer',/their bank is holding it back\.[\s\S]*read the appeal before the deadline[\s\S]*not answering loses the dispute/],
+ appeal_needs_response:['the dispute on a $1,500 charge is on appeal and needs your answer',/their bank is holding it back\.[\s\S]*read the appeal before the deadline[\s\S]*Appealing costs a fee that is not returned\. If it goes to arbitration, the card network can add fees of more than \$600, usually charged to the side that loses\. Not answering loses the dispute\./],
  appeal_under_review:['the dispute on a $1,500 charge is on appeal',/their bank is holding it back while the appeal is decided\.[\s\S]*Nothing to send now/],
  prevented:['the dispute on a $1,500 charge did not become a chargeback',/Not known from here\. Stripe shows whether it was refunded to them or you still have it\./]
 };
@@ -210,6 +210,8 @@ for(const status of ['warning_needs_response','warning_under_review','warning_cl
  assert.doesNotMatch(refundedBefore(status),/Money taken: Yes|or refund the charge/,status);
 }
 for(const status of [...held,'won'])assert.match(refundedBefore(status),/A refund is also on record/,status);
+assert.match(refundedBefore('prevented'),/Money taken: It was taken, and a refund is on record \(Stripe shows how much\)\.[\s\S]*before you refund anything more\./);
+assert.doesNotMatch(refundedBefore('prevented'),/Not known from here|check for a refund/);
 // A refund mail says when a dispute or inquiry is on the same order, and not otherwise.
 for(const type of ['charge.dispute.created','charge.dispute.closed'])assert.match(event('charge.refunded',{},{history:[{event_type:type}]}).text,/A dispute or bank inquiry is also on record\.\nWhat to do: Check the refund and Stripe, Disputes,/,type);
 assert.doesNotMatch(event('charge.refunded').text,/dispute|inquiry/);
