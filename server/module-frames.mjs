@@ -150,7 +150,8 @@ export function securityFrame(answers={}){
  return {level:['strict','balanced','convenience'].includes(v.security_level)?v.security_level:'balanced',
   never_relax:neverRelaxFor(v),rows_b:rowsB(v),
   // §12 F "When something goes wrong", every buyer, plus the V13 lost-phone step.
-  incident:['f3_step_1','f3_step_2','f3_step_3','f3_step_4','f3_step_5','lost_phone_line'].map(L),
+  // A household reads its own step 4: HIPAA, GLBA and Reg S-P are business statutes.
+  incident:['f3_step_1','f3_step_2','f3_step_3',t==='individual'?'f3_step_4_household':'f3_step_4','f3_step_5','lost_phone_line'].map(L),
   household:t==='individual'?{agent_accounts:m1On(v)}:null,
   m13:m13?{folder:'governance/',parts:['acceptable_use_policy','use_case_register','new_use_case_form','incident_path','adoption'],
    frameworks:['NIST AI RMF','ISO 42001',...(EU.includes(v.c3_country)?['EU AI Act']:[])],vendor_model_inventory:true,identity_register:true,

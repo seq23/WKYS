@@ -370,12 +370,12 @@ function coachPrompt(p,answers,rec,files){
 
 // "What only you can do" (PD157 part 3): code-built; each item with its step and why.
 const ONLY_TOP=line('day1_never_do_for_you');
-function onlyYou(rec,{dashboard,it}){
+function onlyYou(rec,{dashboard,it,personal}){
  const rows=[['gather','Create each account','an account is a promise in your name'],['every step','Type passwords and two-step codes','they never go into a chat'],
   ...(rec.inside?[]:[['gather','Enter a card','only you decide what you pay for']]),['gather','Click each verification email','it proves the address is yours'],
   ...(dashboard&&!rec.inside?[['B','Change nameservers at your registrar, if your plan moves your domain','your registrar login stays yours']]:[]),
-  ['A and B','Approve each agent command in terminal mode','you stay in charge of every change'],['the week-1 steps','Tell your staff or household what is changing','people hear it from you'],
-  ...(it?[['C','Send the IT request','it goes from your work account']]:[]),['C','Sign any agreement (a BAA or any other)','only you can bind yourself or your company'],['C','Switch on each item in "Waiting on others"','each needs someone else first']];
+  ['A and B','Approve each agent command in terminal mode','you stay in charge of every change'],['the week-1 steps',`Tell your ${personal?'household':'staff or household'} what is changing`,'people hear it from you'],
+  ...(it?[['C','Send the IT request','it goes from your work account']]:[]),['C',...(personal?['Sign any agreement','only you can bind yourself or your household']:['Sign any agreement (a BAA or any other)','only you can bind yourself or your company'])],['C','Switch on each item in "Waiting on others"','each needs someone else first']];
  return ['# What only you can do',ONLY_TOP,['| Step | What | Why |','|---|---|---|',...rows.map(r=>`| ${r.join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
 }
 // A plan cost field under its own label. The plan writes "None: <why>"; the label replaces the "None:" so the two never
@@ -561,7 +561,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labeled with today\'s date, and paste each one over the old one.',...(team?[team.interview.trim()]:[])].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
- files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
+ files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside,personal:setup.personal}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
  files['YOUR-SETUP.md']=yourSetupPage(setup,{approvers:p.v.solo?[]:approverLines(approverList(answers,{family,decisions,ids:p.order,names:p.names})),one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  if(agent)files['YOUR-SETUP.md']=`${files['YOUR-SETUP.md'].trimEnd()}\n\n${agent.setup}\n`;
  files['RUN-WHERE.md']=runWherePage(setup,{builds:lean.builds});

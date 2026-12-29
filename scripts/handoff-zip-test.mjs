@@ -245,6 +245,13 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   for(const r of String(ex.team_roles||'').split(';').map(x=>x.trim()).filter(Boolean))if(!pRows.includes(r.toLowerCase()))assert.ok(!all.includes(r+';')&&!new RegExp(`Roles in this plan[^\n]*\b${r.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\b`).test(all),'studio role in the personal kit: '+r);
   if(ex.outcome)assert.ok(!all.includes(ex.outcome.slice(0,60)),'whole-plan outcome in the personal kit');
   assert.doesNotMatch(all,/Hours a week the planned workflows free|Value of one freed hour/,'business hours or rate in the personal kit');}
+ // A household has no clients, firm or business statutes: its kit names private records and its own breach line
+ // (paid re-read 29 Dec 2026: household kits printed "Client data", a BAA and HIPAA).
+ {const all=[...pk].map(([,v])=>Buffer.from(v).toString('utf8')).join('\n');
+  assert.doesNotMatch(all,/## Client data|client records|your firm|a BAA|staff or household/,'no business data wording in the personal kit');
+  const home=handoffZipFiles(data,{...answers,c1:'individual',buyer_family:'individual',c7b:['hipaa']},{}).files;
+  assert.match(home['GATHER-FIRST.md'],/## Private records[\s\S]*health, money or ID records/,'a household under a data rule gets its own records section');
+  assert.doesNotMatch(Object.values(home).join('\n'),/## Client data|client records|your firm|a BAA|staff or household/,'no business data wording in a household kit');}
  // K7: the personal skip reaches only the personal kit; the business skip only the business kit.
  {const one=m=>Buffer.from(m.get(`your-ai-system/${ONE_FILE}`)).toString('utf8'),pOne=one(pk),bOne=one(b);
   assert.match(pOne,/WHAT NOT TO DO YET/,'personal kit has its own WHAT NOT TO DO YET');

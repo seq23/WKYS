@@ -97,7 +97,7 @@ const row=(f,id)=>f.rows_b.find(r=>r.id===id);
  assert.match(row(securityFrame(A({c1:'individual',c7a:{children:'fine'}})),'childrens_details').applied,/family or consumer account/,'fine: as before');}
 // §12 F, every buyer, word for word, plus the lost-phone step.
 {for(const t of ['owner','individual','technology']){const f=securityFrame(A({c1:t}));
-  assert.deepEqual(f.incident.map(l=>l.text),['f3_step_1','f3_step_2','f3_step_3','f3_step_4','f3_step_5','lost_phone_line'].map(line));}}
+  assert.deepEqual(f.incident.map(l=>l.text),['f3_step_1','f3_step_2','f3_step_3',t==='individual'?'f3_step_4_household':'f3_step_4','f3_step_5','lost_phone_line'].map(line));}}
 // M13 and §12 D switches.
 {const ai=securityFrame(A({c1:'ai_leader',c1b:'other',c3_country:'DE'}));assert.ok(ai.m13&&ai.m13.org_rollout);assert.ok(ai.m13.frameworks.includes('EU AI Act'));
  assert.equal(securityFrame(A({c1:'owner',c1b:'home_services'})).m13,null,'an owner with no regime and no A4 answers: no M13');
@@ -160,4 +160,9 @@ const row=(f,id)=>f.rows_b.find(r=>r.id===id);
  const h=vols.blueprint.html.replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&');
  assert.ok(h.includes('Your security plan'),'the Blueprint carries the security plan');
  for(const id of ['never_relax_11_client_lane','never_relax_13_deadlines','f3_step_1','f3_step_5','lost_phone_line'])assert.ok(h.includes(line(id)),'printed word for word: '+id);}
+// A household's incident list names no business statute; a business keeps it (paid re-read 29 Dec 2026).
+{const home=securityFrame(A({c1:'individual'})).incident.map(l=>l.text).join('\n'),biz=securityFrame(A({c1:'owner',c1b:'home_services'})).incident.map(l=>l.text).join('\n');
+ assert.doesNotMatch(home,/HIPAA|GLBA|Reg S-P|customer, patient/,'no business statute for a household');
+ assert.match(home,/state's breach law may apply; call your bank and your lawyer that day/,'the household still hears to call a lawyer');
+ assert.ok(biz.includes(line('f3_step_4'))&&!biz.includes(line('f3_step_4_household')),'a business keeps its own step 4');}
 console.log('Module frames: Part G, F, E and I built by code from the answers, admitted word for word, stored in the export, security plan printed.');

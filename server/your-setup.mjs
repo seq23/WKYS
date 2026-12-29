@@ -260,13 +260,20 @@ export function gatherFirstPage(f,items,{onlyYou='',costTable='',first=''}={}){
   onlyYou.replace(/^# /,'## '),costTable.replace(/^# /,'## '),
   'All gathered? Tell your AI: start the plan.'].filter(Boolean).join('\n\n')+'\n';
 }
+// A household has no clients and no firm (paid re-read 29 Dec 2026): its own heading and rules.
+const CLIENT_DATA='## Client data: settle this before your AI reads anything',HOUSEHOLD_DATA='## Private records: settle this before your AI reads anything';
+const householdRules=f=>[
+ `- Keep private records ${f.phone?'only in accounts your household controls':'on your computer or in accounts your household controls'}. Never put them in a code repository or a hosted runner.`,
+ '- Where a job needs an example, use made-up rows. Where a real record is needed, send only the columns the job needs.',
+ '- Before the first job that touches health, money or ID records, check your AI plan\'s data settings.'];
 export function clientData(f){
  const regimes=(Array.isArray(f.a.c7b)?f.a.c7b:[]).filter(x=>REGIME_NAMES[x]).map(x=>REGIME_NAMES[x]),never=neverCats(f.a).map(c=>c.replace(/_/g,' '));
- return ['## Client data: settle this before your AI reads anything',
+ return [f.personal?HOUSEHOLD_DATA:CLIENT_DATA,
   [regimes.length?`- You told us these rules apply: ${regimes.join(', ')}.`:'',never.length?`- You marked these as never going into an AI tool: ${never.join(', ')}.`:'',
+   ...(f.personal?householdRules(f):[
    f.phone?'- Keep client records only in tools you or your firm have approved. Never put them in a code repository or a hosted runner.':'- Keep client records on your computer or in tools your firm has approved. Never put them in a code repository or a hosted runner.',
    '- Where a job needs a client example, use made-up rows. Where a real record is needed and your data rules allow it, send only the columns the job needs.',
-   '- Before the first job that touches client data, check your AI plan\'s data settings and any agreement you need (a BAA or other).'].filter(Boolean).join('\n')].join('\n\n');
+   '- Before the first job that touches client data, check your AI plan\'s data settings and any agreement you need (a BAA or other).'])].filter(Boolean).join('\n')].join('\n\n');
 }
 
 function payTool(f){
@@ -412,7 +419,7 @@ export function setupFindings(files,f){
  for(const n of aiFiles)for(const want of ['Pace: fast','Pace: step by step','whatever I pick'])if(!text(n).toLowerCase().includes(want.toLowerCase()))out.push(`${n} is missing "${want}"`);
  // One front door, a client-data rule for a regulated buyer, and always one thing the AI can start now. These lines are written by code, never by the Blueprint.
  for(const n of Object.keys(files).filter(n=>/\.(md|mdc|txt)$/.test(n)))if(/your first reply is the OPENING INTERVIEW|first reply is this interview/i.test(text(n)))out.push(`${n} opens a second interview`);
- if(f.regulated&&!text('GATHER-FIRST.md').includes('## Client data'))out.push('a regulated buyer has no client-data section in GATHER-FIRST.md');
+ if(f.regulated&&!text('GATHER-FIRST.md').includes(f.personal?HOUSEHOLD_DATA:CLIENT_DATA))out.push('a regulated buyer has no client-data section in GATHER-FIRST.md');
  if(files['OPEN-WORK.md']!==undefined&&!/\| waits: none$/m.test(text('OPEN-WORK.md')))out.push('every line in OPEN-WORK.md waits on someone');
  return out;
 }
