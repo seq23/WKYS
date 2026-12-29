@@ -62,6 +62,13 @@ const SECTION={web,desktop,terminal};
 // A company buyer whose approved AI has no scheduled chat task described here (ctx.noScheduleOn). These two have a real
 // overnight path, written as an optional setup the buyer does once; any other name in that position runs by hand only.
 export const OVERNIGHT_AIS=Object.freeze(['Amazon Bedrock','Copilot']);
+// One answer for every file (skill, coach Step A, IT request): does this buyer get the Overnight setup?
+// Bedrock's runs in the desktop app or the terminal, so an inside buyer whose IT allows only the browser does not.
+export function hasOvernightSetup({off='',inside=false,modes}={}){
+ if(!OVERNIGHT_AIS.includes(off))return false;
+ if(off!=='Amazon Bedrock'||!inside||!Array.isArray(modes)||!modes.length)return true;
+ return modes.some(m=>m==='desktop'||m==='terminal');
+}
 
 const bedrockNight=src=>[
  '### Overnight setup (optional): Claude on your company\'s Amazon Bedrock account',
@@ -100,8 +107,7 @@ export function renderNightShift(ctx={}){
  const inside=!!ctx.inside,off=ctx.noScheduleOn||'',who=personal?'your household':'your work';
  // Bedrock's overnight setup runs in the desktop app or the terminal: an inside buyer whose IT allows neither
  // (only the browser) never gets it, and runs the night shift by hand (Codex P2 on #428, 29 Dec 2026).
- const localOk=!inside||modes.some(m=>m==='desktop'||m==='terminal');
- const night=off==='Amazon Bedrock'&&!localOk?null:OVERNIGHT[off],byHandOnly=!!off&&!night;
+ const night=hasOvernightSetup({off,inside,modes:ctx.modes})?OVERNIGHT[off]:null,byHandOnly=!!off&&!night;
  const stepLines=['`Waits: none` (the sheet\'s sixth line)',
   ...(family==='multi_venture'?['`venture: <the one venture this step belongs to>`']:[]),
   ...(family==='division'?['`unit owner: <the person who answers for that unit>`']:[]),

@@ -68,7 +68,7 @@ import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the on
 import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub,slowComputer,ownComputer,planOrKey,noComputerQuestion} from './your-setup.mjs';
 import {pickRows,pickSection,pickList} from './kit-picks.mjs';
 import {bossNote,BOSS_NOTE_FILE} from './boss-note.mjs';
-import {OVERNIGHT_AIS} from '../data/kit-methods/night-shift.mjs';
+import {hasOvernightSetup} from '../data/kit-methods/night-shift.mjs';
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
 // PD156: code recommends the mode. "Not yet", "you decide" and no answer mean web; a technology buyer is offered terminal
 // first (PD120); an inside-company buyer gets a mode their IT allows (it_modes; "not sure" or no answer means web).
@@ -348,7 +348,7 @@ function coachSteps(p,answers,rec,files,off=''){
  s.push(['G','Gather everything once'+(inside?' (your company\'s approved AI first)':''),['GATHER-FIRST.md']]);
  // Night shift goes on as step A ends, never before the buyer says a computer stays on (journey 4.8); inside a company, only once IT allows scheduled runs.
  const night=!!files[`${AI}/skills/night-shift/SKILL.md`]&&!onPhone(answers);
- s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, ${off==='Copilot'?'only if IT has allowed scheduled prompts':off==='Grok'?'by hand only, never scheduled':`only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}`}: ${OVERNIGHT_AIS.includes(off)?'walk me through the optional Overnight setup in the night-shift skill, then ':''}switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
+ s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, ${off==='Copilot'?'only if IT has allowed scheduled prompts':off==='Grok'?'by hand only, never scheduled':`only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}`}: ${hasOvernightSetup({off,inside,modes:modeOrder(rec).filter(m=>rec.allowed.has(m))})?'walk me through the optional Overnight setup in the night-shift skill, then ':''}switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
  for(const w of p.week1||[])s.push([`W1.${w.n}`,`Your Blueprint's week-1 step ${w.n}, as written: ${w.text.replace(/\.$/,'')}`,['workflows/']]);
  if(p.unmarkedPersonal)s.push(...ownWorkflowSteps(files));
  if(files['dashboard/SETUP.md'])s.push(['B','Your dashboard',['dashboard/SETUP.md']]);
@@ -414,7 +414,7 @@ function itRequest(p,approved,rec,night=false,apart='',off=''){
  const sec=approved.sections?.['Security and permissions']||[],tools=[...new Set((approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'').trim()).filter(Boolean))];
  return [`# IT and security request${p.company?` — ${p.company}`:''}`,'Ready to send from your work account. Read it once, change anything that is not right, then send it to your IT or security team.',
   '## What I am asking for',`Permission to set up the workflows below with our company's approved AI, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode (${MODES.find(m=>m.id===rec.mode).what}). ${MODES.filter(m=>m.id!==rec.mode).map(m=>m.title).join(' and ')} mode${MODES.length>2?'s':''} would also need your OK if we use them.`,
-  ...(night?['## Scheduled runs (optional)',IT_NIGHT[off]||BY_HAND_NIGHT]:[]),
+  ...(night?['## Scheduled runs (optional)',(off==='Amazon Bedrock'&&!hasOvernightSetup({off,inside:true,modes:modeOrder(rec).filter(m=>rec.allowed.has(m))})?'':IT_NIGHT[off])||BY_HAND_NIGHT]:[]),
   ...(apart?[apart]:[]),
   '## Tools named in the plan',tools.length?tools.map(t=>`- ${t}`).join('\n'):'- Only our company\'s approved AI.',
   '## Data, permissions and human review, per workflow',sec.length?sec.map(r=>`### ${r.workflow_id} — ${p.names[r.workflow_id]||''}\n\n- Data: ${r.data_classification}\n- Permission: ${r.permission}\n- Retention: ${r.retention}\n- Human review: ${r.human_review||r.escalation}`).join('\n\n'):'No workflow in the plan needs new access.',

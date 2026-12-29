@@ -188,3 +188,14 @@ console.log('KIT_NIGHT_SHIFT_TEST_PASS: '+kits+' kits (11 buyer types by 3 modes
  const copilot=ns.render({family:'ai_leader',inside:true,modes:['web'],noScheduleOn:'Copilot'});
  assert.match(copilot,/Overnight setup/,'Copilot, browser-only IT: the overnight setup (GitHub, in the browser) stays');}
 console.log('night-shift IT-modes: ok');
+
+// The whole kit agrees for a browser-only Bedrock buyer: no overnight setup in the coach's Step A or the IT request (review of c81c3cd7).
+{const f=kitOf('functional','web',{c8:['bedrock'],it_modes:['browser']}).files;
+ const guide=Object.entries(f).find(([k])=>/SETUP-GUIDE-PROMPT\.md$/.test(k))?.[1]||'';
+ assert.ok(guide,'browser-only Bedrock: the setup guide ships');
+ assert.doesNotMatch(guide,/Overnight setup/,'browser-only Bedrock: Step A does not send the buyer to an overnight setup their skill lacks');
+ assert.doesNotMatch((f[IT]||'').split('## Scheduled runs')[1]||'',/Bedrock account|desktop app|AWS CLI|Claude Code/i,'browser-only Bedrock: the IT request asks for no desktop or terminal install');
+ assert.match(f[IT]||'',/run any night-shift list by hand/,'browser-only Bedrock: the IT request carries the by-hand line');
+ const full=companyKit('bedrock');
+ assert.match(Object.entries(full).find(([k])=>/SETUP-GUIDE-PROMPT\.md$/.test(k))?.[1]||'',/Overnight setup/,'Bedrock with desktop or terminal allowed: Step A keeps the overnight setup');}
+console.log('night-shift whole-kit agreement: ok');
