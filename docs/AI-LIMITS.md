@@ -2064,6 +2064,7 @@ why: the household kit keeps its own data rules in place of business statutes: a
 
 | file | holder | count | reads | model reads first | class | verdict | since |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| `server/plan-tracker.mjs` | GATE | 1 | our own gate code (a workflow id, a day, met or passed), rewritten as a sentence in kit files; it decides nothing | no | structure | keep | 2026-12-29 |
 | `server/finished-file-read.mjs` | PROGRAM | 1 | file name endings of the kit's program files | no | structure | keep | 2026-12-28 |
 | `server/finished-file-read.mjs` | htmlLines | 1 | markup tags, to take the text out of a page | no | structure | keep | 2026-12-28 |
 | `server/finished-file-read.mjs` | officeLines | 1 | part names inside an office file | no | structure | keep | 2026-12-28 |

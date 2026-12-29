@@ -90,7 +90,7 @@ export function approvalPoint(answers,{family}={}){
  return {who,line:`${who} ${word==='you'?'approve':'must approve'} before any step goes ahead that touches: ${labels.join('; ')}.`,acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
 // A workflow nobody was named for, in a plan split by kind of item: the split below answers it, so no "A or B or C".
-export const BY_KIND='by what it touches, as listed below; if none of those fits, '+UNNAMED;
+export const BY_KIND=UNNAMED+', unless it touches something listed below (then that person)';
 // The one "who says yes" list, printed near the front of the Blueprint and once in the kit's setup file: for each workflow
 // the plan's decided approver (never the workflow's owner; no answer leaves a blank), then the buyer's own split by kind of
 // item, then each venture's own sign-off answer in the buyer's words. null for a business of one.
@@ -107,7 +107,8 @@ export function approverList(answers={},{family='owner',decisions=null,ids=[],na
 // The sentence above the list. With more than one person in it, "the Approver" is whoever is beside that piece of work.
 export function approverIntro(list,says){
  const named=new Set([...list.rows,...list.kinds].map(x=>x.who).filter(w=>w!==UNNAMED&&w!==BY_KIND));
- return named.size>1||list.ventures.length>1?`Where ${says} “the Approver”, it means the person named below for that piece of work.`:`Where ${says} “the Approver”, this is who that is.`;
+ const intro=named.size>1||list.ventures.length>1?`Where ${says} “the Approver”, it means the person named below for that piece of work.`:`Where ${says} “the Approver”, this is who that is.`;
+ return approverLines(list).some(l=>l.includes('______'))?`${intro} Write a name in every blank before day 1.`:intro;
 }
 export function approverLines(list){
  if(!list)return [];
