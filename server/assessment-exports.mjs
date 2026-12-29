@@ -16,6 +16,7 @@ import {isCombined,laneData,laneAnswers} from './blueprint-lanes.mjs';
 import {planTracker,leadershipSlidesFile,plainGates} from './plan-tracker.mjs';
 import {renderVolume,VOLUME_FILES} from './blueprint-render.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
+import {savedWording} from './saved-wording.mjs';
 const enc=new TextEncoder();
 const bytes=s=>enc.encode(s);
 const join=parts=>{const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length;}return out;};
@@ -98,7 +99,7 @@ export async function publicationExport(pub,answers={}){
    // mismatches are explicitly flagged, never silently rewritten.
    claims=evidenceClaimMap({version:1,sections:x.sections},publicEvidence,{strictBasis:false});
   }catch{fail();}
-  return {...base,format:'structured',...(storedName(x)?{prepared_for:storedName(x)}:{}),sections:buyerAsYou(x.sections,answers),financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Number.isSafeInteger(x.wording_edition)?{wording_edition:x.wording_edition}:{}),...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{}),...(Array.isArray(x.benchmarks)?{benchmarks:x.benchmarks.filter(figureShape)}:{}),...(x.growth_frames&&typeof x.growth_frames==='object'?{growth_frames:x.growth_frames}:{}),...(x.sponsor_frame&&typeof x.sponsor_frame==='object'?{sponsor_frame:x.sponsor_frame}:{}),...(x.module_frames&&!moduleFrameIssues(x.module_frames,answers).length?{module_frames:x.module_frames}:{})};
+  return {...base,format:'structured',...(storedName(x)?{prepared_for:storedName(x)}:{}),sections:savedWording(buyerAsYou(x.sections,answers),answers,x.decisions),financial_model:withoutReturns(x.financial_model),evidence:publicEvidence,evidence_claims:claims,...(Number.isSafeInteger(x.wording_edition)?{wording_edition:x.wording_edition}:{}),...(Array.isArray(x.card_frames)?{card_frames:x.card_frames}:{}),...(Array.isArray(x.benchmarks)?{benchmarks:x.benchmarks.filter(figureShape)}:{}),...(x.growth_frames&&typeof x.growth_frames==='object'?{growth_frames:x.growth_frames}:{}),...(x.sponsor_frame&&typeof x.sponsor_frame==='object'?{sponsor_frame:x.sponsor_frame}:{}),...(x.module_frames&&!moduleFrameIssues(x.module_frames,answers).length?{module_frames:x.module_frames}:{})};
  }
  // Legacy structured records can be recovered losslessly; numerical exports
  // are admitted only if persisted intake reproduces the exact printed block.
@@ -113,7 +114,7 @@ export async function publicationExport(pub,answers={}){
   if(index<schema.length-1)expect('');
  }
  const remainder=lines.slice(i).join('\n').trim();if(remainder&&!remainder.startsWith('Research evidence (cached public vendor observations; not a customer quote)'))throw Error('legacy appendix');
- return {...base,format:'structured_legacy',sections:buyerAsYou(sections,answers),financial_model:withoutReturns(calculateFinancialModel(answers)),evidence:[],legacy_evidence_appendix:remainder||null};
+ return {...base,format:'structured_legacy',sections:savedWording(buyerAsYou(sections,answers),answers),financial_model:withoutReturns(calculateFinancialModel(answers)),evidence:[],legacy_evidence_appendix:remainder||null};
  }catch{}}
  {return {...base,format:'legacy_text',sections:null,financial_model:null,evidence:[],warning:'Legacy report lacks a verified structured publication snapshot. Exact published text is preserved; no numeric model is reconstructed.'};}
 }

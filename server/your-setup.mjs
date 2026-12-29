@@ -68,7 +68,7 @@ function moneyOf(a,inside){
  return {id:'suggest',cap:null,line:'Not set yet: suggest one for me.'};
 }
 // The cap as a sentence for the buyer's pages: their own answer, or plainly that none is set.
-export const capLine=money=>money.id==='suggest'?'You have not set a monthly spend cap yet. Set one before you buy anything.':`Your spend cap: ${money.line}`;
+export const capLine=money=>money.id==='suggest'?'Set a monthly spend cap before you buy anything.':`Your spend cap: ${money.line}`;
 // The AI plans a Blueprint can price or name, by the vendors' own product names. Order = which owned plan wins a tie.
 const AIS={Claude:{page:'https://claude.com/pricing',app:'https://claude.ai',own:/^claude_(pro|team|enterprise)$/,named:/\bClaude\b(?! API)/},
  ChatGPT:{page:'https://openai.com/chatgpt/pricing/',app:'https://chatgpt.com',own:/^chatgpt_(plus|business|enterprise)$/,named:/\bChatGPT\b/},
@@ -159,7 +159,9 @@ export function setupFacts(answers={},{lane='',family='solo',inside=false,newToo
  const ai=aiOf(a,inside,{newTools,workflowTools});
  // The one monthly figure: every new tool the Blueprint prices, plus the AI plan when the Blueprint priced none and it is new to them.
  const newCost=inside?0:newTools.reduce((n,t)=>n+t.usd_month,0)+(ai.priced||ai.have||zero?0:20);
- return {a,lane,family,inside,phone,money,zero,regulated,personal,locked,computer,runner,sells,site,sides,ai,newCost,
+ // A business-and-household buyer's files stay in the tools their plan names, so GitHub is asked for only when a tool is GitHub.
+ const githubNamed=[...workflowTools,...newTools.map(t=>String(t.product))].some(t=>/\bgithub\b/i.test(t));
+ return {a,lane,family,inside,phone,money,zero,regulated,personal,locked,computer,runner,sells,site,sides,ai,newCost,githubNamed,firstJob:order[0]||'W1',
   otherTools:newTools.filter(t=>!PRICED_AI.test(String(t.product))).length,
   runnerSwap:runner==='computer'&&!locked&&!inside&&!zero&&family!=='pe',
   ...dataLimits(a,{a,ai,inside,personal,decisions,order})};
@@ -171,7 +173,7 @@ export const SAFETY_WORDS={
  fast:'convenience-first: connect my real email and calendar, no separate account for the AI, it drafts and reads but never sends, pays or deletes without my yes, keys in my password manager'};
 /** Whether this buyer's work files live in GitHub. Personal records, phone-only setups and company systems never do. */
 // A private equity operating partner works on a portfolio company's files, so those stay in the company's own system.
-export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal&&f.family!=='pe';
+export const usesGitHub=f=>!f.inside&&!f.phone&&!f.personal&&f.family!=='pe'&&(f.family!=='combined'||f.githubNamed);
 const COMPANY_FILES={microsoft:'SharePoint or OneDrive',google:'a shared Drive'};
 const SIDE_NAMES={company:'For my company',business:'For my business',personal:'For me personally'};
 // The fast setting offers a connected mailbox only where the plan's data rules allow one.
@@ -202,7 +204,7 @@ export function ruleBlock(f){
   '- Pace: fast. Work through PLAN.md in order without stopping between steps. A step that needs me is marked "waits: you" with the one thing I have to do, and you say what you are doing meanwhile and move to the next step that does not depend on it.',
   '- Pace: step by step. Do one step, show me what changed, and wait for my yes before the next one. One action per message.',
   'I can change pace at any time by saying "switch to fast" or "switch to step by step": rewrite the Pace line when I do.',
-  'Before you set up a workflow, read which way is ticked for it under "Build or buy" in YOUR-SETUP.md and follow that way in its workflow file. When I say "switch W1 to BUY" (or CONFIGURE, BUILD, HYBRID), move the tick first.',
+  `Before you set up a workflow, read which way is ticked for it under "Build or buy" in YOUR-SETUP.md and follow that way in its workflow file. When I say "switch ${f.firstJob} to BUY" (or CONFIGURE, BUILD, HYBRID), move the tick first.`,
   'Always on, whatever I pick:',...alwaysOn(f).map(x=>`- ${x}`),
   ...(oneBuyer(f.family,f.a)?[]:[`"The Approver" is whoever YOUR-SETUP.md names for that work under "${LIST_TITLE}".`]),
   `Money: ${f.money.line}`,...safetyLines(f),
@@ -323,7 +325,9 @@ function rows(f,{dashboard}){
  else if(f.family==='pe')changed('Where the work lives',`The company's ${COMPANY_FILES[f.a.c9]?COMPANY_FILES[f.a.c9]:'file system'}, on a company account`,'company numbers stay with the company');
  else if(f.phone)changed('Where the work lives','A folder in your Drive or Files app','it opens on your phone');
  else if(f.personal)changed('Where the work lives','Folders on your own computer','personal records stay with you');
- else if(f.family==='combined'||f.regulated){
+ else if(f.family==='combined'&&!f.githubNamed){
+  changed('Where the work lives',`In the tools your plan names. Your personal files${f.regulated?' and protected records':''} stay on your computer or in tools already approved for them`,'so they never sit with your work files');
+ }else if(f.family==='combined'||f.regulated){
   const stays=[f.family==='combined'&&'personal files',f.regulated&&'protected records'].filter(Boolean).join(' and ');
   changed('Where the work lives',`Private folders in GitHub for your work. Your ${stays} stay on your computer or in tools already approved for them`,'so they never sit with your work files');
  }else kept('Where the work lives','Private folders in GitHub, one for each business','every change is saved and can be undone');
@@ -349,7 +353,7 @@ function rows(f,{dashboard}){
 }
 
 export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,approvers=[],approversIntro=''}={}){
- const kind={solo:'a one-person practice',owner:'your business',personal:'your household',multi_venture:'several ventures',combined:'your business and your household',functional:'your function',division:'your division',pe:'a portfolio',champion:'your team',ai_leader:'your AI program',technology:'your technology team'}[f.family]||'your work';
+ const kind={solo:'a one-person practice',owner:'your business',personal:'your household',multi_venture:'several ventures',combined:f.lane==='personal'?'your household':'your business',functional:'your function',division:'your division',pe:'a portfolio',champion:'your team',ai_leader:'your AI program',technology:'your technology team'}[f.family]||'your work';
  const venture=(Array.isArray(f.a.mv1)?f.a.mv1:[]).map(v=>String(v?.nick||'').replace(/\|/g,'/').trim()).filter(Boolean);
  const swaps=[];
  if(f.runner==='computer'){
@@ -357,7 +361,7 @@ export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,a
   if(!f.zero)swaps.push('**"Fast replies."** Answers within the hour instead of a few times a day, about $25 to 150 a month.');
  }
  if(f.site&&!f.inside&&!f.personal&&!f.phone&&f.a.site_works==='brings_work')swaps.push('**"Move my website."** Your AI moves it to Cloudflare Pages.');
- if(picks.length)swaps.push('**"Switch W1 to BUY"** (or CONFIGURE, BUILD, HYBRID, for any job). Your AI moves the tick above and follows those steps.');
+ if(picks.length)swaps.push(`**"Switch ${f.firstJob} to BUY"** (or CONFIGURE, BUILD, HYBRID, for any job). Your AI moves the tick above and follows those steps.`);
  swaps.push('**"Fewer agents"** or **"workflows only."** Your AI runs the steps without a standing helper.');
  if(!f.inside&&!f.zero)swaps.push('**"I\'ll use Claude"** or **"I\'ll use ChatGPT"** or **"I\'ll use Gemini."**');
  if(f.sells&&!f.inside){
@@ -444,7 +448,7 @@ export function compactRules(f,original,max){
   'Pace: fast = keep going; mark what needs me "waits: you" and do the next step. Pace: step by step = one step, then wait for my yes. "switch to fast" or "switch to step by step" changes it.',
   'Whatever I pick, ask first before: sending, posting, paying, spending money, deleting, filing, changing accounts or access. Never ask for passwords or keys. Stay under the money cap, no auto-reload.',
   ship].filter(Boolean);
- for(const extra of ['Follow the way ticked in YOUR-SETUP.md; "switch W1 to BUY" moves the tick.',recordsLine(f),lines.find(l=>l.startsWith('Each reply:')),ownComputer(f)?'One heavy job at a time.':''])
+ for(const extra of [`Follow the way ticked in YOUR-SETUP.md; "switch ${f.firstJob} to BUY" moves the tick.`,recordsLine(f),lines.find(l=>l.startsWith('Each reply:')),ownComputer(f)?'One heavy job at a time.':''])
   if(extra&&[...out,extra].join('\n').length<max)out.push(extra);
  return out.join('\n')+'\n';
 }
