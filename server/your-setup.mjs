@@ -358,7 +358,7 @@ export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,a
  const swaps=[];
  if(f.runner==='computer'){
   if(f.runnerSwap)swaps.push('**"My computer sleeps."** Your jobs move to GitHub\'s runners on an API key capped at $20 of credit, about $5 to 12 a month. Steps are in RUN-WHERE.md.');
-  if(!f.zero)swaps.push('**"Fast replies."** Answers within the hour instead of a few times a day, about $25 to 150 a month.');
+  if(!f.zero&&!f.personal)swaps.push('**"Fast replies."** Answers within the hour instead of a few times a day, about $25 to 150 a month.');
  }
  if(f.site&&!f.inside&&!f.personal&&!f.phone&&f.a.site_works==='brings_work')swaps.push('**"Move my website."** Your AI moves it to Cloudflare Pages.');
  if(picks.length)swaps.push(`**"Switch ${f.firstJob} to BUY"** (or CONFIGURE, BUILD, HYBRID, for any job). Your AI moves the tick above and follows those steps.`);

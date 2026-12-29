@@ -55,3 +55,22 @@ console.log('buyer-wording-test: ok');
  assert.match(JSON.stringify(row),/One separate account your automations share/);
  assert.doesNotMatch(JSON.stringify(row),/integration identity|licence/);
  console.log('US spelling and a plain agent identity setting');}
+
+// 29 Dec 2026: a card said no AI is in the workflow while the kit ships saved AI prompts for that same workflow.
+{const {withPromptTruth}=await import('../server/blueprint-html.mjs'),{PROMPTS}=await import('../server/assessment-structure.mjs');
+ const said='No AI is in this workflow, so nothing is drafted by AI.';
+ const cards=[{workflow_id:'W1',exceptions:`Check the date. ${said}`},{workflow_id:'W2',exceptions:said}];
+ const out=withPromptTruth(cards,[{workflow_id:'W1'}]);
+ assert.doesNotMatch(out[0].exceptions,/No AI is in this workflow/,'a workflow with saved prompts never says it has no AI');
+ assert.match(out[0].exceptions,/^Check the date\. .*saved prompts draft/);
+ assert.equal(out[1].exceptions,said,'a workflow with no prompts keeps its own sentence');
+ assert.ok(PROMPTS,'the prompts section key exists');
+ // The wired path: the printed Blueprint itself, not only the helper.
+ const {blueprintVolumes}=await import('../server/blueprint-html.mjs'),{fixturePublication}=await import('./render-fixture-data.mjs');
+ const {CARD}=await import('../server/card-parts.mjs'),{data,answers}=await fixturePublication();
+ const [first,...rest]=data.sections[CARD];
+ assert.ok(first?.workflow_id,'the fixture has a card to mark');
+ const html=blueprintVolumes({...data,sections:{...data.sections,[CARD]:[{...first,exceptions:said},...rest],[PROMPTS]:[...(data.sections[PROMPTS]||[]),{workflow_id:first.workflow_id}]}},{answers,preparedFor:'TEST Co'}).workbook.html;
+ assert.match(html,/The steps themselves run without AI/,'the card printed in the Workbook says what really runs');
+ assert.doesNotMatch(html,/No AI is in this workflow/);
+ console.log('No-AI claim only where no prompt ships');}

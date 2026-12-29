@@ -233,3 +233,10 @@ for(const [pick,name] of Object.entries(SETTING)){
  }
 }
 console.log('kit one-safety-setting check passes');
+
+// 29 Dec 2026: a household has no inbound replies to speed up, so it is never offered the paid faster-replies change.
+{const mac={device:'mac',i2_computer:'mac',budget:'some'};
+ const home=setupFacts({...mac,c1:'individual'},{lane:'personal',family:'personal'}),biz=setupFacts(mac,{family:'solo'});
+ assert.doesNotMatch(yourSetupPage(home,{}),/Fast replies/);
+ assert.match(yourSetupPage(biz,{}),/Fast replies/,'a business on its own computer keeps the offer');
+ console.log('kit fast-replies check passes');}

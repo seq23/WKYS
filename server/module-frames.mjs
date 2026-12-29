@@ -102,13 +102,13 @@ const ROW=(id,risk,strict,balanced,convenience)=>Object.freeze({id,risk,strict,b
 // account" cell contradicted a buyer who allowed children's details only in approved tools): never → the strict cell
 // and it never relaxes; approved → only the approved tools, at every level below strict; fine or unanswered → as before.
 const CHILD_STRICT='Don’t put children’s names, photos or schools into saved instructions or AI memory; roles in anything shared outside the family.';
-const CHILD_APPROVED='Only in the AI tools you approved, with memory and training off, and no third-party add-ons.';
+const CHILD_APPROVED='Only in the AI tools you approved, with training off, nothing about children saved to AI memory (turn memory off, or delete any note it saves), and no third-party add-ons.';
 function childRow(v){
  const a=v.c7a&&typeof v.c7a==='object'?v.c7a.children:undefined;
  if(a==='never')return ROW('childrens_details','Children’s details',CHILD_STRICT,null,null);
  if(a==='approved')return ROW('childrens_details','Children’s details',CHILD_STRICT,CHILD_APPROVED,CHILD_APPROVED);
  return ROW('childrens_details','Children’s details',CHILD_STRICT,
-  'Fine in a family or consumer account with memory and training off, and no third-party add-ons.',
+  'Fine in a family or consumer account with training off, nothing about children saved to AI memory (turn memory off, or delete any note it saves), and no third-party add-ons.',
   'Names in memory. Tradeoff: they can surface in later answers and in any shared history.');
 }
 function rowsB(v){

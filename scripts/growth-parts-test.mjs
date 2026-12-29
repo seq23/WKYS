@@ -2,7 +2,7 @@
 // and fills every fixed part, the model writes only the judgement, and each new key is admitted by the call that owns it.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,growthLibrary,growthIssue,growthFrame,growthFrames,fullMoves,hasSponsor,sponsorContext,sponsorInput,sponsorFrame,growthFramesText,sponsorFrameText,SPONSOR_TYPES,worthSentence} from '../server/growth-parts.mjs';
+import {GROWTH,SPONSOR,FROM_ANSWERS,growthContext,growthLibrary,growthIssue,growthFrame,growthFrames,fullMoves,hasSponsor,sponsorContext,sponsorInput,sponsorFrame,frameYes,growthFramesText,sponsorFrameText,SPONSOR_TYPES,worthSentence} from '../server/growth-parts.mjs';
 import {line} from '../server/line-sets.mjs';
 import {moduleFrames} from '../server/module-frames.mjs';
 import {LIST_SEP,CARD as CARD_H} from '../server/card-parts.mjs';
@@ -104,8 +104,18 @@ const reply=rows=>JSON.stringify({version:VERSION,sections:{[GROWTH]:rows}});
  assert.equal(sponsorContext(v2({c1:'functional',f2:'COO',f3:['cost','speed']})).metric,'Cost, Speed');
  // The sponsor page names the approver in the words picked, never the id, and "Nobody else" is no person.
  assert.equal(sponsorFrame(v2({c1:'pe',p3:'coo'})).one_yes,'The one yes you need, and from whom: COO');
- assert.equal(sponsorFrame(v2({c1:'functional',f2:['boss','it_security']})).one_yes,'The one yes you need, and from whom: My boss, IT or security');
+ assert.equal(sponsorFrame(v2({c1:'functional',f2:['boss','it_security']})).one_yes,'The yeses you need, and from whom: My boss, IT or security');
  assert.equal(sponsorFrame(v2({c1:'functional',f2:['nobody']})).one_yes,'The one yes you need, and from whom: your sponsor');
+ // A stored frame from before the plural wording is corrected when printed; a frame whose answers are gone keeps its words.
+ const stored={type:'functional',role:'My boss, IT or security',one_yes:'The one yes you need, and from whom: My boss, IT or security',cover:[]};
+ assert.equal(frameYes(stored,v2({c1:'functional',f2:['boss','it_security']})),'The yeses you need, and from whom: My boss, IT or security');
+ assert.equal(frameYes(stored,{}),stored.one_yes);
+ {const {blueprintVolumes}=await import('../server/blueprint-html.mjs'),{fixturePublication}=await import('./render-fixture-data.mjs');
+  const {data,answers}=await fixturePublication();
+  const out=blueprintVolumes({...data,sections:{...data.sections,[SPONSOR]:[sponsorFixture()]},sponsor_frame:stored},{answers:{...answers,v2:{...answers.v2,f2:['boss','it_security']}},preparedFor:'TEST Co'});
+  const printed=out.blueprint.html+out.workbook.html;
+  assert.match(printed,/The yeses you need, and from whom: My boss, IT or security/,'the printed sponsor page uses the corrected line');
+  assert.doesNotMatch(printed,/The one yes you need, and from whom: My boss/);}
  assert.equal(sponsorContext(v2()),null);
  const input={answers:{goals:'Reduce invoice preparation delays. With 10 hours a week back they would: Family and life, Rest (more evenings at home)',time_back:'Family and life',time_back_line:'more evenings at home',team:'Owner'}};
  assert.equal(sponsorInput({answers:{goals:'Grow. With 10 hours a week back they would: Rest (sleep in. see the kids)'}}).answers.goals,'Grow','a time-back line with a full stop inside is cut whole');
