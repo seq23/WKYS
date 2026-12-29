@@ -34,6 +34,7 @@ for(const family of Object.keys(FAMILIES))for(const mode of ['web','desktop','te
   assert.match(body[0],/^Wake up to /,label+': line 1 is the benefit');
   assert.match(body[1],/never does anything on your ask-first list[^\n]*stops at your step limit[^\n]*morning time/,label+': line 2 is the guarantee');
   assert.doesNotMatch(s+KIT_METHODS.find(m=>m.id==='night-shift').rule,BANNED,label+': no overpromise word');
+  assert.doesNotMatch(KIT_METHODS.find(m=>m.id==='night-shift').rule,/\bovernight\b/i,label+': the shared rules line reaches buyers with no overnight path, so it promises none');
   assert.doesNotMatch(s,HER_SYSTEMS,label+': names none of her systems');
   // Off until she says so; run cap; dated report; done = the existing acceptance test.
   assert.match(s,/## 1\. It is off until you say so[\s\S]*turn on night shift/,label+': off by default');
@@ -98,11 +99,37 @@ assert.equal(kits,36,'11 buyer types by 3 modes, with combined twice');
  const n=kitOf('owner','web').files[SKILL];assert.ok(n.indexOf('### Web:')<n.indexOf('--max-turns'),'an owner on web mode sees the web steps before the optional script');
  assert.match(n,/Checked against these pages on 23 December 2026:\n- https:\/\/help\.openai\.com/);}
 
-// A platform with no scheduled chat task described here: an inside buyer is never handed another product's scheduling steps.
-for(const [c8,name] of [['copilot','Copilot'],['bedrock','Amazon Bedrock'],['grok','Grok']]){const t=kitOf('functional','web',{c8:[c8]}).files[SKILL];
- assert.ok(t.includes(`No scheduled chat task on ${name} is described here`),`${name}: the IT line names their own AI`);
- assert.match(t,/## 4\. How to run it \(by hand, or leave it off\)/,`${name}: by hand or off`);
- assert.doesNotMatch(t,/### (Web|Desktop|Terminal)|claude -p/,`${name}: no other product's scheduling steps`);}
+// A company platform with no scheduled chat task described here: an inside buyer is never handed another product's scheduling
+// steps, and overnight work is promised only where the kit gives a real way to get it (Bedrock, Copilot), after that setup.
+const companyKit=c8=>kitOf('functional','web',{c8:[c8]}).files;
+for(const [c8,name] of [['copilot','Copilot'],['bedrock','Amazon Bedrock']]){const files=companyKit(c8),t=files[SKILL],top=t.split('## 1.')[0];
+ assert.match(top,/can work overnight, after the Overnight setup in section 4/,`${name}: the headline names the setup it depends on`);
+ assert.match(top,/once you have done the optional Overnight setup in section 4\. Until then, run it by hand/,`${name}: no overnight promise before the setup`);
+ assert.doesNotMatch(top,/works overnight/,`${name}: never promised as it stands`);
+ assert.match(t,/## 4\. How to run it \(by hand, or overnight after the setup\)[\s\S]*By hand, with no setup:[\s\S]*### Overnight setup \(optional\)[\s\S]*## 5\./,`${name}: by hand first, then the setup, inside section 4`);
+ assert.match(t,/Treat scheduled runs as not allowed until your IT says yes/,`${name}: IT says yes first`);
+ assert.doesNotMatch(t,/### (Web|Desktop):|--dangerously|bypassPermissions/,`${name}: no other product's steps, no skipped permission checks`);
+ assert.match(files['SETUP-GUIDE-PROMPT.md'],/walk me through the optional Overnight setup in the night-shift skill, then switch night shift on/,`${name}: the coach step reaches the setup`);}
+{const files=companyKit('bedrock'),t=files[SKILL];
+ assert.match(t,/do not sign in or create an Anthropic account[\s\S]*Configure Third-Party Inference[\s\S]*Scheduled page[\s\S]*set permissions to Manual|do not sign in or create an Anthropic account[\s\S]*Configure Third-Party Inference[\s\S]*Scheduled page[\s\S]*set Permissions to Manual/,'Bedrock: the desktop steps, in order');
+ assert.match(t,/Sonnet model/,'Bedrock: the cheaper model is named');
+ assert.match(t,/budget alert[^\n]*does not stop the spending/,'Bedrock: an alert is not a cap');
+ assert.match(t,/\/setup-bedrock[\s\S]*night-shift\.sh[\s\S]*--permission-mode dontAsk/,'Bedrock: the terminal way signs in to Bedrock and runs locked down');
+ assert.match(files[IT],/Amazon Bedrock account[\s\S]*billed by use/,'Bedrock: the IT request says who pays');}
+{const files=companyKit('copilot'),t=files[SKILL];
+ assert.match(t,/Schedule this[\s\S]*10 scheduled prompts/,'Copilot: the scheduled prompt steps');
+ assert.match(t,/updates none of your files/,'Copilot: never said to work the folder');
+ assert.match(t,/Only if your company already uses GitHub with Copilot turned on[^\n]*do not buy it/,'Copilot: the GitHub route is conditional');
+ assert.doesNotMatch(t,/claude -p|CLAUDE_CODE/,'Copilot: no Claude commands');
+ assert.match(files[IT],/scheduled prompts are allowed in Microsoft 365 Copilot/,'Copilot: the IT request asks for that');
+ assert.doesNotMatch(files[IT],/overnight, only inside one folder/,'Copilot: the IT request promises no folder work');
+ assert.doesNotMatch(files['SETUP-GUIDE-PROMPT.md'],/computer stays on/,'Copilot: a scheduled prompt needs no computer left on');}
+{const files=companyKit('grok'),t=files[SKILL],top=t.split('## 1.')[0];
+ assert.ok(t.includes('No scheduled chat task on Grok is described here'),'Grok: the IT line names their own AI');
+ assert.doesNotMatch(top,/overnight|Wake up to/i,'Grok: no overnight promise where there is no overnight way');
+ assert.match(t,/## 4\. How to run it \(by hand, or leave it off\)/,'Grok: by hand or off');
+ assert.doesNotMatch(t,/### (Web|Desktop|Terminal|Overnight)|claude -p/,'Grok: no scheduling steps');
+ assert.doesNotMatch(files[IT],/overnight, only inside one folder/,'Grok: the IT request promises no overnight run');}
 {const t=kitOf('functional','web',{c8:['claude']}).files[SKILL];assert.match(t,/### Web: scheduled tasks/,'an AI with scheduled tasks keeps the steps');}
 // The run pages follow the same fact: no page promises an AI scheduled tasks it does not have.
 for(const c8 of ['copilot','bedrock','grok','claude'])for(const page of ['RUN-WHERE.md','RUN-LEAN.md']){const t=kitOf('functional','web',{c8:[c8]}).files[page];
