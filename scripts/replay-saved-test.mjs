@@ -1,7 +1,7 @@
 // The $0 saved-draft replay (npm run replay:saved): synthetic saved runs written to a temp folder, replayed through the
 // real job path (advancedDraft), with no network. Also the plan lane's guards and the two root fixes the replay found.
 import assert from 'node:assert/strict';
-import {appendFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,existsSync,readFileSync} from 'node:fs';
+import {appendFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,existsSync,readFileSync,readdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {spawnSync} from 'node:child_process';
@@ -154,7 +154,22 @@ try{
  let seen;const spawnImpl=(bin,args,opts)=>{const c=new EventEmitter();c.stdout=new EventEmitter();c.kill=()=>{};c.stdin={end:t=>{seen={bin,args,env:opts.env,input:t};setImmediate(()=>{c.stdout.emit('data',JSON.stringify({result:'done'}));c.emit('close',0);});}};return c;};
  const out=await planLane({env:{ANTHROPIC_CLAUDE_CODE_OAUTH_TOKEN:'sk-ant-oat01-z',ANTHROPIC_API_KEY:'sk-ant-api03-x',PATH:'/bin'},spawnImpl})([{role:'system',content:'SYS'},{role:'user',content:'USER'}],'repair');
  assert.equal(out,'done');assert.equal(seen.bin,'claude');assert.equal(seen.input,'USER');assert.equal(seen.args[seen.args.indexOf('--tools')+1],'');assert.equal(seen.args[seen.args.indexOf('--system-prompt')+1],'SYS');
- assert.equal(seen.env.ANTHROPIC_API_KEY,undefined);}
+ assert.equal(seen.env.ANTHROPIC_API_KEY,undefined);
+ // A plan limit never costs finished work: with WKYS_PLAN_LANE_CACHE a finished reply is kept and a rerun asking the
+ // same thing gets it back with no spawn; a limit stop is never kept; a different question still goes to Claude.
+ {const cdir=mkdtempSync(join(tmpdir(),'wkys-lane-cache-test-'));let spawns=0,reply=JSON.stringify({result:'first'});
+  const sp=(bin,args,opts)=>{spawns++;const c=new EventEmitter();c.stdout=new EventEmitter();c.kill=()=>{};c.stdin={end:()=>setImmediate(()=>{c.stdout.emit('data',reply);c.emit('close',0);})};return c;};
+  const env={ANTHROPIC_CLAUDE_CODE_OAUTH_TOKEN:'sk-ant-oat01-z',PATH:'/bin',WKYS_PLAN_LANE_CACHE:cdir};
+  const ask=[{role:'system',content:'SYS'},{role:'user',content:'Q1'}];
+  assert.equal(await planLane({env,spawnImpl:sp})(ask,'part'),'first');assert.equal(spawns,1);
+  reply=JSON.stringify({result:'second'});
+  assert.equal(await planLane({env,spawnImpl:sp})(ask,'part'),'first','a rerun gets the saved reply');assert.equal(spawns,1,'and makes no plan call');
+  reply=JSON.stringify({is_error:true,result:"You've hit your 5-hour limit"});
+  await assert.rejects(planLane({env,spawnImpl:sp})([ask[0],{role:'user',content:'Q2'}],'part'),/PLAN_LANE_LIMIT/);
+  assert.equal(spawns,2,'a new question goes to Claude');assert.equal(readdirSync(cdir).length,1,'a limit stop is never kept');
+  reply=JSON.stringify({result:'q2 answer'});
+  assert.equal(await planLane({env,spawnImpl:sp})([ask[0],{role:'user',content:'Q2'}],'part'),'q2 answer');assert.equal(spawns,3,'after the reset only the unfinished call runs');
+  rmSync(cdir,{recursive:true,force:true});}}
 
 // Root fix 1 (replayed ai-leader): an eval card lists its injection test case; the card is a test set, so it is admitted.
 // Hidden text still refuses, and the same words on another card kind still refuse.
