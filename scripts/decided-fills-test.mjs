@@ -360,7 +360,8 @@ console.log('restated sentence ok');
  assert.equal(decisionsIssue(d.decisions,['W1'],{roles:['Owner'],evidence:[{id:'E1',price_lines:['USD 20 per user per month']}]}),null,'two priced tools are no issue');
  const s=applyFills(blank(1),d),v=s[C][0].recurring_cost;
  assert.equal(costFieldIssue(v,'recurring_cost'),null,'one shape with a Plus tail: '+v);
- assert.match(v,/; Plus USD 20 a month: 1 Notion Business seat for You, at USD 20 per user per month, source E1$/);
+ assert.match(v,/; Plus USD 20 a month: 1 Notion Business seat for you, at USD 20 per user per month, source E1$/);
+ assert.match(applyFills(blank(1),make(1,{seats:[{...seat,count:2,for:'You; Youth coordinator',already_paid:true,workflows:['W1']}]}))[C][0].recurring_cost,/seats for you; Youth coordinator\b/,'the buyer reads "you" mid-sentence; a role that starts with "You" keeps its name');
  assert.equal(planCostFromSections(s).recurring_cents,12000,'both priced tools are in the total');
  assert.equal(pricedItems(v).length,2,'each priced item is cited on its own');}
 console.log('Cost carriers: every decided purchase reaches a cost field; quote tails in plan quotes; a second priced tool rides as a cited Plus tail in the total.');
