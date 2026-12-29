@@ -215,8 +215,8 @@ export const CLOSING_TITLE='Your next step';
 export const AI_HANDOFF_TITLE='Set it up in your own AI';
 export const AI_HANDOFF_LINES=Object.freeze([
  'Your workspace has an AI handoff kit to download with this Blueprint. Open START-HERE.md in the zip first.',
- 'It sets up the AI you choose, whether ChatGPT, Claude, Gemini, Codex or Cursor, on the web, the desktop app or the terminal, so it already knows your business, your rules, your prompts and the checks in this plan.',
- 'Prefer one file? The AI implementation handoff text file holds the same setup in one piece, ready to add to a ChatGPT Project, a Claude Project or a Gemini Gem.']);
+ 'It works with any AI you choose: ChatGPT, Claude, Gemini, Microsoft Copilot, Grok, Amazon Bedrock or another, on the web, the desktop app or the terminal, so it already knows your business, your rules, your prompts and the checks in this plan. Use the one your company approves.',
+ 'Prefer one file? The AI implementation handoff text file holds the same setup in one piece, ready to add to a project in the AI you use. A plan with a business side and a personal side holds both in that file, so for anything shared, use each side\'s own kit instead.']);
 const aiHandoffHtml=()=>`<div class="callout"><p class="callout-label">${AI_HANDOFF_TITLE}</p>${AI_HANDOFF_LINES.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`;
 // The one optional next step (her ruling 27 Dec 2026: "no everyone sees it you never know who needs it"): every buyer type
 // gets the same $10,000 offer, worded to fit them; the plan above stands complete without it. The terms here mirror the

@@ -68,7 +68,7 @@ for(const n of REQUIRED_FILES)assert.ok(get(n).trim().length>40,'empty: '+n);
 for(const n of entries.keys())assert.doesNotMatch(n,/^\d-|\/\d-/,'numbered folder: '+n);
 for(const n of ['CLAUDE.md','AGENTS.md','GEMINI.md',ONE_FILE])assert.ok(!entries.has(n),'root duplicate retired (PD88): '+n);
 for(const [n,b] of entries){const t=Buffer.from(b).toString('utf8');assert.ok(!/\bundefined\b|\[object Object\]|\bNaN\b/.test(t),n+' prints a missing value');}
-assert.equal(SETUP_PATHS.length,9);
+assert.equal(SETUP_PATHS.length,13); // 29 Dec 2026: Copilot, Grok, Amazon Bedrock and any other AI added
 for(const id of ids){const f=[...entries.keys()].find(n=>n.startsWith(`workflows/${id}-`)&&n.endsWith('.md'));assert.ok(f,'workflow file missing: '+id);
  const t=get(f);assert.match(t,/## Done-test/);assert.match(t,/## Steps, settings and prompts/);
  const accept=doc.sections['Acceptance and rollback'].find(r=>r.workflow_id===id);if(accept)assert.ok(t.includes(String(accept.test).slice(0,30)),id+' file lacks its acceptance test');}
@@ -78,7 +78,10 @@ assert.deepEqual(JSON.parse(get('your-answers.json')),answers,'your-answers.json
 const allowed=new Set(Object.values(VENDOR_DOCS.sources)),cited=new Set();
 for(const [f] of SETUP_PATHS){const t=get(`your-ai-system/${f}.md`);
  assert.match(t,/\n1\. .+\n2\. .+\n3\. /,f+' numbered steps');assert.match(t,/## Check it works\n\nAsk it: "/,f+' check');
- assert.match(t,/Steps checked against the vendors' own help pages on 11 December 2026:/,f+' dated');
+ // The any-AI guide names no vendor, so it cites none (29 Dec 2026).
+ if(f==='web/any-ai'){assert.doesNotMatch(t,/Steps checked against/,f+' cites no vendor');assert.match(t,/works in any AI/,f);continue;}
+ const day=Object.keys(VENDOR_DOCS.read_on).some(k=>t.includes(VENDOR_DOCS.sources[k]))?'29 December 2026':'11 December 2026';
+ assert.match(t,new RegExp(`Steps checked against the vendors' own help pages on ${day}:`),f+' dated');
  const urls=t.split('Steps checked against')[1].match(/https:\/\/\S+/g)||[];assert.ok(urls.length>=1,f+' sources');
  for(const u of urls){assert.ok(allowed.has(u),f+' cites an unlisted source '+u);cited.add(u);}
  for(const m of t.matchAll(/your-ai-system\/[A-Za-z0-9_./-]+\.(mdc|md|txt)\b/g))assert.ok(entries.has(m[0]),f+' points at a missing file '+m[0]);}
@@ -292,3 +295,26 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
  const item=text.flatMap(([,t])=>t.split(/\n(?=(?:- |\d+\. ))/)).find(b=>/^(?:- |\d+\. ).*send the note below/.test(b));
  assert.match(item||'',/send the note below\.\n {2}Subject: Access for the invoice tool/,'a list item keeps its next line indented');}
 console.log('handoff-zip-test: ok');
+
+// Every kit lists the major AIs and works with any of them; the buyer's own AI comes first (her ask 29 Dec 2026: "list the
+// major ai", "we should work with all"). Never a gate: a buyer whose AI has no guide of its own gets the any-AI guide first.
+{const {setupFacts}=await import('../server/your-setup.mjs');const {guideFor}=await import('../server/handoff-zip.mjs');
+ const pick=(family,tools,extra={})=>guideFor(setupFacts({...answers,buyer_family:family,...extra},{family,inside:['functional','ai_leader','technology','champion','division'].includes(family),workflowTools:tools}).ai);
+ assert.equal(pick('ai_leader',['Microsoft 365 Copilot Chat; Epic']),'web/copilot','a Copilot-only company gets the Copilot guide first');
+ assert.equal(pick('technology',['Amazon Bedrock (Claude); Jira']),'web/bedrock','a Bedrock company gets the Bedrock guide first');
+ assert.equal(pick('division',['Grok']),'web/grok');
+ assert.equal(pick('champion',['Excel; Procore']),'web/any-ai','an inside buyer with no named AI gets the any-AI guide first');
+ for(const fam of ['ai_leader','technology']){
+  const doc2=structureFixtureV3({...answers,buyer_family:fam},{n:4});
+  doc2.sections['Workflow inventory'].forEach(r=>{r.tools=fam==='ai_leader'?'Microsoft 365 Copilot Chat':'Amazon Bedrock';});
+  const rep=attachFinancialModel(renderStructure(doc2),{...answers,buyer_family:fam},{draft:true}),sha=await hash(rep);
+  const d2=await publicationExport({...pub,report:rep,report_sha256:sha,export_json:{...pub.export_json,report_sha256:sha,sections:doc2.sections}},{...answers,buyer_family:fam});
+  const setup=handoffZipFiles(d2,{...answers,buyer_family:fam},{}).files['your-ai-system/SETUP.md'];
+  const want=fam==='ai_leader'?'web/copilot':'web/bedrock';
+  const web=setup.split('## Web mode')[1].split('\n## ')[0];
+  assert.match(web,new RegExp(`\\(recommended for you\\): open your-ai-system/${want}\\.md`),fam+': its own AI is recommended');
+  assert.equal(web.split('\n').filter(l=>l.startsWith('- ')&&l.includes('(recommended for you)')).length,1,fam+': one recommended AI');
+  for(const g of ['chatgpt','claude','gemini','copilot','grok','bedrock','any-ai'])assert.ok(web.includes(`your-ai-system/web/${g}.md`),fam+': lists '+g);
+  assert.match(web,/only if your company approves it/,fam+': the others are offered, marked for approval');
+  assert.match(setup,/This kit works with any AI you choose\. Use the one your company approves\./,fam+': the any-AI note');}}
+console.log('handoff-zip-test: major AIs ok');
