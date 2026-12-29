@@ -88,6 +88,8 @@ export const AI_WORKS='HOW YOUR AI WORKS WITH YOU';
 export const FACTS_HEAD='YOUR SETUP — BUSINESS FACTS';
 export const HANDOFF_TITLE='Bring Your Own AI — Implementation Handoff';
 export const HANDOFF_FILE='SPRY-LLM-implementation-handoff.txt';
+// A combined buyer gets one single file per side, named for it, so a shared project never holds the other side's work.
+export const LANE_HANDOFF_FILES=Object.freeze({business:'SPRY-LLM-implementation-handoff-business.txt',personal:'SPRY-LLM-implementation-handoff-personal.txt'});
 // ChatGPT's Project and custom GPT instruction limits are not stated on an official OpenAI page we could find (checked
 // 6 Dec 2026); its personal custom instructions allow 1,500 characters on Free and Go (help.openai.com article 8096356).
 // So the ChatGPT and Gemini blocks stay within 1,500 characters and fit every box.

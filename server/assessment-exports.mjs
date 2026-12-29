@@ -4,7 +4,7 @@ import {moduleFrameIssues} from './module-frames.mjs';
 import {BLUEPRINT_ID_RE} from './plan-facts.mjs';
 import {need} from './funnel.mjs';
 import {schema,renderStructure,shapeOk,fieldsFor,REPORT_MAX,buyerFamily} from './assessment-structure.mjs';
-import {renderLLMHandoff,HANDOFF_TITLE,HANDOFF_FILE} from './assessment-llm-handoff.mjs';
+import {renderLLMHandoff,HANDOFF_TITLE,HANDOFF_FILE,LANE_HANDOFF_FILES} from './assessment-llm-handoff.mjs';
 import {researchAppendix,SOURCE_PAGE_WORDS,evidenceClaimMap,evidenceIdentity,publicProvenance,limits} from './assessment-research.mjs';
 import {outsideBlock} from './outside-suggestion.mjs';
 import {renderFinancialModel,FINANCIAL_PLACEHOLDER,FINANCIAL_HEADING,FINANCIAL_WORDINGS,financialInputSnapshot,financialBlockOf} from './assessment-financial.mjs';
@@ -12,7 +12,7 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash,catalog} from './commercial.mjs';
 import {figureShape} from './benchmarks.mjs';
 import {handoffZip,companySlug} from './handoff-zip.mjs';
-import {isCombined} from './blueprint-lanes.mjs';
+import {isCombined,laneData,laneAnswers} from './blueprint-lanes.mjs';
 import {planTracker,leadershipSlidesFile} from './plan-tracker.mjs';
 import {renderVolume,VOLUME_FILES} from './blueprint-render.mjs';
 import {soloBuyer} from './buyer-voice.mjs';
@@ -125,7 +125,7 @@ export function xlsxPackage(sheets){
 // Formats replaced by the two volumes, the plan tracker and the leadership slides (design v7 PD87/PD88): a stale page
 // asking for one is told to reload, never served the old single PDF, spreadsheet or decision packet.
 export const RETIRED_FORMATS=Object.freeze(['pdf','xlsx','decision-zip','leadership-pptx']);
-export const EXPORT_MIME=Object.freeze({'blueprint-pdf':'application/pdf','workbook-pdf':'application/pdf','personal-workbook-pdf':'application/pdf','handoff-zip':'application/zip','kit-personal':'application/zip','plan-tracker':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','plan-tracker-personal':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','leadership-slides':'application/vnd.openxmlformats-officedocument.presentationml.presentation','llm-handoff':'text/plain; charset=utf-8',json:'application/json; charset=utf-8'});
+export const EXPORT_MIME=Object.freeze({'blueprint-pdf':'application/pdf','workbook-pdf':'application/pdf','personal-workbook-pdf':'application/pdf','handoff-zip':'application/zip','kit-personal':'application/zip','plan-tracker':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','plan-tracker-personal':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','leadership-slides':'application/vnd.openxmlformats-officedocument.presentationml.presentation','llm-handoff':'text/plain; charset=utf-8','llm-handoff-personal':'text/plain; charset=utf-8',json:'application/json; charset=utf-8'});
 // PD87/PD66: the files each buyer type gets, one list for the portal, the founder cockpit and the download route (a
 // format not on the buyer's list is refused, so no button can ask for a file the buyer does not get). Every business
 // buyer gets the slides; individuals never. Combined buyers get each lane's own Workbook, kit and tracker, and slides
@@ -142,7 +142,8 @@ export function deliveryFiles(answers){
   f('plan-tracker',combined?'Plan tracker, business (.xlsx)':'Plan tracker (.xlsx)'),
   ...(combined?[f('plan-tracker-personal','Plan tracker, personal (.xlsx)')]:[]),
   ...(personal?[]:[f('leadership-slides',soloBuyer(answers)?'Plan slides (.pptx)':'Leadership slides (.pptx)')]),
-  f('llm-handoff','Single setup file (.txt)',true),
+  f('llm-handoff',combined?'Single setup file, business (.txt)':'Single setup file (.txt)',true),
+  ...(combined?[f('llm-handoff-personal','Single setup file, personal (.txt)',true)]:[]),
   f('json','Blueprint data (JSON)',true)]);
 }
 // render: the BLUEPRINT_RENDER binding; build: the volume builder (a test passes one that drops a notice, to prove the
@@ -152,7 +153,10 @@ export async function exportResponse(pub,answers,format,{preparedFor='',complime
  need(Object.hasOwn(EXPORT_MIME,format),400,'Invalid assessment export format.');
  need(deliveryFiles(answers).some(x=>x.format===format),404,'This file is not part of your Blueprint. Reload the page to see your files.');
  const data=await publicationExport(pub,answers);if(['structured','structured_legacy'].includes(data.format))data.llm_handoff=renderLLMHandoff(data,answers,{preparedFor});let body,filename='SPRY-assessment.'+format;
- if(format==='llm-handoff'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');body=renderLLMHandoff(data,answers,{preparedFor,setupFiles:true});filename=HANDOFF_FILE;}
+ if(format==='llm-handoff'||format==='llm-handoff-personal'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');
+  // Combined buyers: each side's file is rendered from that side alone, the way its kit is.
+  const lane=format==='llm-handoff-personal'?'personal':isCombined(answers)?'business':'';filename=lane?LANE_HANDOFF_FILES[lane]:HANDOFF_FILE;
+  body=renderLLMHandoff(lane?laneData(data,lane):data,lane?laneAnswers(answers,lane):answers,{preparedFor,setupFiles:true,file:filename});}
  else if(format==='plan-tracker'||format==='plan-tracker-personal'){need(!!data.sections,409,'Verified structured publication required for the plan tracker.');const lane=format==='plan-tracker-personal'?'personal':isCombined(answers)?'business':'';body=planTracker({...data,decisions:pub.export_json?.decisions},answers,{lane});filename=`SPRY-Plan-Tracker${lane==='business'?'-Business':lane==='personal'?'-Personal':''}-${companySlug(preparedFor)||'Blueprint'}.xlsx`;}
  else if(format==='leadership-slides'){need(!!data.sections,409,'Verified structured publication required for the slides.');body=leadershipSlidesFile({...data,decisions:pub.export_json?.decisions,prepared_for:pub.export_json?.prepared_for},answers,{preparedFor});filename=`SPRY-${soloBuyer(answers)?'Plan':'Leadership'}-Slides-${companySlug(preparedFor)||'Blueprint'}.pptx`;}
  else if(format==='handoff-zip'||format==='kit-personal'){need(!!data.llm_handoff,409,'Verified structured publication required for LLM handoff.');({body,name:filename}=await handoffZip(data,answers,{preparedFor,decisions:pub.export_json?.decisions,...(format==='kit-personal'?{lane:'personal'}:{})}));}

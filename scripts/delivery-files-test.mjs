@@ -54,3 +54,15 @@ for(const file of ['assets/funnel-client.js','assets/blueprint-founder.js']){con
  const route=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');assert.match(route,/const preparedFor=enteredName\(a\.answers\)\|\|storedName\(pub\?\.export_json\)\|\|coverName\(a\.answers,contact\?\.company\)/,'the export route uses the cover-name order (typed name, then the name stored at publication, then the company)');
  for(const f of ['plan-tracker','plan-tracker-personal','leadership-slides'])assert.ok(route.includes("'"+f+"'"),'the route reads the company for '+f);}
 console.log('DELIVERY_FILES_TEST_PASS: one list per buyer type (slides for every business buyer, none for individuals; personal-lane files only for combined); the route serves exactly the list; the portal and cockpit draw from it');
+// A combined buyer's single setup file is one per side (paid run 11: one file mixed studio and home work, and the
+// buyer loads it into a shared project). Each names itself for its side and carries none of the other side's workflows.
+{const a=BUYERS.combined;const {pub}=await fixturePublication({answers:a,mutate:d=>{d.sections['Prioritized opportunities'].slice(-1).forEach(r=>{r.hours_week='2 personal';});return d;}});
+ const rows=pub.export_json.sections['Prioritized opportunities'],own=rows.slice(-1)[0].workflow_id,studio=rows.slice(0,-1).map(r=>r.workflow_id);
+ const get=async f=>{const r=await exportResponse(pub,a,f,{render:captureRender()});return {name:r.headers.get('Content-Disposition'),text:await r.text()};};
+ const b=await get('llm-handoff'),p=await get('llm-handoff-personal'),said=(t,id)=>new RegExp(`(^|[^A-Za-z0-9])${id}([^A-Za-z0-9]|$)`).test(t);
+ assert.equal(b.name,'attachment; filename="SPRY-LLM-implementation-handoff-business.txt"');assert.equal(p.name,'attachment; filename="SPRY-LLM-implementation-handoff-personal.txt"');
+ assert.ok(!said(b.text,own),'the business setup file carries no personal workflow');assert.ok(said(p.text,own),'the personal setup file carries the personal workflow');
+ for(const id of studio){assert.ok(said(b.text,id),'the business setup file carries '+id);assert.ok(!said(p.text,id),'the personal setup file carries no business workflow '+id);}
+ for(const x of [b,p])assert.ok(!x.text.includes('SPRY-LLM-implementation-handoff.txt'),'neither file calls itself the old one-file name');
+ assert.equal(deliveryFiles(BUYERS.owner).find(f=>f.format==='llm-handoff').label,'Single setup file (.txt)');
+ const route=readFileSync(new URL('../functions/api/funnel/[[path]].js',import.meta.url),'utf8');assert.ok(route.includes("'llm-handoff-personal'"),'the route reads the company for the personal setup file');}
