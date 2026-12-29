@@ -83,6 +83,15 @@ export function recommendMode(answers={}){
  }
  return {mode,inside:false,allowed:new Set(MODES.map(m=>m.id))};
 }
+// Desktop and terminal modes are Claude's, ChatGPT's and Gemini's own tools. An inside buyer whose company runs a platform
+// without them (Bedrock, Copilot, Grok) is never sent to them by default (29 Dec 2026: a Bedrock-only company was
+// recommended Claude Code, Codex, Gemini and Cursor, and its IT request called them approved). The buyer's own choice stands.
+const OWN_TOOLS={Claude:/Claude/,ChatGPT:/ChatGPT|Codex/,Gemini:/Gemini/},NO_OWN_TOOLS=['Amazon Bedrock','Copilot','Grok'];
+export function modeForAi(rec,answers={},ai=null){
+ const said=AI_MODE[String(answers.ai_mode||'').toLowerCase()],picked=[answers.it_modes].flat().filter(v=>v!=null&&v!=='');
+ if(!rec.inside||said||!NO_OWN_TOOLS.includes(ai?.name)||(picked.length&&!rec.allowed.has('web')))return rec;
+ return {...rec,mode:'web',allowed:picked.length?rec.allowed:new Set(['web'])};
+}
 const modeOrder=rec=>[rec.mode,...MODES.map(m=>m.id).filter(m=>m!==rec.mode)];
 const itNote=(rec,m)=>rec.inside&&!rec.allowed.has(m)?`\n\n**This mode ${line('it_mode_needs_ok')}** before you use it on a work computer. Your IT request (ready-to-send/it-security-request.md) names it.`:'';
 
@@ -288,7 +297,7 @@ export const AI_GUIDE={Claude:'web/claude',ChatGPT:'web/chatgpt',Gemini:'web/gem
 export const guideFor=ai=>AI_GUIDE[Object.keys(AI_GUIDE).find(n=>new RegExp(`\\b${n}\\b`).test(String(ai?.name||'')))]||'web/any-ai';
 const toolList=(mode,ai=null,inside=false)=>{const mine=mode==='web'&&ai?guideFor(ai):null;
  const rows=SETUP_PATHS.filter(x=>x[1]===mode).sort((x,y)=>(y[0]===mine)-(x[0]===mine));
- return rows.map(([f,,t,m])=>`- ${t}${f===mine?' (recommended for you)':inside?' (only if your company approves it)':''}: open ${AI}/${f}.md (${m})`).join('\n');};
+ return rows.map(([f,,t,m])=>`- ${t}${f===mine?' (recommended for you)':inside&&!(mode!=='web'&&OWN_TOOLS[ai?.name]?.test(t))?' (only if your company approves it)':''}: open ${AI}/${f}.md (${m})`).join('\n');};
 
 // The terminal agent prompt (PD156): the buyer pastes it into their terminal agent, which runs one guide's steps with the
 // buyer approving every command. Same questions as the click-only coach (PD157).
@@ -456,9 +465,10 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const answers=intakeAnswers(stored,lane);
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
- const rec=recommendMode(answers),family=buyerFamily(answers);
- const setup=setupFacts(answers,{lane,family,inside:!!rec.inside,newTools:newToolsFromSections(approved.sections),
+ const byFamily=recommendMode(answers),family=buyerFamily(answers);
+ const setup=setupFacts(answers,{lane,family,inside:!!byFamily.inside,newTools:newToolsFromSections(approved.sections),
   workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'')),decisions,order:p.order}),rules=ruleBlock(setup);
+ const rec=modeForAi(byFamily,answers,setup.ai);
  const lean={personal:setup.personal,builds:rec.mode==='terminal',setup};
  const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
@@ -474,8 +484,8 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  for(const [name,text] of Object.entries(guides({start:p.start,startName,solo:p.v.solo,company:p.company,folder,lane})))files[`${AI}/${name}.md`]=text;
  files[`${AI}/SETUP.md`]=modeGuide('Set up your AI system',`Your AI system is the rules file, skills and prompts in this folder, loaded into the AI you use. Pick one tool in the mode you choose; every tool reads the same rules. This kit works with any AI you choose.${rec.inside?' Use the one your company approves.':''}`,rec,{
   web:`Nothing to install. Pick your AI:\n\n${toolList('web',setup.ai,!!rec.inside)}`,
-  desktop:`Install the app once, then use it like the website. Pick your AI:\n\n${toolList('desktop')}`,
-  terminal:`Your AI agent can do the setup for you from ${AI}/terminal-mode/SETUP-PROMPT.md while you approve each step. Pick your tool:\n\n${toolList('terminal')}`});
+  desktop:`Install the app once, then use it like the website. Pick your AI:\n\n${toolList('desktop',setup.ai,!!rec.inside)}`,
+  terminal:`Your AI agent can do the setup for you from ${AI}/terminal-mode/SETUP-PROMPT.md while you approve each step. Pick your tool:\n\n${toolList('terminal',setup.ai,!!rec.inside)}`});
  files[`${AI}/terminal-mode/SETUP-PROMPT.md`]=setupPrompt(p,`${AI}/SETUP.md (your AI system)`);
  files[`${AI}/CLAUDE.md`]=claude;files[`${AI}/AGENTS.md`]=agents;files[`${AI}/GEMINI.md`]=agents;
  files[`${AI}/chatgpt-instructions.txt`]=compactRules(setup,blocks['ChatGPT Project or custom GPT instructions'],COMPACT_MAX);

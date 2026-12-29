@@ -15,7 +15,7 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
 import {exportResponse,publicationExport} from '../server/assessment-exports.mjs';
 import {COMPACT_MAX,HANDOFF_FILE} from '../server/assessment-llm-handoff.mjs';
-import {handoffZipFiles,checkHandoffTree,kitFindings,handoffZip,handoffZipName,recommendMode,SETUP_PATHS,VENDOR_DOCS,ONE_FILE,REQUIRED_FILES,MODES,MODE_HEADING,TERMINAL_SAFETY} from '../server/handoff-zip.mjs';
+import {handoffZipFiles,checkHandoffTree,kitFindings,handoffZip,handoffZipName,recommendMode,modeForAi,SETUP_PATHS,VENDOR_DOCS,ONE_FILE,REQUIRED_FILES,MODES,MODE_HEADING,TERMINAL_SAFETY} from '../server/handoff-zip.mjs';
 import {businessLeaks,laneData,laneAnswers} from '../server/blueprint-lanes.mjs';
 import {legacyProjection} from '../assets/intake-v2.js';
 import {readFileSync} from 'node:fs';
@@ -183,6 +183,15 @@ refused({...built.files,'governance/rules.md':built.files['governance/rules.md']
 // Z9 the mode follows the buyer (PD156): a technology buyer gets terminal first; an inside-company buyer whose IT allows only
 // the browser gets web, with the other modes marked for IT and a send-ready IT request; "you decide" means web.
 assert.equal(recommendMode({buyer_family:'technology'}).mode,'terminal');
+// The terminal default is only for an AI with a terminal tool of its own: a Bedrock-only company gets web, a Claude one terminal.
+{const tech=recommendMode({buyer_family:'technology'}),bed=modeForAi(tech,{},{name:'Amazon Bedrock'});
+ assert.equal(bed.mode,'web');assert.deepEqual([...bed.allowed],['web']);
+ assert.equal(modeForAi(tech,{},{name:'Copilot'}).mode,'web');
+ assert.equal(modeForAi(tech,{},{name:'your company\'s approved AI'}).mode,'terminal','no AI named: PD120 stands');
+ assert.equal(modeForAi(tech,{},{name:'Claude'}).mode,'terminal');
+ assert.equal(modeForAi(recommendMode({buyer_family:'technology',ai_mode:'terminal'}),{ai_mode:'terminal'},{name:'Amazon Bedrock'}).mode,'terminal','the buyer\'s own choice stands');
+ const only={buyer_family:'technology',it_modes:['terminal']};
+ assert.equal(modeForAi(recommendMode(only),only,{name:'Copilot'}).mode,'terminal','IT allows only terminal');}
 assert.equal(recommendMode({buyer_family:'owner',ai_mode:'you_decide'}).mode,'web');
 assert.equal(recommendMode({buyer_family:'owner',ai_mode:'desktop'}).mode,'desktop');
 {const a={...answers,buyer_family:'functional',ai_mode:'terminal',it_modes:['browser']},k=handoffZipFiles(data,a,{});
