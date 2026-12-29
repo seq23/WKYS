@@ -11,6 +11,24 @@
   "audience": "US individuals, solopreneurs, multi-venture operators, owners, division executives, department leaders, AI mandate owners, technology approvers and portfolio operations leaders seeking bounded AI planning or implementation. Distinguish buyer, champion and approver; never infer budget or authority.",
   "voice": "calm, plain and editorial; short sentences; second person; answer first. Never call the business SPRY on its own: it is We Keep You Spry, or WKYS. Never promise sales, revenue, growth, savings figures or results; never say guaranteed, compliant or best; never imply past clients, case studies, logos or results (there are none to cite). Never ask the reader for a call or a meeting: the first purchase CTA is the $1,500 Blueprint at /blueprint; include seven free tools through /free-ai-tools. Where a law or rule applies (Fair Housing, TCPA texting consent, state bail or insurance licensing, GLBA), state it as a sourced fact and say the reader's own counsel checks it; never give legal advice. Name other firms or products only with a source and fairly. Prices, when used, are exactly: Blueprint $1,500 (eligible credit only toward separately accepted Transformation), bounded Transformation $10,000, Partnership starting at $25,000 with individually approved price and scope. No robot imagery or exaggerated technology claims.",
   "topics": [
+    "gemini vs chatgpt for work and business",
+    "claude for small business workflows",
+    "chatgpt vs microsoft copilot for teams",
+    "ai agents for business workflows",
+    "zapier alternatives for small business",
+    "n8n vs zapier for business automation",
+    "small business automation what to automate first",
+    "ai executive assistant system setup",
+    "chatgpt for small business workflows",
+    "make vs zapier workflow comparison",
+    "claude vs chatgpt for business operations",
+    "ai personal assistant for household planning",
+    "how to use chatgpt or claude with quickbooks safely",
+    "claude for excel vs microsoft copilot",
+    "does chatgpt or claude train on business data",
+    "which ai plans offer a hipaa baa",
+    "claude projects vs custom gpts for company sops",
+    "software subscriptions a small business can replace with ai",
     "AI transformation roadmap for a department",
     "90-day AI strategy for a new transformation lead",
     "AI business case for CFO",
@@ -37,7 +55,7 @@
     "is ChatGPT safe for business data"
   ],
   "find": {
-    "priority_topics": 6,
+    "priority_topics": 18,
     "exclude_words": [
       "salary",
       "jobs",
@@ -184,8 +202,80 @@
     ],
     "why": "Current P1.8 commercial contract; no promises or invented results; no automatic quotes."
   },
-  "seeds_from": "P2 canonical targeting taxonomy and approved revenue-first plan; hypotheses, not observed demand.",
+  "seeds_from": "Semrush US verified blue-ocean priority wave (29 Dec 2026) + P2 canonical targeting taxonomy and ChatGPT missing-citation queries.",
   "seeds": [
+    {
+      "query": "google workspace gemini vs chatgpt business for a small team",
+      "wants": [
+        "seat cost",
+        "drive and gmail integration",
+        "data training settings"
+      ]
+    },
+    {
+      "query": "microsoft 365 copilot vs claude team for finance and operations",
+      "wants": [
+        "excel and sharepoint permissions",
+        "annual seat commitment",
+        "human review"
+      ]
+    },
+    {
+      "query": "how to use ai with xero or quickbooks for month end close",
+      "wants": [
+        "variance draft",
+        "read-only export",
+        "human ledger sign-off"
+      ]
+    },
+    {
+      "query": "how to use ai with jobber for plumbing and hvac estimates",
+      "wants": [
+        "missed-call triage",
+        "unsold estimate follow-up",
+        "emergency bypass"
+      ]
+    },
+    {
+      "query": "cheapest calendly and jotform alternative on your own domain",
+      "wants": [
+        "workspace booking tools",
+        "monthly software cost",
+        "what you give up"
+      ]
+    },
+    {
+      "query": "before you cancel wix or webflow what to move first",
+      "wants": [
+        "domain and dns",
+        "business email",
+        "page redirects"
+      ]
+    },
+    {
+      "query": "how to stop employees from pasting client data into personal chatgpt",
+      "wants": [
+        "company workspace",
+        "one-page policy",
+        "offboarding control"
+      ]
+    },
+    {
+      "query": "how to use ai to organize school emails and family calendars safely",
+      "wants": [
+        "household routine",
+        "family privacy rules",
+        "sunday reset"
+      ]
+    },
+    {
+      "query": "how to use ai for order entry and quoting in wholesale distribution",
+      "wants": [
+        "order entry and quoting",
+        "erp boundaries",
+        "human approval"
+      ]
+    },
     {
       "query": "what should a small business ai assessment deliver",
       "wants": [
