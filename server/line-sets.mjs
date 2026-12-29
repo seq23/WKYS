@@ -574,6 +574,7 @@ export const byReader=g=>g.set!=='health_privacy'?[g]:[
  {...g,use:HEALTH_OFFICE_USE,lines:g.lines.filter(t=>!SENT_TO_PATIENTS.has(t))}
 ].filter(x=>x.lines.length);
 export const INDUSTRY_USE='Rules for your industry';
+export const HOUSEHOLD_USE='Rules for your household';
 for(const s of Object.keys(A3_SETS))if(!Object.hasOwn(SET_USE,s))throw new Error(`SET_USE_MISSING ${s}`);
 // The sets one order prints, with their lines (linesFor decides; a set prints when any of its lines is chosen).
 export function pinnedSetsFor(pack,opts={}){
@@ -582,6 +583,7 @@ export function pinnedSetsFor(pack,opts={}){
  const inSet=new Set(Object.values(A3_SETS).flat());
  for(const [set,members] of Object.entries(A3_SETS)){const chosen=ids.filter(id=>members.includes(OWN_LINE[id]||id));if(chosen.length)out.push({set,use:SET_USE[set],lines:chosen.map(line)});}
  // The pack's own lines (pack.lines), which belong to no A3 set, print as one group.
- const own=ids.filter(id=>!inSet.has(OWN_LINE[id]||id));if(own.length)out.push({set:'industry',use:INDUSTRY_USE,lines:own.map(line)});
+ // A notice line a pack lists prints only in Important notices, where the customer's name is filled in (household notices 6 and 7).
+ const own=ids.filter(id=>!inSet.has(OWN_LINE[id]||id)&&!id.startsWith('notice_'));if(own.length)out.push({set:'industry',use:pack.lane==='personal'?HOUSEHOLD_USE:INDUSTRY_USE,lines:own.map(line)});
  return out;
 }

@@ -136,15 +136,15 @@ const bad=doc=>{const d=structuredClone(doc);d.sections['Acceptance and rollback
  assert.equal(r.findings[0].issue,'Two contradictions: (1) day 30 differs. (2) seats differ.');
  assert.throws(()=>parseReview(JSON.stringify({version:1,verdict:'fail',findings:[{section:'Global',issue:'Bell \u0007 character in the issue'}]})),/Invalid assessment review finding/);}
 
-// Week 1 is the first Monday on or after the Blueprint's Central-time date, across a clock change and a year end.
+// Week 1 is the first Monday after the Blueprint's Central-time date (never the delivery day), across a clock change and a year end.
 {const lab=p=>weekLabel(weekOne(p),1);
  assert.equal(lab('2026-12-06T02:30:00Z'),'Week of Mon 7 Dec','Saturday evening in Central');
  assert.equal(lab('2026-12-07T03:00:00Z'),'Week of Mon 7 Dec','Sunday 21:00 Central (Monday in UTC) is still Monday 7 Dec');
- assert.equal(lab('2026-12-07T15:00:00Z'),'Week of Mon 7 Dec','a Monday is its own week');
+ assert.equal(lab('2026-12-07T15:00:00Z'),'Week of Mon 14 Dec','a Monday delivery starts the following Monday, never the delivery day');
  assert.equal(lab('2026-12-08T15:00:00Z'),'Week of Mon 14 Dec','a Tuesday starts the next Monday');
  assert.equal(lab('2026-11-01T12:00:00Z'),'Week of Mon 2 Nov','the clock-change Sunday');
  assert.equal(weekLabel(weekOne('2026-03-07T12:00:00Z'),2),'Week of Mon 16 Mar','across the spring clock change');
- assert.equal(weekLabel(weekOne('2026-12-28T15:00:00Z'),2),'Week of Mon 4 Jan 2027','a new year names its year');
+ assert.equal(weekLabel(weekOne('2026-12-22T15:00:00Z'),2),'Week of Mon 4 Jan 2027','a new year names its year');
  assert.equal(weekOne('not a date'),null);assert.equal(weekOne(undefined),null);}
 
 console.log('PLAN_FACTS_PASS calendar computed once, dates, evidence IDs and equations checked in code, facts sheet in every part, finishing call and repair, rules written once');
