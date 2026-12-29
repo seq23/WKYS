@@ -1252,7 +1252,21 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 ### `server/handoff-zip.mjs` · coachSteps
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-27 | verdict: keep
 
-- Last part of this step, only if PLAN.md says a computer stays on{}: switch night shift on with me, unless every open item waits on me
+- only if PLAN.md says a computer stays on{}
+- only if IT has allowed scheduled prompts
+- by hand only, never scheduled
+
+### `server/your-setup.mjs` · nightRule
+why: an AI with no overnight way of its own offers night shift only when its night-shift steps are in the folder, after IT allows it, and never when every open item waits on the buyer | decided: 2026-12-29 | verdict: keep
+
+- {}, only once IT has allowed scheduled prompts.{}
+- Night shift: by hand only, never scheduled, and off unless {} is in my folder.
+
+### `server/handoff-zip.mjs` · IT_NIGHT
+why: a company buyer's IT department decides whether anything runs unattended; the request says what the overnight run may and may not do so IT can answer it | decided: 2026-12-29 | verdict: keep
+
+- Please also tell me whether scheduled runs are allowed: once I switch it on, Claude, running on our company's Amazon Bedrock account, would work a short list of drafting and checking steps overnight in one folder on my computer, never anything that sends, spends, deletes or changes access, and a person reads the results before anything is used.
+- Please also tell me whether scheduled prompts are allowed in Microsoft 365 Copilot: once I switch it on, one prompt would run overnight, drafting and checking from text I put in it, told not to search my email, chats or files and never to send, pay, delete or change anything.
 
 ### `server/handoff-zip.mjs` · toolList
 why: a company buyer may only use the AI their company approves; the kit lists every major AI, puts theirs first, and labels the rest so the kit never sends staff to an unapproved tool | decided: 2026-12-29 | verdict: keep

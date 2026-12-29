@@ -185,10 +185,20 @@ export const alwaysOn=f=>[`Nothing is sent, posted, paid, deleted or filed witho
  'Never ask me for a password, code, card number or key in this chat. Secrets go in my password manager or in the tool\'s own secret store.',
  'Never go over the spend cap written in PLAN.md, and never switch on auto-reload. Anything over it is held, not suggested.',
  recordsLine(f)];
+// What night shift needs depends on the AI (29 Dec 2026). A Copilot scheduled prompt runs with no computer left on,
+// and Grok has no scheduled way at all, so neither waits for, records or asks about "a computer stays on".
+export const noComputerQuestion=f=>f.phone||(f.noSchedule&&(f.ai.name==='Copilot'||f.ai.name==='Grok'));
+const NIGHT_SKILL='your-ai-system/skills/night-shift/SKILL.md';
+function nightRule(f){
+ const own=f.noSchedule?f.ai.name:'',ask='Then ask me to switch it on as the AI setup step ends',tail=' Never switch it on while every open item waits on me.';
+ if(own==='Copilot')return `Night shift: off unless ${NIGHT_SKILL} is in my folder. ${ask}, only once IT has allowed scheduled prompts.${tail}`;
+ if(own==='Grok')return `Night shift: by hand only, never scheduled, and off unless ${NIGHT_SKILL} is in my folder. ${ask}.${tail}`;
+ return `Night shift: off unless PLAN.md says a computer stays on and ${NIGHT_SKILL} is in my folder. ${ask}, after IT allows scheduled runs where IT decides.${tail}`;
+}
 // One rule block, the same in every AI's instructions. Both paces live here and the Pace line in PLAN.md picks one.
 export function ruleBlock(f){
  return ['## How we work: plan, pace, money and safety',
-  `Read the top of PLAN.md first: it records Money, Safety, Pace${f.phone?'':', the computer that stays on'} and how fast replies must go out. If there is no PLAN.md yet and I have not given you the start prompt from START-HERE.md, do not begin the interview or any work: point me to START-HERE.md. When I give you that prompt, run INTERVIEW-ME.md once, write PLAN.md as numbered steps, each with how we will prove it worked, show it to me once, then check GATHER-FIRST.md and ask for everything still missing in ONE message. If the handoff file says to start with an opening interview, that is this same one.`,
+  `Read the top of PLAN.md first: it records Money, Safety, Pace${noComputerQuestion(f)?'':', the computer that stays on'} and how fast replies must go out. If there is no PLAN.md yet and I have not given you the start prompt from START-HERE.md, do not begin the interview or any work: point me to START-HERE.md. When I give you that prompt, run INTERVIEW-ME.md once, write PLAN.md as numbered steps, each with how we will prove it worked, show it to me once, then check GATHER-FIRST.md and ask for everything still missing in ONE message. If the handoff file says to start with an opening interview, that is this same one.`,
   '- Pace: fast. Work through PLAN.md in order without stopping between steps. A step that needs me is marked "waits: you" with the one thing I have to do, and you say what you are doing meanwhile and move to the next step that does not depend on it.',
   '- Pace: step by step. Do one step, show me what changed, and wait for my yes before the next one. One action per message.',
   'I can change pace at any time by saying "switch to fast" or "switch to step by step": rewrite the Pace line when I do.',
@@ -198,7 +208,7 @@ export function ruleBlock(f){
   `Money: ${f.money.line}`,...safetyLines(f),
   ...(ownComputer(f)?[ONE_HEAVY_RULE]:[]),
   ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, send only the columns the job needs, never card, bank, tax or ID numbers or passwords, and check the data settings of my AI plan before the first real record.`]:[]),
-  ...(f.phone?[]:['Night shift: off unless PLAN.md says a computer stays on and your-ai-system/skills/night-shift/SKILL.md is in my folder. Then ask me to switch it on as the AI setup step ends, after IT allows scheduled runs where IT decides. Never switch it on while every open item waits on me.']),
+  ...(f.phone?[]:[nightRule(f)]),
   'End every sitting with three lines at the top of PLAN.md: done, next, waits on you.'].join('\n');
 }
 
@@ -217,9 +227,9 @@ export function interviewParts(f){
   '## Part 2: how do you want to work?',
   '- (a) Fast: gather everything once, then your AI works through the plan without stopping and marks anything that needs you\n- (b) Step by step: one thing at a time, your AI checks with you after each step\n- (c) Not sure: suggest one for me',
   `If you pick (c): ${suggest[0]}, because ${suggest[1]}.`,
-  f.phone?'## Part 3: one setup question':'## Part 3: two setup questions',
-  `${f.phone?'':'- Is there a computer that stays on?\n'}- Must replies go out within the hour?`,
-  `Write the answers at the top of PLAN.md as these lines: Money, Safety${f.sides.length>1?' (one line per side)':''}, Pace (fast or step by step),${f.phone?'':' Computer that stays on (yes or no),'} Replies within the hour (yes or no).`].join('\n\n');
+  noComputerQuestion(f)?'## Part 3: one setup question':'## Part 3: two setup questions',
+  `${noComputerQuestion(f)?'':'- Is there a computer that stays on?\n'}- Must replies go out within the hour?`,
+  `Write the answers at the top of PLAN.md as these lines: Money, Safety${f.sides.length>1?' (one line per side)':''}, Pace (fast or step by step),${noComputerQuestion(f)?'':' Computer that stays on (yes or no),'} Replies within the hour (yes or no).`].join('\n\n');
 }
 
 // ---- One list of everything to gather. GATHER-FIRST, the sign-up table and the IT request are all built from it.

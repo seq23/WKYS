@@ -65,9 +65,10 @@ export const MODES=Object.freeze([
 export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} mode`]));
 export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_safety_no_keys','terminal_safety_empty_folder','terminal_safety_read_deletes'].map(line));
 import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
-import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub,slowComputer,ownComputer,planOrKey} from './your-setup.mjs';
+import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub,slowComputer,ownComputer,planOrKey,noComputerQuestion} from './your-setup.mjs';
 import {pickRows,pickSection,pickList} from './kit-picks.mjs';
 import {bossNote,BOSS_NOTE_FILE} from './boss-note.mjs';
+import {hasOvernightSetup} from '../data/kit-methods/night-shift.mjs';
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
 // PD156: code recommends the mode. "Not yet", "you decide" and no answer mean web; a technology buyer is offered terminal
 // first (PD120); an inside-company buyer gets a mode their IT allows (it_modes; "not sure" or no answer means web).
@@ -340,14 +341,14 @@ export function weekOneSteps(approved){
  return out;
 }
 // The step list the coach walks: the AI plan, then the Blueprint's week-1 steps as written, then the kit's AI setup on made-up examples.
-function coachSteps(p,answers,rec,files){
+function coachSteps(p,answers,rec,files,off=''){
  const inside=rec.inside;
  const s=[];
  s.push(['I','Your opening interview, then your plan in PLAN.md',['INTERVIEW-ME.md']]);
  s.push(['G','Gather everything once'+(inside?' (your company\'s approved AI first)':''),['GATHER-FIRST.md']]);
  // Night shift goes on as step A ends, never before the buyer says a computer stays on (journey 4.8); inside a company, only once IT allows scheduled runs.
  const night=!!files[`${AI}/skills/night-shift/SKILL.md`]&&!onPhone(answers);
- s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}: switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
+ s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, ${off==='Copilot'?'only if IT has allowed scheduled prompts':off==='Grok'?'by hand only, never scheduled':`only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}`}: ${hasOvernightSetup({off,inside,modes:modeOrder(rec).filter(m=>rec.allowed.has(m))})?'walk me through the optional Overnight setup in the night-shift skill, then ':''}switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
  for(const w of p.week1||[])s.push([`W1.${w.n}`,`Your Blueprint's week-1 step ${w.n}, as written: ${w.text.replace(/\.$/,'')}`,['workflows/']]);
  if(p.unmarkedPersonal)s.push(...ownWorkflowSteps(files));
  if(files['dashboard/SETUP.md'])s.push(['B','Your dashboard',['dashboard/SETUP.md']]);
@@ -358,7 +359,7 @@ function coachSteps(p,answers,rec,files){
 // each household workflow from that workflow's own file instead of walking no setup at all.
 const ownWorkflowSteps=files=>Object.keys(files).filter(f=>/^workflows\/W\d+-.+\.md$/.test(f)).sort().map(f=>[f.slice('workflows/'.length).split('-')[0],'Set up this household workflow as its file says, on the dates the file gives',[f]]);
 export const COACH_FILE=/`([A-Za-z0-9_./-]+)`/g;
-function coachPrompt(p,answers,rec,files){
+function coachPrompt(p,answers,rec,files,off=''){
  const inside=rec.inside;
  return ['# Your setup coach',`Attach this file to your AI with START-HERE.md, your-answers.json and ${OPEN_WORK}, then paste the Day 1 prompt from START-HERE.md. In the desktop app or terminal, your AI reads the unzipped folder directly.`,
   '## Instructions for the AI',
@@ -369,7 +370,7 @@ function coachPrompt(p,answers,rec,files){
   `Walk the steps in the order below. The week-1 steps are the Blueprint's own, with its dates: going live and using real records stay on those dates. On "Pace: step by step": ${(p.week1||[]).some(w=>w.pause)?'pause where a step ends with "(pause)", and after step A.':'pause after step A.'} Before each step, ask what they see on screen. After each step, ask whether it is finished as the step says. On "Pace: fast": keep going; mark a step that needs them "waits: you", say what you are doing meanwhile, and move on.`,
   ...(p.unmarkedHousehold&&(p.week1||[]).length?['This kit is the business side. A week-1 step that is about the household rather than the business (a personal account, a personal browser profile, personal planning) is not set up here: say so in one line and go to the next step.']:[]),
   '## Rules',['- On "Pace: step by step", one action per message. On "Pace: fast", work on and report what changed.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.',`- At each pause point, write a "where we stopped" note and print the whole updated ${OPEN_WORK} list, for them to save or paste back next time.`,'- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
-  '## The steps, and the files each needs',coachSteps(p,answers,rec,files).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
+  '## The steps, and the files each needs',coachSteps(p,answers,rec,files,off).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
 }
 
 // "What only you can do" (PD157 part 3): code-built; each item with its step and why.
@@ -402,12 +403,18 @@ function signUp(p,approved,rec,{dashboard,github}){
  return ['# What you\'ll sign up for, and what may cost money',rec.inside?'Every account below is set up through your IT team, on your work account. Nothing here goes on a personal email or card.':'You pay each provider directly. We are paid by no provider named here.',...(sourced?['Source numbers are the ones in your Blueprint.']:[]),
   ['| What and why | Required? | Price | Who pays | Card asked? | Cheapest that works |','|---|---|---|---|---|---|',...rows.map(r=>`| ${r.map(cell).join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
 }
+// What the IT request asks about overnight runs. `off` is a company-approved AI with no scheduled chat task described here.
+const IT_NIGHT={
+ '':'Please also tell me whether scheduled runs are allowed: once I switch it on, my AI would work a short list of drafting and checking steps overnight, only inside one folder, never anything that sends, spends, deletes or changes access, and a person reads the results before anything is used.',
+ 'Amazon Bedrock':'Please also tell me whether scheduled runs are allowed: once I switch it on, Claude, running on our company\'s Amazon Bedrock account, would work a short list of drafting and checking steps overnight in one folder on my computer, never anything that sends, spends, deletes or changes access, and a person reads the results before anything is used. Each run is billed by use to that AWS account, so please set a budget alert. If the answer is yes, I would need the Claude desktop app installed (on Windows that takes an administrator, and scheduled tasks need Virtual Machine Platform turned on), the AWS region and the model ID to use, a Bedrock API key or an AWS sign-in profile set up on my computer together with AWS CLI version 2, and the Anthropic model use case form completed.',
+ 'Copilot':'Please also tell me whether scheduled prompts are allowed in Microsoft 365 Copilot: once I switch it on, one prompt would run overnight, drafting and checking from text I put in it, told not to search my email, chats or files and never to send, pay, delete or change anything. A person reads the results before anything is used.'};
+const BY_HAND_NIGHT='Please also tell me whether our approved AI has a scheduled run I am allowed to use. Until you name one, I will run any night-shift list by hand, and a person reads the results before anything is used.';
 // One send-ready IT request for inside-company buyers (PD150, PD124), naming the setup mode.
-function itRequest(p,approved,rec,night=false,apart=''){
+function itRequest(p,approved,rec,night=false,apart='',off=''){
  const sec=approved.sections?.['Security and permissions']||[],tools=[...new Set((approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'').trim()).filter(Boolean))];
  return [`# IT and security request${p.company?` — ${p.company}`:''}`,'Ready to send from your work account. Read it once, change anything that is not right, then send it to your IT or security team.',
   '## What I am asking for',`Permission to set up the workflows below with our company's approved AI, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode (${MODES.find(m=>m.id===rec.mode).what}). ${MODES.filter(m=>m.id!==rec.mode).map(m=>m.title).join(' and ')} mode${MODES.length>2?'s':''} would also need your OK if we use them.`,
-  ...(night?['## Scheduled runs (optional)','Please also tell me whether scheduled runs are allowed: once I switch it on, my AI would work a short list of drafting and checking steps overnight, only inside one folder, never anything that sends, spends, deletes or changes access, and a person reads the results before anything is used.']:[]),
+  ...(night?['## Scheduled runs (optional)',(off==='Amazon Bedrock'&&!hasOvernightSetup({off,inside:true,modes:modeOrder(rec).filter(m=>rec.allowed.has(m))})?'':IT_NIGHT[off])||BY_HAND_NIGHT]:[]),
   ...(apart?[apart]:[]),
   '## Tools named in the plan',tools.length?tools.map(t=>`- ${t}`).join('\n'):'- Only our company\'s approved AI.',
   '## Data, permissions and human review, per workflow',sec.length?sec.map(r=>`### ${r.workflow_id} — ${p.names[r.workflow_id]||''}\n\n- Data: ${r.data_classification}\n- Permission: ${r.permission}\n- Retention: ${r.retention}\n- Human review: ${r.human_review||r.escalation}`).join('\n\n'):'No workflow in the plan needs new access.',
@@ -473,10 +480,11 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
  const byFamily=recommendMode(answers),family=buyerFamily(answers);
  const setup=setupFacts(answers,{lane,family,inside:!!byFamily.inside,newTools:newToolsFromSections(approved.sections),
-  workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'')),decisions,order:p.order}),rules=ruleBlock(setup);
+  workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'')),decisions,order:p.order});
  const rec=modeForAi(byFamily,answers,setup.ai);
   // A company-approved AI with no scheduled tasks of its own: no page may promise or set one up.
   setup.noSchedule=rec.inside&&NO_OWN_TOOLS.includes(setup.ai?.name);
+ const rules=ruleBlock(setup);
  const lean={personal:setup.personal,builds:rec.mode==='terminal',setup};
  const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
@@ -544,7 +552,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
  for(const r of ready)files[readyFile(r)]=`# ${READY[r.kind]}${r.title?` — ${String(r.title).trim()}`:''}\n\nReady to send. Read it once, change anything that is not right, then send it.\n\n${paras(r.body)}\n`;
  const note=bossNote(answers,approved.sections,{order:p.order,names:p.names,acceptance:p.acceptance,start:p.start,company:p.company});
  if(note)files[BOSS_NOTE_FILE]=note;
- if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec,kitMethods(answers,false).some(m=>m.id==='night-shift'),stamped?IT_ASK:'');
+ if(rec.inside)files['ready-to-send/it-security-request.md']=itRequest(p,approved,rec,kitMethods(answers,false).some(m=>m.id==='night-shift'),stamped?IT_ASK:'',setup.noSchedule?setup.ai.name:'');
  Object.assign(files,dashboardFiles(rec,answers,lane));
  const dashboard=!!files['dashboard/SETUP.md'];
  // The six saved-links upgrades (16 Dec 2026): corrections log, operating habits, build specs, AI search, legal checklist.
@@ -566,7 +574,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
  files['INTERVIEW-ME.md']=['# Your opening interview',`Send this to your AI first, before the first step of SETUP-GUIDE-PROMPT.md. It asks you a few questions, writes your plan, gathers what you need, then starts ${p.start} — ${startName}.`,interviewParts(setup),...(agent?[agent.interview]:[]),
   '```\nInterview me before we start, in the order above. Put every question in one message, with your suggestion beside each, so I can answer them all at once. In the same message ask what has changed since my Blueprint, which tools I can open today, '+(p.v.solo?'':'who the Approver is for my first workflow, ')+'and what I want to see working this week. Write PLAN.md with my money cap, safety choice and Pace at the top, check GATHER-FIRST.md, ask for everything still missing in one message, and start the plan at my Pace.\n```',
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labeled with today\'s date, and paste each one over the old one.',...(team?[team.interview.trim()]:[])].join('\n\n')+'\n';
- files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
+ files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files,setup.noSchedule?setup.ai.name:'');
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside,personal:setup.personal}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
  const who=p.v.solo?null:approverList(answers,{family,decisions,ids:p.order,names:p.names});
@@ -599,7 +607,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
    `- ${OPEN_WORK} — your one list of what is not finished yet.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),
    `- workflows/ — one file per workflow (${p.order.length}).${p.v.solo?' Each works on its own.':' Hand each one to its owner.'}`,
-   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(agent?agent.index:[]),...(safe?[safe.index]:[]),...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"'+(onPhone(answers)?'':' (your coach asks as step A ends, if a computer stays on)')+'; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
+   '- governance/ — the rules your AI works under, and what not to do yet.',...upgrades.index,...(agent?agent.index:[]),...(safe?[safe.index]:[]),...(upgrades.files[`${AI}/skills/night-shift/SKILL.md`]?['- Night shift is off until you say "turn on night shift"'+(onPhone(answers)?'':' (your coach asks as step A ends'+(!noComputerQuestion(setup)?', if a computer stays on':setup.ai.name==='Copilot'?', once IT has allowed scheduled prompts':'')+')')+'; its steps are in '+AI+'/skills/night-shift/SKILL.md.']:[]),...(moves.length?['- grow/ — your growth moves.']:[]),
    ...(ready.length||rec.inside||team?['- ready-to-send/ — notes and requests, ready to send.']:[]),...(team?[`- ${TEAM_LINE}`]:[]),
    '- RUN-WHERE.md — where your jobs run.','- SETUP-GUIDE-PROMPT.md — turns your AI into your setup coach.','- INTERVIEW-ME.md — your opening interview.',
    '- RUN-LEAN.md — how to keep your AI quick, its cost predictable, and inside its limits.','- your-answers.json — your own answers, for your AI (and for us, if you need a fix after day 7).','- CHECKSUMS.txt — a fingerprint of every file.'].join('\n'),
