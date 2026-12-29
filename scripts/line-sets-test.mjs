@@ -200,6 +200,7 @@ for(const id of ['auto_renewal_line','licence_number_placeholder','financing_pla
 {
  const {pinnedWords}=await import('../server/blueprint-html.mjs');
  const {moneyKeep}=await import('../server/money-keep.mjs');
+ const {legalLines}=await import('../server/render-records.mjs');
  const where=(c3_region,c3_country='US')=>({c3_region,c3_country});
  const pinned=at=>pinnedWords({v2:{c1:'business',c1b:'home_services',...at}},'').replace(/<[^>]+>/g,' ');
  const row=at=>moneyKeep({answers:{c1:'business',c1b:'home_services',c6:['deposits'],...at},pack:'home_services',now:Date.parse('2026-12-29')}).rows.find(r=>r.kind==='deposits').lines.join(' ');
@@ -208,6 +209,9 @@ for(const id of ['auto_renewal_line','licence_number_placeholder','financing_pla
   assert.equal(pinned(at).includes('California: 10% of the price'),ca,`${name}: the deposit cap example`);
   assert.equal(row(at).includes('California'),ca,`${name}: the deposits row`);
   assert.ok(row(at).includes('Some states cap deposits on home-improvement work')&&row(at).includes("Check your state's contractor rules"),`${name}: the rule itself stays`);
+  // The delivery check expects exactly the words this buyer's Workbook prints.
+  const answers={v2:{c1:'business',c1b:'home_services',...at}},printed=pinnedWords(answers,'').replace(/<[^>]+>/g,' ').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+  const ll=legalLines(printed,answers,null);for(const want of ll.expected.slice(1))assert.ok(ll.fired[want]>0,`${name}: ${want} expected and not printed`);
  }
 }
 console.log(`Line sets: ${LINES.length} pinned lines from one source; R5 only for ${PACK_IDS.filter(id=>PACKS[id].safety_critical).join(' and ')}; health lines only for health practices; no copy outside it except the SHA-256-frozen archive.`);
