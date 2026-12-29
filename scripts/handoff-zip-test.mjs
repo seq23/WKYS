@@ -154,6 +154,9 @@ const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answe
  assert.match(k['governance/rules.md'].split('\n## ')[1],/- Who says yes: the Approver\n/);
  assert.match(k['YOUR-SETUP.md'],new RegExp(`${id} [^\\n]*: Portco CFO or COO`),'two people may approve: the list says so');
  assert.deepEqual(Object.keys(k).filter(f=>f.endsWith('.md')&&k[f].includes('Portco CFO or COO')),['YOUR-SETUP.md'],'the name stands in one file only');
+ const [a,b]=data.sections['Workflow inventory'].map(w=>w.workflow_id),two=kit({workflows:[{workflow_id:a,approver:'COO'},{workflow_id:b,approver:'Office manager'}]});
+ assert.match(two['YOUR-SETUP.md'],/it means the person named below for that piece of work\./,'two approvers: "the Approver" is not one person');
+ assert.match(k['YOUR-SETUP.md'],/this is who that is\./);
  const blank=kit({workflows:[]});
  assert.match(blank['YOUR-SETUP.md'],/Approver: you choose ______/);
  assert.doesNotMatch(blank['YOUR-SETUP.md'],new RegExp(`Approver[^\\n]*${data.sections['Workflow inventory'][0].owner}`),'no answer: a blank, never the owner');}

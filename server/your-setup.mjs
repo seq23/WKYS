@@ -192,7 +192,7 @@ export function ruleBlock(f){
   'I can change pace at any time by saying "switch to fast" or "switch to step by step": rewrite the Pace line when I do.',
   'Before you set up a workflow, read which way is ticked for it under "Build or buy" in YOUR-SETUP.md and follow that way in its workflow file. When I say "switch W1 to BUY" (or CONFIGURE, BUILD, HYBRID), move the tick first.',
   'Always on, whatever I pick:',...alwaysOn(f).map(x=>`- ${x}`),
-  ...(oneBuyer(f.family,f.a)?[]:[`"The Approver" is the person named in YOUR-SETUP.md under "${LIST_TITLE}".`]),
+  ...(oneBuyer(f.family,f.a)?[]:[`"The Approver" is whoever YOUR-SETUP.md names for that work under "${LIST_TITLE}".`]),
   `Money: ${f.money.line}`,...safetyLines(f),
   ...(ownComputer(f)?[ONE_HEAVY_RULE]:[]),
   ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, send only the columns the job needs, never card, bank, tax or ID numbers or passwords, and check the data settings of my AI plan before the first real record.`]:[]),
@@ -336,7 +336,7 @@ function rows(f,{dashboard}){
  return r;
 }
 
-export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,approvers=[]}={}){
+export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,approvers=[],approversIntro=''}={}){
  const kind={solo:'a one-person practice',owner:'your business',personal:'your household',multi_venture:'several ventures',combined:'your business and your household',functional:'your function',division:'your division',pe:'a portfolio',champion:'your team',ai_leader:'your AI program',technology:'your technology team'}[f.family]||'your work';
  const venture=(Array.isArray(f.a.mv1)?f.a.mv1:[]).map(v=>String(v?.nick||'').replace(/\|/g,'/').trim()).filter(Boolean);
  const swaps=[];
@@ -358,7 +358,7 @@ export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,a
   `This is the setup we recommend for ${kind}. It is the same shape our own operation runs on. We changed only the parts your answers called for, and each one is marked.`,
   `${costLine(f)} ${capLine(f.money)}`,
   // The one place the person behind "the Approver" is named: the buyer edits this list and nothing else.
-  ...(approvers.length?[`## ${LIST_TITLE}`,'Where your files say “the Approver”, this is who that is. This list is the one place to change when the person changes.',approvers.map(x=>`- ${x}`).join('\n')]:[]),
+  ...(approvers.length?[`## ${LIST_TITLE}`,`${approversIntro||'Where your files say “the Approver”, this is who that is.'} This list is the one place to change when the person changes.`,approvers.map(x=>`- ${x}`).join('\n')]:[]),
   ['| Part | Yours | Why |','|---|---|---|',...rows(f,{dashboard}).map(r=>`| ${r.join(' | ')} |`)].join('\n'),
   ...(f.family==='multi_venture'&&venture.length?['## Which setup runs which venture',`${venture.join(', ')}: all on the setup above, each in its own private folder.${dashboard?` On the dashboard, start each number with the venture's name and a bar, such as \`${venture[0]} | leads\`, so each venture gets its own section.`:''}`]:[]),
   ...(order?['## Team roll-out order',`${order.title?`**${String(order.title).trim()}.** `:''}${String(order.body).trim()}`]:[]),

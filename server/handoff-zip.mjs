@@ -17,7 +17,7 @@ import {APPROVER,LIST_TITLE} from './approver.mjs';
 import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness,PERSONAL_ANSWER} from './blueprint-lanes.mjs';
 import {dashboardPage} from './module-frames.mjs';
-import {listItems,approverList,approverLines} from './card-parts.mjs';
+import {listItems,approverList,approverLines,approverIntro} from './card-parts.mjs';
 import {kitUpgrades,kitMethods} from './kit-upgrades.mjs';
 import {agentPick} from './agent-type.mjs';
 import {agentPack,AGENT_FILE,HELPER_FILE} from './agent-pack.mjs';
@@ -562,7 +562,8 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
  files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside,personal:setup.personal}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
- files['YOUR-SETUP.md']=yourSetupPage(setup,{approvers:p.v.solo?[]:approverLines(approverList(answers,{family,decisions,ids:p.order,names:p.names})),one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
+ const who=p.v.solo?null:approverList(answers,{family,decisions,ids:p.order,names:p.names});
+ files['YOUR-SETUP.md']=yourSetupPage(setup,{approvers:approverLines(who),approversIntro:who?approverIntro(who,'your files say'):'',one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  if(agent)files['YOUR-SETUP.md']=`${files['YOUR-SETUP.md'].trimEnd()}\n\n${agent.setup}\n`;
  files['RUN-WHERE.md']=runWherePage(setup,{builds:lean.builds});
  files['RUN-LEAN.md']=leanGuide(lean);

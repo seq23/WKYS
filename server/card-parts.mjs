@@ -79,8 +79,9 @@ export function approvalGroups(answers,approvals){
  return groups.length&&used.length===labels.length&&labels.every(l=>used.includes(l))?groups.map(g=>({who:str(g.who),touches:arr(g.touches).map(str)})):null;
 }
 // With no amount answered, the line says who sets the limit: "Spending over an amount" read as a blank left in.
+// In the who-says-yes list each line already ends with a name, so no one is named inside the label (by='').
 const shownLabel=(answers,l,by)=>{const spend=Number(raw(answers).c5_spend_over);
- return l!=='Spending over an amount'?l:Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:`spending over a limit ${by==='you'?'you set':`set by ${by}`}`;};
+ return l!=='Spending over an amount'?l:Number.isFinite(spend)&&spend>0?`spending over $${spend.toLocaleString('en-US')}`:`spending over a limit ${by===''?'still to be set':by==='you'?'you set':`set by ${by}`}`;};
 // The approval point every card and move prints: the buyer's C5 picks, and the one word for who says yes. No name is
 // printed here; the names stand in one list (approverList below).
 export function approvalPoint(answers,{family}={}){
@@ -88,6 +89,8 @@ export function approvalPoint(answers,{family}={}){
  const labels=approvalLabels(answers).map(l=>shownLabel(answers,l,word));
  return {who,line:`${who} ${word==='you'?'approve':'must approve'} before any step goes ahead that touches: ${labels.join('; ')}.`,acts:actLines(answers),locked:LOCKED_APPROVAL};
 }
+// A workflow nobody was named for, in a plan split by kind of item: the split below answers it, so no "A or B or C".
+export const BY_KIND='by what it touches, as listed below';
 // The one "who says yes" list, printed near the front of the Blueprint and once in the kit's setup file: for each workflow
 // the plan's decided approver (never the workflow's owner; no answer leaves a blank), then the buyer's own split by kind of
 // item, then each venture's own sign-off answer in the buyer's words. null for a business of one.
@@ -95,10 +98,16 @@ export function approverList(answers={},{family='owner',decisions=null,ids=[],na
  if(oneBuyer(family,answers))return null;
  const d=decisions||{},decided=arr(d.workflows),order=(ids.length?ids:decided.map(w=>w?.workflow_id)).map(str).filter(Boolean);
  // Several ventures that each said who signs off: the plan-wide approver never stands in for one venture's own answer.
- const ventures=ventureSignoffs(answers,arr(raw(answers).mv3).map(r=>r?.nick)),fallback=ventures.length?'':namedApprover(d.c5_approver)||UNNAMED;
+ const kinds=(approvalGroups(answers,d.c5_approvals)||[]).map(g=>({who:namedApprover(g.who)||UNNAMED,touches:g.touches.map(l=>shownLabel(answers,l,''))}));
+ const split=new Set(kinds.map(g=>g.who).filter(w=>w!==UNNAMED)).size>1;
+ const ventures=ventureSignoffs(answers,arr(raw(answers).mv3).map(r=>r?.nick)),fallback=ventures.length?'':split?BY_KIND:namedApprover(d.c5_approver)||UNNAMED;
  const rows=order.map(id=>({id,name:str(names instanceof Map?names.get(id):names?.[id]),who:namedApprover(decided.find(w=>str(w?.workflow_id)===id)?.approver)||fallback})).filter(r=>r.who);
- const kinds=(approvalGroups(answers,d.c5_approvals)||[]).map(g=>({who:namedApprover(g.who)||UNNAMED,touches:g.touches.map(l=>shownLabel(answers,l,APPROVER))}));
  return {rows,kinds,ventures};
+}
+// The sentence above the list. With more than one person in it, "the Approver" is whoever is beside that piece of work.
+export function approverIntro(list,says){
+ const named=new Set([...list.rows,...list.kinds].map(x=>x.who).filter(w=>w!==UNNAMED&&w!==BY_KIND));
+ return named.size>1||list.ventures.length>1?`Where ${says} “the Approver”, it means the person named below for that piece of work.`:`Where ${says} “the Approver”, this is who that is.`;
 }
 export function approverLines(list){
  if(!list)return [];

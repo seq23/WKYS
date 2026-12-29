@@ -20,7 +20,7 @@ import {moneyKeep,moneySourceLabel,openerFor} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
-import {CARD,cardFrames,numberedSteps,listItems,rowStop,approverList,approverLines} from './card-parts.mjs';
+import {CARD,cardFrames,numberedSteps,listItems,rowStop,approverList,approverLines,approverIntro} from './card-parts.mjs';
 import {LIST_TITLE} from './approver.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
 import {localCodeTrade,healthWordsFor,notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
@@ -488,7 +488,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const dash=unsurePick(answers?.v2||answers),dashHtml=dash?`<p class="dashboard-line"><b>Your dashboard:</b> ${esc(UNSURE_DASH_LINES[dash.home])}</p>`:'';
  // Who says yes, once, near the front (owner ruling 27 Dec 2026): every page after it says "the Approver".
  const who=approverList(answers,{family,decisions:data.decisions||null,ids:arr(data.sections['Workflow inventory']).map(r=>r.workflow_id),names:nm});
- const whoHtml=who?`<div class="callout approval who-says-yes"><p class="callout-label">${esc(LIST_TITLE)}</p><p>Where these pages say “the Approver”, this is who that is.</p><ul>${approverLines(who).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
+ const whoHtml=who?`<div class="callout approval who-says-yes"><p class="callout-label">${esc(LIST_TITLE)}</p><p>${esc(approverIntro(who,'these pages say'))}</p><ul>${approverLines(who).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
  addB('First five weeks',whoHtml+weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
  if(figures.length){bOut.push({kind:'section',title:FIGURES_TITLE,id:'blueprint-figures'});bBody.push(figuresHtml(figures,'blueprint-figures'));}
  const finished=arr(data.sections['Finished work']);
