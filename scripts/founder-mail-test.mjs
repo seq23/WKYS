@@ -1,5 +1,7 @@
 // Every founder email, readable from the subject alone: real money, nothing happened, test, or a customer who needs her.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {additiveMigrations,smokeFixtures,schemaProbeSQL} from './activation/acceptance-inventory.mjs';
 import {founderMail,founderVerdict,needsOrder,leadWith} from '../server/founder-mail.mjs';
 import {notificationTick} from '../server/fulfillment.mjs';
 import {autorevFounderMail,sendFounderMail} from '../server/auto-revision.mjs';
@@ -484,6 +486,71 @@ tick=await exception(2,{store:read,down:true});
 assert.deepEqual([tick.state,tick.subject],['queued',null],'an unread retry of a readable first try waits, it never sends a second kind of mail');
 tick=await exception(2,{store:read,to:'other@mail.test'});
 assert.deepEqual([tick.state,tick.subject],['failed',null],'changed recipients are never resent');
+// A reply lost on the way back: the retry sends the first body byte for byte. The stand-in keeps Resend's rule
+// (resend.com/docs/dashboard/emails/idempotency-keys): same key and body, same answer; same key, new body, 409.
+{
+ const mockFetch=globalThis.fetch,resend=new Map(),posts=[];let lose=false;
+ globalThis.fetch=async(url,o)=>{
+  if(String(url)!=='https://api.resend.com/emails')return mockFetch(url,o);
+  const key=o.headers['Idempotency-Key'];posts.push(o.body);
+  if(resend.has(key)&&resend.get(key)!==o.body)return Response.json({name:'invalid_idempotent_request'},{status:409});
+  resend.set(key,o.body);
+  if(lose){lose=false;throw new Error('reply lost');}
+  return Response.json({id:'receipt'});
+ };
+ // The bank's answer changes between tries, so a freshly written mail would differ from the first.
+ const send=async(store,attempts,{status='warning_needs_response',to=OWNER,noStore=false,down=false}={})=>{
+  bank={dp_1:{status}};posts.length=0;
+  const read=db(history([DISPUTE]));
+  const call=async(path,method,body)=>{
+   if(path.includes('spry_keep_notice_payload')){
+    if(noStore)throw new Error('function does not exist');
+    assert.deepEqual([body.p_id,body.p_lease],[ROW,ROW]);
+    if(store.payload===undefined&&body.p_payload)store.payload=body.p_payload;
+    return store.payload??null;
+   }
+   if(path.includes('spry_wl_digest'))return null;
+   if(path.includes('spry_wl_claim'))return [{id:ROW,lease:ROW,category:'payment_exception',target:ID,attempts,event_key:LIVE_KEY}];
+   if(path.includes('spry_wl_notify_settings'))return [{enabled:true,categories:['*'],recipients:[to]}];
+   if(path.includes('spry_wl_notifications'))return [{id:ROW}];
+   if(down)throw new Error('database unread');
+   return read(path,method,body);
+  };
+  return (await notificationTick(sendEnv,call)).state;
+ };
+ const store={};lose=true;
+ assert.equal(await send(store,1),'queued');
+ const first=posts[0];
+ assert.match(JSON.parse(first).text,/nothing is held back by this inquiry/);
+ assert.equal(await send(store,2,{status:'needs_response'}),'done','the retry is never refused');
+ assert.deepEqual(posts,[first]);
+ // The kept mail needs no second read of the order or the bank.
+ assert.equal(await send(store,2,{down:true}),'done');
+ assert.deepEqual(posts,[first]);
+ // Changed recipients: the kept mail is never sent to the old list.
+ resend.clear();
+ assert.equal(await send(store,2,{to:'other@mail.test'}),'done');
+ assert.deepEqual(JSON.parse(posts[0]).to,['other@mail.test']);
+ // A first try that never reached the store (Stripe unread, say) writes and keeps the mail on the retry.
+ resend.clear();const late={};
+ assert.equal(await send(late,2),'done');
+ assert.equal(late.payload,posts[0]);
+ // No store yet (the SQL not applied) or a store that fails: the alert still goes, on the first try and a retry.
+ for(const attempts of [1,2]){
+  resend.clear();
+  assert.equal(await send({},attempts,{noStore:true}),'done');
+  assert.equal(posts.length,1);
+ }
+ globalThis.fetch=mockFetch;
+}
+// The store's SQL adds one function and its version row; the runners apply it, probe for it and run its fixture.
+const keepSql=readFileSync(new URL('../supabase/notice-payload-keep.sql',import.meta.url),'utf8').replace(/^--.*$/gm,'');
+assert.doesNotMatch(keepSql,/\b(drop|delete|truncate|alter|update\s+public)\b/i);
+assert.match(keepSql,/grant execute on function public\.spry_keep_notice_payload\(uuid,uuid,text\) to service_role;/);
+assert.ok(additiveMigrations.some(([k,x])=>k==='notice_payload_keep'&&x==='notice-payload-keep.sql'));
+assert.match(schemaProbeSQL,/spry_schema_version where migration='notice-payload-keep'\) as notice_payload_keep/);
+assert.ok(smokeFixtures.includes('notice-payload-keep-smoke.sql'));
+
 // Service alerts switch: a real customer's undelivered email alerts the founder; a test record never does,
 // and a contact that cannot be read sends nothing.
 sendEnv.SPRY_SERVICE_ALERTS_ENABLED='true';
