@@ -436,7 +436,7 @@ export default [
     description: 'What an AI readiness assessment checks in a small or mid-sized business: work, tools, data, people and rules, with a checklist an owner can run first.',
     eyebrow: 'QUESTIONS',
     h1: 'What is an AI readiness assessment?',
-    answer: 'A paid AI readiness assessment is worth considering if your team has repeated work, several tools or competing priorities, and needs a costed plan it can act on. The {assessment} SPRY AI Blueprint identifies workflows, tools, costs, owners and safeguards; it is a planning deliverable, not a live systems audit or installation. Start with a free checklist if the problem is not clear.',
+    answer: 'A paid AI readiness assessment is worth considering if your team has repeated work, several tools or competing priorities, and needs a costed plan it can act on. The SPRY AI Blueprint identifies workflows, tools, costs, owners and safeguards; it is a planning deliverable, not a live systems audit or installation. Start with a free checklist if the problem is not clear.',
     sections: [
       { h2: 'What does it check?', p: ['Five areas, each with one question.'], table: { head: ['Area', 'The question', 'Ready looks like'], rows: [
         ['Work', 'Which tasks repeat, and how many hours do they take?', 'A list with rough weekly hours, from the people who do the work'],
