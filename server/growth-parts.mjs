@@ -165,6 +165,16 @@ export function sponsorWords(v={},key=''){
  if(NO_PERSON.includes(x))return '';
  return ALL_FIELDS.get(key)?.kind==='pick'?answerText(v,key):str(x);
 }
+// The page-one and sponsor-page line: plural when the buyer named more than one approver.
+export function yesLine(v={},key='',role=''){
+ const x=v[key],many=Array.isArray(x)&&x.filter(i=>!NO_PERSON.includes(i)).length>1;
+ return `${many?'The yeses you need':'The one yes you need'}, and from whom: ${role}`;
+}
+// A frame stored before the plural wording is printed again with it: the line is rebuilt from the answers when they name the approver.
+export function frameYes(frame={},answers={}){
+ const key=SPONSOR_ROLE[frame?.type];
+ return key&&raw(answers)[key]!==undefined?yesLine(raw(answers),key,frame.role):str(frame?.one_yes);
+}
 // What the sponsor call receives: the role and metric answers (the buyer's own words, trimmed), never a personal answer.
 export function sponsorContext(answers={}){
  const v=raw(answers),t=typeOf(v);
@@ -194,7 +204,7 @@ export function sponsorFrame(answers={},customer='your company'){
  const ctx=sponsorContext(answers);if(!ctx)return null;
  const name=str(customer)||'your company';
  return {type:ctx.type,role:ctx.role,cover:[line('r4b_cover_line'),line('sponsor_cover_line').replaceAll('{customer}',name)],
-  one_yes:`The one yes you need, and from whom: ${ctx.role}`};
+  one_yes:yesLine(raw(answers),SPONSOR_ROLE[ctx.type],ctx.role)};
 }
 // The text the growth and sponsor frames render to, for the notices and banned-claim checks.
 export const growthFramesText=g=>[...arr(g?.full).map(f=>[f.title,f.lens,f.worth,f.approval?.line,...arr(f.approval?.acts),f.per_card_line].filter(Boolean).join('\n')),...arr(g?.rest).map(r=>r.opportunity)].join('\n');

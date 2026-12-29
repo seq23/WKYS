@@ -18,7 +18,7 @@ import {planHours} from './assessment-structure.mjs';
 import {cardPackId} from './card-parts.mjs';
 import {capacityDollars,todayVolume,pmProjects} from './capacity-dollars.mjs';
 import {setupTime} from './setup-time.mjs';
-import {SPONSOR_ROLE,sponsorWords} from './growth-parts.mjs';
+import {SPONSOR_ROLE,sponsorWords,yesLine} from './growth-parts.mjs';
 
 const DAY=86400000;
 // Fixed text, inserted by code, never written by the model (safety, consent and tax wording is pinned word for word).
@@ -481,7 +481,7 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),edition=2,cap
  const firstName=str(first?.name);
  // The same words the sponsor page prints: the labels the buyer picked, never an id.
  const signer=SPONSOR_ROLE[t]?sponsorWords(answers,SPONSOR_ROLE[t]):'';
- const oneCall=SPONSOR_ROLE[t]?{role:signer||null,line:`The one yes you need, and from whom: ${signer||'your sponsor'}`}
+ const oneCall=SPONSOR_ROLE[t]?{role:signer||null,line:yesLine(answers,SPONSOR_ROLE[t],signer||'your sponsor')}
   :firstName?{role:null,line:`The one call to make: start with card 1, ${firstName}.`}:null;
  const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
  return {blueprint_id,who:t==='solo'||t==='individual'?'your':'your team\'s',tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,volume_note:cap.volume_note||null,pm_line:cap.pm_line||null,tile2,tile3},

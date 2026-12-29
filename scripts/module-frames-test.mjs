@@ -166,3 +166,10 @@ const row=(f,id)=>f.rows_b.find(r=>r.id===id);
  assert.match(home,/state's breach law may apply; call your bank and your lawyer that day/,'the household still hears to call a lawyer');
  assert.ok(biz.includes(line('f3_step_4'))&&!biz.includes(line('f3_step_4_household')),'a business keeps its own step 4');}
 console.log('Module frames: Part G, F, E and I built by code from the answers, admitted word for word, stored in the export, security plan printed.');
+
+// 29 Dec 2026: nothing about children may be left in AI memory, on both rows that allow a tool to see it.
+for(const children of ['approved','fine']){
+ const said=JSON.stringify(row(securityFrame(A({c1:'individual',c7a:{children}})),'childrens_details'));
+ assert.match(said,/nothing about children saved to AI memory \(turn memory off, or delete any note it saves\)/,children);
+}
+console.log('Children row: nothing saved to AI memory.');

@@ -18,11 +18,11 @@ import {unsurePick,UNSURE_DASH_LINES,INSIDE_COMPANY_TYPES} from '../assets/intak
 import {understandBusiness,SUGGESTED_MARK} from './understand-business.mjs';
 import {moneyKeep,moneySourceLabel,openerFor} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
-import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
+import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION,PROMPTS} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
 import {CARD,cardFrames,numberedSteps,listItems,rowStop,approverList,approverLines,approverIntro} from './card-parts.mjs';
 import {LIST_TITLE} from './approver.mjs';
-import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
+import {GROWTH,SPONSOR,growthFrames,sponsorFrame,frameYes,worthSentence} from './growth-parts.mjs';
 import {localCodeTrade,healthWordsFor,notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
 import {securityFrame} from './module-frames.mjs';
 import {pageOneFor,pageOneTiles,pageOneLines} from './blueprint-plan.mjs';
@@ -90,6 +90,13 @@ export function sourceRow(x){
   if(ok)return `<tr><th scope="row">Page</th><td><a href="${t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}">${esc(sourceLinkLabel(t))}</a><br><span class="src-addr">${esc(t.replace(/^https?:\/\//,'').replace(/\/$/,''))}</span></td></tr>`;
  }
  return `<tr><th scope="row">${esc(x?.label)}</th><td>${esc(t)}</td></tr>`;
+}
+// A card cannot say no AI is in a workflow that the kit ships saved AI prompts for: that one sentence is replaced.
+const NO_AI_CLAIM=/No AI is in this workflow\b[^.!?¶]*[.!?]/gi;
+export function withPromptTruth(cards=[],prompts=[]){
+ const prompted=new Set(prompts.map(p=>p?.workflow_id).filter(Boolean));
+ return cards.map(c=>prompted.has(c?.workflow_id)&&typeof c.exceptions==='string'
+  ?{...c,exceptions:c.exceptions.replace(NO_AI_CLAIM,'The steps themselves run without AI; read anything this workflow’s saved prompts draft before you use it.')}:c);
 }
 export function framesFor(data,answers={}){
  const cards=arr(data.sections?.[CARD]);
@@ -345,7 +352,7 @@ function sponsorSection(data,answers,customer){
  const memo=arr(data.sections?.[SPONSOR])[0];if(!memo)return '';
  const f=data.sponsor_frame&&Array.isArray(data.sponsor_frame.cover)?data.sponsor_frame:sponsorFrame(answers,customer);
  if(!f)throw Object.assign(new Error('RENDER_SPONSOR_FRAME_MISSING a sponsor memo with no sponsor frame'),{status:409});
- return `${f.cover.map(l=>`<p class="intro">${esc(l)}</p>`).join('')}<div class="callout approval"><p>${esc(f.one_yes)}</p></div><p>${para(memo.memo)}</p>${memo.metric_case?`<p class="k">What it does for ${esc(f.role)}</p><p>${para(memo.metric_case)}</p>`:''}`;
+ return `${f.cover.map(l=>`<p class="intro">${esc(l)}</p>`).join('')}<div class="callout approval"><p>${esc(frameYes(f,answers))}</p></div><p>${para(memo.memo)}</p>${memo.metric_case?`<p class="k">What it does for ${esc(f.role)}</p><p>${para(memo.metric_case)}</p>`:''}`;
 }
 
 // Part F (§12): the security plan code built for this buyer (server/module-frames.mjs), printed as it was admitted:
@@ -461,7 +468,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const missing=unplacedSections(data.sections);
  if(missing.length)throw Object.assign(new Error('RENDER_SECTION_UNPLACED '+missing.join(', ')),{status:500});
  const family=buyerFamily(answers),household=family==='personal',nm=names(data);
- const cards=arr(data.sections[CARD]),frames=framesFor(data,answers);
+ const cards=withPromptTruth(arr(data.sections[CARD]),arr(data.sections[PROMPTS])),frames=framesFor(data,answers);
  const customer=str(preparedFor)||(household?'you':'the customer named at checkout');
  const list=notices({customer,releaseDate:plainDate(data.published_at)||'the date on the cover',version:Number.isSafeInteger(data.version)&&data.version>0?String(data.version):'1',blueprintId:data.blueprint_id||null,preview:data.preview===true,contact:REPLY_TO,household,localCodeOnly:data.wording_edition>=2&&localCodeTrade(allAnswers),healthWords:healthWordsFor(allAnswers,data.wording_edition||1)});
  const coverLine=line('r4b_cover_line');
