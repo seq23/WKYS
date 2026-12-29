@@ -2069,7 +2069,7 @@ why: the household kit keeps its own data rules in place of business statutes: a
 | `server/finished-file-read.mjs` | htmlLines | 1 | markup tags, to take the text out of a page | no | structure | keep | 2026-12-28 |
 | `server/finished-file-read.mjs` | officeLines | 1 | part names inside an office file | no | structure | keep | 2026-12-28 |
 | `server/finished-file-read.mjs` | filesText | 1 | our own block markers at the start of a file line | no | structure | keep | 2026-12-28 |
-| `assets/acquisition-attribution.js` | safePath | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
+| `assets/acquisition-attribution.js` | safePath | 2 | public landing path formats and private-route exclusions; preserves the public directory without opening signed-in routes | no | structure | keep | 2026-12-29 |
 | `assets/alex-intelligence.js` | identifyAlexSignals | 35 | what a chat visitor is interested in (fallback when the chat answer carries no reading) | yes: `server/concierge-read.mjs` askReading | meaning | keep | 2026-12-26 |
 | `assets/alex-widget.js` | top-level | 1 | ids, addresses, markup, tags or fixed formats | no | structure | keep | 2026-12-05 |
 | `assets/blueprint-view.js` | APPENDIX_LABEL | 1 | the field labels our own research appendix writes (Source, Retrieved and so on), so a price line is not read as a field | no | structure | keep | 2026-12-27 |

@@ -431,12 +431,12 @@ export default [
     formHeading: 'Get every tool and its cost on one page.',
   },
   {
-    slug: 'what-is-an-ai-readiness-assessment', kind: 'question', nav: 'AI readiness assessment', published: D, updated: D,
+    slug: 'what-is-an-ai-readiness-assessment', kind: 'question', nav: 'AI readiness assessment', published: D, updated: '2026-12-29',
     title: 'What Is an AI Readiness Assessment? | We Keep You Spry',
     description: 'What an AI readiness assessment checks in a small or mid-sized business: work, tools, data, people and rules, with a checklist an owner can run first.',
     eyebrow: 'QUESTIONS',
     h1: 'What is an AI readiness assessment?',
-    answer: 'An AI readiness assessment is a review of whether a business can use AI well yet: which work repeats, which tools it already pays for, where its data lives and who may see it, who will own each system and which rules apply. It ends with what to fix first and what to automate first.',
+    answer: 'A paid AI readiness assessment is worth considering if your team has repeated work, several tools or competing priorities, and needs a costed plan it can act on. The SPRY AI Blueprint identifies workflows, tools, costs, owners and safeguards; it is a planning deliverable, not a live systems audit or installation. Start with a free checklist if the problem is not clear.',
     sections: [
       { h2: 'What does it check?', p: ['Five areas, each with one question.'], table: { head: ['Area', 'The question', 'Ready looks like'], rows: [
         ['Work', 'Which tasks repeat, and how many hours do they take?', 'A list with rough weekly hours, from the people who do the work'],

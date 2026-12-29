@@ -4,12 +4,12 @@ const D = '2026-11-28';
 
 export default [
   {
-    slug: 'ai-for-holding-companies', kind: 'niche', nav: 'Holding companies', published: D, updated: D,
+    slug: 'ai-for-holding-companies', kind: 'niche', nav: 'Holding companies', published: D, updated: '2026-12-29',
     title: 'AI Implementation for Holding Companies | We Keep You Spry',
     description: 'AI Blueprint planning for holding companies: compare portfolio workflows, preserve company boundaries and evaluate custom implementation scopes.',
     eyebrow: 'FOR HOLDING COMPANIES AND SERIAL ACQUIRERS',
     h1: 'AI implementation for holding companies',
-    answer: 'AI implementation for a holding company is installing one set of AI tools and working habits across the businesses it owns, then handing them to each team. We Keep You Spry first creates a bounded decision Blueprint. An approved installation has its own feasibility, timetable and accounts, and each later company requires a separately agreed scope.',
+    answer: 'For a holding company with multiple small businesses, start the AI rollout with one company and one repeatable workflow. Use the SPRY AI Blueprint to choose the pilot, then test, document and hand over the separately scoped implementation. Roll it out only after the pilot works and each later company approves its own scope, accounts and access.',
     sections: [
       { h2: 'Why does a holding company need one repeatable AI install?', p: ['Because the same manual work turns up in nearly every company you buy, and solving it once for the portfolio is cheaper than solving it company by company.', 'Few owners have the in-house skill yet. In L.E.K.\'s 2026 survey only 21% of buyout professionals rated their own AI expertise as advanced ([L.E.K. PE Pulse 2026](https://www.lek.com/insights/private-equity/pe-pulse-2026)). Accenture found only 25% of portfolio companies have a responsible-AI policy ([Accenture](https://www.accenture.com/en/blogs/private-equity/unlock-mid-market-value-through-ai)).'] },
       { h2: 'Which workflows do we install first?', p: ['The ones that cost the most hours in every company, measured in the Blueprint before anything is built.'], table: { head: ['Workflow', 'What it costs today', 'Source'], rows: [
@@ -99,13 +99,13 @@ export default [
     formHeading: 'Tell us about the deal.',
   },
   {
-    slug: 'ai-for-home-service-companies', kind: 'niche', nav: 'Home-service companies', published: D, updated: '2026-12-06',
+    slug: 'ai-for-home-service-companies', kind: 'niche', nav: 'Home-service companies', published: D, updated: '2026-12-29',
     industryHub: { tag: 'HOME SERVICES', label: 'HVAC & home-service companies', summary: 'After-hours call answering, missed-call follow-up, unsold estimates, membership renewals and roll-up playbooks.', cta: 'Explore home services ↗' },
     title: 'AI for Home-Service & HVAC Companies | We Keep You Spry',
     description: 'AI Blueprint for home-service companies: review call handling, estimates, renewals and back-office workflows before considering a scoped installation.',
     eyebrow: 'FOR HVAC, PLUMBING AND ELECTRICAL PLATFORMS',
     h1: 'AI for home-service companies and roll-ups',
-    answer: 'AI for home-service companies is software that answers and books calls, chases unsold estimates, renews memberships and handles back-office work in HVAC, plumbing and electrical businesses. We Keep You Spry first compares suitable tools and safeguards. Any company implementation needs authorized integrations, supported scope and written milestones.',
+    answer: 'For an HVAC and plumbing roll-up, hire a full-time AI person if you have an ongoing backlog and need daily internal ownership. Use an outside implementation firm for a bounded rollout if you already have an internal decision maker. We Keep You Spry plans one pilot, builds only an agreed scope and documents the handover.',
     sections: [
       { h2: 'Why do home-service platforms need the same AI in every company?', p: ['Because they buy many small companies, and each one arrives with its own phones, spreadsheets and habits.', 'Add-ons are four times more common than standalone platform deals in HVAC ([Carta](https://carta.com/data/pe-home-services-add-ons/)). PrivSource tracked 78 US HVAC and mechanical deals in 2025, against 105 at the 2022 peak ([PrivSource](https://www.privsource.com/acquisitions/activity/add-on/hvac-mechanical/2025)), and 2025 was the second-highest year on record for residential services M&A ([Capstone Partners](https://capstonepartners.com/insights/report-residential-services-ma-update)). More than 80% of the 100,000-plus potential HVAC targets are still founder-led ([Houlihan Lokey](https://hl.com/media/lurah1x1/pe_hub-casey-schwartz.pdf), [West Monroe](https://www.westmonroe.com/insights/private-equity-investment-in-residential-services)).'] },
       { h2: 'Which workflows come first?', p: ['The phones, because a missed call is a missed job, then the follow-up work nobody has time for.'], table: { head: ['Workflow', 'Evidence', 'What we install'], rows: [
@@ -121,6 +121,7 @@ export default [
         ['Illustrative annual hours recovered', '500 hours', '(3,000 × 10) ÷ 60'],
         ['Gross annual capacity value', '$15,000', 'Capacity value only—not guaranteed cash savings; deduct all build and run costs'],
       ] } },
+      { h2: 'Should the platform hire an AI lead or use an outside firm?', p: ['An internal AI lead makes sense when requests from many companies form a sustained backlog, the platform needs daily maintenance and someone must remain accountable for permissions and exceptions. An outside firm fits a defined pilot or initial rollout when a named internal owner can approve access, verify each workflow and take over. Compare salary and ongoing support against the fixed scope, handover, tool costs and residual staff time rather than comparing headline prices alone. The [SPRY AI Blueprint](/ai-assessment) and [fictional sample](/sample-blueprint) show what the planning deliverable includes; a customized rollout requires its own written scope.'] },
       { h2: 'Do you replace the AI in ServiceTitan?', p: ['No. ServiceTitan sells its own AI voice agent at about $2.75 per call ([ServiceTitan](https://servicetitan.com/features/pro/voice-agent)). If you already pay for it, we set it up and connect it. Our part is the rollout: the same setup in every company, the scripts, the training for each CSR team and the written playbook for the next add-on.'] },
       { h2: 'What about texting homeowners and emergency escalation?', p: ['Texts and automated calls to customers need their consent under the Telephone Consumer Protection Act. We list every step that texts or calls a customer, so your counsel can check consent before it goes live; we do not give legal advice on it.', 'Every intake workflow also needs approved scripts, accurate service-area and capacity rules, human confirmation of pricing and availability, and immediate human escalation for gas leaks, flooding or other safety emergencies.'] },
     ],
@@ -177,12 +178,12 @@ export default [
     formHeading: 'Tell us about the agency.',
   },
   {
-    slug: 'ai-for-bail-bond-agencies', kind: 'niche', nav: 'Bail bond agencies', published: D, updated: D,
+    slug: 'ai-for-bail-bond-agencies', kind: 'niche', nav: 'Bail bond agencies', published: D, updated: '2026-12-29',
     title: 'AI for Bail Bond Agencies | We Keep You Spry',
     description: 'AI installed in a licensed bail bond agency: night calls, court-date reminders, indemnitor paperwork and collections, set up around your state\'s rules.',
     eyebrow: 'FOR LICENSED BAIL BOND AGENCIES',
     h1: 'AI for bail bond agencies',
-    answer: 'AI for a bail bond agency is a set of tools that answers the 2 a.m. call, takes intake details, sends court-date reminders, prepares indemnitor paperwork and tracks payments and forfeitures. We Keep You Spry first evaluates the options and legal/approval boundaries. Sensitive agency integrations, notices and deployments require an independently accepted scope and human controls.',
+    answer: 'For a licensed bail bond agency, AI can answer after-hours calls, collect only approved intake details and draft paperwork for review. Keep pricing, eligibility, bond decisions, sensitive notices and exceptions with designated licensed staff. We Keep You Spry evaluates the workflow and approval boundaries first; counsel and your agency must approve integrations before implementation.',
     sections: [
       { h2: 'Which bail workflows come first?', p: ['The ones that cost money when they slip: missed calls and missed court dates.'], table: { head: ['Workflow', 'What it costs today', 'Source'], rows: [
         ['24/7 calls and intake', 'A live answering service runs about $1,500 to $2,940 or more a month per 100 calls (vendor table)', '[My AI Front Desk](https://www.myaifrontdesk.com/other-industries/bail-bonds-agency)'],
@@ -190,6 +191,7 @@ export default [
         ['Indemnitor paperwork and collateral', 'Florida requires 10 days\' written notice before collateral is converted after a forfeiture', '[Florida CFO](https://myfloridacfo.com/division/consumers/understandingcoverage/bail-bonds-overview)'],
         ['Forfeitures, exonerations and records', 'Washington lists the records an agency must keep: indemnity agreements, receipts, forfeiture and exoneration records', '[Washington DOL](https://dol.wa.gov/professional-licenses/bail-bond-agency/audits-and-recordkeeping-bail-bonds)'],
       ] } },
+      { h2: 'What still needs a licensed person after hours?', p: ['Use a defined handoff when a caller asks for prices, bond eligibility, advice, exceptions or a decision involving collateral. A draft is not an approved notice or agreement. Route urgent callers and unclear cases to the designated person on duty, and have agency counsel review the data fields, consent, retention and message templates against the actual state rules before enabling any automated workflow.'] },
       { h2: 'Which state rules shape the build?', p: ['Bail is regulated state by state, so the build starts from your state\'s rules, not from a template.'], list: { items: [
         'Commercial bail is not legal in Illinois, Kentucky, Oregon or Wisconsin ([Vera Institute](https://vera.org/a-toolkit-for-jail-decarceration-in-your-community/step-5-build-locally-tailored-policy-solutions/eliminate-the-commercial-bail-bond-industry)), so we do not work there.',
         'California bans agents from soliciting arrestees and from jail-inmate referral arrangements ([California Department of Insurance](https://www.insurance.ca.gov/0200-industry/0110-whats-new/upload/Reminder-of-Bail-Solicitation-Laws-September-21-2023.pdf)).',
