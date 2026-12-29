@@ -113,6 +113,16 @@ for (const file of ['index.html', 'pricing.html']) {
   check(graph.some(n => n['@type'] === 'FAQPage'), `${file}: no FAQPage`);
 }
 
+// The actual Blueprint buying page must expose the same price and URL, not the details page URL.
+{
+  const html = await read('blueprint.html');
+  const graph = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
+  const expected = OFFERS.find(o => o.id === 'assessment');
+  const offer = graph.find(n => n['@type'] === 'Offer');
+  check(offer?.['@id'] === 'https://wekeepyouspry.com/blueprint#offer' && offer.url === 'https://wekeepyouspry.com/blueprint' && offer.name === expected.name && offer.price === expected.price && offer.priceCurrency === 'USD' && html.includes(expected.display), 'blueprint.html: buying page Offer must match canonical and visible price');
+  check(graph.some(n => n['@type'] === 'WebPage' && n.url === 'https://wekeepyouspry.com/blueprint'), 'blueprint.html: purchase canonical changed');
+}
+
 // The scenarios hub keeps a visible FAQ and matching markup (Search Readiness q1).
 {
   const hub = await read('scenarios.html');

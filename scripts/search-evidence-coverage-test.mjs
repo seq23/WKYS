@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {sitewideCoverageNote} from './search-evidence-coverage.mjs';
+import {readFileSync} from 'node:fs';
+const sample={sitemap_total:173,collected_at:'2026-12-29T10:20:04.828Z',counts:{indexed:106,discovered:30,'crawled-not-indexed':1,unknown:36}};
+assert.match(sitewideCoverageNote(sample),/106\/173 indexed/);
+assert.match(sitewideCoverageNote(sample),/Weekly indexed counts only Search Loop-managed pages/);
+assert.match(sitewideCoverageNote(null),/not read/);
+assert.match(sitewideCoverageNote({...sample,sitemap_total:174}),/not read/);
+assert.match(sitewideCoverageNote({...sample,counts:{indexed:0,unknown:173}}),/0\/173 indexed/);
+const collector=readFileSync(new URL('./collect-search-evidence.mjs',import.meta.url),'utf8');
+assert.match(collector,/coverage\.then\(collectCap, \(\) => collectCap\(null\)\)/);
+console.log('Sitewide indexed report scope/unknown coverage cases pass.');

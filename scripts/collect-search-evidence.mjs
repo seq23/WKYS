@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { sitewideCoverageNote } from './search-evidence-coverage.mjs';
 
 const [engine = '.search-loop-engine/src/gsc.mjs', directory = 'data/search-loop'] = process.argv.slice(2);
 const engineImport = name => import(pathToFileURL(join(dirname(engine), name)));
@@ -98,14 +99,16 @@ async function collectCoverage() {
     for (const [index, result] of results.entries()) {
       if (!result.ok) continue;
       successful++;
-      rows.set(slice[index], { status: status(result), inspected_at: collected_at });
+      rows.set(slice[index], { status: status(result), inspected_at: collected_at, verdict: result.verdict ?? null, coverage: result.coverage ?? null });
     }
   }
   if (!successful) throw Error('No URL Inspection request succeeded');
   const counts = {};
   for (const { status } of rows.values()) counts[status] = (counts[status] || 0) + 1;
-  await save(name, { property, collected_at, sitemap_total: urls.length, inspected: successful, failed: batch.length - successful, counts, pages: Object.fromEntries(rows) });
+  const snapshot = { property, collected_at, sitemap_total: urls.length, inspected: successful, failed: batch.length - successful, counts, pages: Object.fromEntries(rows) };
+  await save(name, snapshot);
   console.log(`Search Console inspection: ${successful}/${batch.length} URLs inspected`);
+  return snapshot;
 }
 
 async function collectAi() {
@@ -132,7 +135,7 @@ async function collectAi() {
   console.log(`Search Loop AI analytics (${today}): ${JSON.stringify(daily.days[today])}`);
 }
 
-async function collectCap() {
+async function collectCap(coverage) {
   await collectAi();
   const cfg = { ...config, root: process.cwd(), ledger_dir: relative(process.cwd(), directory) };
   const book = ledger(cfg);
@@ -144,7 +147,7 @@ async function collectCap() {
     mode: process.env.WKYS_SEARCH_DISCOVERY_ACTIVE === 'true' ? config.mode : 'off',
     effectivePace: 0,
     now,
-    notes: ['Search Console measurement run. No publishing, discovery, or indexing submissions ran.'],
+    notes: ['Search Console measurement run. No publishing, discovery, or indexing submissions ran.', sitewideCoverageNote(coverage)],
   });
   const problems = checkReport(report);
   if (problems.length) throw Error(problems.join('; '));
@@ -153,8 +156,9 @@ async function collectCap() {
 }
 
 await mkdir(directory, { recursive: true });
-const collectors = { GSC_EXPORT: collectTruth, GSC_INSPECTION: collectCoverage, GSC_CAP: collectCap };
-const results = await Promise.allSettled(Object.values(collectors).map(collect => collect()));
+const coverage = collectCoverage();
+const collectors = { GSC_EXPORT: collectTruth(), GSC_INSPECTION: coverage, GSC_CAP: coverage.then(collectCap, () => collectCap(null)) };
+const results = await Promise.allSettled(Object.values(collectors));
 for (const [index, result] of results.entries()) {
   if (result.status !== 'rejected') continue;
   console.error(`NAMED STOP [${Object.keys(collectors)[index]}_FAILED] ${result.reason.message}`);

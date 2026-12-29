@@ -192,6 +192,12 @@ export function jsonld({ path, title, description, faq, home, offers, article, p
     graph.push({ '@type': 'BreadcrumbList', itemListElement: items });
   }
   if (offers) graph.push(service());
+  // The purchase page has the actual buying URL and the same price constant as checkout.
+  // Keep the independent package-details canonical and don't claim availability during maintenance.
+  if (path === '/blueprint') {
+    const o = OFFERS.find(o => o.id === 'assessment');
+    graph.push({ '@type': 'Offer', '@id': url + '#offer', name: o.name, url, price: o.price, priceCurrency: 'USD', seller: { '@id': ORG['@id'] }, itemOffered: { '@type': 'Service', name: o.name, description: o.summary } });
+  }
   if (faq && faq.length) graph.push({ '@type': 'FAQPage', '@id': url + '#faq', mainEntity: faq.map(f => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) });
   return { '@context': 'https://schema.org', '@graph': graph };
 }
