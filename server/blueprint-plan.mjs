@@ -483,7 +483,7 @@ export function pageOneFacts({answers={},ranked=rankCards(answers),edition=2,cap
  const signer=SPONSOR_ROLE[t]?sponsorWords(answers,SPONSOR_ROLE[t]):'';
  const oneCall=SPONSOR_ROLE[t]?{role:signer||null,line:yesLine(answers,SPONSOR_ROLE[t],signer||'your sponsor')}
   :firstName?{role:null,line:`The one call to make: start with card 1, ${firstName}.`}:null;
- const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''}, put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
+ const tile1=`${hours} h a week back${cap.line&&cap.constraint==='role'?` ≈ ${cap.line}`:''} is the aim, to put toward ${timeBack}${cap.fte?`; ${cap.fte}`:''}`;
  return {blueprint_id,who:t==='solo'||t==='individual'?'your':'your team\'s',tiles:{hours_week:hours,tile1,limit_line:cap.constraint==='role'?null:cap.line,units:cap.units,volume_note:cap.volume_note||null,pm_line:cap.pm_line||null,tile2,tile3},
   options_line:options,money_line:money?.page1?.money_line??null,new_spend_line:money?.page1?.new_spend_line?money.page1.new_spend_line+(unpriced?`, not counting the ${unpriced===1?'item':unpriced+' items'} above with no monthly price`:''):null,setup_line:(setup??setupFor(answers,cards.length))?.line??null,
   one_call:oneCall,stop_box:money?.stop_box||[],cards:cards.map(r=>r.id),
