@@ -15,7 +15,7 @@ export const DESIGN_TEXT_MAX=5200;
 // Formulas are filled to FILL_ROWS in the supplied file; summaries read to LAST_ROW and count any row typed past the
 // formulas, so a log that outgrows them says so instead of dropping rows from its figures.
 import {APPROVER,namedApprover} from './approver.mjs';
-import {offDay} from './plan-facts.mjs';
+import {offDay,planDates} from './plan-facts.mjs';
 const FILL_ROWS=500,LAST_ROW=5000;
 
 const str=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/gu,' ').trim():'';
@@ -41,6 +41,12 @@ const CLOCK_CHECK=Object.freeze(['Add the logged time','Fix a time typed as text
 // The one "now" every open row is measured against: blank Settings column B means the real time.
 const NOW='IF(COUNT(Settings!B:B)=0,NOW(),MAX(Settings!B:B))';
 const settingsTab=()=>({name:'Settings',note:'As of date and time in B1: leave it blank to use now.',cells:[{ref:'A1',v:'As of (blank = now)'}]});
+// Rows logged before the first live day are the old way, copied in for a baseline: no draft and no yes existed then, so
+// a sent one is timed on its hours alone. A blank D1 keeps the yes test on every row.
+const LIVE_DAY='MAX(Settings!D:D)';
+const liveSettings=from=>{const s=settingsTab(),first=/^\d{4}-\d\d-\d\d$/.test(str(from));
+ return {...s,cells:[...s.cells,{ref:'C1',v:'First live day (blank = every row needs its yes)'},...(first?[{ref:'D1',v:serial(from),fmt:'date'}]:[])],
+  note:`${s.note} D1 is the first live day${first?`, already ${from}`:''}: a row logged before it is the old way, copied in for the baseline, and is timed on hours alone with no yes needed.`};};
 const holidaysTab=list=>({name:'Holidays',note:'Holiday dates in column A from row 1, no heading.',cells:arr(list).map((d,i)=>({ref:'A'+(i+1),v:serial(d),fmt:'date'}))});
 
 // Columns by key, in order. col(key) is the column letter; typed columns take the buyer's own name (labels) and filler.
@@ -97,6 +103,7 @@ function clockLog(spec){
  let t;const c=(key,r)=>t.at(key)+r;
  const blank=r=>`${c('logged',r)}=""`,times=['logged','drafted','reviewed','yes_at','sent'];
  const list=r=>times.map(k=>c(k,r)).join(',');
+ const oldWay=r=>`${c('logged',r)}<${LIVE_DAY}`;
  t=table(spec,[
   ['item',item,'text'],...moreCols(spec),
   ['logged','Logged at','datetime'],['drafted','Drafted at','datetime'],['reviewed','Reviewed at','datetime'],
@@ -106,8 +113,8 @@ function clockLog(spec){
   ['due','Due by','datetime',{f:r=>{const a=c('starts',r),m=`(ROUND((MOD(${a},1)-${S})*1440,0)+${Math.round(target*60)})`;return `IF(${a}="","",WORKDAY.INTL(INT(${a}),INT((${m}-1)/${L}),${W})+${S}+(${m}-INT((${m}-1)/${L})*${L})/1440)`;}}],
   ['hours','Working hours used','number',{f:r=>{const stopAt=c('sent',r);return `IF(OR(${blank(r)},${c('check',r)}<>""),"",ROUND(${hours(c('logged',r),`IF(${stopAt}="",${NOW},${stopAt})`)},2))`;}}],
   // A response that went out without its yes, or before it, was never on time (free run, 27 Dec 2026).
-  ['ontime','On time','text',{shows:ON_TIME,f:r=>`IF(${c('hours',r)}="","",IF(${c('sent',r)}<>"",IF(OR(${c('yes',r)}<>"Yes",AND(${c('yes_at',r)}<>"",${c('sent',r)}<${c('yes_at',r)})),"No",IF(${c('hours',r)}<=${target},"Yes","No")),IF(${c('hours',r)}>${target},"No","Open")))`}],
-  ['status','Status','text',{shows:[...CLOCK_CHECK,'SENT WITHOUT A YES','Sent: add the time of the yes','SENT BEFORE THE YES','Sent','Refused: redraft','Add the time of the yes','Ready to send','Waiting for the yes','Waiting for review','Waiting for a draft'],f:r=>`IF(${c('check',r)}<>"",${c('check',r)},IF(${blank(r)},"",IF(${c('sent',r)}<>"",IF(${c('yes',r)}<>"Yes","SENT WITHOUT A YES",IF(${c('yes_at',r)}="","Sent: add the time of the yes",IF(${c('sent',r)}<${c('yes_at',r)},"SENT BEFORE THE YES","Sent"))),IF(${c('yes',r)}="No","Refused: redraft",IF(${c('yes',r)}="Yes",IF(${c('yes_at',r)}="","Add the time of the yes","Ready to send"),IF(${c('reviewed',r)}<>"","Waiting for the yes",IF(${c('drafted',r)}<>"","Waiting for review","Waiting for a draft")))))))`}]
+  ['ontime','On time','text',{shows:ON_TIME,f:r=>`IF(${c('hours',r)}="","",IF(${c('sent',r)}<>"",IF(AND(NOT(${oldWay(r)}),OR(${c('yes',r)}<>"Yes",AND(${c('yes_at',r)}<>"",${c('sent',r)}<${c('yes_at',r)}))),"No",IF(${c('hours',r)}<=${target},"Yes","No")),IF(${c('hours',r)}>${target},"No","Open")))`}],
+  ['status','Status','text',{shows:[...CLOCK_CHECK,'SENT WITHOUT A YES','Sent: add the time of the yes','SENT BEFORE THE YES','Sent','Sent before go-live','Refused: redraft','Add the time of the yes','Ready to send','Waiting for the yes','Waiting for review','Waiting for a draft'],f:r=>`IF(${c('check',r)}<>"",${c('check',r)},IF(${blank(r)},"",IF(${c('sent',r)}<>"",IF(${oldWay(r)},"Sent before go-live",IF(${c('yes',r)}<>"Yes","SENT WITHOUT A YES",IF(${c('yes_at',r)}="","Sent: add the time of the yes",IF(${c('sent',r)}<${c('yes_at',r)},"SENT BEFORE THE YES","Sent")))),IF(${c('yes',r)}="No","Refused: redraft",IF(${c('yes',r)}="Yes",IF(${c('yes_at',r)}="","Add the time of the yes","Ready to send"),IF(${c('reviewed',r)}<>"","Waiting for the yes",IF(${c('drafted',r)}<>"","Waiting for review","Waiting for a draft")))))))`}]
  ]);
  const on=range('Log',t.at('ontime')),st=range('Log',t.at('status'));
  // One week's share beside the all-time one, so a weekly pass bar reads a cell the file has (buyer read pe-3, item 2).
@@ -124,7 +131,7 @@ function clockLog(spec){
  summary.cells.push({ref:'A9',v:'Week to show: type any date in it in B9 (blank = this week)'},
   {ref:'A10',v:'That week starts'},{ref:'B10',f:`IF(B9="",${monday(today)},${monday('B9')})`,fmt:'date'},
   {ref:'A11',v:'On-time share that week'},{ref:'B11',f:`IF(SUMPRODUCT(${week})-SUMPRODUCT(${week}*(${on}="Open"))=0,"",SUMPRODUCT(${week}*(${on}="Yes"))/(SUMPRODUCT(${week})-SUMPRODUCT(${week}*(${on}="Open"))))`,fmt:'percent'});
- return {tabs:[logTab('Log',t.columns),settingsTab(),holidaysTab(spec.holidays),summary],
+ return {tabs:[logTab('Log',t.columns),liveSettings(spec.from),holidaysTab(spec.holidays),summary],
   kept:'every row stays in Log; nothing is moved or cleared',
   pass:`Summary B5 (all rows) or B11 (one week, set by B9), the share logged-to-sent within ${target} working hours; B6 and B8 must be 0`};
 }
@@ -366,8 +373,11 @@ export function stampSheets(workflows,today,suite){
  return arr(workflows).map(w=>{if(!w?.sheet||typeof w.sheet!=='object')return w;
   const {columns,choices,summary,shows,app,...sheet}=w.sheet;
   if(Object.hasOwn(OPEN_IN,suite))sheet.app=suite;
-  // The month the plan is made is the first one run from a checklist; code sets it, never the writer.
-  if(sheet.design&&typeof sheet.design==='object'){const {from,...design}=sheet.design;sheet.design=design.use==='checklist'&&/^\d{4}-\d\d-\d\d$/.test(today)?{...design,from:today.slice(0,8)+'01'}:design;}
+  // The month the plan is made is the first one run from a checklist, and a clock log goes live on the Monday of its
+  // workflow's go-live week; code sets both, never the writer.
+  if(sheet.design&&typeof sheet.design==='object'){const {from,...design}=sheet.design,dated=/^\d{4}-\d\d-\d\d$/.test(today),week=Number(w.go_live_week);
+   const first=!dated?'':design.use==='checklist'?today.slice(0,8)+'01':design.use==='clock-log'&&week>0?new Date(planDates(today).week(week)).toISOString().slice(0,10):'';
+   sheet.design=first?{...design,from:first}:design;}
   const d=designFor(sheet,undefined,w);
   if(!d)return {...w,sheet};
   // A built sheet is a file of its own: a name ending "tab" read as one more tab of a workbook the buyer had to build.

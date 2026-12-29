@@ -9,7 +9,7 @@ import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,readdirSync,rmSync} fro
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {designFor,designProblem,sheetsOf,sheetName,colLetter,DESIGN_USES,DESIGN_TEXT_MAX} from '../server/sheet-designs.mjs';
+import {designFor,designProblem,sheetsOf,sheetName,colLetter,DESIGN_USES,DESIGN_TEXT_MAX,stampSheets} from '../server/sheet-designs.mjs';
 import {sheetXlsx,sheetFiles} from '../server/sheet-xlsx.mjs';
 
 // Functions documented by both Excel (support.microsoft.com) and Google Sheets (support.google.com/docs/table/25273).
@@ -44,6 +44,19 @@ const sentAt=t=>({drafted:at(t),yes:'Yes',yes_at:at(t),sent:at(t)});
 const reviewed={drafted:at('2027-01-11 10:00'),reviewed:at('2027-01-11 11:00')};
 book('claims-empty',claims,{Summary:{B9:day('2027-06-02')},Settings:{B1:at('2027-01-22 17:00')},Log:[
  /* 2 */full('2027-01-06 18:00',{...sentAt('2027-01-06 19:00')})]});
+// The baseline is the old way, copied into the same log: no draft and no yes existed then. Rows logged before the first
+// live day are timed on hours alone; from that day a send with no yes is still flagged. Code sets the day from the
+// workflow's go-live week, never the writer.
+const goLive=(extra={})=>stampSheets([{sheet:{...claimsSheet,design:{...claimsSheet.design,from:'2020-01-01'}},...extra}],'2026-12-28','microsoft')[0].sheet.design;
+assert.equal(goLive({go_live_week:4}).from,'2027-01-25','the Monday of the go-live week');
+assert.equal(goLive().from,undefined,'no go-live week, no date, and a typed one is dropped');
+const oldSent={sent:at('2027-01-19 12:00')};
+book('claims-live',designFor({...claimsSheet,design:goLive({go_live_week:4})}),{Settings:{B1:at('2027-02-05 17:00')},Log:[
+ /* 2 */full('2027-01-19 10:00',oldSent),
+ /* 3 */full('2027-01-19 10:00',{sent:at('2027-01-21 10:00')}),
+ /* 4 */full('2027-01-25 09:00',{sent:at('2027-01-25 12:00')}),
+ /* 5 */full('2027-01-26 10:00',sentAt('2027-01-26 12:00')),
+ /* 6 */full('2027-01-22 10:00')]});
 book('claims',claims,{Settings:{B1:at('2027-01-22 17:00')},Log:[
  /* 2 after hours */full('2027-01-06 18:00',{...sentAt('2027-01-06 19:00')}),
  /* 3 Friday 15:00 */full('2027-01-08 15:00',{...sentAt('2027-01-11 10:00')}),
@@ -276,6 +289,9 @@ for(const [name,monday] of [['claims','2027-01-18'],['claims-week','2027-01-04']
 }
 cellsAre('claims-empty/Summary',{B11:''});
 near_('claims/Summary','B5',7/18);
+columnIs('claims-live','ontime',{2:'Yes',3:'No',4:'No',5:'Yes',6:'No'});
+columnIs('claims-live','status',{2:'Sent before go-live',3:'Sent before go-live',4:'SENT WITHOUT A YES',5:'Sent',6:'Waiting for a draft'});
+cellsAre('claims-live/Summary',{B6:'1'});
 columnIs('always','hours',{2:'4',3:'36'});
 columnIs('always','ontime',{2:'Yes',3:'No'});
 near(col('always','due',2),at('2027-01-10 22:00'),'calendar-hours due');
