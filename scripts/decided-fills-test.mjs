@@ -367,10 +367,10 @@ console.log('Cost carriers: every decided purchase reaches a cost field; quote t
 
 // A check never falls on a weekend or a holiday: it moves to the next working day, and a date the writer put in its own
 // words moves with it. Week one here is 14 December 2026, so day 90 is Saturday 13 March 2027.
-{const dates=planDates('2026-12-14'),on=(n,d=dates,b=[])=>longDate(checkDay(n,d,b).t);
+{const dates=planDates('2026-12-13'),on=(n,d=dates,b=[])=>longDate(checkDay(n,d,b).t);
  assert.equal(on(30),'Tuesday 12 January 2027','a working day stays');
  assert.equal(on(90),'Monday 15 March 2027','a Saturday check moves to Monday');
- assert.equal(on(90,planDates('2027-03-01')),'Tuesday 1 June 2027','the Monday after is Memorial Day');
+ assert.equal(on(90,planDates('2027-02-28')),'Tuesday 1 June 2027','the Monday after is Memorial Day');
  const moved=moveCheckDates({x:['By day 90 (Saturday 13 March 2027) the log is current.','Day 90, 13 March: the owner signs.','The sale ran on 13 March.']},dates);
  assert.deepEqual(moved.x,['By day 90 (Monday 15 March 2027) the log is current.','Day 90, Monday 15 March: the owner signs.','The sale ran on 13 March.'],'only a date tied to the check moves');}
 // Two checks a busy period puts on one date are one check: one sentence, one row per workflow.
