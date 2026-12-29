@@ -52,7 +52,10 @@ console.log('buyer-wording-test: ok');
 {const {structurePrompt}=await import('../server/assessment-structure.mjs'),{moduleFrames}=await import('../server/module-frames.mjs');
  assert.match(structurePrompt(),/^Write US English /,'the writer is told US English in every part');
  const row=moduleFrames({c1:'solo'}).security.rows_b.find(r=>r.id==='agent_identity');
- assert.match(JSON.stringify(row),/One separate account your automations share/);
+ assert.match(JSON.stringify(row),/one separate account for your automations/);
+ const home=moduleFrames({c1:'individual'}).security.rows_b.find(r=>r.id==='approvals');
+ assert.match(home.applied,/sends a message or moves money/);
+ assert.doesNotMatch(JSON.stringify(home),/customer-facing/,'a household has no customers');
  assert.doesNotMatch(JSON.stringify(row),/integration identity|licence/);
  console.log('US spelling and a plain agent identity setting');}
 

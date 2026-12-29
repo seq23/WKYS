@@ -294,7 +294,7 @@ export function retickRecipients(v={}){
  v.c5=[...new Set([...v.c5.filter(x=>x!=='customer_messages'),...ids])];return v;
 }
 /** The approvals the plan uses: the buyer's ticks plus the locked payment-detail change, always. */
-export function approvalsOf(v={}){return Array.isArray(v.c5)?[...new Set([...v.c5,LOCKED_APPROVAL])]:[LOCKED_APPROVAL];}
+export function approvalsOf(v={}){const x=Array.isArray(v.c5)?retickRecipients({...v}).c5:[];return [...new Set([...x,LOCKED_APPROVAL])];}
 // C7a, the three-choice data rule (hostile group 1): each category is never / only approved tools under confidentiality
 // terms / fine.
 export const DATA_CHOICES=o(['never','Never'],['approved','Approved tools only'],['fine','Fine']);

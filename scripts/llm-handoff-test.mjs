@@ -259,6 +259,17 @@ console.log('llm-handoff-test: ok');
  const a={...legacyProjection(v),v2:v},d={...mk(soloAnswers),financial_model:calculateFinancialModel({...a,plan_hours_week:'6.00',plan_setup_usd:'1200.00',plan_recurring_usd:'90.00'})};
  const t=renderLLMHandoff(d,a,{});assert.match(t,/AI budget: USD 600(\.00)? a month \(one-time setup at most USD 6,000(\.00)?\), the figures you gave\./);assert.doesNotMatch(t,/budget band you picked/);
  console.log('llm-handoff-test: v2 exact budget ok');}
+// A household kit (paid-11 buyer read, 29 Dec 2026): no bare consumer-plan ban that its own tool rules contradict, no
+// business liability wording, and a budget written in the buyer's notes still holds.
+{const fs=await import('node:fs'),{legacyProjection}=await import('../assets/intake-v2.js');
+ const j=JSON.parse(fs.readFileSync('scripts/fixtures/intake-v2/buyer-individual-v2.json','utf8')),v=j.v2||j.answers?.v2||j;
+ const a={...legacyProjection(v),v2:v},t=renderLLMHandoff({...mk(soloAnswers),lane:'personal'},a,{});
+ assert.match(t,/A plan not named there stays on made-up examples/);assert.doesNotMatch(t,/A consumer plan \(ChatGPT Plus/);
+ assert.match(t,/what you agree to, what it could cost and how to get out/);assert.doesNotMatch(t,/liability caps|litigation exposure/);
+ assert.match(t,/If your own notes name a monthly limit, it holds\./);
+ const b=renderLLMHandoff(mk(soloAnswers),soloAnswers,{});
+ assert.match(b,/A consumer plan \(ChatGPT Plus/);assert.match(b,/liability caps, and litigation exposure/);assert.doesNotMatch(b,/your own notes name a monthly limit/);
+ console.log('llm-handoff-test: household wording ok');}
 
 // K3: real records only where the Blueprint clears this chat's own tool and plan; a bare yes never overrides it.
 {const t=txt;const r=rulesOf(t);
