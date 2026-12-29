@@ -1,8 +1,8 @@
 {
   "schema": "search-loop-cap-v1",
-  "max_live_pages": 42,
+  "max_live_pages": 74,
   "config_value": 15,
-  "reason": "up from 38 to 42: Google impressions 1184 in the last 28 days beat 0 in the 28 before",
+  "reason": "up from 42 to 74: her blitz ask (29 Dec 2026): 32 Semrush and Blue Ocean fan-out pages across all 7 clusters selling /blueprint; the site may lift a page limit for a blitz, the quality bar does not move",
   "last_eval_week": "2026-W53",
   "history": [
     {
@@ -59,6 +59,13 @@
       "from": 38,
       "to": 42,
       "reason": "up from 38 to 42: Google impressions 1184 in the last 28 days beat 0 in the 28 before"
+    },
+    {
+      "at": "2026-12-29T21:45:00.000Z",
+      "week": "2026-W53",
+      "from": 42,
+      "to": 74,
+      "reason": "up from 42 to 74: her blitz ask (29 Dec 2026): 32 Semrush and Blue Ocean fan-out pages across all 7 clusters selling /blueprint; the site may lift a page limit for a blitz, the quality bar does not move"
     }
   ],
   "held": {},

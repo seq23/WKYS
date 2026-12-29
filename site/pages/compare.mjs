@@ -180,4 +180,167 @@ export default [
     related: ['ai-for-holding-companies', 'ai-for-search-funds', 'ai-for-independent-sponsors'],
     formHeading: 'Start with the portfolio Assessment.',
   },
+  {
+    slug: 'ai-implementation-partners-for-home-service-companies', kind: 'comparison', nav: 'AI help for home service companies', published: '2026-12-29', updated: '2026-12-29',
+    title: 'AI Partners for Home Service Companies | We Keep You Spry',
+    description: 'Compare AI options for HVAC, plumbing and home service contractors—from field software to phone agents and install partners—sourced from each firm’s site.',
+    eyebrow: 'COMPARE',
+    h1: 'AI implementation partners for HVAC and home service companies',
+    answer: 'An HVAC, plumbing, electrical or residential service company can adopt AI in four ways: features built into its field-service software, a trade-specific AI phone receptionist, a hybrid AI-and-human answering service, or an install partner. This page is written by We Keep You Spry, one of the firms listed. Every company, us included, is described only from its own website.',
+    blueprintLine: 'Compare {assessment}, once, to a multi-month software or agency bill: the Blueprint maps your call, dispatch and estimate workflows in your own numbers before you sign a contract.',
+    sections: [
+      { h2: 'What should a home service owner check before choosing?', p: ['Ask these five questions of every vendor or partner below, including us, before connecting anything to your main phone line or dispatch board.'], list: { type: 'ol', items: [
+        'Does it write jobs directly into your field software (such as ServiceTitan, Housecall Pro or Jobber), or only send call summaries?',
+        'How does it handle gas leaks, carbon monoxide alarms, active flooding or no-heat emergencies without delaying the caller?',
+        'What is the published monthly base fee, per-call or per-minute overage, and contract lock-in?',
+        'Who owns the phone numbers, transcripts, follow-up templates and accounts if you cancel?',
+        'Have you already turned on the reminder and missed-call features included in the field software you pay for today?',
+      ] } },
+      { h2: 'What kinds of help are there?', p: ['Most contractors evaluate four distinct models.'], table: { head: ['Kind', 'What you get', 'Suits'], rows: [
+        ['Field-service software with built-in AI', 'Native call, dispatch and marketing automation inside your existing platform', 'Shops already running an eligible tier of that field software'],
+        ['Trade-specific AI phone agent', 'Automated call answering and direct job booking trained on trade calls', 'Contractors losing after-hours or peak-season calls'],
+        ['Hybrid AI + live human receptionists', 'AI intake backed by live North America-based agents for complex callers', 'Owners who want human fallback without hiring night staff'],
+        ['Planning Blueprint or install partner', 'Your whole call, quote and follow-up stack planned or wired up in your own accounts', 'Owners weighing several tools or running multiple locations'],
+      ] } },
+      { firms: true },
+      { h2: 'Which kind fits which contractor?', p: ['If your field-service platform already includes missed-call text-back and unsold-estimate reminders, switch those on first. Add a dedicated phone product when overflow and night calls still go unanswered. Choose a planning Blueprint or install partner when you want call handling, estimate revival, membership renewals and morning owner reporting connected cleanly inside accounts you own. Run the [Industry AI Opportunity Audit](/industry-ai-opportunity-audit) for a quick starting point, or read [AI for home service companies](/ai-for-home-service-companies) and [using AI with ServiceTitan or Housecall Pro](/how-to-use-ai-with-servicetitan-or-housecall-pro) for those workflows in detail.'] },
+      { h2: 'What this page does not do', p: ['It does not rank anyone. Companies are listed alphabetically, we have not tested third-party products on live customer lines, and nothing here claims quality or results beyond what each firm states on its own site. If a description is out of date, email hello@wekeepyouspry.com and we will update it.'] },
+    ],
+    firmsHeading: 'Who offers it, in their own words',
+    firmsIntro: 'Listed alphabetically. Each description comes from the company\'s own website, read in December 2026, and links to the page it came from.',
+    firms: [
+      { name: 'Housecall Pro', kind: 'Field-service management software', url: 'https://www.housecallpro.com/', checked: '2026-12-29', facts: [
+        { text: 'Publishes field-service management plans for home service pros, listing Basic at $59 a month and Essentials at $149 a month on annual billing.', source: 'https://www.housecallpro.com/pricing/' },
+      ] },
+      { name: 'Sameday', kind: 'AI receptionist for home services', url: 'https://www.sameday.ai/', checked: '2026-12-29', facts: [
+        { text: 'Describes itself as an AI front office and phone answering system built for home service contractors that books jobs into field-service software.', source: 'https://www.sameday.ai/' },
+        { text: 'Lists an entry plan price starting at $449 a month on its pricing page.', source: 'https://www.sameday.ai/pricing' },
+      ] },
+      { name: 'ServiceTitan', kind: 'Field-service operating system', url: 'https://www.servicetitan.com/', checked: '2026-12-29', facts: [
+        { text: 'Describes Titan Intelligence as AI built natively into ServiceTitan for home and commercial contractors across call centers, dispatch and operations.', source: 'https://www.servicetitan.com/features/titan-intelligence' },
+      ] },
+      { name: 'Smith.ai', kind: 'AI receptionists and live human agents', url: 'https://smith.ai/', checked: '2026-12-29', facts: [
+        { text: 'Describes combining AI receptionists and live North America-based agents for call answering, lead intake and appointment booking.', source: 'https://smith.ai/' },
+        { text: 'Publishes monthly plans starting at $300 a month on its pricing page.', source: 'https://smith.ai/pricing' },
+      ] },
+      { ...wkys([
+        { text: 'Delivers a standalone {assessment} SPRY AI Blueprint with ranked workflow plans, a money check and DIY setup instructions—no sales call required.', source: US + '/blueprint' },
+        { text: 'Sets up agreed tools in accounts the contractor owns, trains staff and hands over the keys under an eligible {install} 30-day Transformation.', source: US + '/ai-for-home-service-companies' },
+        { text: 'Publishes all package prices and credit rules openly on its pricing page.', source: US + '/pricing' },
+      ]), checked: '2026-12-29' },
+    ],
+    faq: [
+      { q: 'Should a contractor buy an AI receptionist before checking its current software?', a: 'Check what your field-service software and phone system already include first, count how many calls actually went unanswered last month, and compare that missed-job math against a new monthly bill.' },
+      { q: 'How should emergency gas, CO or flooding calls be handled?', a: 'Emergency callers should never wait on an automated assistant or text reply: state immediate 911 / gas-utility instructions and route urgent calls straight to a live emergency line.' },
+      { q: 'Why does We Keep You Spry list itself here?', a: 'Because we sell planning Blueprints and bounded installations to home-service owners. We list firms alphabetically, cite each company’s own site, and state up front that we wrote the page.' },
+    ],
+    related: ['ai-for-home-service-companies', 'how-to-use-ai-with-servicetitan-or-housecall-pro', 'should-a-small-business-use-an-ai-receptionist'],
+    formHeading: 'Tell us about your home-service shop or roll-up.',
+  },
+  {
+    slug: 'ai-implementation-partners-for-insurance-agencies', kind: 'comparison', nav: 'AI help for insurance agencies', published: '2026-12-29', updated: '2026-12-29',
+    title: 'AI Partners for Insurance Agencies | We Keep You Spry',
+    description: 'Compare AI options for independent P&C and benefits insurance agencies—from AMS tools to intake platforms and install partners—sourced from each site.',
+    eyebrow: 'COMPARE',
+    h1: 'AI implementation partners for independent insurance agencies',
+    answer: 'An independent insurance agency can put AI to work through its agency management system, through digital intake and insurance-agent software, or through a planning and install partner. This page is written by We Keep You Spry, one of the firms listed. Every company, us included, is described only from its own website.',
+    blueprintLine: 'The {assessment} Blueprint maps your renewal prep, submission intake and policy-check workflows around your AMS—with written governance lines ready for principal and counsel review.',
+    sections: [
+      { h2: 'What should an agency principal check before choosing?', p: ['Ask these five questions of every vendor or partner below, including us, before connecting client policy files.'], list: { type: 'ol', items: [
+        'Does it work alongside the Agency Management System (AMS) and comparative rater your producers already use?',
+        'How does it protect policyholder data under state insurance privacy and GLBA safeguard rules?',
+        'Do coverage comparisons, carrier recommendations and binding decisions stay 100% with licensed producers and account managers?',
+        'Are accounts, templates and renewal checklists owned by the agency so retiring staff know-how stays in house?',
+        'Is pricing published up front or tied to multi-year seat commitments?',
+      ] } },
+      { h2: 'What kinds of help are there?', p: ['Independent agencies typically weigh four categories.'], table: { head: ['Kind', 'What you get', 'Suits'], rows: [
+        ['Agency Management System (AMS) with native AI', 'Embedded document ingestion and workflow tools inside your core record system', 'Agencies already standardized on Applied Epic or EZLynx'],
+        ['Digital intake & policy-pull tools', 'Client-authorized policy data collection and application pre-fill', 'Personal and commercial lines teams buried in rekeying submissions'],
+        ['Insurance-specific voice & service agents', 'Automated FNOL, billing/COI routing and routine service triage', 'Higher-volume agencies and carriers automating call queues'],
+        ['Planning Blueprint or install partner', 'Written AI policy, renewal/submission workflows and team workspace set up in your accounts', 'Principals and roll-ups connecting existing tools without E&O guesswork'],
+      ] } },
+      { firms: true },
+      { h2: 'Which kind fits which agency?', p: ['Check the AI and automation features inside your current AMS first. Add an intake or data-pull tool when account managers spend hours chasing dec pages and retyping ACORD fields. Use a planning Blueprint or install partner when your agency lacks a written AI policy, wants renewal prep and inbox triage organized in company-owned accounts, or is standardizing procedures across acquired agencies. Try the [Industry AI Opportunity Audit](/industry-ai-opportunity-audit) first, or see [AI for insurance agencies](/ai-for-insurance-agencies) and [setting up ChatGPT or Claude for an insurance agency](/how-to-set-up-chatgpt-or-claude-for-an-insurance-agency).'] },
+      { h2: 'What this page does not do', p: ['It does not rank anyone or provide E&O or regulatory advice. Firms are listed alphabetically, described strictly from their own websites, and should be vetted directly with your counsel and E&O carrier. Email hello@wekeepyouspry.com if any cited page changes.'] },
+    ],
+    firmsHeading: 'Who offers it, in their own words',
+    firmsIntro: 'Listed alphabetically. Each description comes from the company\'s own website, read in December 2026, and links to the page it came from.',
+    firms: [
+      { name: 'Applied Systems', kind: 'Agency management software', url: 'https://www.appliedsystems.com/', checked: '2026-12-29', facts: [
+        { text: 'Provides cloud-based insurance management software, rating and digital agency tools for independent agencies and brokerages.', source: 'https://www.appliedsystems.com/' },
+      ] },
+      { name: 'Canopy Connect', kind: 'Insurance data intake platform', url: 'https://www.usecanopy.com/', checked: '2026-12-29', facts: [
+        { text: 'Publishes plans for collecting verified insurance policy data from prospects and clients, listing Scratch at $100 a month and Elevate at $250 a month on annual billing.', source: 'https://www.usecanopy.com/pricing' },
+      ] },
+      { name: 'EZLynx', kind: 'Comparative rater and agency management system', url: 'https://www.ezlynx.com/', checked: '2026-12-29', facts: [
+        { text: 'Describes an all-in-one agency management system connecting comparative rating, selling, servicing and renewals with built-in automation.', source: 'https://www.ezlynx.com/' },
+      ] },
+      { ...wkys([
+        { text: 'Delivers a standalone {assessment} SPRY AI Blueprint covering renewal prep, submission intake, governance rules and DIY workspace setup.', source: US + '/blueprint' },
+        { text: 'Keeps coverage advice, underwriting judgment and binding decisions strictly with licensed agency staff.', source: US + '/ai-for-insurance-agencies' },
+        { text: 'Publishes fixed pricing: {assessment} Blueprint, eligible {install} 30-day Transformation, and custom Partnership {engagement}.', source: US + '/pricing' },
+      ]), checked: '2026-12-29' },
+    ],
+    faq: [
+      { q: 'Do most independent insurance agencies already have a written AI policy?', a: 'No—industry surveys from the Big "I" Agents Council for Technology found more than half of independent agencies lack a written AI policy even as staff adopt AI tools.' },
+      { q: 'Can AI compare policies or recommend coverage limits to an insured?', a: 'Keep coverage recommendations, exclusions analysis and binding decisions strictly with licensed producers to protect clients and manage E&O exposure; use AI to gather missing facts and organize drafts for licensed review.' },
+      { q: 'Why is We Keep You Spry included on this comparison?', a: 'We offer AI Blueprints and bounded installations for independent agencies and roll-ups; we disclose authorship in the opening paragraph and list every firm alphabetically from its own site.' },
+    ],
+    related: ['ai-for-insurance-agencies', 'how-to-set-up-chatgpt-or-claude-for-an-insurance-agency', 'ai-acceptable-use-policy-template-for-a-small-business'],
+    formHeading: 'Tell us about your agency or brokerage.',
+  },
+  {
+    slug: 'ai-implementation-partners-for-accounting-firms', kind: 'comparison', nav: 'AI help for accounting and CPA firms', published: '2026-12-29', updated: '2026-12-29',
+    title: 'AI Partners for Accounting & CPA Firms | We Keep You Spry',
+    description: 'Compare AI options for CPA, tax and bookkeeping firms—from practice management suites to tax research AI and workflow partners—sourced from each site.',
+    eyebrow: 'COMPARE',
+    h1: 'AI implementation partners for accounting and CPA firms',
+    answer: 'An accounting, tax or advisory firm can adopt AI through its practice-management platform, through authoritative tax-research software, through bookkeeping automation tools, or through a workflow planning and install partner. This page is written by We Keep You Spry, one of the firms listed. Every firm, us included, is described only from its own website.',
+    blueprintLine: 'Before busy season hits, the {assessment} Blueprint maps document chasing, workpaper prep and data-privacy boundaries around the accounting stack you already license.',
+    sections: [
+      { h2: 'What should a managing partner check before choosing?', p: ['Ask these five questions of every vendor or partner below, including us, before uploading client records.'], list: { type: 'ol', items: [
+        'How does the tool or workflow align with IRS Section 7216 tax-return disclosure rules and your firm’s GLBA Written Information Security Program (WISP)?',
+        'Is client data excluded from foundation-model training in writing, and where are files stored?',
+        'Does it integrate with your current practice suite (such as Karbon, Canopy, TaxDome, QuickBooks or Xero) rather than creating another client portal?',
+        'Does a CPA or senior reviewer verify every number, citation and tax position before anything reaches a client?',
+        'Are prices published clearly per seat or per engagement before busy season?',
+      ] } },
+      { h2: 'What kinds of help are there?', p: ['Accounting firms usually combine practice software with clear operating rules.'], table: { head: ['Kind', 'What you get', 'Suits'], rows: [
+        ['Practice management software with built-in AI', 'Client document intake, email summaries and workflow tracking inside your portal', 'Firms standardizing tax and CAS workflow tracking'],
+        ['Ledger & receipt automation tools', 'Automated document capture and draft categorization tied to QuickBooks or Xero', 'CAS and bookkeeping teams handling high monthly transaction volume'],
+        ['Authoritative tax research AI', 'Citation-backed tax research grounded in primary tax sources', 'Tax managers researching multi-state or complex code questions'],
+        ['Planning Blueprint or install partner', 'Intake-to-filing workflows, firm AI policy and team workspace designed in your accounts', 'Partners wanting busy-season capacity without building from scratch'],
+      ] } },
+      { firms: true },
+      { h2: 'Which kind fits which firm?', p: ['Turn on intake chasing and email summarization inside your existing practice management software first. Add dedicated tax-research software when managers need cited code lookups. Use a planning Blueprint or install partner when your partners want one cohesive operating plan across document collection, engagement letters, Excel/QuickBooks review checklists and staff governance before January deadlines. Try the [Industry AI Opportunity Audit](/industry-ai-opportunity-audit) to scope your first workflow, or read [AI for accounting & CPA firms](/ai-for-accounting-cpa-firms) and [can an accounting firm put tax returns in AI?](/can-an-accounting-firm-put-tax-returns-in-ai).'] },
+      { h2: 'What this page does not do', p: ['It does not rank firms or provide legal, tax or §7216 compliance opinions. Companies are listed alphabetically from their own public pages. Email hello@wekeepyouspry.com if a factual citation needs updating.'] },
+    ],
+    firmsHeading: 'Who offers it, in their own words',
+    firmsIntro: 'Listed alphabetically. Each description comes from the company\'s own website, read in December 2026, and links to the page it came from.',
+    firms: [
+      { name: 'Canopy', kind: 'Accounting practice management platform', url: 'https://www.getcanopy.com/', checked: '2026-12-29', facts: [
+        { text: 'Provides cloud practice management software for accounting firms across client intake, document management and workflow automation.', source: 'https://www.getcanopy.com/' },
+        { text: 'Publishes annual plans starting at $74 per user a month for Standard on its pricing page.', source: 'https://www.getcanopy.com/pricing' },
+      ] },
+      { name: 'Dext', kind: 'Bookkeeping and receipt automation software', url: 'https://dext.com/', checked: '2026-12-29', facts: [
+        { text: 'Publishes automated receipt, invoice and expense data-extraction plans for accountants, bookkeepers and businesses.', source: 'https://dext.com/us/business/pricing' },
+      ] },
+      { name: 'Karbon', kind: 'Accounting practice management software', url: 'https://karbonhq.com/', checked: '2026-12-29', facts: [
+        { text: 'Describes practice management software for accounting firms combining workflow, client communication and embedded Karbon AI.', source: 'https://karbonhq.com/' },
+        { text: 'Lists Karbon Team at $59 per user a month billed annually ($79 monthly) and Business at $89 per user a month billed annually.', source: 'https://karbonhq.com/pricing/' },
+      ] },
+      { ...wkys([
+        { text: 'Delivers a standalone {assessment} SPRY AI Blueprint mapping document chasing, review checklists, governance rules and DIY workspace setup.', source: US + '/blueprint' },
+        { text: 'Keeps tax positions, accounting judgments and ledger postings strictly with the firm’s licensed professionals.', source: US + '/ai-for-accounting-cpa-firms' },
+        { text: 'Publishes fixed prices: {assessment} Blueprint, eligible {install} 30-day Transformation, and custom Partnership {engagement}.', source: US + '/pricing' },
+      ]), checked: '2026-12-29' },
+    ],
+    faq: [
+      { q: 'Where should a 15-person CPA firm start with AI before tax season?', a: 'Start with client document collection and missing-item reminders, standardized review checklists and internal firm SOPs—high-volume admin work that saves partner hours without uploading unconsented tax returns into general chatbots.' },
+      { q: 'Do we need to switch practice management software to get value from AI?', a: 'Rarely. Ripping out your practice portal right before busy season creates chaos; configuring what your current portal and Microsoft 365 / Google Workspace already include is usually faster and safer.' },
+      { q: 'Why is We Keep You Spry listed on this page?', a: 'We offer AI Blueprints and bounded installations for accounting and advisory firms, disclose our authorship at the top, and describe every company alphabetically from its own public pages.' },
+    ],
+    related: ['ai-for-accounting-cpa-firms', 'can-an-accounting-firm-put-tax-returns-in-ai', 'how-to-set-up-chatgpt-for-an-accounting-firm'],
+    formHeading: 'Tell us about your accounting or advisory firm.',
+  },
 ];

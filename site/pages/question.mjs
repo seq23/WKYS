@@ -1,5 +1,6 @@
 // Question pages: the buyer questions people search before hiring help with AI.
 import ZERO from './zero-questions.mjs';
+import BLUE_OCEAN from './blue-ocean.mjs';
 
 const D = '2026-11-28';
 
@@ -769,4 +770,5 @@ export default [
     formHeading: 'Decide between DIY roadmap and done-for-you build.',
   },
   ...ZERO,
+  ...BLUE_OCEAN,
 ];
