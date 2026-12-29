@@ -326,9 +326,10 @@ why: cost figures must be the buyer's own or labelled, never invented | decided:
 - Capacity value is never added to cash ROI.
 
 ### `server/assessment-financial.mjs` · costsAndCapacity
-why: cost figures must be the buyer's own or labelled, never invented | decided: 2026-12-16 | verdict: keep
+why: cost figures must be the buyer's own or labelled, never invented | decided: 2026-12-29 | verdict: keep
 
 - (priced items only; the items that need a quote are not counted)
+- you answered Not sure on the minutes for at least one task [not sent to a model]
 
 ### `server/assessment-financial.mjs` · renderFinancialModel
 why: cost figures must be the buyer's own or labelled, never invented | decided: 2026-12-19 | verdict: keep
@@ -1530,10 +1531,10 @@ why: the buyer's setup pages: no secrets, ask before paying or deleting | decide
 - Regulated and personal records stay only in tools approved for them.
 
 ### `server/your-setup.mjs` · alwaysOn
-why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-27 | verdict: keep
+why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-29 | verdict: keep
 
 - Never ask me for a password, code, card number or key in this chat.
-- Never go over the spend cap written in PLAN.md, and never switch on auto-reload.
+- Never go over the monthly spend cap we set (until one is set, buy nothing new), and never switch on auto-reload.
 
 ### `server/your-setup.mjs` · ruleBlock
 why: the buyer's setup pages: no secrets, ask before paying or deleting | decided: 2026-12-27 | verdict: keep
