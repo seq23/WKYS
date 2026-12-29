@@ -1252,7 +1252,6 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 ### `server/handoff-zip.mjs` · coachSteps
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-27 | verdict: keep
 
-- Last part of this step, only if PLAN.md says a computer stays on{}: switch night shift on with me, unless every open item waits on me
 - only if PLAN.md says a computer stays on{}
 - only if IT has allowed scheduled prompts
 

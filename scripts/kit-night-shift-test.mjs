@@ -93,7 +93,12 @@ assert.equal(kits,36,'11 buyer types by 3 modes, with combined twice');
  assert.match(web,/Make a project in your AI chat app/);
  const t=kitOf('technology','terminal').files[SKILL];
  assert.match(t,/claude -p [^\n]*--permission-mode dontAsk --max-turns \d+/,'terminal script has a cap and dontAsk');
- assert.match(t,/"allow": \["Read", "Edit", "Write"\][\s\S]*"deny": \[[^\]]*curl/,'allowlist has no network tool; deny list is its own block');
+ // The allow rule stays inside the folder (bare Read/Edit/Write approve files anywhere), and the folder is trusted before the script runs.
+ const rules=JSON.parse(/```json\n([\s\S]*?)\n```/.exec(t)[1]).permissions;
+ assert.deepEqual(rules.allow,['Edit(/**)'],'allowlist: edits inside the folder only');
+ assert.deepEqual(rules.deny,['Bash','WebFetch','WebSearch'],'no shell and no web tools');
+ assert.ok(rules.blockReadsOutsideWorkingDirectories===true&&rules.blockWritesOutsideWorkingDirectories===true,'reads and writes outside the folder are refused');
+ assert.match(t,/3\. Trust the folder once[^\n]*claude update[^\n]*2\.1\.314[^\n]*trust the folder[^\n]*scripted run ignores the allow rule/,'trust step before the scripted run');
  assert.doesNotMatch(t,/dangerously|bypassPermissions|skip-permissions/i,'no flag that skips permission checks');
  const allowBlock=/"allow": \[([^\]]*)\]/.exec(t)[1];assert.doesNotMatch(allowBlock,/curl|wget|ssh|mail|git push|Bash/,'nothing risky in the allow block');
  const n=kitOf('owner','web').files[SKILL];assert.ok(n.indexOf('### Web:')<n.indexOf('--max-turns'),'an owner on web mode sees the web steps before the optional script');
@@ -115,9 +120,14 @@ for(const [c8,name] of [['copilot','Copilot'],['bedrock','Amazon Bedrock']]){con
  assert.match(t,/Sonnet model/,'Bedrock: the cheaper model is named');
  assert.match(t,/budget alert[^\n]*does not stop the spending/,'Bedrock: an alert is not a cap');
  assert.match(t,/\/setup-bedrock[\s\S]*night-shift\.sh[\s\S]*--permission-mode dontAsk/,'Bedrock: the terminal way signs in to Bedrock and runs locked down');
- assert.match(files[IT],/Amazon Bedrock account[\s\S]*billed by use/,'Bedrock: the IT request says who pays');}
+ assert.match(files[IT],/Amazon Bedrock account[\s\S]*billed by use/,'Bedrock: the IT request says who pays');
+ assert.match(t,/AWS CLI version 2[\s\S]*Under Models, add your model ID[\s\S]*Scheduled page/,'Bedrock: a profile needs the AWS tool, and the model is added by ID');
+ assert.match(files[IT],/desktop app installed[^\n]*administrator[^\n]*Virtual Machine Platform[^\n]*model ID[^\n]*API key[^\n]*AWS CLI version 2/,'Bedrock: the IT request asks for everything the setup needs');}
 {const files=companyKit('copilot'),t=files[SKILL];
  assert.match(t,/Schedule this[\s\S]*10 scheduled prompts/,'Copilot: the scheduled prompt steps');
+ assert.match(t,/open the Work IQ tab[^\n]*scheduling appears only there/,'Copilot: the tab where scheduling is');
+ assert.match(t,/needs a Microsoft 365 Copilot license; if you do not have one/,'Copilot: the cost line allows for no license');
+ assert.doesNotMatch(t,/license you already have|puts anything it leaves unfinished back/,'Copilot: never claims a license or that it writes their files');
  assert.match(t,/updates none of your files/,'Copilot: never said to work the folder');
  assert.match(t,/Only if your company already uses GitHub with Copilot turned on[^\n]*do not buy it/,'Copilot: the GitHub route is conditional');
  assert.doesNotMatch(t,/claude -p|CLAUDE_CODE/,'Copilot: no Claude commands');

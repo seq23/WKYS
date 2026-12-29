@@ -49,11 +49,12 @@ const desktop=src=>['### Desktop app: scheduled tasks on your computer',APPROVAL
 
 const terminal=src=>['### Terminal (optional): one short script and an allowlist file',
  'Only if you already work in a terminal. Put both files in your night-shift folder and start the script from there, by hand or from your computer\'s own scheduler.',
- '1. The allowlist file, saved as .claude/settings.json in that folder. It lets the AI read and edit files there and nothing else; the deny list adds a second wall:',
- '```json\n{\n  "permissions": {\n    "allow": ["Read", "Edit", "Write"],\n    "deny": ["Bash(curl *)", "Bash(wget *)", "Bash(ssh *)", "Bash(git push *)", "WebFetch"]\n  }\n}\n```',
+ '1. The allowlist file, saved as .claude/settings.json in that folder. It lets the AI change files in that folder without asking, keeps its file tools from reading or writing outside it, and takes shell commands and web tools away:',
+ '```json\n{\n  "permissions": {\n    "allow": ["Edit(/**)"],\n    "deny": ["Bash", "WebFetch", "WebSearch"],\n    "blockReadsOutsideWorkingDirectories": true,\n    "blockWritesOutsideWorkingDirectories": true\n  }\n}\n```',
  '2. The script, saved as night-shift.sh. The step limit is the number in the prompt and --max-turns bounds the run; set the folder and your morning time first:',
  '```sh\n#!/bin/sh\nFOLDER="$HOME/night-shift"\nMORNING="07:00"\ncd "$FOLDER" || exit 1\nclaude -p "Read your-ai-system/skills/night-shift/SKILL.md. Work only the sheets marked Waits: none, at most 5 steps. Stop at $MORNING, after 2 failures in a row, or at the step limit. Write the morning report." --permission-mode dontAsk --max-turns 40\n```',
- 'In dontAsk mode the AI refuses anything the allowlist does not name, so it cannot send, call out or install. Never add a flag that skips permission checks, and never widen the allowlist to a second folder to make a step work: stop and ask me instead.',
+ '3. Trust the folder once. Run claude update first (the write block needs Claude Code 2.1.314 or newer), then open a terminal in the night-shift folder, run claude, answer yes when it asks whether you trust the folder, and type /exit. Until you do, a scripted run ignores the allow rule in this file and can change nothing.',
+ 'In dontAsk mode the AI refuses anything that would otherwise stop to ask you. Rules already in your own Claude settings still apply, so check them. Never add a flag that skips permission checks, and never widen these rules to a second folder to make a step work: stop and ask me instead.',
  src(['claude_cli','claude_modes'])].join('\n\n');
 
 const SECTION={web,desktop,terminal};
@@ -64,16 +65,16 @@ export const OVERNIGHT_AIS=Object.freeze(['Amazon Bedrock','Copilot']);
 
 const bedrockNight=src=>[
  '### Overnight setup (optional): Claude on your company\'s Amazon Bedrock account',
- 'About 20 minutes, once, when you have these from your AWS administrator or IT: the AWS region; a Bedrock API key or the name of your AWS sign-in profile; word that the one-time Anthropic model use case form is done for your account (Bedrock console, Model catalog); and a yes to scheduled runs. Before the first night, ask them to set an AWS budget alert. An alert warns you; it does not stop the spending.',
+ 'About 20 minutes, once, when you have these from your AWS administrator or IT: the AWS region; the ID of the model to use (for example us.anthropic.claude-sonnet-5); a Bedrock API key (the simpler choice), or the name of your AWS sign-in profile, which also needs AWS CLI version 2 installed and that profile set up on your computer; word that the one-time Anthropic model use case form is done for your account (Bedrock console, Model catalog); and a yes to scheduled runs. Before the first night, ask them to set an AWS budget alert. An alert warns you; it does not stop the spending.',
  'Way 1: the Claude desktop app (nothing to type into a terminal).',
  ['1. Install it from claude.com/download, or use the copy your IT already put on your computer. On Windows the install asks for an administrator, and scheduled tasks need Virtual Machine Platform turned on: ask IT.',
-  '2. Open it and do not sign in or create an Anthropic account. Choose Help, Troubleshooting, Enable Developer Mode; then Developer, Configure Third-Party Inference. Enter your Bedrock region, sign-in and a Sonnet model (an Opus model costs more for each use). Choose Apply Changes, then Save & Restart, and pick your company\'s Bedrock option on the sign-in screen.',
+  '2. Open it and do not sign in or create an Anthropic account. Choose Help, Troubleshooting, Enable Developer Mode; then Developer, Configure Third-Party Inference. Under Connection, pick Bedrock and enter your region and your API key or profile name. Under Models, add your model ID to the model list (a Sonnet model; an Opus model costs more for each use). Choose Apply Changes, then Save & Restart, and pick your company\'s Bedrock option on the sign-in screen.',
   '3. Rename your unzipped kit folder to night-shift and keep working from it. In a chat with that folder, say: turn on night shift. Say yes only to the steps you want worked.',
   '4. Open the Scheduled page and create a task that runs every night. Choose the night-shift folder on the task itself, set Permissions to Manual if you are offered a choice, and use this text: "Read your-ai-system/skills/night-shift/SKILL.md. Work only the sheets marked Waits: none, at most 5 steps. Stop at 07:00, after 2 failures in a row, or at the step limit. Write the morning report."',
   '5. In Settings, under Desktop app, turn on Keep computer awake and Run on startup. Leave the app open, the computer plugged in and a laptop lid open: a closed lid still puts it to sleep.',
   '6. Set the first run a few minutes ahead and watch it. Say yes only to reading and editing files in that folder, and no to sending, paying, deleting, running commands or opening websites. A later run that needs an answer, or an expired sign-in, waits for you: check the Scheduled page each morning.',
   '7. To stop it, pause the task, then say: turn off night shift.'].join('\n'),
- 'Way 2: the terminal, for you or your IT, on a Mac or Linux computer. Install Claude Code, run claude, and at sign-in pick "3rd-party platform", then "Amazon Bedrock" (or type /setup-bedrock). Pin a Sonnet model when it offers to; with no model pinned you are billed at the Opus rate. Then use the two files below, run night-shift.sh once while you watch, and schedule it. With cron: put the full path to claude (which claude prints it) in the script, then add this line with crontab -e: 0 23 * * * /bin/sh "$HOME/night-shift/night-shift.sh". The computer must be awake at that hour.',
+ 'Way 2: the terminal, for you or your IT, on a Mac or Linux computer. Rename your unzipped kit folder to night-shift and put it in your home folder. Install Claude Code, run claude, and at sign-in pick "3rd-party platform", then "Amazon Bedrock" (or type /setup-bedrock). Pin a Sonnet model when it offers to; with no model pinned you are billed at the Opus rate. Then use the two files and the trust step below, run night-shift.sh once while you watch, and schedule it. With cron: put the full path to claude (which claude prints it) in the script, then add this line with crontab -e: 0 23 * * * /bin/sh "$HOME/night-shift/night-shift.sh". The computer must be awake at that hour. If your AWS sign-in has expired by then, the run does nothing until you sign in again.',
  terminal(src),
  src(['claude_3p_install','claude_3p_bedrock','claude_3p_scheduled','claude_bedrock'])].join('\n\n');
 
@@ -81,7 +82,7 @@ const copilotNight=src=>[
  '### Overnight setup (optional): a scheduled prompt in Microsoft 365 Copilot',
  'About 20 minutes, once, after your IT says scheduled prompts are allowed. It needs the Microsoft 365 Copilot license; if you do not have one, run night shift by hand and buy nothing for this. There is no folder here: the text in your prompt is all it works on, and it updates none of your files.',
  ['1. Say "turn on night shift" to your AI with your task sheets attached, and pick the drafting and checking steps.',
-  '2. In Copilot Chat, signed in with your work account (web or desktop), send this, with your steps and the text each one needs under it: "Night shift. Work only on the text in this message; do not search my email, chats or files. Do at most 5 steps, drafting and checking only. Never send, post, pay, delete or change anything. Report three lists: Done; Waiting for my yes; Failed, with why. My steps:" Paste only what your company lets you put into Copilot.',
+  '2. In Microsoft 365 Copilot (web or desktop), signed in with your work account, open the Work IQ tab: scheduling appears only there, and if you do not see that tab, ask your IT. Send this in its chat, with your steps and the text each one needs under it: "Night shift. Work only on the text in this message; do not search my email, chats or files. Do at most 5 steps, drafting and checking only. Never send, post, pay, delete or change anything. Report three lists: Done; Waiting for my yes; Failed, with why. My steps:" Paste only what your company lets you put into Copilot.',
   '3. Read the answer. When it is right, point at your message, choose Schedule this, pick a night time and how often, then Save.',
   '4. In the morning, open Chats and read the result. Copy what you accept into your task sheets and OPEN-WORK.md, and save the report as a dated file.',
   '5. It sends the same text every time, so when your steps change, edit it. To edit, pause or delete it, open the Task icon, then the Scheduled tab. You can have 10 scheduled prompts active at once.'].join('\n'),
@@ -91,7 +92,7 @@ const copilotNight=src=>[
 const OVERNIGHT={'Amazon Bedrock':bedrockNight,'Copilot':copilotNight};
 const OVERNIGHT_COST={
  'Amazon Bedrock':'- Cost: by hand, nothing new. An overnight run is billed by use to your company\'s AWS account, so it needs your IT\'s yes and the budget alert in section 4 first.',
- 'Copilot':'- Cost: by hand, nothing new. An overnight run uses the Microsoft 365 Copilot license you already have; do not buy a plan or an API key for this.'};
+ 'Copilot':'- Cost: by hand, nothing new. An overnight run needs a Microsoft 365 Copilot license; if you do not have one, run night shift by hand and do not buy a plan or an API key for this.'};
 
 export function renderNightShift(ctx={}){
  const personal=!!ctx.personal,family=ctx.family||'',lane=ctx.lane||'';
@@ -114,8 +115,12 @@ export function renderNightShift(ctx={}){
    `Wake up to ${whose} drafts written and your checks done, so your morning starts with decisions instead of chores.`];
  return [heading,
   promise,
-  'It never does anything on your ask-first list, and it stops at your step limit, after 2 failures in a row, or at your morning time.',
-  'Its steps come from your one list, OPEN-WORK.md: it works only lines marked waits: none, notes progress on that line\'s task sheet, and puts anything it leaves unfinished back on OPEN-WORK.md the same night. A task sheet records progress; it is not a second to-do list.',
+  // Microsoft 365 Copilot reads only the message it is sent and writes to none of the customer's files.
+  ...(off==='Copilot'
+   ?['It is told never to send, post, pay, delete or change anything, and to do no more than your step limit in one message.',
+    'Its steps come from your one list, OPEN-WORK.md: you send only lines marked waits: none. Copilot updates none of your files, so in the morning you copy what you accept into that line\'s task sheet, and anything unfinished stays on OPEN-WORK.md. A task sheet records progress; it is not a second to-do list.']
+   :['It never does anything on your ask-first list, and it stops at your step limit, after 2 failures in a row, or at your morning time.',
+    'Its steps come from your one list, OPEN-WORK.md: it works only lines marked waits: none, notes progress on that line\'s task sheet, and puts anything it leaves unfinished back on OPEN-WORK.md the same night. A task sheet records progress; it is not a second to-do list.']),
   '## 1. It is off until you say so',
   ['- Say "turn on night shift". Your AI then asks three things: your morning time, the most steps it may take in one night (5 is a good start), and which sheets it may work. It writes your answers, with today\'s date, in your decisions log if you keep one, and otherwise under "Decisions made" in your handoff note.',
    `- You are responsible for what runs under your accounts. Before you switch it on, read your AI plan's current terms for scheduled runs: how many you may have, how often they run, and what counts against your plan's limits.`,
