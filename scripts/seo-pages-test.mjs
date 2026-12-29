@@ -55,5 +55,47 @@ for (const p of pages) {
   }
 }
 
+// The three Blue-Ocean tables intentionally keep column headings plain. The
+// renderer escapes headings and the mobile data-label; their original source
+// citations belong in adjacent body paragraphs, which render actual links.
+const blueOceanTables = [
+  {
+    slug: 'claude-vs-chatgpt-for-business',
+    heading: 'Side-by-side seat pricing (December 2026)',
+    labels: ['Tier', 'Claude', 'ChatGPT'],
+    source: 'Claude (<a href="https://claude.com/pricing" rel="noopener">claude.com/pricing</a>); ChatGPT (<a href="https://help.openai.com/en/articles/8792828-what-is-chatgpt-business" rel="noopener">OpenAI Help</a>).',
+  },
+  {
+    slug: 'make-vs-zapier',
+    heading: 'Published pricing comparison (December 2026)',
+    labels: ['Plan tier', 'Make', 'Zapier'],
+    source: 'Make (<a href="https://www.make.com/pricing" rel="noopener">make.com/pricing</a>, read 22 Dec 2026); Zapier (<a href="https://zapier.com/pricing" rel="noopener">zapier.com/pricing</a>, read 6 Dec 2026).',
+  },
+  {
+    slug: 'claude-projects-vs-custom-gpts-for-business',
+    heading: 'How the two workspace containers compare in daily team use',
+    labels: ['Dimension', 'Claude Projects', 'Custom GPTs &amp; Projects'],
+    source: 'Claude Projects (<a href="https://claude.com/pricing" rel="noopener">Claude Team</a>, $20/seat/mo annual); Custom GPTs &amp; Projects (<a href="https://help.openai.com/en/articles/8792828-what-is-chatgpt-business" rel="noopener">ChatGPT Business</a>, $20/user/mo annual).',
+  },
+];
+for (const { slug, heading, labels, source } of blueOceanTables) {
+  const p = `public/${slug}.html`;
+  need(existsSync(p), `${p}: Blue-Ocean page not built`);
+  if (!existsSync(p)) continue;
+  const html = await readFile(p, 'utf8');
+  const header = `<h2>${heading}</h2>`;
+  const start = html.indexOf(header);
+  const stop = html.indexOf('</section>', start);
+  need(start >= 0 && stop > start, `${p}: expected comparison section missing`);
+  if (start < 0 || stop <= start) continue;
+  const section = html.slice(start, stop);
+  const columns = [...section.matchAll(/<th scope="col">([^<]*)<\/th>/g)].map(m => m[1]);
+  const mobile = [...section.matchAll(/data-label="([^"]*)"/g)].map(m => m[1]);
+  need(JSON.stringify(columns) === JSON.stringify(labels), `${p}: comparison headings are not plain expected labels`);
+  need(mobile.length > 0 && mobile.every(l => labels.slice(1).includes(l)), `${p}: mobile comparison labels are missing or not plain`);
+  need(!/\[[^\]]+\]\(https?:\/\//.test(section), `${p}: raw Markdown citation in comparison section`);
+  need(section.includes(`<p>${source}</p>`), `${p}: adjacent clickable original source/date/price citation is missing`);
+}
+
 if (fails.length) { console.error(fails.slice(0, 25).join('\n')); console.error(`NAMED STOP [SEO_PAGES_FAIL] ${fails.length} problems on ${pages.length} pages`); process.exit(1); }
 console.log(`SEO_PAGES_PASS ${pages.length} pages (title, description, Organization and WebPage on each)`);

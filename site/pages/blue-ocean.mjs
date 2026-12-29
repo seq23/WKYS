@@ -104,9 +104,9 @@ export const CLUSTER_1_TO_3 = [
       },
       {
         h2: 'Side-by-side seat pricing (December 2026)',
-        p: ['US published rates from Anthropic and OpenAI, checked in December 2026 before tax.'],
+        p: ['US published rates from Anthropic and OpenAI, checked in December 2026 before tax.', 'Claude ([claude.com/pricing](https://claude.com/pricing)); ChatGPT ([OpenAI Help](https://help.openai.com/en/articles/8792828-what-is-chatgpt-business)).'],
         table: {
-          head: ['Tier', 'Claude ([claude.com/pricing](https://claude.com/pricing))', 'ChatGPT ([OpenAI Help](https://help.openai.com/en/articles/8792828-what-is-chatgpt-business))'],
+          head: ['Tier', 'Claude', 'ChatGPT'],
           rows: [
             ['Individual paid seat', 'Claude Pro: $20 a month (read 6 December 2026)', 'ChatGPT Plus: $20 a month (read 12 December 2026)'],
             ['Team / Business standard seat (annual)', 'Claude Team: $20 per seat a month billed annually (read 6 December 2026)', 'ChatGPT Business: $20 per user a month billed annually (read 27 December 2026)'],
@@ -807,8 +807,9 @@ export const CLUSTER_1_TO_3 = [
     sections: [
       {
         h2: 'Published pricing comparison (December 2026)',
+        p: ['Make ([make.com/pricing](https://www.make.com/pricing), read 22 Dec 2026); Zapier ([zapier.com/pricing](https://zapier.com/pricing), read 6 Dec 2026).'],
         table: {
-          head: ['Plan tier', 'Make ([make.com/pricing](https://www.make.com/pricing), read 22 Dec 2026)', 'Zapier ([zapier.com/pricing](https://zapier.com/pricing), read 6 Dec 2026)'],
+          head: ['Plan tier', 'Make', 'Zapier'],
           rows: [
             ['Paid single-builder / Pro entry (annual)', 'Make Pro (10,000 credits/mo): $21 a month billed annually ($28 monthly)', 'Zapier Professional starter: $19.99 a month billed annually'],
             ['Team collaboration tier (annual)', 'Make Teams (10,000 credits/mo): $38 a month billed annually ($51 monthly)', 'Zapier Team: $69 a month billed annually'],
@@ -1173,8 +1174,9 @@ export const CLUSTER_4_TO_7 = [
     sections: [
       {
         h2: 'How the two workspace containers compare in daily team use',
+        p: ['Claude Projects ([Claude Team](https://claude.com/pricing), $20/seat/mo annual); Custom GPTs & Projects ([ChatGPT Business](https://help.openai.com/en/articles/8792828-what-is-chatgpt-business), $20/user/mo annual).'],
         table: {
-          head: ['Dimension', 'Claude Projects ([Claude Team](https://claude.com/pricing), $20/seat/mo annual)', 'Custom GPTs & Projects ([ChatGPT Business](https://help.openai.com/en/articles/8792828-what-is-chatgpt-business), $20/user/mo annual)'],
+          head: ['Dimension', 'Claude Projects', 'Custom GPTs & Projects'],
           rows: [
             ['Best mental model', 'A shared war-room binder: reference docs + instructions apply cleanly to every thread inside', 'Custom GPT = a single-purpose desk assistant; ChatGPT Project = a grouped folder of chats and files'],
             ['Handling long reference manuals', 'Reads full uploaded guides cohesively with strong adherence to style and negative rules', 'Works best when reference files are split into concise, topic-specific Markdown documents'],
