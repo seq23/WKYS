@@ -618,9 +618,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
  const lineBreaks=t=>t.split('\n').map(l=>l.replace(/[ \t]*¶[ \t]*/g,'\n'+(/^\s*(?:- |\d+\. )/.test(l)?'  ':''))).join('\n');
  // In the kit the handoff is the file named everything-in-one.txt, so every file calls it by the name the buyer can find.
  const fileName=t=>t.replace(/\b[Tt]he handoff file\b/g,ONE_FILE);
- // The kit's guide walks these steps with the buyer, so no kit file may forbid running them.
- const walked=t=>t.replaceAll('Implementation steps (review, do not execute automatically):','Implementation steps (work through them with me, one at a time):');
- for(const [n,t] of Object.entries(files))if(n!=='your-answers.json'&&typeof t==='string')files[n]=walked(fileName(lineBreaks(shortCheck(oneDoor(t)))));
+ for(const [n,t] of Object.entries(files))if(n!=='your-answers.json'&&typeof t==='string')files[n]=fileName(lineBreaks(shortCheck(oneDoor(t))));
  return {name:handoffZipName(p.company,lane),files,workflowIds:p.order.slice(),rec,technical:family==='technology',setup};
 }
 // OPEN-WORK.md as it leaves us: every workflow not built yet with its real date, and the steps only the buyer can do.
