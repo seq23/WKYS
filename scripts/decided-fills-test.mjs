@@ -395,6 +395,8 @@ console.log('Check dates: never a weekend or holiday; two checks on one date are
  assert.ok(row('Build specifications','W1').steps.startsWith(gate),'the build steps open with the gate');
  assert.match(s['First five weeks'].find(r=>r.week==='3').actions,/W1 name|live only with counsel's written answer in hand/);
  assert.match(s['First five weeks'].find(r=>r.week==='3').actions,/live only with counsel's written answer in hand/,'the go-live week says it too');
+ // The week row says the job can run from that week, never that it is already live (a monthly job's first real run is later).
+ assert.match(s['First five weeks'].find(r=>r.week==='3').actions,/Ready to run from this week: Job 1 and Job 2\./,'week-row wording');
  assert.equal(legalGateIn(row(P,'W2').effort),'','a workflow with no question gets no gate');
  assert.equal(JSON.stringify(applyFills(structuredClone(s),d)),JSON.stringify(s),'applying twice changes nothing');
  assert.equal(legalGateIn(stripFills(structuredClone(s),d)[P][0].effort),'','a repair is not asked to retype it');

@@ -266,7 +266,7 @@ export const FILLS=Object.freeze([
   // that each went live) says only that it continues.
   const busy=arr(c.blackouts).filter(b=>k>=b.from_week&&k<=b.to_week).map(b=>k===b.from_week?b.sentence:arr(b.holds).length||arr(b.waits).length?`Light week: ${b.name}.`:`${b.name} continues.`);
   const gated=ws.filter(w=>num(w.go_live_week)===k&&c.legal?.has(w.workflow_id)),held=scope=>gated.filter(w=>gateScope(w)===scope).map(w=>w.name),whole=held('workflow'),step=held('ai_step');
-  return [setup,live.length?`Live this week: ${list(live)}.`:'',...due,whole.length?`${list(whole)}: live only with counsel\'s written answer in hand.`:'',
+  return [setup,live.length?`Ready to run from this week: ${list(live)}.`:'',...due,whole.length?`${list(whole)}: live only with counsel\'s written answer in hand.`:'',
    step.length?`${list(step)}: the AI step waits for counsel\'s written answer; the rest goes live by hand as planned.`:'',...said,...busy].filter(Boolean).join(' ')||null;}},
  // ...and the 30/60/90 window that covers the holiday's day carries the same sentence once, in the first workflow's row
  // (HVAC, 16 Dec 2026: "which day do we run it MLK week?" had no answer in the 30/60/90 rows).

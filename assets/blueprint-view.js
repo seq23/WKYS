@@ -195,7 +195,7 @@ const listText=(ids,map)=>{const ns=[...new Set(ids.map(i=>map.get(i)).filter(Bo
  return !ns.length?'':ns.length===1?'source '+ns[0]:'sources '+ns.slice(0,-1).join(', ')+' and '+ns.at(-1);};
 const eids=s=>s.match(/E[1-9]\d?/g)||[];
 // License SKUs like "Microsoft 365 E3", "Office 365 E5", or "E5 licensing/plan/agreement/seat" are product names, never evidence IDs.
-const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s+E[1-9]\d?|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?|skus?)\b))\b/gi;
+const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s+E[1-9]\d?|(?<=\b(?:included|covered|licensed)\s+(?:on|under|with|in)\s+)E[35]|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?|skus?)\b))\b/gi;
 // Spreadsheet cells and ranges ("E2:E1000", "$E2", "=E2") are never evidence IDs: a kit step read "select source 2:E1000".
 // A cell reference is never a source id (hostile read 15 Dec 2026: "TODAY()-E2" became "TODAY()-source 2"): after an operator or a
 // function's open paren or a comma with no space, as in formulas; around a colon range; after the word cell; or where the

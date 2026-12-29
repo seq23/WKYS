@@ -61,6 +61,8 @@ const report=attachFinancialModel(renderStructure(doc),ready,{draft:true})+resea
 // The one function part C reuses for the handoff, on its own.
 assert.equal(buyerSourceCitations('Seat (listed in E2) and E9.',report),'Seat (listed in source 1) and a vendor page.');
 assert.equal(buyerSourceCitations('No code here.',report),'No code here.');
+// The buyer's own Microsoft 365 licence tier, written bare, is not evidence ID E3; "page in E2" still is a citation.
+assert.equal(buyerSourceCitations('Copilot Chat is included on E3; licensed under E5; the page in E2.',report),'Copilot Chat is included on E3; licensed under E5; the page in source 1.');
 assert.equal(buyerSourceCitations('$40 setup (Example Forms tool, source E2); sources E1 and E2 agree.',report),'$40 setup (Example Forms tool, source 1); sources 1 and 2 agree.','cost fields already say source E1');
 assert.equal(buyerSourceCitations('Prices in E1, E2 and E8 vary.',report),'Prices in sources 1 and 2 vary.');
 

@@ -2075,6 +2075,7 @@ why: the household kit keeps its own data rules in place of business statutes: a
 | `server/sheet-designs.mjs` | sheetName | 80 | cuts a list, or a date or id string | keeps a sheet's file name short enough for every computer | keep |
 | `server/sheet-designs.mjs` | words | 10 | cuts a list, or a date or id string | prints each holiday as a plain date | keep |
 | `server/sheet-designs.mjs` | stampSheets | 8 | cuts a list, or a date or id string | a checklist sheet starts on the first day of its month | keep |
+| `server/sheet-designs.mjs` | stampSheets | 10 | cuts a list, or a date or id string | a clock log records its go-live day as a plain date | keep |
 | `server/sheet-designs.mjs` | designFindings | 5 | cuts a finding's quoted lines to the first five | keeps one repair finding short; the writer rereads the whole part | keep |
 | `server/sheet-designs.mjs` | designFindings | 100 | cuts each quoted line in a finding to 100 characters | keeps one repair finding short; the writer rereads the whole part | keep |
 
