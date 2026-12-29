@@ -98,7 +98,10 @@ export function renderNightShift(ctx={}){
  const personal=!!ctx.personal,family=ctx.family||'',lane=ctx.lane||'';
  const modes=(Array.isArray(ctx.modes)&&ctx.modes.length?ctx.modes:ALL_MODES).filter(m=>ALL_MODES.includes(m));
  const inside=!!ctx.inside,off=ctx.noScheduleOn||'',who=personal?'your household':'your work';
- const night=OVERNIGHT[off],byHandOnly=!!off&&!night;
+ // Bedrock's overnight setup runs in the desktop app or the terminal: an inside buyer whose IT allows neither
+ // (only the browser) never gets it, and runs the night shift by hand (Codex P2 on #428, 29 Dec 2026).
+ const localOk=!inside||modes.some(m=>m==='desktop'||m==='terminal');
+ const night=off==='Amazon Bedrock'&&!localOk?null:OVERNIGHT[off],byHandOnly=!!off&&!night;
  const stepLines=['`Waits: none` (the sheet\'s sixth line)',
   ...(family==='multi_venture'?['`venture: <the one venture this step belongs to>`']:[]),
   ...(family==='division'?['`unit owner: <the person who answers for that unit>`']:[]),

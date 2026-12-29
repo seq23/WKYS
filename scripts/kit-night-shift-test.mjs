@@ -177,3 +177,14 @@ for(const family of ['owner','solo','individual']){const r=kitOf(family,'web').f
  assert.ok(kitOf('combined','web',{v2:{...answers.v2,site_has:'yes',site_action:'buy'}},{lane:'business'}).files[SITE],'the business lane does');}
 
 console.log('KIT_NIGHT_SHIFT_TEST_PASS: '+kits+' kits (11 buyer types by 3 modes), the site walk, IT request, never-list and safety lines checked');
+
+// An inside Bedrock buyer whose IT allows only the browser gets no desktop or terminal overnight steps (Codex P2, #428).
+{const ns=KIT_METHODS.find(m=>m.id==='night-shift');
+ const webOnly=ns.render({family:'technology',inside:true,modes:['web'],noScheduleOn:'Amazon Bedrock'});
+ assert.doesNotMatch(webOnly,/Overnight setup \(optional\)|crontab|Configure Third-Party Inference/,'Bedrock, browser-only IT: no desktop or terminal overnight steps');
+ assert.doesNotMatch(webOnly.split('\n')[0],/overnight/i,'Bedrock, browser-only IT: the headline promises no overnight work');
+ const local=ns.render({family:'technology',inside:true,modes:['web','terminal'],noScheduleOn:'Amazon Bedrock'});
+ assert.match(local,/Overnight setup \(optional\)/,'Bedrock, terminal allowed: the overnight setup stays');
+ const copilot=ns.render({family:'ai_leader',inside:true,modes:['web'],noScheduleOn:'Copilot'});
+ assert.match(copilot,/Overnight setup/,'Copilot, browser-only IT: the overnight setup (GitHub, in the browser) stays');}
+console.log('night-shift IT-modes: ok');
