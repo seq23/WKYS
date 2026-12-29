@@ -281,6 +281,8 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   assert.doesNotMatch(studio,note,'a marked plan needs no note');
   // A plan written before the marker: the studio coach is told to leave household steps.
   assert.match(await coach(cPub,'handoff-zip'),note);assert.doesNotMatch(await coach(cPub,'kit-personal'),note);
+  // ...and with no mark, the household coach sets up each household workflow from its own file, never the studio ones.
+  {const own=/- Step W\d+: Set up this household workflow[^\n]*Files: `workflows\/W\d+-/;assert.match(await coach(cPub,'kit-personal'),own);assert.doesNotMatch(await coach(cPub,'handoff-zip'),own);assert.doesNotMatch(home,own,'a marked plan walks its own week-1 steps');}
   assert.match(finishPrompt([],'combined','2026-12-29'),/end each step that is for the household, not the business, with "\(personal\)"/);
   assert.doesNotMatch(finishPrompt([],'solo','2026-12-29'),/\(personal\)/);}
  // The hard check goes red on a leak: a personal workflow id, a household bill, a household answer key.

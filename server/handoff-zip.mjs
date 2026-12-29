@@ -349,10 +349,14 @@ function coachSteps(p,answers,rec,files){
  const night=!!files[`${AI}/skills/night-shift/SKILL.md`]&&!onPhone(answers);
  s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}: switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
  for(const w of p.week1||[])s.push([`W1.${w.n}`,`Your Blueprint's week-1 step ${w.n}, as written: ${w.text.replace(/\.$/,'')}`,['workflows/']]);
+ if(p.unmarkedPersonal)s.push(...ownWorkflowSteps(files));
  if(files['dashboard/SETUP.md'])s.push(['B','Your dashboard',['dashboard/SETUP.md']]);
  s.push(['C','Outside approvals still open: the one action that switches each on',['GATHER-FIRST.md',...(files['ready-to-send/it-security-request.md']?['ready-to-send/it-security-request.md']:[])]]);
  return s;
 }
+// A plan written before the "(personal)" mark cannot tell its household week-1 steps apart, so the household coach sets up
+// each household workflow from that workflow's own file instead of walking no setup at all.
+const ownWorkflowSteps=files=>Object.keys(files).filter(f=>/^workflows\/W\d+-.+\.md$/.test(f)).sort().map(f=>[f.slice('workflows/'.length).split('-')[0],'Set up this household workflow as its file says, on the dates the file gives',[f]]);
 export const COACH_FILE=/`([A-Za-z0-9_./-]+)`/g;
 function coachPrompt(p,answers,rec,files){
  const inside=rec.inside;
@@ -480,6 +484,7 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  p.week1=week1||weekOneSteps(approved);
  // A plan written before household steps were marked still lists them on the business side: the coach is told to leave them.
  p.unmarkedHousehold=lane==='business'&&unmarked;
+ p.unmarkedPersonal=lane==='personal'&&unmarked;
  const picks=pickRows(approved,p.order);
  const ready=p.situation.filter(r=>READY[r.kind]&&String(r.body||'').trim());
  const readyFile=r=>`ready-to-send/${slug(READY[r.kind])}.md`;
