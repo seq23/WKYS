@@ -32,6 +32,10 @@ const bar='Pass: invoices leave on time, and personal admin stays under 2 hours 
 const miss='This plan does not meet your under-2-hour goal yet.';
 assert.equal(savedWording({x:[{body:miss},{body:bar}]},combined).x[1].body,'Pass: invoices leave on time. Stop if it is still over 2 hours.');
 assert.equal(say(bar,combined),bar);
+// With the 2-hour test gone from the bar, no assumption may still say that test depends on the logged rows.
+const rows='Admin rows are logged the day each task is done; without them the 2-hour part of the bar cannot be read.';
+assert.equal(savedWording({x:[{body:miss},{body:rows}]},combined).x[1].body,'Admin rows are logged the day each task is done.');
+assert.equal(say(rows,combined),rows);
 
 // The export a buyer downloads goes through the same correction, not only the helper.
 const planted=d=>{d.sections['For your situation'][0].body='Keep the setup text file open. Open the handoff file first.';return d;};

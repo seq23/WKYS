@@ -42,6 +42,7 @@ export function savedWording(sections,answers={},decisions){
   [/,? and personal admin (?:stays )?under 2 hours that week/g,''],
   [/ and each week's Other admin plus Sunday planning rows stay under 2 hours/g,''],
   [/\bclimbs back over 2 hours\b/g,'is still over 2 hours'],
+  [/; without them the 2-hour part of the bar cannot be read\b/g,''],
  );
  return walk(sections,s=>swaps.reduce((t,[from,to])=>t.replace(from,to),s));
 }
