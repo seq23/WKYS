@@ -266,3 +266,14 @@ assert.match(r,/consumer plan[^\n]*stays on made-up examples, whatever the answe
 assert.match(t,/hich AI tool and plan is this chat on/,'interview must ask which tool and plan');
 assert.ok(!/real records come into this chat now[^\n]*\(yes\)/.test(t),'old bare yes/no records question still present');
 console.log('records gated by tool ok');}
+// The First step line reads the work; the holiday notes code wrote stay in the roadmap. Any AI, a company platform too.
+{const doc=structuredClone(data),row=doc.sections['30/60/90 roadmap'][0];
+ row.action='Operations (week 1): Do nothing new over Christmas. Open the calendar. Turn on the booking page.';
+ const t=renderLLMHandoff(doc,answers,{dates:{holidays:[{moves:'Do nothing new over Christmas',live:''}]}});
+ const line=/First step \(days [^)]*\): [^\n]*/.exec(t)[0];
+ assert.match(line,/First step \(days [^)]*\): Open the calendar\. Turn on the booking page\. Holiday and busy-season weeks move these days; the 30\/60\/90 roadmap in your Blueprint has the dates\./);
+ assert.doesNotMatch(line,/Do nothing new/,'first step opens on the work, not the holiday note');
+ assert.match(t,/It works with any AI that takes instructions and a file\./,'the file is not for three AIs only');
+ assert.match(t,/Microsoft 365 Copilot on a work account, Amazon Bedrock/,'the interview offers the company platforms');
+ console.log('first step and any-AI wording ok');}
+

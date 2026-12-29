@@ -314,7 +314,7 @@ console.log('named rules ok');
 // v8 D-N5: code prints each tool's decided kinds of information in the tool lines.
 {const c=make(1,{w:()=>({other_ai_tools:['Claude Pro'],tool_data:[{tool:'ChatGPT Business',classes:['Customer records and contact details']},{tool:'Claude Pro',classes:[]}]})});
  const text=JSON.stringify(applyFills(blank(1),c));
- assert.match(text,/ChatGPT Business receives only these kinds of information from your data rules: customer records and contact details\./,'the customer tool\'s kinds are printed');
+ assert.match(text,/ChatGPT Business receives only these kinds of information, and only where a task needs one, as your data rules allow: customer records and contact details\./,'the customer tool\'s kinds are printed');
  assert.match(text,/Claude Pro receives none of the kinds of information your data rules list\./,'a tool with no kinds says so');
  assert.equal(text.split('ChatGPT Business receives only').length-1,3,'once in each of the three tool-line fields');}
 {const one=applyFills(blank(2),make(2,{w:()=>({owner:'the Fieldnote editor'})}))[C][0].setup_cost;assert.doesNotMatch(one,/editor/,'the workflow owner is never named as who sets it up');}
@@ -389,7 +389,7 @@ console.log('Check dates: never a weekend or holiday; two checks on one date are
 // is printed (buyer read, 27 Dec 2026: it sat on one Workbook page with no owner, date or stop).
 {const d=make(2,{w:i=>({approver:'CFO',go_live_week:3})}),fresh=()=>{const s=blank(2);s['Workflow inventory']=[{workflow_id:'W1',legal_check:'Does the Carmack Amendment apply to what this sends'},{workflow_id:'W2'}];return s;};
  const s=applyFills(fresh(),d),row=(k,id)=>s[k].find(r=>r.workflow_id===id);
- const gate="Legal gate before this goes live (owner: the Approver, due Thursday 24 December 2026): get counsel's written answer to this question. Does the Carmack Amendment apply to what this sends. It does not go live until that answer is in.";
+ const gate="Legal gate before this goes live (owner: you, due Thursday 24 December 2026): get counsel's written answer to this question. Does the Carmack Amendment apply to what this sends. It does not go live until that answer is in.";
  assert.equal(legalGateIn(row(P,'W1').effort),gate,'the plan row carries owner, date, question and stop');
  assert.ok(row('Build specifications','W1').steps.startsWith(gate),'the build steps open with the gate');
  assert.match(s['First five weeks'].find(r=>r.week==='3').actions,/W1 name|live only with counsel's written answer in hand/);

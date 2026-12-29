@@ -126,6 +126,9 @@ const neverRelax=f=>list(['Two-step sign-in on your main email.',
 export const IT_ASK=['## A separate account for the AI',
  'Please set up a separate account or shared mailbox for the AI, holding only the mail and folders these workflows need. A shared mailbox with no sign-in of its own may not be enough if the AI has to sign in by itself. Please also tell me whether two-step sign-in is on for my account, and whether I may use a separate browser profile for AI browsing.'].join('\n\n');
 
+// A deleted post still happened: the take-down is logged and reported, without copying the private detail again
+// (buyer read, 29 Dec 2026: a post holding patient detail was deleted and nobody was told).
+const LANDED='If private detail lands where it should not (a post, a chat, a file): take it down the same day and log the date, the place and who could see it, never the detail itself.';
 function page(f){
  const of=systems(f),who=f.sides.length>1?f.sides.map(([side,level])=>`${side==='personal'?'For you personally':'For your business'}: ${LEVEL[level]}`).join('. '):LEVEL[f.sides[0][1]];
  const head=['# Keep it safe',
@@ -138,7 +141,7 @@ function page(f){
   '## 2. Give it the least it needs',boxes(['Only the folder or label the task needs, never a whole drive.','Read and draft only. You press send.','No card.']),
   '## 3. Training on your chats',boxes(['Ask IT whether the approved AI uses your chats for training, and use only that AI.']),
   '## 4. Once a month, 10 minutes',boxes(['Look in Sent for anything you do not recognize.','Look at your mail rules for any forwarding you did not make, and tell IT about it.','Ask IT to remove any connection the AI no longer needs.']),
-  '## 5. If something looks wrong',['1. Stop the AI: turn off anything scheduled and close it.','2. Tell your IT team straight away and let them remove its access.','3. Change your password and sign out other sessions the way they tell you.','4. Tell whoever else your company says must be told. This page is not legal advice.'].join('\n'),
+  '## 5. If something looks wrong',['1. Stop the AI: turn off anything scheduled and close it.','2. Tell your IT team straight away and let them remove its access.','3. Change your password and sign out other sessions the way they tell you.','4. '+LANDED+' Tell whoever your company names for privacy that day.','5. Tell whoever else your company says must be told. This page is not legal advice.'].join('\n'),
   '## Never relax these',neverRelax(f),
   '## What you may relax',`Your company sets the level. Nothing here is yours to relax without their yes.`];
  const separate=separateAccount(f);
@@ -161,7 +164,8 @@ function page(f){
   '## 6. Once a month, 10 minutes',boxes(['Remove connected apps you no longer use, and disconnect them inside the AI app too.','Look in Sent for anything you do not recognize.','Look for forwarding or filter rules you did not make.']),
   list(rest.map(s=>APPS[s])),
   '## 7. If something looks wrong',['1. Stop the AI: turn off anything scheduled and close it.','2. Remove its access from the email side (the links in step 6), not only inside the AI app.','3. Change the password on every account it could reach.','4. Sign out other sessions (below).','5. Check forwarding and filter rules (below).',
-   f.personal?'6. Tell your bank if money is involved, and anyone whose details were in there. This page is not legal advice.':'6. Tell whoever must be told: your lawyer, your insurer, your IT person. This page is not legal advice.'].join('\n'),
+   '6. '+LANDED,
+   f.personal?'7. Tell your bank if money is involved, and anyone whose details were in there. This page is not legal advice.':'7. Tell whoever must be told: your lawyer, your insurer, your IT person. This page is not legal advice.'].join('\n'),
   list(rest.flatMap(s=>[SIGN_OUT[s],RULES[s]])),
   '## Never relax these',neverRelax(f),
   '## What you may relax, and what it costs',relaxTable(f)];

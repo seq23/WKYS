@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {pickRows,pickSection,pickList,splitByLabel,priceNote} from '../server/kit-picks.mjs';
 import {keepItSafe} from '../server/keep-it-safe.mjs';
 import {setupFacts,yourSetupPage,alwaysOn,usesGitHub,gatherItems,runWherePage} from '../server/your-setup.mjs';
-import {firstSteps} from '../server/handoff-zip.mjs';
+import {firstSteps} from '../server/assessment-llm-handoff.mjs';
 import {laneAnswers} from '../server/blueprint-lanes.mjs';
 import {readFileSync} from 'node:fs';
 import {handoffZipFiles,intakeAnswers} from '../server/handoff-zip.mjs';
@@ -240,3 +240,8 @@ console.log('kit one-safety-setting check passes');
  assert.doesNotMatch(yourSetupPage(home,{}),/Fast replies/);
  assert.match(yourSetupPage(biz,{}),/Fast replies/,'a business on its own computer keeps the offer');
  console.log('kit fast-replies check passes');}
+// A buyer who starts from a setup guide pastes its "Start with" message, not the start prompt: both start the work.
+{const {ruleBlock,compactRules,setupFacts}=await import('../server/your-setup.mjs'),f=setupFacts({},{inside:true});
+ assert.match([ruleBlock(f)].flat().join('\n'),/start prompt from START-HERE\.md or a setup guide\u2019s \u201cStart with\u201d message/,'full rules accept the guide message');
+ assert.match(compactRules(f,'Rules\nDone: it works.',8000),/wait for the start prompt in START-HERE\.md or a \u201cStart with\u201d message/,'compact rules accept the guide message');}
+

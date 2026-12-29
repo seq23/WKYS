@@ -148,15 +148,38 @@ export function shipReady(p,{plain=false,family=''}={}){
   'No files in the chat? The list is the block below: print all of it after any answer that changes it and when asked "what\'s left?", to be saved and pasted into the next chat.',
  ].map(x=>`- ${x}`);
 }
+// A roadmap action opens with the holiday and busy-season notes code wrote from the Blueprint's decisions
+// (server/decided-fills.mjs, plan-facts.mjs holidaySentence and planBlackouts), then the model's own steps. Every
+// "First step" line (START-HERE, the handoff file, the task sheets) gets the steps only; the notes stay in the roadmap. A note is cut only when it is exactly one of
+// those: the code's "(week N): " opening and the decision's own words. Nothing matched, nothing cut.
+const noteWords=t=>String(t||'').replace(/\s+/g,' ').trim().replace(/[.;,\s]+$/,'');
+const ABBREVIATED=/(?:^|[\s(])(?:[A-Z][a-z]?\.|(?:[A-Za-z]\.){2,})$/;
+export function firstSteps(action,decisions){
+ let rest=String(action||'').trim();const before=rest;
+ const holidays=(decisions?.holidays||[]).map(h=>[noteWords(h?.moves),noteWords(h?.live)].filter(Boolean).join('; ')).filter(Boolean).map(t=>t+'.');
+ const busy=(decisions?.blackouts||[]).map(b=>noteWords(b?.moves)).filter(Boolean).map(t=>t+'.');
+ for(;;){
+  const head=/^[^:]*?\(weeks? [0-9–-]+\): /.exec(rest)?.[0];if(!head)break;
+  const own=holidays.find(t=>rest.startsWith(t,head.length));
+  const ends=own?[head.length+own.length]:busy.map(t=>[rest.indexOf(t,head.length),t.length]).filter(([i])=>i>=0).map(([i,n])=>i+n);
+  if(!ends.length)break;
+  rest=rest.slice(Math.min(...ends)).trim();
+ }
+ const steps=[...new Intl.Segmenter('en',{granularity:'sentence'}).segment(rest)].map(x=>x.segment.trim()).filter(Boolean)
+  .reduce((out,s)=>{if(ABBREVIATED.test(out.at(-1)||''))out[out.length-1]+=` ${s}`;else out.push(s);return out;},[]);
+ return {steps,dated:rest!==before};
+}
 // file: the name the buyer's copy of this text goes by (the single download, or everything-in-one.txt in the zip).
 // parts: return the pieces too, so the handoff zip (handoff-zip.mjs) splits the same text into files, never a second wording.
-export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=false,file=HANDOFF_FILE,zip=false,parts=false}={}){
+export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=false,file=HANDOFF_FILE,zip=false,parts=false,dates=approved?.decisions}={}){
  if(!approved||!['structured','structured_legacy'].includes(approved.format)||!approved.sections||!/^[a-f0-9]{64}$/i.test(approved.report_sha256||''))throw Error('Verified structured publication required for LLM handoff.');
  citeReport=typeof approved.report==='string'?approved.report:null;
  const s=approved.sections,a=answers&&typeof answers==='object'?answers:{};
  // The buyer reads these lines, so a projected "not_sure" is said in words (panel 27 Dec 2026: "done by not_sure").
  const words=t=>t.replaceAll(', done by not_sure',', who does it: not sure').replaceAll(' (not_sure people)','').replaceAll('not_sure','not sure');
  const ans=k=>typeof a[k]==='string'?words(flat(a[k])):'';
+ // Day one never opens on "Do nothing new over Christmas": a first step reads the work, the dates stay in the roadmap.
+ const stepsOf=action=>{const {steps,dated}=firstSteps(action,dates),cut=dated&&steps.length>0;return {text:flat(cut?steps.join(' '):action),note:cut?' Holiday and busy-season weeks move these days; the 30/60/90 roadmap in your Blueprint has the dates.':''};};
  // A v2 intake's projected answers (legacyProjection) are summaries our code wrote; only the lines the buyer typed may be
  // quoted as their words. typed() reads those; a v1 save had only typed answers, so it keeps its old sources.
  const v2=a.v2&&typeof a.v2==='object'?a.v2:null,typed=k=>v2&&typeof v2[k]==='string'?flat(v2[k]):'';
@@ -207,12 +230,12 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
  const placed=new Set(['eval','flow'].flatMap(k=>workflows.flatMap(w=>perFlow(k,w.workflow_id)))),decisions=situation.filter(r=>r.kind==='decision'),general=situation.filter(r=>!placed.has(r)&&r.kind!=='decision');
  // A workflow's eval pass bar: the eval record's own "Pass bar" line (ai_leader buyers), else none.
  const passBar=id=>{const b=perFlow('eval',id).map(r=>/^\s*pass bar\b[^\n]*/im.exec(String(r.body||''))?.[0]).find(Boolean);return b?flat(b).replace(/[.;]+$/,''):'';};
- const works=aiWorks({a,v,ans,v2,typed,company,start,order,top:top.length?top:order.slice(0,3),names,workflows,first,rows,owner,passBar,decisions,ventures,
+ const works=aiWorks({stepsOf,a,v,ans,v2,typed,company,start,order,top:top.length?top:order.slice(0,3),names,workflows,first,rows,owner,passBar,decisions,ventures,
   skipItems:(s['What we would skip']||[]).map(r=>flat(r.item)).filter(Boolean),startWork,startFlow,roadmapRows,
   budget:budgetLine(approved.financial_model,ans('budget'),{lane:approved.lane,v2:!!v2,exact:a.finance_budget_exact}),date:approved.published_at});
 
  const how=[
-  `Start here: ${start} — ${names[start]}. Your first reply is the OPENING INTERVIEW in ${AI_WORKS} above; then start ${start}.${startRow.action?` First step (days ${days(startRow.window)||'1-30'}): ${flat(startRow.action)}`:''}${startRow.exit_gate?` It is finished when: ${flat(startRow.exit_gate)}`:''}`,
+  `Start here: ${start} — ${names[start]}. Your first reply is the OPENING INTERVIEW in ${AI_WORKS} above; then start ${start}.${startRow.action?` First step (days ${days(startRow.window)||'1-30'}): ${stepsOf(startRow.action).text}${stepsOf(startRow.action).note}`:''}${startRow.exit_gate?` It is finished when: ${flat(startRow.exit_gate)}`:''}`,
   `Order: ${order.map(id=>`${id} ${names[id]}`).join(' → ')}.${order.length>1?` Start each workflow in the days the roadmap gives it, even while an earlier one is still running; each one is used for real only after ${v.solo?'the owner signs it off':'the Approver says yes'}.`:''}`,
   'For each workflow: 1. Read its plan below (inputs, systems, steps, owner). 2. Draft its first piece here in this chat: the prompt, template, checklist or email it needs; where the plan gives finished work, start from that. 3. Try it on one made-up example shaped like its inputs before any real use, and check the result against the acceptance test. 4. Give it to the owner to read through; nothing is used for real, sent or changed until they say yes.',
   v.solo?'The owner signs off every workflow.':`Who does each: ${order.map(id=>`${id} ${owner(id)||MISSING}`).join('; ')}. Nothing is used for real until the Approver says yes; who that is stands in your "${LIST_TITLE}" list (in your Blueprint, and in YOUR-SETUP.md in your kit).`,
@@ -277,7 +300,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
   `Report fingerprint (SHA-256): ${approved.report_sha256}`,
   `A private companion to your Blueprint${company?` for ${company}`:''}. It is built from your Blueprint and your own intake answers, and needs no access to your accounts.`,
   'HOW TO USE THIS FILE',
-  `ChatGPT: make a Project (or a custom GPT), paste the ChatGPT block from READY-MADE SETUP FILES near the end of this file into its instructions, and add this whole file to its files. Claude: make a Project, paste the CLAUDE.md block into its instructions and add this file to its knowledge. Gemini: make a skill (Customize, Skills, Create; a work account that still has Gems can make a Gem), paste the Gemini block into its instructions and add this file. Then say "Start with ${start}." It opens with a short interview (${AI_WORKS}), then starts. Only if you use a coding agent (Claude Code, Codex, Cursor): save the CLAUDE.md or AGENTS.md block (and, for Cursor, the rules file) in the folder it works in; a chat assistant needs none of that.`,
+  `It works with any AI that takes instructions and a file.${zip?' Microsoft 365 Copilot, Amazon Bedrock, Grok or another: follow its guide in the your-ai-system/web folder of your setup kit.':''} ChatGPT: make a Project (or a custom GPT), paste the ChatGPT block from READY-MADE SETUP FILES near the end of this file into its instructions, and add this whole file to its files. Claude: make a Project, paste the CLAUDE.md block into its instructions and add this file to its knowledge. Gemini: make a skill (Customize, Skills, Create; a work account that still has Gems can make a Gem), paste the Gemini block into its instructions and add this file. Then say "Start with ${start}." It opens with a short interview (${AI_WORKS}), then starts. Only if you use a coding agent (Claude Code, Codex, Cursor): save the CLAUDE.md or AGENTS.md block (and, for Cursor, the rules file) in the folder it works in; a chat assistant needs none of that.`,
   'Provider functionality, model capabilities, data-retention settings and pricing vary. Review your provider contract and data controls before you add this file.',
   v.factsHead,setup,
   AI_WORKS,works,
@@ -295,7 +318,7 @@ export function renderLLMHandoff(approved,answers={},{preparedFor='',setupFiles=
   ...(setupFiles?[]:['READY-MADE SETUP FILES',`The downloadable handoff (a zip with a step-by-step set-up guide for each assistant, or the single file ${HANDOFF_FILE}) carries ready-to-paste setup for ChatGPT, Claude (CLAUDE.md), Gemini, Codex and other coding agents (AGENTS.md) and Cursor.`])
  ];
  // Optional setup files. Each is complete on its own and points at this file for the detail.
- const ctx={file,zip,v,skips:skips.length>0,who,company,start,startName:names[start],startAction:flat(startRow.action),order,names,owner,done,roles,
+ const ctx={stepsOf,file,zip,v,skips:skips.length>0,who,company,start,startName:names[start],startAction:stepsOf(startRow.action).text,order,names,owner,done,roles,
   systems:ans('tools')||systems.join('; '),data:ans('data'),theirRules,scope:scopeAnswer,profile:ans('profile'),family:buyerFamily(a)};
  const files=setupBlocks(ctx);
  const text=!setupFiles?body.join('\n\n')+'\n':[...body,'READY-MADE SETUP FILES (OPTIONAL)',
@@ -383,7 +406,7 @@ function aiWorks(c){
  // OPENING INTERVIEW: one message, at most 6 questions, recommended setup by buyer type plus the intake facts it depends on.
  const rec=RECOMMEND[family],on=TOGGLES.map(([l])=>l).filter(l=>!rec.off.includes(l));
  const Q=[`My recommended setup ${rec.why}: ${on.join(', ')} on${rec.off.length?'':' (all of them)'}; ${rec.offWhy}. Reply "yes", the letters you want, or "skip the setup".\n${TOGGLES.map(([l,t])=>`   ${l}. ${t}`).join('\n')}`];
- Q.push(`${security?`Your intake says: "${security}". Is that still the rule? And w`:'W'}hich AI tool and plan is this chat on (for example ChatGPT Plus, ChatGPT Business, Claude Pro, Claude for business, Gemini in Google Workspace)? Real records come in only if YOUR RULES' "what may go into each tool" lines name that tool and plan as allowed, and you say yes; anything else stays on made-up examples.`);
+ Q.push(`${security?`Your intake says: "${security}". Is that still the rule? And w`:'W'}hich AI tool and plan is this chat on (for example ChatGPT Plus, ChatGPT Business, Claude Pro, Claude for business, Gemini in Google Workspace, Microsoft 365 Copilot on a work account, Amazon Bedrock in your company's AWS account)? Real records come in only if YOUR RULES' "what may go into each tool" lines name that tool and plan as allowed, and you say yes; anything else stays on made-up examples.`);
  Q.push(solo?(approval?`Is this still how you approve: "${approval}"?`:`Do you still read and approve every piece of ${start} yourself before it is used?`)
   :`Is the Approver for ${start} ${names[start]} still the one your "${LIST_TITLE}" list names (in your Blueprint, and in YOUR-SETUP.md in your kit)${approval?`, and is this still your approval rule: "${approval}"`:''}?`);
  if(c.budget)Q.push(`Is ${c.budget.replace(/^"|"$/g,'')} still your limit for AI tools?`);
@@ -405,7 +428,7 @@ function aiWorks(c){
   'Each choice your AI took on your behalf goes on its own line just above it: ⭐ <what it chose> — <why>. When more than one applies, the last line is the most urgent: 🔴, then 🟡, then ✅.'].join('\n');
  const date=longDate(c.date)||longDate(new Date().toISOString());// the Blueprint's date; a record without one reads today
  const sheet=id=>{const r=c.roadmapRows.find(x=>x.workflow_id===id),i=c.order.indexOf(id),open=sentences(c.workflows.find(w=>w.workflow_id===id)?.unknowns)[0];
-  return [`${id} — ${names[id]}`,`STATUS: not started — ${date}`,`Next step: ${id===start?`the opening interview, then: ${flat(r?.action)||'the first step of its plan'}`:r&&days(r.window)?`days ${days(r.window)} on the 30/60/90 roadmap: ${flat(r.action)||'the first step of its plan'}`:i>0?`starts after ${c.order[i-1]} is signed off${r?.action?`; then ${flat(r.action)}`:''}`:flat(r?.action)||'the first step of its plan'}`,
+  return [`${id} — ${names[id]}`,`STATUS: not started — ${date}`,`Next step: ${id===start?`the opening interview, then: ${c.stepsOf(r?.action).text||'the first step of its plan'}`:r&&days(r.window)?`days ${days(r.window)} on the 30/60/90 roadmap: ${c.stepsOf(r.action).text||'the first step of its plan'}`:i>0?`starts after ${c.order[i-1]} is signed off${r?.action?`; then ${c.stepsOf(r.action).text}`:''}`:stepsOf(r?.action).text||'the first step of its plan'}`,
    `Owner: ${wfOwner(id)}`,'Last result: none yet',`Open question: ${open||'none'}`,`Waits: ${workflowWaits({id,start,order:c.order,roadmapRows:c.roadmapRows,solo})}`].join('\n');};
  const sheets=['TASK SHEETS (part C)',`One per workflow, 6 lines under its name. STATUS is one of: not started, setting up, running, paused, with the date it last changed. Waits is none (nothing is holding it), you: <what> (it needs you) or outside: <who or date> (it needs someone else, or a day of your plan). Your AI updates a sheet when its work moves and shows them all when you say "status". Your AI reads every sheet again at the start of each chat and after a long chat is shortened. A sheet tracks one workflow; unfinished work of any kind also has its line on ${OPEN_WORK}, the one list (SHIP READY).`,'',c.order.map(sheet).join('\n\n')].join('\n');
  const note=['WHERE WE LEFT OFF (part D)',

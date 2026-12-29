@@ -200,7 +200,7 @@ function nightRule(f){
 // One rule block, the same in every AI's instructions. Both paces live here and the Pace line in PLAN.md picks one.
 export function ruleBlock(f){
  return ['## How we work: plan, pace, money and safety',
-  `Read the top of PLAN.md first: it records Money, Safety, Pace${noComputerQuestion(f)?'':', the computer that stays on'} and how fast replies must go out. If there is no PLAN.md yet and I have not given you the start prompt from START-HERE.md, do not begin the interview or any work: point me to START-HERE.md. When I give you that prompt, run INTERVIEW-ME.md once, write PLAN.md as numbered steps, each with how we will prove it worked, show it to me once, then check GATHER-FIRST.md and ask for everything still missing in ONE message. If the handoff file says to start with an opening interview, that is this same one.`,
+  `Read the top of PLAN.md first: it records Money, Safety, Pace${noComputerQuestion(f)?'':', the computer that stays on'} and how fast replies must go out. If there is no PLAN.md yet and I have not given you the start prompt from START-HERE.md or a setup guide’s “Start with” message, do not begin the interview or any work: point me to START-HERE.md. When I give you that prompt, run INTERVIEW-ME.md once, write PLAN.md as numbered steps, each with how we will prove it worked, show it to me once, then check GATHER-FIRST.md and ask for everything still missing in ONE message. If the handoff file says to start with an opening interview, that is this same one.`,
   '- Pace: fast. Work through PLAN.md in order without stopping between steps. A step that needs me is marked "waits: you" with the one thing I have to do, and you say what you are doing meanwhile and move to the next step that does not depend on it.',
   '- Pace: step by step. Do one step, show me what changed, and wait for my yes before the next one. One action per message.',
   'I can change pace at any time by saying "switch to fast" or "switch to step by step": rewrite the Pace line when I do.',
@@ -444,7 +444,7 @@ export function setupFindings(files,f){
 export function compactRules(f,original,max){
  const lines=String(original||'').split('\n'),ship=lines.find(l=>l.startsWith('Done:'))||'';
  const out=[lines[0],
-  'Read the top of PLAN.md first (Money, Safety, Pace). No PLAN.md: wait for the start prompt in START-HERE.md, then run INTERVIEW-ME.md once, write PLAN.md (numbered steps, each with its proof), show it, then ask for all missing GATHER-FIRST.md items in one message.',
+  'Read the top of PLAN.md first (Money, Safety, Pace). No PLAN.md: wait for the start prompt in START-HERE.md or a “Start with” message, then run INTERVIEW-ME.md once, write PLAN.md (numbered steps, each with its proof), show it, then ask for all missing GATHER-FIRST.md items in one message.',
   'Pace: fast = keep going; mark what needs me "waits: you" and do the next step. Pace: step by step = one step, then wait for my yes. "switch to fast" or "switch to step by step" changes it.',
   'Whatever I pick, ask first before: sending, posting, paying, spending money, deleting, filing, changing accounts or access. Never ask for passwords or keys. Stay under the money cap, no auto-reload.',
   ship].filter(Boolean);

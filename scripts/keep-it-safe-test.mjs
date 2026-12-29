@@ -33,6 +33,7 @@ for(const buyer of BUYER_FIXTURES)for(const over of VARIANTS)for(const kit of aw
   assert.ok(page.includes(part)||(isIT(f)&&part==='main email'),`1: ${who} ${SAFE_FILE} lacks "${part}"`);
  assert.doesNotMatch(page,/cannot be hacked|guarantee|is secure|keeps? you safe|fully protected/i,`1: ${who} promises protection`);
  assert.doesNotMatch(page,/undefined|\[object|\bfalse\b|\bnull\b/,`1: ${who} has a broken line`);
+ assert.match(page,/take it down the same day and log the date, the place and who could see it, never the detail itself/,`1: ${who} a wrong post is taken down but never logged`);
  if(isIT(f)){
   // 3. IT controls the accounts: a request for IT, never do-it-yourself account or forwarding steps.
   it++;

@@ -371,5 +371,19 @@ console.log('handoff-zip-test: ok');
   assert.equal(web.split('\n').filter(l=>l.startsWith('- ')&&l.includes('(recommended for you)')).length,1,fam+': one recommended AI');
   for(const g of ['chatgpt','claude','gemini','copilot','grok','bedrock','any-ai'])assert.ok(web.includes(`your-ai-system/web/${g}.md`),fam+': lists '+g);
   assert.match(web,/only if your company approves it/,fam+': the others are offered, marked for approval');
-  assert.match(setup,/This kit works with any AI you choose\. Use the one your company approves\./,fam+': the any-AI note');}}
+  assert.match(setup,/This kit works with any AI you choose\. Use the one your company approves\./,fam+': the any-AI note');
+  const kit=handoffZipFiles(d2,{...answers,buyer_family:fam},{}).files,day1=kit['START-HERE.md'];
+  if(fam==='technology'){
+   const guide=kit['your-ai-system/web/bedrock.md'];
+   assert.match(guide,/Check that the Region selected in the AWS console is one your company approved/,'bedrock: region check');
+   assert.match(guide,/A Global one can send your text to any commercial AWS Region, so ask before you choose it/,'bedrock: global profile');
+   assert.match(guide,/model invocation logging[^\n]*It is off until someone turns it on/,'bedrock: logging');
+   assert.match(guide,/add only the file in the workflows folder for the task you are doing/,'bedrock: long file');
+   assert.match(day1,/ask your AWS administrator whether model invocation logging is on/,'bedrock day 1: logging, not a training switch');
+   assert.match(day1,/and not \.json files/,'bedrock day 1: answers are pasted');
+   assert.doesNotMatch(day1,/Turn off training/,'bedrock has no training switch to turn off');
+  }else{
+   assert.match(day1,/Sign in with your work account, not a personal one, before you attach anything/,'copilot day 1: work account');
+   assert.doesNotMatch(day1,/Turn off training/,'copilot work account has no training switch');
+  }}}
 console.log('handoff-zip-test: major AIs ok');

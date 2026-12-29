@@ -14,7 +14,6 @@ import {LEGAL_GATES} from './legal-gate.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
 import {designFor,kitNames,SHEET_DESIGN_RULE} from './sheet-designs.mjs';
-import {APPROVER,namedApprover} from './approver.mjs';
 import {CARD} from './card-parts.mjs';
 import {billCheckLine} from './assessment-financial.mjs';
 
@@ -68,7 +67,7 @@ export function fillContext(decided){
 // A household plan has no customers: the same rule in its own words (trial of 14 Dec 2026).
 // v8 D-N5: the kinds of information each AI tool receives, as decided (decisions tool_data), in one sentence per tool.
 const kindsLine=w=>arr(w.tool_data).filter(x=>str(x?.tool)).map(x=>{const k=arr(x.classes).map(c=>str(c).toLowerCase()).filter(Boolean);
- return k.length?` ${str(x.tool)} receives only these kinds of information from your data rules: ${list(k)}.`:` ${str(x.tool)} receives none of the kinds of information your data rules list.`;}).join('');
+ return k.length?` ${str(x.tool)} receives only these kinds of information, and only where a task needs one, as your data rules allow: ${list(k)}.`:` ${str(x.tool)} receives none of the kinds of information your data rules list.`;}).join('');
 const personalLine=w=>{const tools=[...new Set([w.client_text_tool,...arr(w.other_ai_tools)].map(str).filter(t=>t&&!none(t)))];return tools.length?`${list(tools)} ${tools.length>1?'get':'gets'} only text you have cleaned first, and never anything on your keep-out list.${kindsLine(w)}`:'Nothing from this work goes into any AI tool.';};
 const toolLine=w=>w.rows&&w.rows.by!=='ai'?`${notAllowed(str(w.rows.what))} ${aiLine(w)}`:aiLine(w);
 const aiLine=w=>{if(w.personal)return personalLine(w);const other=arr(w.other_ai_tools).map(str).filter(t=>t&&!none(t)),client=none(w.client_text_tool)?null:str(w.client_text_tool);
@@ -141,7 +140,8 @@ const accessLine=(c,a)=>{const by=isYou(one(a.given_by))?'you give':`${one(a.giv
 const goLive=(c,k)=>weekLabel(c.dates.start,k).replace(/^Week/,'week');
 // A counsel question the writer says must be answered before go-live is a step, not a note (buyer read, 27 Dec 2026:
 // "Ask counsel whether ... before the first live send" sat on one Workbook page with no owner, date or stop, and in no
-// other file). Code adds who owns it (the Approver), the date (the last working day before the go-live week) and the
+// other file). Code adds who owns it (the reader, "you": never the Approver label, which names who says yes to the
+// work, so one word never carries two jobs), the date (the last working day before the go-live week) and the
 // stop, and every file that carries the go-live prints this one sentence.
 // What waits for the answer is the writer's own call, in the decided record (legal_waits): only 'ai_step' narrows the stop
 // (the work goes on by hand). Anything else, or nothing, holds the whole workflow.
@@ -154,12 +154,10 @@ const legalChecks=sections=>new Map(arr(sections?.['Workflow inventory']).filter
 export const legalStops=(sections,scope)=>{const inv=new Map(arr(sections?.['Workflow inventory']).map(r=>[r.workflow_id,r]));
  const ids=new Set(Object.values(sections||{}).flatMap(arr).filter(r=>r?.workflow_id&&Object.values(r).some(v=>legalGateScope(v)===scope)).map(r=>r.workflow_id));
  return [...ids].map(id=>({workflow_id:id,name:str(inv.get(id)?.name),question:str(inv.get(id)?.legal_check)}));};
-// A business of one: every decided workflow is both done and signed by the buyer.
-const alone=c=>[...c.ws.values()].every(w=>isYou(str(w.owner))&&isYou(namedApprover(w.approver)||str(w.owner)));
 function legalGate(c,w){
  const asked=w&&c.legal?.get(w.workflow_id);if(!asked)return null;
  const due=Math.max(workingDayBefore(c.dates.week(num(w.go_live_week))),c.dates.start),{lead,stop}=LEGAL_GATES[gateScope(w)];
- return `${lead} (owner: ${alone(c)?'you':APPROVER}, due ${longDate(due)}): get counsel's written answer to this question. ${/[.?!]$/.test(asked)?asked:asked+'.'} ${stop}`;
+ return `${lead} (owner: you, due ${longDate(due)}): get counsel's written answer to this question. ${/[.?!]$/.test(asked)?asked:asked+'.'} ${stop}`;
 }
 // The buyer's own words for who checks the work, quoted; words our own voice check refuses are left to the writer.
 const checkerLine=w=>w.checker&&!voiceFinding(w.checker,{solo:true,personal:true})&&!/[\d$]/.test(w.checker)?`You named who checks this work: "${w.checker.replace(/["\n]/g,' ').replace(/[.\s]+$/,'')}".`:null;
