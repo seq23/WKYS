@@ -53,7 +53,7 @@ const SECTION={web,desktop,terminal};
 export function renderNightShift(ctx={}){
  const personal=!!ctx.personal,family=ctx.family||'',lane=ctx.lane||'';
  const modes=(Array.isArray(ctx.modes)&&ctx.modes.length?ctx.modes:ALL_MODES).filter(m=>ALL_MODES.includes(m));
- const inside=!!ctx.inside,who=personal?'your household':'your work';
+ const inside=!!ctx.inside,off=ctx.noScheduleOn||'',who=personal?'your household':'your work';
  const stepLines=['`Waits: none` (the sheet\'s sixth line)',
   ...(family==='multi_venture'?['`venture: <the one venture this step belongs to>`']:[]),
   ...(family==='division'?['`unit owner: <the person who answers for that unit>`']:[]),
@@ -69,9 +69,10 @@ export function renderNightShift(ctx={}){
   '## 1. It is off until you say so',
   ['- Say "turn on night shift". Your AI then asks three things: your morning time, the most steps it may take in one night (5 is a good start), and which sheets it may work. It writes your answers, with today\'s date, in your decisions log if you keep one, and otherwise under "Decisions made" in your handoff note.',
    `- You are responsible for what runs under your accounts. Before you switch it on, read your AI plan's current terms for scheduled runs: how many you may have, how often they run, and what counts against your plan's limits.`,
-   personal?'- Cost: use the scheduled tasks your own AI plan already includes. This kit does not set up an API key for it.'
+   off?'- Cost: nothing new. Do not buy a plan or an API key for this.'
+    :personal?'- Cost: use the scheduled tasks your own AI plan already includes. This kit does not set up an API key for it.'
     :'- Cost: use the scheduled tasks your existing AI plan already includes. The only other route is an API key, and only after you set the monthly spending limit in RUN-LEAN.md (step 1) and read it back to me.',
-   ...(inside?['- Ask your IT first: ready-to-send/it-security-request.md already carries the line asking whether scheduled runs are allowed. Use only the setup modes listed below, which are the ones your IT has allowed.']:[])].join('\n'),
+   ...(inside?['- Ask your IT first: ready-to-send/it-security-request.md already carries the line asking whether scheduled runs are allowed. '+(off?`No scheduled chat task on ${off} is described here, so treat none as allowed until your IT names one.`:'Use only the setup modes listed below, which are the ones your IT has allowed.')]:[])].join('\n'),
   '## 2. What it may work on',
   ['- Only steps whose task sheet says `Waits: none`. When you switch it on, your AI proposes which steps to mark `Waits: none`, only drafting and checking inside its own folder, and you say yes to each one. `Waits: you` and `Waits: outside` steps never run overnight.',
    `- A step is done only when its own acceptance test passes (the done-test in its workflow file). A step whose test does not pass is reported as not done, never as done.`,
@@ -86,8 +87,9 @@ export function renderNightShift(ctx={}){
   ['- It stops at the first of: your step limit, 2 failures in a row, or your morning time. Then it writes the report.',
    '- The report fits one screen and is saved as one dated file for each run, so you can look back: Done; Waiting for your yes; Failed, with why. It ends with the usual status line.',
    '- Stopping is always allowed. If anything is unclear, it leaves the step undone and says why.'].join('\n'),
-  `## 4. How to run it (${modes.length===1?'the one setup mode':'your recommended mode first'})`,
-  modes.map(m=>(SECTION[m]||(()=>''))(sources)).join('\n\n'),
+  off?'## 4. How to run it (by hand, or leave it off)':`## 4. How to run it (${modes.length===1?'the one setup mode':'your recommended mode first'})`,
+  off?`This kit gives no scheduled-run steps for ${off}. Leave night shift off, or run it by hand: before you stop for the day, open the ${off} tool your company approved, give it this file and your task sheets, and say: run night shift now, only on the steps marked Waits: none. Read its report before you use anything. Sections 2, 3 and 5 still apply.`
+   :modes.map(m=>(SECTION[m]||(()=>''))(sources)).join('\n\n'),
   '## 5. What it never does overnight',
   ['It never does these without your yes in this chat, so overnight it only writes them down for you:',
    ...ASK_FIRST_LIST.map(x=>`- ${x}`),

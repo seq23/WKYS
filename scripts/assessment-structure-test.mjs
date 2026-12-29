@@ -34,6 +34,10 @@ console.log('A2 structured assessment tests passed: ordered schema, exact intake
  // Paid TEST p1/p2 on b7eb069: the writer is told freed time is measured in the pilot (never 'no savings are calculated')
  // and that names it proposes for the build are labelled proposed.
  {const p=structurePrompt();assert.match(p,/the hours or cash a pilot actually frees are measured in the pilot/);assert.match(p,/never write that no savings are calculated/);assert.match(p,/labelled as proposed and confirmed by the named owner/);}
+ // Paid run 11: a plan said a monthly cost written only in the buyer's own words was 'carried in Costs and capacity'.
+ // The writer is told what that block holds, and the reviewer is told to find the claim.
+ {assert.match(structurePrompt(),/never say it is carried, counted or shown in Costs and capacity/);
+  const {reviewRules}=await import('../server/assessment-review.mjs');assert.match(reviewRules({}),/says a figure is carried, counted or shown in Costs and capacity, when that block does not show it/);}
  const bad=[ok[0].replace('HYBRID:','ALTERNATIVE:'),ok[0].replace('BUILD:','Build:'),
   'CONFIGURE: a filter view in the existing sheet is feasible. BUY: no verified product exists, so fit is unknown. BUILD: a script is possible but adds upkeep. HYBRID: configured export plus a manual fallback.',
   ok[0].replace(/BUILD: [^.]*\./,'BUILD: maybe.'),ok[0]+' BUY: a second buy option repeated here.',

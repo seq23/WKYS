@@ -20,7 +20,7 @@ import {moneyKeep,moneySourceLabel,openerFor} from './money-keep.mjs';
 import {cardPackId as packOf} from './card-parts.mjs';
 import {schema,buyerFamily,UNPLANNED,SUGGESTED,REFERENCE,CURRENT_VERSION} from './assessment-structure.mjs';
 import {FINANCIAL_HEADING,financialBlockOf,newToolsFromSections} from './assessment-financial.mjs';
-import {CARD,cardFrames,numberedSteps,listItems,rowStop,approverList,approverLines} from './card-parts.mjs';
+import {CARD,cardFrames,numberedSteps,listItems,rowStop,approverList,approverLines,approverIntro} from './card-parts.mjs';
 import {LIST_TITLE} from './approver.mjs';
 import {GROWTH,SPONSOR,growthFrames,sponsorFrame,worthSentence} from './growth-parts.mjs';
 import {localCodeTrade,healthWordsFor,notices,neverRelaxLines,blueprintIdText} from './blueprint-notices.mjs';
@@ -36,6 +36,7 @@ import {figureShape} from './benchmarks.mjs';
 import {monthYear} from './trade-research.mjs';
 import {weekParts,formulaParts,clauses} from './week-steps.mjs';
 import {plainDate,NOT_QUOTED,splitApproach,parseBlueprint,sourceLinkLabel} from '../assets/blueprint-view.js';
+import {buyerState} from './us-state.mjs';
 
 export const FONT_FAMILIES=Object.freeze({text:'Inter',display:'Instrument Serif'});
 export const FONTS_SLOT='/*@font-faces*/';
@@ -216,7 +217,7 @@ export const AI_HANDOFF_TITLE='Set it up in your own AI';
 export const AI_HANDOFF_LINES=Object.freeze([
  'Your workspace has an AI handoff kit to download with this Blueprint. Open START-HERE.md in the zip first.',
  'It works with any AI you choose: ChatGPT, Claude, Gemini, Microsoft Copilot, Grok, Amazon Bedrock or another, on the web, the desktop app or the terminal, so it already knows your business, your rules, your prompts and the checks in this plan. Use the one your company approves.',
- 'Prefer one file? The AI implementation handoff text file holds the same setup in one piece, ready to add to a project in the AI you use. A plan with a business side and a personal side holds both in that file, so for anything shared, use each side\'s own kit instead.']);
+ 'Prefer one file? The AI implementation handoff text file holds the same setup in one piece, ready to add to a project in the AI you use. A plan with a business side and a personal side has one such file for each side, so a shared project never holds the other side\'s work.']);
 const aiHandoffHtml=()=>`<div class="callout"><p class="callout-label">${AI_HANDOFF_TITLE}</p>${AI_HANDOFF_LINES.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`;
 // The one optional next step (her ruling 27 Dec 2026: "no everyone sees it you never know who needs it"): every buyer type
 // gets the same $10,000 offer, worded to fit them; the plan above stands complete without it. The terms here mirror the
@@ -437,7 +438,7 @@ export function pinnedWords(answers={},printedHtml=''){
  const pack=PACKS[packOf(answers)];if(!pack)return '';
  const n=answers?.v2?.trade?.normaliser&&typeof answers.v2.trade.normaliser==='object'?answers.v2.trade.normaliser:{};
  const seen=unhtml(printedHtml),groups=[];
- for(const g of pinnedSetsFor(pack,{normaliserSets:Array.isArray(n.line_sets)?n.line_sets:[],safetyFlag:n.safety_flag===true,hipaaTick:pack.lane!=='personal'&&healthSignal(answers?.v2)})){
+ for(const g of pinnedSetsFor(pack,{normaliserSets:Array.isArray(n.line_sets)?n.line_sets:[],safetyFlag:n.safety_flag===true,hipaaTick:pack.lane!=='personal'&&healthSignal(answers?.v2),state:buyerState(answers)})){
   const fresh=g.lines.filter(t=>!seen.includes(t.replace(/\s+/g,' ')));if(fresh.length)groups.push({...g,lines:fresh});
  }
  if(!groups.length)return '';
@@ -487,7 +488,7 @@ export function blueprintVolumes(data,{answers={},preparedFor='',complimentary=n
  const dash=unsurePick(answers?.v2||answers),dashHtml=dash?`<p class="dashboard-line"><b>Your dashboard:</b> ${esc(UNSURE_DASH_LINES[dash.home])}</p>`:'';
  // Who says yes, once, near the front (owner ruling 27 Dec 2026): every page after it says "the Approver".
  const who=approverList(answers,{family,decisions:data.decisions||null,ids:arr(data.sections['Workflow inventory']).map(r=>r.workflow_id),names:nm});
- const whoHtml=who?`<div class="callout approval who-says-yes"><p class="callout-label">${esc(LIST_TITLE)}</p><p>Where these pages say “the Approver”, this is who that is.</p><ul>${approverLines(who).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
+ const whoHtml=who?`<div class="callout approval who-says-yes"><p class="callout-label">${esc(LIST_TITLE)}</p><p>${esc(approverIntro(who,'these pages say'))}</p><ul>${approverLines(who).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
  addB('First five weeks',whoHtml+weekPlan(arr(data.sections['First five weeks']),nm)+dashHtml+weeksOfferLine(household));
  if(figures.length){bOut.push({kind:'section',title:FIGURES_TITLE,id:'blueprint-figures'});bBody.push(figuresHtml(figures,'blueprint-figures'));}
  const finished=arr(data.sections['Finished work']);

@@ -37,6 +37,8 @@ assert.equal((vols.blueprint.html.match(/class="callout approval who-says-yes"/g
 assert.match(bp,/Where these pages say “the Approver”, this is who that is\./);
 {const d2={...data,decisions:{workflows:[{workflow_id:data.sections['Workflow inventory'][0].workflow_id,owner:'Analyst',approver:'Portco CFO or COO'}]}};
  const b2=text(blueprintVolumes(d2,{answers,preparedFor:'Brightline Studio (TEST)'}).blueprint.html);assert.match(b2,/W1 [\s\S]{1,90}?: Portco CFO or COO/);assert.doesNotMatch(b2,/: Analyst\b/);}
+{const [a,b]=data.sections['Workflow inventory'].map(w=>w.workflow_id),d3={...data,decisions:{workflows:[{workflow_id:a,approver:'COO'},{workflow_id:b,approver:'Office manager'}]}};
+ assert.match(text(blueprintVolumes(d3,{answers,preparedFor:'Brightline Studio (TEST)'}).blueprint.html),/it means the person named below for that piece of work\./,'two approvers: "the Approver" is not one person');}
 cards.forEach((c,i)=>{const f=frames[i];
  for(const t of [f.lens,f.stop,f.approval.line,...numberedSteps(c).map(s=>s.replace(/^\d+\.\s/,''))])assert.ok(wb.includes(t),`workbook card ${c.workflow_id} lacks: ${t.slice(0,60)}`);
  if(f.per_card_line){assert.ok(wb.includes(f.per_card_line),'per-card line on the full card');assert.ok(bp.includes(f.per_card_line),'per-card line in the summary box');}

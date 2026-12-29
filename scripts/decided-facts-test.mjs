@@ -337,6 +337,16 @@ assert.equal(cleanText('list the bills | AI: drafts',{section:'Growth moves',fie
   const out=await repairSections(async m=>{seen=JSON.parse(m[1].content);return JSON.stringify({version:1,sections:{'Prioritized opportunities':typed}});},{version:5,sections:full},{version:REVIEW_VERSION,verdict:'fail',findings:[{section:'Prioritized opportunities',issue:'The effort is thin.'}]},multiAnswersFixture,[],'2026-12-14',d);
   assert.doesNotMatch(seen.assessment.sections['Prioritized opportunities'][0].effort,/^3 hours of setup/,'the repair never sees the code sentence');
   assert.equal(out.sections['Prioritized opportunities'][0].hours_week,'3','a repair that retypes the hours is overwritten');assert.match(out.sections['Prioritized opportunities'][0].effort,/^3 hours of setup in week 1;.*The office manager saves/,'a repair is filled again by code');}
+ // A text a system sends by itself opens with the automated-reply line; one a person sends does not (paid run 11).
+ {const auto=structuredClone(dec);auto.workflows[0].messages=[{name:'After-hours greeting',to:'a caller',kind:'client',automatic:true},{name:'Quote note',to:'a customer',kind:'client'},{name:'Receipt email',to:'a customer',kind:'client',automatic:true},{name:'Saludo',to:'a caller',kind:'client',automatic:true}];
+  const d={decisions:auto,planned:ranking.workflow_ranking.planned.map(x=>({...x,name:x.workflow_id+' work'})),data:approved,today:'2026-12-14'},x=structuredClone(structureFixtureV3(multiAnswersFixture,{n:2}).sections);
+  x['Build specifications'][0].messages='Ready-to-send text "After-hours greeting": "We got your message." \u00b6 Ready-to-send text "Quote note": "Here is the quote." \u00b6 Ready-to-send text "Receipt email": Subject: We got it \u00b6 Hello. \u00b6 Ready-to-send text "Saludo": "Esta es una respuesta autom\u00e1tica. Gracias."';
+  const once=applyFills(x,d)['Build specifications'][0].messages;
+  assert.match(once,/"After-hours greeting": "This is an automated reply\. We got your message\."/,'an automatic text opens with the line');
+  assert.match(once,/"Quote note": "Here is the quote\."/,'a text a person sends is left alone');
+  assert.match(once,/Subject: We got it \u00b6 This is an automated reply\. Hello\./,'an email keeps its subject first');
+  assert.match(once,/"Saludo": "Esta es una respuesta autom\u00e1tica\. Gracias\."/,'a Spanish text that already says it is left alone');
+  assert.equal(applyFills(x,d)['Build specifications'][0].messages,once,'filling twice adds the line once');}
  assert.throws(()=>checkShared(raw({decisions:dec}),{...ranking,workflow_ranking:{planned:[{workflow_id:'W1'}],not_planned:[]}}),/exactly the 1 workflows/,'an inventory that departs from the ranking is refused');
  const words=structuredClone(shared);words['Prioritized opportunities'][0].hours_week='about 2 hours a week';
  assert.equal(checkShared(JSON.stringify({version:5,sections:words})).doc.sections['Prioritized opportunities'][0].hours_week,'2','hours in words of one number are built into shape');

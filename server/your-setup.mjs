@@ -30,6 +30,8 @@ export const RUN_SOURCES=Object.freeze({checked:'28 December 2026',
 // Printed in both RUN-LEAN.md and RUN-WHERE.md, so the two pages cannot disagree (14 Dec 2026 ruling: the plan for
 // hands-on work, a spend-capped key for unattended jobs).
 export const PLAN_OR_KEY='Use your AI plan for the work you do yourself and for its own scheduled tasks that draft from things like public news; a job you build or run with code, with nobody watching, uses an API key with a spending limit.';
+// The same sentence for a company-approved AI with no scheduled tasks of its own.
+export const planOrKey=f=>f.noSchedule?PLAN_OR_KEY.replace(' and for its own scheduled tasks that draft from things like public news',''):PLAN_OR_KEY;
 export const APPROVAL_LINE='Before you save a scheduled task, look at its approval setting. In Claude, choose Manual (older screens call it Manually approve): a task Claude makes for you may start in Auto, which uses its tools without asking. In any app, leave sending, paying and deleting tools off. The task writes the draft. You send it.';
 // Manual does not cover a task's folder once the task moves to the cloud, and the desktop app can move it by itself.
 export const FOLDER_LINE='If a task uses a folder: the Claude desktop app can move the task to the cloud, by itself while the app is open or when you choose Move to cloud. After that, its runs can read, change and run commands on the files in that folder without asking you, even on Manual. So give a task only a folder you could afford to have changed: copies, never the only original, and no client, patient, tenant, family, employee, investor, health or money records.';
@@ -192,7 +194,7 @@ export function ruleBlock(f){
   'I can change pace at any time by saying "switch to fast" or "switch to step by step": rewrite the Pace line when I do.',
   'Before you set up a workflow, read which way is ticked for it under "Build or buy" in YOUR-SETUP.md and follow that way in its workflow file. When I say "switch W1 to BUY" (or CONFIGURE, BUILD, HYBRID), move the tick first.',
   'Always on, whatever I pick:',...alwaysOn(f).map(x=>`- ${x}`),
-  ...(oneBuyer(f.family,f.a)?[]:[`"The Approver" is the person named in YOUR-SETUP.md under "${LIST_TITLE}".`]),
+  ...(oneBuyer(f.family,f.a)?[]:[`"The Approver" is whoever YOUR-SETUP.md names for that work under "${LIST_TITLE}".`]),
   `Money: ${f.money.line}`,...safetyLines(f),
   ...(ownComputer(f)?[ONE_HEAVY_RULE]:[]),
   ...(f.regulated?[`Client records: keep them ${f.phone?'only in approved tools':'on my computer or in approved tools'}, send only the columns the job needs, never card, bank, tax or ID numbers or passwords, and check the data settings of my AI plan before the first real record.`]:[]),
@@ -260,13 +262,20 @@ export function gatherFirstPage(f,items,{onlyYou='',costTable='',first=''}={}){
   onlyYou.replace(/^# /,'## '),costTable.replace(/^# /,'## '),
   'All gathered? Tell your AI: start the plan.'].filter(Boolean).join('\n\n')+'\n';
 }
+// A household has no clients and no firm (paid re-read 29 Dec 2026): its own heading and rules.
+const CLIENT_DATA='## Client data: settle this before your AI reads anything',HOUSEHOLD_DATA='## Private records: settle this before your AI reads anything';
+const householdRules=f=>[
+ `- Keep private records ${f.phone?'only in accounts your household controls':'on your computer or in accounts your household controls'}. Never put them in a code repository or a hosted runner.`,
+ '- Where a job needs an example, use made-up rows. Where a real record is needed, send only the columns the job needs.',
+ '- Before the first job that touches health, money or ID records, check your AI plan\'s data settings.'];
 export function clientData(f){
  const regimes=(Array.isArray(f.a.c7b)?f.a.c7b:[]).filter(x=>REGIME_NAMES[x]).map(x=>REGIME_NAMES[x]),never=neverCats(f.a).map(c=>c.replace(/_/g,' '));
- return ['## Client data: settle this before your AI reads anything',
+ return [f.personal?HOUSEHOLD_DATA:CLIENT_DATA,
   [regimes.length?`- You told us these rules apply: ${regimes.join(', ')}.`:'',never.length?`- You marked these as never going into an AI tool: ${never.join(', ')}.`:'',
+   ...(f.personal?householdRules(f):[
    f.phone?'- Keep client records only in tools you or your firm have approved. Never put them in a code repository or a hosted runner.':'- Keep client records on your computer or in tools your firm has approved. Never put them in a code repository or a hosted runner.',
    '- Where a job needs a client example, use made-up rows. Where a real record is needed and your data rules allow it, send only the columns the job needs.',
-   '- Before the first job that touches client data, check your AI plan\'s data settings and any agreement you need (a BAA or other).'].filter(Boolean).join('\n')].join('\n\n');
+   '- Before the first job that touches client data, check your AI plan\'s data settings and any agreement you need (a BAA or other).'])].filter(Boolean).join('\n')].join('\n\n');
 }
 
 function payTool(f){
@@ -329,7 +338,7 @@ function rows(f,{dashboard}){
  return r;
 }
 
-export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,approvers=[]}={}){
+export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,approvers=[],approversIntro=''}={}){
  const kind={solo:'a one-person practice',owner:'your business',personal:'your household',multi_venture:'several ventures',combined:'your business and your household',functional:'your function',division:'your division',pe:'a portfolio',champion:'your team',ai_leader:'your AI program',technology:'your technology team'}[f.family]||'your work';
  const venture=(Array.isArray(f.a.mv1)?f.a.mv1:[]).map(v=>String(v?.nick||'').replace(/\|/g,'/').trim()).filter(Boolean);
  const swaps=[];
@@ -351,7 +360,7 @@ export function yourSetupPage(f,{dashboard=false,picks=[],order=null,one=false,a
   `This is the setup we recommend for ${kind}. It is the same shape our own operation runs on. We changed only the parts your answers called for, and each one is marked.`,
   `${costLine(f)} ${capLine(f.money)}`,
   // The one place the person behind "the Approver" is named: the buyer edits this list and nothing else.
-  ...(approvers.length?[`## ${LIST_TITLE}`,'Where your files say “the Approver”, this is who that is. This list is the one place to change when the person changes.',approvers.map(x=>`- ${x}`).join('\n')]:[]),
+  ...(approvers.length?[`## ${LIST_TITLE}`,`${approversIntro||'Where your files say “the Approver”, this is who that is.'} This list is the one place to change when the person changes.`,approvers.map(x=>`- ${x}`).join('\n')]:[]),
   ['| Part | Yours | Why |','|---|---|---|',...rows(f,{dashboard}).map(r=>`| ${r.join(' | ')} |`)].join('\n'),
   ...(f.family==='multi_venture'&&venture.length?['## Which setup runs which venture',`${venture.join(', ')}: all on the setup above, each in its own private folder.${dashboard?` On the dashboard, start each number with the venture's name and a bar, such as \`${venture[0]} | leads\`, so each venture gets its own section.`:''}`]:[]),
   ...(order?['## Team roll-out order',`${order.title?`**${String(order.title).trim()}.** `:''}${String(order.body).trim()}`]:[]),
@@ -377,7 +386,7 @@ const jobTable=(f,builds)=>['| The job | Where it runs |','|---|---|',
 // The default for where jobs run, plus only the one swap this buyer can pick. Never a menu of options.
 export function runWherePage(f,{builds=false}={}){
  const head=['# Where your jobs run'];
- const plan=f.personal?[]:[PLAN_OR_KEY],approval=[APPROVAL_LINE,`Checked on ${RUN_SOURCES.checked}: ${RUN_SOURCES.claude_tasks}`];
+ const plan=f.personal?[]:[planOrKey(f)],approval=[APPROVAL_LINE,`Checked on ${RUN_SOURCES.checked}: ${RUN_SOURCES.claude_tasks}`];
  if(f.runner==='company')head.push('Your jobs run in your company\'s approved tools. Ask your IT team which scheduler they allow, and use the IT request in this kit. Nothing goes to a personal GitHub or Cloudflare account.',...plan,IT_JOB_LINE);
  else if(f.runner==='phone'||f.runner==='chromebook')head.push('Your jobs run as scheduled tasks inside your AI plan. Each result waits in your AI app, so turn on its notification. Nothing needs a computer left on.',
   ...(f.locked?['Regulated and personal records never go into a scheduled task, because it runs in the AI company\'s cloud. Use them only in a tool already approved for them.']:[]),
@@ -412,7 +421,7 @@ export function setupFindings(files,f){
  for(const n of aiFiles)for(const want of ['Pace: fast','Pace: step by step','whatever I pick'])if(!text(n).toLowerCase().includes(want.toLowerCase()))out.push(`${n} is missing "${want}"`);
  // One front door, a client-data rule for a regulated buyer, and always one thing the AI can start now. These lines are written by code, never by the Blueprint.
  for(const n of Object.keys(files).filter(n=>/\.(md|mdc|txt)$/.test(n)))if(/your first reply is the OPENING INTERVIEW|first reply is this interview/i.test(text(n)))out.push(`${n} opens a second interview`);
- if(f.regulated&&!text('GATHER-FIRST.md').includes('## Client data'))out.push('a regulated buyer has no client-data section in GATHER-FIRST.md');
+ if(f.regulated&&!text('GATHER-FIRST.md').includes(f.personal?HOUSEHOLD_DATA:CLIENT_DATA))out.push('a regulated buyer has no client-data section in GATHER-FIRST.md');
  if(files['OPEN-WORK.md']!==undefined&&!/\| waits: none$/m.test(text('OPEN-WORK.md')))out.push('every line in OPEN-WORK.md waits on someone');
  return out;
 }

@@ -11,6 +11,7 @@ import {line} from './line-sets.mjs';
 import {industryNoun,INDUSTRY_PACK_IDS} from './packs.mjs';
 import {typeOf} from '../assets/intake-v2.js';
 import {safeFetch,isRuleHost,GROUNDING_REDIRECT_HOST,defaultLog} from './safe-fetch.mjs';
+import {stateCode,buyerState} from './us-state.mjs';
 import {validNoun,US_STATES,TRADE_COPY,validateNormaliser} from './trade-step.mjs';
 import {recordedRead} from './read-ledger.mjs';
 
@@ -202,14 +203,7 @@ export async function researchLane(env,{noun,state=null,place=null,set=1,consent
 export const RESEARCH_RETRY='RESEARCH_RETRY',RESEARCH_RETRIES=2,RESEARCH_RETRY_MS=15*60*1000,MAX_LANES=MAX_ROWS/2;
 export const retryable=r=>!!r&&r.ran!==true&&/^(provider|unparseable)/.test(String(r.reason||''));
 export const setFor=tries=>tries>=RESEARCH_RETRIES?2:1;
-const STATE_NAMES=Object.freeze({alabama:'AL',alaska:'AK',arizona:'AZ',arkansas:'AR',california:'CA',colorado:'CO',connecticut:'CT',delaware:'DE','district of columbia':'DC',florida:'FL',georgia:'GA',hawaii:'HI',idaho:'ID',illinois:'IL',indiana:'IN',iowa:'IA',kansas:'KS',kentucky:'KY',louisiana:'LA',maine:'ME',maryland:'MD',massachusetts:'MA',michigan:'MI',minnesota:'MN',mississippi:'MS',missouri:'MO',montana:'MT',nebraska:'NE',nevada:'NV','new hampshire':'NH','new jersey':'NJ','new mexico':'NM','new york':'NY','north carolina':'NC','north dakota':'ND',ohio:'OH',oklahoma:'OK',oregon:'OR',pennsylvania:'PA','rhode island':'RI','south carolina':'SC','south dakota':'SD',tennessee:'TN',texas:'TX',utah:'UT',vermont:'VT',virginia:'VA',washington:'WA','west virginia':'WV',wisconsin:'WI',wyoming:'WY'});
-/** A US state code from the buyer's state line (a code or the full name); anything else is null, so no buyer text is sent. */
-export function stateCode(region,country='US'){
- if(country&&country!=='US'||typeof region!=='string')return null;
- const s=region.normalize('NFKC').replace(/\./g,'').replace(/\s+/g,' ').trim();
- if(US_STATES.includes(s.toUpperCase())&&s.length===2)return s.toUpperCase();
- const code=STATE_NAMES[s.toLowerCase()];return code&&US_STATES.includes(code)?code:null;
-}
+export {stateCode,buyerState};
 const v2Of=a=>a&&typeof a.v2==='object'&&a.v2?a.v2:(a||{});
 /** norms from the order's ready trade sets (the latest ready attempt per block), each re-validated by code. */
 export function normsFromSets(rows){

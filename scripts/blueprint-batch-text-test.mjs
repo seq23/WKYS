@@ -47,7 +47,8 @@ assert.equal(worthSentence(worthSentence('lead response; DSO → target')),worth
   let sets;try{sets=pinnedSetsFor(p,opts);}catch{continue;}
   for(const g of sets)for(const t of g.lines)seen.add(String(t).trim());}
  assert.ok(seen.size>100,'read the printed pinned lines: '+seen.size);
- const bad=[...seen].filter(t=>!/^[A-Z0-9"“\[(¡¿]/.test(t)||!/[.!?:)\]"”']$/.test(t)||/\{(?!customer\}|delivery date\})[a-z_ ]+\}/.test(t));
+ const bad=[...seen].filter(t=>!/^[A-Z0-9"“\[(¡¿]/.test(t)||!/[.!?:)\]"”']$/.test(t)||/\{(?!delivery date\})[a-z_ ]+\}/.test(t));
+ assert.deepEqual(pinnedSetsFor(PACKS.household).map(g=>g.use),["Rules for your household"],"a household reads household rules, never an industry heading");
  assert.deepEqual(bad,[],'printed lines that are not whole sentences');}
 
 {const {bp,wb}=render(data);assert.ok(!/\{[a-z_ ]+\}/.test(bp+wb),'no raw {placeholder} prints in either volume');}

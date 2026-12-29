@@ -17,7 +17,7 @@ import {APPROVER,LIST_TITLE} from './approver.mjs';
 import {blueprintIdText} from './blueprint-notices.mjs';
 import {isCombined,laneData,laneAnswers,assertNoPersonalInBusiness,PERSONAL_ANSWER} from './blueprint-lanes.mjs';
 import {dashboardPage} from './module-frames.mjs';
-import {listItems,approverList,approverLines} from './card-parts.mjs';
+import {listItems,approverList,approverLines,approverIntro} from './card-parts.mjs';
 import {kitUpgrades,kitMethods} from './kit-upgrades.mjs';
 import {agentPick} from './agent-type.mjs';
 import {agentPack,AGENT_FILE,HELPER_FILE} from './agent-pack.mjs';
@@ -65,7 +65,7 @@ export const MODES=Object.freeze([
 export const MODE_HEADING=Object.fromEntries(MODES.map(m=>[m.id,`## ${m.title} mode`]));
 export const TERMINAL_SAFETY=Object.freeze(['terminal_safety_approve','terminal_safety_no_keys','terminal_safety_empty_folder','terminal_safety_read_deletes'].map(line));
 import {INSIDE_COMPANY_TYPES as INSIDE} from '../assets/intake-v2.js'; // the one inside list
-import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub,slowComputer,ownComputer,PLAN_OR_KEY} from './your-setup.mjs';
+import {setupFacts,ruleBlock,compactRules,interviewParts,gatherItems,gatherMinutes,gatherFirstPage,yourSetupPage,runWherePage,setupFindings,usesGitHub,slowComputer,ownComputer,planOrKey} from './your-setup.mjs';
 import {pickRows,pickSection,pickList} from './kit-picks.mjs';
 import {bossNote,BOSS_NOTE_FILE} from './boss-note.mjs';
 const AI_MODE={browser:'web',web:'web',desktop:'desktop',terminal:'terminal',code_editor:'terminal',not_yet:'web',you_decide:'web'};
@@ -82,6 +82,15 @@ export function recommendMode(answers={}){
   return {mode,inside:true,allowed:allowed.size?allowed:new Set([mode])};
  }
  return {mode,inside:false,allowed:new Set(MODES.map(m=>m.id))};
+}
+// Desktop and terminal modes are Claude's, ChatGPT's and Gemini's own tools. An inside buyer whose company runs a platform
+// without them (Bedrock, Copilot, Grok) is never sent to them by default (29 Dec 2026: a Bedrock-only company was
+// recommended Claude Code, Codex, Gemini and Cursor, and its IT request called them approved). The buyer's own choice stands.
+const OWN_TOOLS={Claude:/Claude/,ChatGPT:/ChatGPT|Codex/,Gemini:/Gemini/},NO_OWN_TOOLS=['Amazon Bedrock','Copilot','Grok'];
+export function modeForAi(rec,answers={},ai=null){
+ const said=AI_MODE[String(answers.ai_mode||'').toLowerCase()],picked=[answers.it_modes].flat().filter(v=>v!=null&&v!=='');
+ if(!rec.inside||said||!NO_OWN_TOOLS.includes(ai?.name)||(picked.length&&!rec.allowed.has('web')))return rec;
+ return {...rec,mode:'web',allowed:picked.length?rec.allowed:new Set(['web'])};
 }
 const modeOrder=rec=>[rec.mode,...MODES.map(m=>m.id).filter(m=>m!==rec.mode)];
 const itNote=(rec,m)=>rec.inside&&!rec.allowed.has(m)?`\n\n**This mode ${line('it_mode_needs_ok')}** before you use it on a work computer. Your IT request (ready-to-send/it-security-request.md) names it.`:'';
@@ -288,7 +297,7 @@ export const AI_GUIDE={Claude:'web/claude',ChatGPT:'web/chatgpt',Gemini:'web/gem
 export const guideFor=ai=>AI_GUIDE[Object.keys(AI_GUIDE).find(n=>new RegExp(`\\b${n}\\b`).test(String(ai?.name||'')))]||'web/any-ai';
 const toolList=(mode,ai=null,inside=false)=>{const mine=mode==='web'&&ai?guideFor(ai):null;
  const rows=SETUP_PATHS.filter(x=>x[1]===mode).sort((x,y)=>(y[0]===mine)-(x[0]===mine));
- return rows.map(([f,,t,m])=>`- ${t}${f===mine?' (recommended for you)':inside?' (only if your company approves it)':''}: open ${AI}/${f}.md (${m})`).join('\n');};
+ return rows.map(([f,,t,m])=>`- ${t}${f===mine?' (recommended for you)':inside&&!(mode!=='web'&&OWN_TOOLS[ai?.name]?.test(t))?' (only if your company approves it)':''}: open ${AI}/${f}.md (${m})`).join('\n');};
 
 // The terminal agent prompt (PD156): the buyer pastes it into their terminal agent, which runs one guide's steps with the
 // buyer approving every command. Same questions as the click-only coach (PD157).
@@ -320,13 +329,14 @@ function dayOne(p,answers,rec,ai){
 }
 
 // The Blueprint's own week-1 steps, verbatim, from "First five weeks" (hostile read 15 Dec 2026: a generic step list
-// contradicted the Blueprint's dates and pause points). Returns [{n,text,pause}]; one step when the row has no "Step n:".
+// contradicted the Blueprint's dates and pause points). Returns [{n,text,pause,household}]; one step when the row has no "Step n:". The writer ends a combined plan's household
+// steps with "(personal)", so each side's coach walks only its own.
 export function weekOneSteps(approved){
  const row=(approved?.sections?.['First five weeks']||[]).find(r=>String(r.week).trim()==='1');
  const a=String(row?.actions||'').replace(/\s+/g,' ').trim();if(!a)return [];
  const parts=a.split(/\bStep (\d+): /);
- if(parts.length<3)return [{n:'1',text:a,pause:false}];
- const out=[];for(let i=1;i<parts.length;i+=2){const t=parts[i+1].trim();out.push({n:parts[i],text:t,pause:/\(pause\)\.?$/i.test(t)});}
+ if(parts.length<3)return [{n:'1',text:a,pause:false,household:false}];
+ const out=[];for(let i=1;i<parts.length;i+=2){const raw=parts[i+1].trim(),household=/\(personal\)\.?$/i.test(raw),t=household?raw.replace(/\s*\(personal\)(\.?)$/i,'$1'):raw;out.push({n:parts[i],text:t,pause:/\(pause\)\.?$/i.test(t),household});}
  return out;
 }
 // The step list the coach walks: the AI plan, then the Blueprint's week-1 steps as written, then the kit's AI setup on made-up examples.
@@ -339,10 +349,14 @@ function coachSteps(p,answers,rec,files){
  const night=!!files[`${AI}/skills/night-shift/SKILL.md`]&&!onPhone(answers);
  s.push(['A',`Your AI system, from zero, in ${MODES.find(m=>m.id===rec.mode).title.toLowerCase()} mode, on made-up examples`+(night?`. Last part of this step, only if PLAN.md says a computer stays on${inside?' and IT has allowed scheduled runs':''}: switch night shift on with me, unless every open item waits on me`:''),[`${AI}/SETUP.md`,`${AI}/CLAUDE.md`,...(night?[`${AI}/skills/night-shift/SKILL.md`]:[])]]);
  for(const w of p.week1||[])s.push([`W1.${w.n}`,`Your Blueprint's week-1 step ${w.n}, as written: ${w.text.replace(/\.$/,'')}`,['workflows/']]);
+ if(p.unmarkedPersonal)s.push(...ownWorkflowSteps(files));
  if(files['dashboard/SETUP.md'])s.push(['B','Your dashboard',['dashboard/SETUP.md']]);
  s.push(['C','Outside approvals still open: the one action that switches each on',['GATHER-FIRST.md',...(files['ready-to-send/it-security-request.md']?['ready-to-send/it-security-request.md']:[])]]);
  return s;
 }
+// A plan written before the "(personal)" mark cannot tell its household week-1 steps apart, so the household coach sets up
+// each household workflow from that workflow's own file instead of walking no setup at all.
+const ownWorkflowSteps=files=>Object.keys(files).filter(f=>/^workflows\/W\d+-.+\.md$/.test(f)).sort().map(f=>[f.slice('workflows/'.length).split('-')[0],'Set up this household workflow as its file says, on the dates the file gives',[f]]);
 export const COACH_FILE=/`([A-Za-z0-9_./-]+)`/g;
 function coachPrompt(p,answers,rec,files){
  const inside=rec.inside;
@@ -353,18 +367,19 @@ function coachPrompt(p,answers,rec,files){
    // Asked only where the kit needs them (hostile read 14 Dec 2026): a household or a buyer with no page has no domain, and a solo buyer has no one else to sign off.
    ...(files['dashboard/SETUP.md']?['- Do you have the logins for your domain and website?']:[]),...(p.v.solo?[]:['- Who else must sign off?']),...(inside?['- Do you sign in with your work account and your company\'s two-step?']:[])].join('\n'),
   `Walk the steps in the order below. The week-1 steps are the Blueprint's own, with its dates: going live and using real records stay on those dates. On "Pace: step by step": ${(p.week1||[]).some(w=>w.pause)?'pause where a step ends with "(pause)", and after step A.':'pause after step A.'} Before each step, ask what they see on screen. After each step, ask whether it is finished as the step says. On "Pace: fast": keep going; mark a step that needs them "waits: you", say what you are doing meanwhile, and move on.`,
+  ...(p.unmarkedHousehold&&(p.week1||[]).length?['This kit is the business side. A week-1 step that is about the household rather than the business (a personal account, a personal browser profile, personal planning) is not set up here: say so in one line and go to the next step.']:[]),
   '## Rules',['- On "Pace: step by step", one action per message. On "Pace: fast", work on and report what changed.','- Nothing goes live and no real record is used before the date the Blueprint gives for it; until then, made-up examples only.','- When something fails, stop, ask what they see, and follow the Blueprint\'s "Acceptance and rollback" lines for that workflow before anything else.',`- At each pause point, write a "where we stopped" note and print the whole updated ${OPEN_WORK} list, for them to save or paste back next time.`,'- Refuse to take a password, card number, two-step code or key in the chat.','- Ask for the files a step names before you start it.'].join('\n'),
   '## The steps, and the files each needs',coachSteps(p,answers,rec,files).map(([n,what,need])=>`- Step ${n}: ${what}. Files: ${need.map(f=>'`'+f+'`').join(', ')}`).join('\n')].join('\n\n')+'\n';
 }
 
 // "What only you can do" (PD157 part 3): code-built; each item with its step and why.
 const ONLY_TOP=line('day1_never_do_for_you');
-function onlyYou(rec,{dashboard,it}){
+function onlyYou(rec,{dashboard,it,personal}){
  const rows=[['gather','Create each account','an account is a promise in your name'],['every step','Type passwords and two-step codes','they never go into a chat'],
   ...(rec.inside?[]:[['gather','Enter a card','only you decide what you pay for']]),['gather','Click each verification email','it proves the address is yours'],
   ...(dashboard&&!rec.inside?[['B','Change nameservers at your registrar, if your plan moves your domain','your registrar login stays yours']]:[]),
-  ['A and B','Approve each agent command in terminal mode','you stay in charge of every change'],['the week-1 steps','Tell your staff or household what is changing','people hear it from you'],
-  ...(it?[['C','Send the IT request','it goes from your work account']]:[]),['C','Sign any agreement (a BAA or any other)','only you can bind yourself or your company'],['C','Switch on each item in "Waiting on others"','each needs someone else first']];
+  ['A and B','Approve each agent command in terminal mode','you stay in charge of every change'],['the week-1 steps',`Tell your ${personal?'household':'staff or household'} what is changing`,'people hear it from you'],
+  ...(it?[['C','Send the IT request','it goes from your work account']]:[]),['C',...(personal?['Sign any agreement','only you can bind yourself or your household']:['Sign any agreement (a BAA or any other)','only you can bind yourself or your company'])],['C','Switch on each item in "Waiting on others"','each needs someone else first']];
  return ['# What only you can do',ONLY_TOP,['| Step | What | Why |','|---|---|---|',...rows.map(r=>`| ${r.join(' | ')} |`)].join('\n')].join('\n\n')+'\n';
 }
 // A plan cost field under its own label. The plan writes "None: <why>"; the label replaces the "None:" so the two never
@@ -415,7 +430,7 @@ const leanGuide=({personal,builds,setup})=>{const out=['# Run your AI lean',
  'Slow, oversized runs and jobs nobody reads are what use up an AI plan. These habits keep yours quick and its cost predictable. Your AI already has the same rules in its instructions.',
  '## 1. Use your plan for the work you do yourself',
  `Planning, drafting and checking in the chat belong on the AI plan this Blueprint names: one known price a month.${ownComputer(setup)?'':' Most plans also have usage limits that reset, so long jobs are best started when you do not need the chat for something else.'}`,
- ...(personal?[]:[PLAN_OR_KEY,`If a job runs on an API key, set these before its first run: a monthly spending limit in the provider's billing page, one run at a time, and a time limit. If it is told to slow down, it waits as long as the provider says. If it reaches the spending limit, it stops and tells you. Start low, and raise the limit only after a normal week's bill. A new key is a new place your data goes, so follow your Security summary.`]),
+ ...(personal?[]:[planOrKey(setup),`If a job runs on an API key, set these before its first run: a monthly spending limit in the provider's billing page, one run at a time, and a time limit. If it is told to slow down, it waits as long as the provider says. If it reaches the spending limit, it stops and tells you. Start low, and raise the limit only after a normal week's bill. A new key is a new place your data goes, so follow your Security summary.`]),
  ...slowComputer(setup),
  '## 2. Fit the model to the job',
  '- Sorting, tagging, pulling out details, short summaries: the fast, light model.\n- Messages to customers and reports people act on: the standard model.\n- Hard decisions and anything with money or legal weight: the strongest model, and a person decides.',
@@ -452,20 +467,26 @@ const firstStepBlock=(row,decisions)=>{if(!row?.action)return [];
  const {steps,dated}=firstSteps(row.action,decisions),list=steps.length?steps:[String(row.action)];
  return [`First step (days ${row.window||'1-30'}), in order:\n\n${list.map((t,i)=>`${i+1}. ${t}`).join('\n')}`,
   ...(dated?[`The holiday and busy-season dates that move these days are in ${AI}/rollout.md.`]:[])];};
-export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decisions=approved?.decisions,stamped=stored?.agent_quiz===1}={}){
+export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decisions=approved?.decisions,stamped=stored?.agent_quiz===1,week1=null,unmarked=false}={}){
  const answers=intakeAnswers(stored,lane);
  const p=renderLLMHandoff(approved,answers,{preparedFor,setupFiles:true,file:ONE_FILE,zip:true,parts:true});
  const blocks=Object.fromEntries(p.files.map(f=>[f.name,f.text]));
- const rec=recommendMode(answers),family=buyerFamily(answers);
- const setup=setupFacts(answers,{lane,family,inside:!!rec.inside,newTools:newToolsFromSections(approved.sections),
+ const byFamily=recommendMode(answers),family=buyerFamily(answers);
+ const setup=setupFacts(answers,{lane,family,inside:!!byFamily.inside,newTools:newToolsFromSections(approved.sections),
   workflowTools:(approved.sections?.['Workflow inventory']||[]).map(r=>String(r.tools||'')),decisions,order:p.order}),rules=ruleBlock(setup);
+ const rec=modeForAi(byFamily,answers,setup.ai);
+  // A company-approved AI with no scheduled tasks of its own: no page may promise or set one up.
+  setup.noSchedule=rec.inside&&NO_OWN_TOOLS.includes(setup.ai?.name);
  const lean={personal:setup.personal,builds:rec.mode==='terminal',setup};
  const agents=[blocks['AGENTS.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  const claude=[blocks['CLAUDE.md']?.trimEnd(),leanRules(lean),rules].filter(Boolean).join('\n\n')+'\n';
  p.ownerStart=p.owner(p.start)||(family==='personal'?'you':'the owner');
  const folder=slug(p.company?`${p.company} ai${lane?' '+lane:''}`:`spry ai kit${lane?' '+lane:''}`,40)||'spry-ai-kit';
  p.wfFile=id=>`workflows/${id}-${slug(p.names[id])||'workflow'}.md`;
- p.week1=weekOneSteps(approved);
+ p.week1=week1||weekOneSteps(approved);
+ // A plan written before household steps were marked still lists them on the business side: the coach is told to leave them.
+ p.unmarkedHousehold=lane==='business'&&unmarked;
+ p.unmarkedPersonal=lane==='personal'&&unmarked;
  const picks=pickRows(approved,p.order);
  const ready=p.situation.filter(r=>READY[r.kind]&&String(r.body||'').trim());
  const readyFile=r=>`ready-to-send/${slug(READY[r.kind])}.md`;
@@ -474,8 +495,8 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  for(const [name,text] of Object.entries(guides({start:p.start,startName,solo:p.v.solo,company:p.company,folder,lane})))files[`${AI}/${name}.md`]=text;
  files[`${AI}/SETUP.md`]=modeGuide('Set up your AI system',`Your AI system is the rules file, skills and prompts in this folder, loaded into the AI you use. Pick one tool in the mode you choose; every tool reads the same rules. This kit works with any AI you choose.${rec.inside?' Use the one your company approves.':''}`,rec,{
   web:`Nothing to install. Pick your AI:\n\n${toolList('web',setup.ai,!!rec.inside)}`,
-  desktop:`Install the app once, then use it like the website. Pick your AI:\n\n${toolList('desktop')}`,
-  terminal:`Your AI agent can do the setup for you from ${AI}/terminal-mode/SETUP-PROMPT.md while you approve each step. Pick your tool:\n\n${toolList('terminal')}`});
+  desktop:`Install the app once, then use it like the website. Pick your AI:\n\n${toolList('desktop',setup.ai,!!rec.inside)}`,
+  terminal:`Your AI agent can do the setup for you from ${AI}/terminal-mode/SETUP-PROMPT.md while you approve each step. Pick your tool:\n\n${toolList('terminal',setup.ai,!!rec.inside)}`});
  files[`${AI}/terminal-mode/SETUP-PROMPT.md`]=setupPrompt(p,`${AI}/SETUP.md (your AI system)`);
  files[`${AI}/CLAUDE.md`]=claude;files[`${AI}/AGENTS.md`]=agents;files[`${AI}/GEMINI.md`]=agents;
  files[`${AI}/chatgpt-instructions.txt`]=compactRules(setup,blocks['ChatGPT Project or custom GPT instructions'],COMPACT_MAX);
@@ -506,7 +527,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
   ...[['Steps',m.steps],['Mistakes to avoid',m.mistakes],['Exceptions',m.exceptions],['Rhythm',m.rhythm],['The one number',m.one_number]].filter(([,v])=>String(v||'').trim()).map(([h,v])=>`### ${h}\n\n${listItems(v).length>1?listItems(v).map(x=>'- '+x).join('\n'):paras(v)}`)].join('\n\n'))].join('\n\n')+'\n';
  for(const id of p.order){
   const a=p.acceptance[id],rows=p.roadmapRows.filter(r=>r.workflow_id===id),pick=picks.find(r=>r.id===id);
-  files[p.wfFile(id)]=[`# ${id} — ${p.names[id]}`,`Owner: ${a.owner}.${p.v.solo?'':' Hand this file to them.'} It is everything this workflow needs, and works on its own.`,
+  files[p.wfFile(id)]=[`# ${id} — ${p.names[id]}`,`Owner: ${a.owner}.${p.v.solo||a.owner==='you'?'':' Hand this file to them.'} It is everything this workflow needs, and works on its own.`,
    '## Done-test',`- Test: ${a.test}\n- Expected: ${a.expected}\n- If it fails: ${a.failure}\n- Rollback: ${a.rollback}`,
    ...(rows.length?['## When',oneCheckRows(rows).map(r=>`- Days ${r.window||'?'}: ${r.action} (exit gate: ${r.exit_gate})`).join('\n')]:[]),
    ...(pick?[pickSection(pick,setup)]:[]),
@@ -527,7 +548,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
  Object.assign(files,dashboardFiles(rec,answers,lane));
  const dashboard=!!files['dashboard/SETUP.md'];
  // The six saved-links upgrades (16 Dec 2026): corrections log, operating habits, build specs, AI search, legal checklist.
- const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard,ctx:{family,lane,modes:modeOrder(rec).filter(m=>rec.allowed.has(m)),inside:!!rec.inside}});Object.assign(files,upgrades.files);
+ const upgrades=kitUpgrades({approved,answers,p,files,personal:family==='personal'||lane==='personal',dashboard,ctx:{family,lane,modes:modeOrder(rec).filter(m=>rec.allowed.has(m)),inside:!!rec.inside,noScheduleOn:setup.noSchedule?setup.ai.name:''}});Object.assign(files,upgrades.files);
  // The agent pack (agent panel, 27 Dec 2026). Picks only; null for an order placed before the three questions existed.
  const agent=agentPack(agentPick(answers),{company:p.company,startName});
  if(agent){
@@ -547,8 +568,9 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
   rec.mode==='terminal'?'Terminal mode keeps your platform files in step: re-run the setup prompt after you change a rule.':'At the end, ask your AI to print the complete, updated text of each platform file it uses (the project instructions, CLAUDE.md, AGENTS.md or GEMINI.md), labeled with today\'s date, and paste each one over the old one.',...(team?[team.interview.trim()]:[])].join('\n\n')+'\n';
  files['SETUP-GUIDE-PROMPT.md']=coachPrompt(p,answers,rec,files);
  const items=gatherItems(setup,{dashboard,costRows:(approved.sections?.['Cost assumptions']||[]).map(r=>({...r,name:p.names[r.workflow_id]||'workflow'}))});
- files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
- files['YOUR-SETUP.md']=yourSetupPage(setup,{approvers:p.v.solo?[]:approverLines(approverList(answers,{family,decisions,ids:p.order,names:p.names})),one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
+ files['GATHER-FIRST.md']=gatherFirstPage(setup,items,{onlyYou:onlyYou(rec,{dashboard,it:rec.inside,personal:setup.personal}),costTable:signUp(p,approved,rec,{dashboard,github:usesGitHub(setup)}),first:safe?.gather});
+ const who=p.v.solo?null:approverList(answers,{family,decisions,ids:p.order,names:p.names});
+ files['YOUR-SETUP.md']=yourSetupPage(setup,{approvers:approverLines(who),approversIntro:who?approverIntro(who,'your files say'):'',one:p.v.solo,dashboard,picks:pickList(picks,p),order:p.general.find(r=>r.kind==='unit_sequencing'&&String(r.body||'').trim())});
  if(agent)files['YOUR-SETUP.md']=`${files['YOUR-SETUP.md'].trimEnd()}\n\n${agent.setup}\n`;
  files['RUN-WHERE.md']=runWherePage(setup,{builds:lean.builds});
  files['RUN-LEAN.md']=leanGuide(lean);
@@ -653,7 +675,8 @@ export async function handoffZip(approved,answers={},opts={}){
  if(lane&&!isCombined(answers))throw Object.assign(Error('Only a combined buyer has a business and a personal kit.'),{status:409});
  const data=lane?laneData(approved,lane):approved,ans=lane?laneAnswers(answers,lane):answers;
  // Read the stamp from the order itself: the personal side's re-read answers do not carry it.
- const {name,files,workflowIds,rec,technical,setup}=handoffZipFiles(data,ans,{...opts,lane,stamped:answers?.agent_quiz===1});
+ const steps=lane?weekOneSteps(approved):[],week1=lane?steps.filter(s=>s.household===(lane==='personal')):undefined;
+ const {name,files,workflowIds,rec,technical,setup}=handoffZipFiles(data,ans,{...opts,lane,week1,unmarked:!steps.some(s=>s.household),stamped:answers?.agent_quiz===1});
  checkHandoffTree(files,workflowIds,{rec,technical,setup});
  if(lane==='business')assertNoPersonalInBusiness(files,{data:approved,answers});
  const all=await withChecksums(files,{blueprintId:approved?.blueprint_id??null,preview:approved?.preview===true});

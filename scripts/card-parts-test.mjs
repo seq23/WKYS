@@ -2,7 +2,7 @@
 // the approval point and the per-card line. Every new key is admitted by the checker that owns it.
 import assert from 'node:assert/strict';
 import {cleanSections} from '../server/decided-facts.mjs';
-import {approverList,approverLines,CARD,LIST_SEP,listItems,joinList,cardFrame,cardFrames,cardIssue,cardContext,cardKinds,cardAreas,perCardLine,approvalPoint,numberedSteps,NO_INTAKE_WORKFLOW} from '../server/card-parts.mjs';
+import {approverList,approverLines,approverIntro,BY_KIND,CARD,LIST_SEP,listItems,joinList,cardFrame,cardFrames,cardIssue,cardContext,cardKinds,cardAreas,perCardLine,approvalPoint,numberedSteps,NO_INTAKE_WORKFLOW} from '../server/card-parts.mjs';
 import {ROW_TEXT} from '../server/money-keep.mjs';
 import {line} from '../server/line-sets.mjs';
 import {schema,writtenSections,parseStructure,structurePrompt,inferVersion,CURRENT_VERSION} from '../server/assessment-structure.mjs';
@@ -117,6 +117,20 @@ const v2=(o={})=>({intake_version:2,v2:{c1:'owner',c1b:'home_services',c5:['cust
  assert.equal(approverList({intake_version:2,v2:{c1:'solo',c1b:'accounting'}},{family:'solo',decisions:{workflows:ws},names}),null,'a business of one has no list');
  assert.equal(approverList(v2(),{family:'personal'}),null);
  assert.deepEqual(approverLines(null),[]);}
+// A workflow nobody was named for, in a plan split between people, points at the split: never "A or B or C" (paid run 11).
+{const ws=[{workflow_id:'W1',approver:'COO'},{workflow_id:'W2',owner:'Analyst'}],names={W1:'Weekly board report',W2:'Vendor pay'};
+ const labels=['Messages to customers','Spending over an amount','Changes to bank or payment details'];
+ const d={c5_approver:'COO or Office manager',workflows:ws,c5_approvals:[{who:'COO',touches:labels.slice(0,2)},{who:'Office manager',touches:[labels[2]]}]};
+ const two=approverList(v2(),{family:'owner',decisions:d,names});
+ assert.equal(approverLines(two)[1],'W2 Vendor pay: '+BY_KIND);assert.ok(!approverLines(two).slice(0,2).join(' ').includes(' or '),approverLines(two).join('\n'));
+ assert.equal(approverIntro(two,'your files say'),'Where your files say “the Approver”, it means the person named below for that piece of work.');
+ assert.ok(approverLines(two)[1].includes('if none of those fits, you choose ______'),'a workflow no listed kind covers still has an approver to fill in: '+approverLines(two)[1]);
+ const one=approverList(v2(),{family:'owner',decisions:{...d,c5_approver:'COO',c5_approvals:[{who:'COO',touches:labels}]},names});
+ assert.equal(approverLines(one)[1],'W2 Vendor pay: COO','one person in the split: that person');
+ assert.equal(approverIntro(one,'these pages say'),'Where these pages say “the Approver”, this is who that is.');
+ // No amount answered: the line ends with the person, so the label never names "the Approver" inside itself.
+ const open=approverList(v2({c5_spend_over:''}),{family:'owner',decisions:{workflows:ws,c5_approvals:[{who:'COO',touches:labels.slice(0,2)},{who:'Office manager',touches:[labels[2]]}]},names});
+ assert.ok(approverLines(open).includes('Messages to customers; spending over a limit still to be set: COO'),approverLines(open).join('\n'));}
 // The R4b per-card line: regulated areas only, bracket picked by code, the rest of the line word for word.
 {assert.deepEqual(cardAreas('accounting','season capacity'),['tax','accounting']);
  assert.deepEqual(cardAreas('pro_services','outreach'),[]);

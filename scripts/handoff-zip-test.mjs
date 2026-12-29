@@ -15,12 +15,13 @@ import {calculateFinancialModel} from '../assets/assessment-financial.js';
 import {hash} from '../server/commercial.mjs';
 import {exportResponse,publicationExport} from '../server/assessment-exports.mjs';
 import {COMPACT_MAX,HANDOFF_FILE} from '../server/assessment-llm-handoff.mjs';
-import {handoffZipFiles,checkHandoffTree,kitFindings,handoffZip,handoffZipName,recommendMode,SETUP_PATHS,VENDOR_DOCS,ONE_FILE,REQUIRED_FILES,MODES,MODE_HEADING,TERMINAL_SAFETY} from '../server/handoff-zip.mjs';
+import {handoffZipFiles,checkHandoffTree,kitFindings,handoffZip,handoffZipName,recommendMode,modeForAi,SETUP_PATHS,VENDOR_DOCS,ONE_FILE,REQUIRED_FILES,MODES,MODE_HEADING,TERMINAL_SAFETY} from '../server/handoff-zip.mjs';
 import {businessLeaks,laneData,laneAnswers} from '../server/blueprint-lanes.mjs';
 import {legacyProjection} from '../assets/intake-v2.js';
 import {readFileSync} from 'node:fs';
 import {structureFixtureV3,multiAnswersFixture} from './assessment-structure-fixture.mjs';
 import {readStoredZip} from './activation/p1-decision-artifacts.mjs';
+import {finishPrompt} from '../server/blueprint-writer.mjs';
 import {renderDelivery} from './replay/saved-drafts.mjs';
 import {listItems} from '../server/card-parts.mjs';
 
@@ -153,6 +154,9 @@ const data=await publicationExport(pub,answers),built=handoffZipFiles(data,answe
  assert.match(k['governance/rules.md'].split('\n## ')[1],/- Who says yes: the Approver\n/);
  assert.match(k['YOUR-SETUP.md'],new RegExp(`${id} [^\\n]*: Portco CFO or COO`),'two people may approve: the list says so');
  assert.deepEqual(Object.keys(k).filter(f=>f.endsWith('.md')&&k[f].includes('Portco CFO or COO')),['YOUR-SETUP.md'],'the name stands in one file only');
+ const [a,b]=data.sections['Workflow inventory'].map(w=>w.workflow_id),two=kit({workflows:[{workflow_id:a,approver:'COO'},{workflow_id:b,approver:'Office manager'}]});
+ assert.match(two['YOUR-SETUP.md'],/it means the person named below for that piece of work\./,'two approvers: "the Approver" is not one person');
+ assert.match(k['YOUR-SETUP.md'],/this is who that is\./);
  const blank=kit({workflows:[]});
  assert.match(blank['YOUR-SETUP.md'],/Approver: you choose ______/);
  assert.doesNotMatch(blank['YOUR-SETUP.md'],new RegExp(`Approver[^\\n]*${data.sections['Workflow inventory'][0].owner}`),'no answer: a blank, never the owner');}
@@ -183,6 +187,15 @@ refused({...built.files,'governance/rules.md':built.files['governance/rules.md']
 // Z9 the mode follows the buyer (PD156): a technology buyer gets terminal first; an inside-company buyer whose IT allows only
 // the browser gets web, with the other modes marked for IT and a send-ready IT request; "you decide" means web.
 assert.equal(recommendMode({buyer_family:'technology'}).mode,'terminal');
+// The terminal default is only for an AI with a terminal tool of its own: a Bedrock-only company gets web, a Claude one terminal.
+{const tech=recommendMode({buyer_family:'technology'}),bed=modeForAi(tech,{},{name:'Amazon Bedrock'});
+ assert.equal(bed.mode,'web');assert.deepEqual([...bed.allowed],['web']);
+ assert.equal(modeForAi(tech,{},{name:'Copilot'}).mode,'web');
+ assert.equal(modeForAi(tech,{},{name:'your company\'s approved AI'}).mode,'terminal','no AI named: PD120 stands');
+ assert.equal(modeForAi(tech,{},{name:'Claude'}).mode,'terminal');
+ assert.equal(modeForAi(recommendMode({buyer_family:'technology',ai_mode:'terminal'}),{ai_mode:'terminal'},{name:'Amazon Bedrock'}).mode,'terminal','the buyer\'s own choice stands');
+ const only={buyer_family:'technology',it_modes:['terminal']};
+ assert.equal(modeForAi(recommendMode(only),only,{name:'Copilot'}).mode,'terminal','IT allows only terminal');}
 assert.equal(recommendMode({buyer_family:'owner',ai_mode:'you_decide'}).mode,'web');
 assert.equal(recommendMode({buyer_family:'owner',ai_mode:'desktop'}).mode,'desktop');
 {const a={...answers,buyer_family:'functional',ai_mode:'terminal',it_modes:['browser']},k=handoffZipFiles(data,a,{});
@@ -235,6 +248,13 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   for(const r of String(ex.team_roles||'').split(';').map(x=>x.trim()).filter(Boolean))if(!pRows.includes(r.toLowerCase()))assert.ok(!all.includes(r+';')&&!new RegExp(`Roles in this plan[^\n]*\b${r.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\b`).test(all),'studio role in the personal kit: '+r);
   if(ex.outcome)assert.ok(!all.includes(ex.outcome.slice(0,60)),'whole-plan outcome in the personal kit');
   assert.doesNotMatch(all,/Hours a week the planned workflows free|Value of one freed hour/,'business hours or rate in the personal kit');}
+ // A household has no clients, firm or business statutes: its kit names private records and its own breach line
+ // (paid re-read 29 Dec 2026: household kits printed "Client data", a BAA and HIPAA).
+ {const all=[...pk].map(([,v])=>Buffer.from(v).toString('utf8')).join('\n');
+  assert.doesNotMatch(all,/## Client data|client records|your firm|a BAA|staff or household/,'no business data wording in the personal kit');
+  const home=handoffZipFiles(data,{...answers,c1:'individual',buyer_family:'individual',c7b:['hipaa']},{}).files;
+  assert.match(home['GATHER-FIRST.md'],/## Private records[\s\S]*health, money or ID records/,'a household under a data rule gets its own records section');
+  assert.doesNotMatch(Object.values(home).join('\n'),/## Client data|client records|your firm|a BAA|staff or household/,'no business data wording in a household kit');}
  // K7: the personal skip reaches only the personal kit; the business skip only the business kit.
  {const one=m=>Buffer.from(m.get(`your-ai-system/${ONE_FILE}`)).toString('utf8'),pOne=one(pk),bOne=one(b);
   assert.match(pOne,/WHAT NOT TO DO YET/,'personal kit has its own WHAT NOT TO DO YET');
@@ -246,6 +266,41 @@ await assert.rejects(exportResponse({report:'Plain legacy text\nno structure',pu
   assert.match(btx,/sign in with your work account/,'business kit guides name the work account');
   assert.match(pt,/AI Blueprint \(personal\)/);assert.match(btx,/AI Blueprint \(business\)/);}
  {const pc=Buffer.from(pk.get('SETUP-GUIDE-PROMPT.md')).toString('utf8');assert.doesNotMatch(pc,/logins? for your domain|who else must sign off/i,'a household coach asks neither the domain nor the sign-off question');}
+ // Household week-1 steps leave the studio coach and reach the household coach: the writer marks them "(personal)".
+ // Paid run 11: a saved draft named the buyer "Owner", and the profile's buyer-type label printed as their title.
+ {const named=structuredClone(cPub.export_json.sections);let set=0;
+  for(const rows of Object.values(named))if(Array.isArray(rows))for(const r of rows)for(const k of ['owner','supervisor'])if(typeof r?.[k]==='string'){r[k]='Owner';set++;}
+  assert.ok(set>3,'the fixture has owner fields to rename');
+  const nAnswers={...cAnswers,profile:'Personal and business together, plan name Sam (Brightline Studio)'};
+  const nReport=attachFinancialModel(renderStructure({version:cDoc.version,sections:named}),nAnswers,{draft:true}),nDigest=await hash(nReport);
+  const nPub={...cPub,report:nReport,report_sha256:nDigest,export_json:{...cPub.export_json,report_sha256:nDigest,sections:named}};
+  for(const kind of ['handoff-zip','kit-personal']){const r=await exportResponse(nPub,nAnswers,kind,{preparedFor:'Brightline Studio'});assert.equal(r.status,200,kind);
+   const files=[...readStoredZip(new Uint8Array(await r.arrayBuffer()))].filter(([f])=>/\.(md|txt)$/.test(f)).map(([f,b])=>[f,Buffer.from(b).toString('utf8')]);
+   assert.ok(files.some(([,t])=>/Owner: you\b/.test(t)),kind+' names the buyer "you" as the owner');
+   for(const [f,t] of files){assert.doesNotMatch(t,/Owner: Owner\b/,kind+' '+f);
+    assert.ok(!t.includes('you (Personal and business together)'),kind+' '+f+': the buyer-type label is not a title');
+    assert.ok(!/Owner: you\. Hand this file/.test(t),kind+' '+f+': the buyer is not told to hand themselves a file');}}
+  const fields=async a=>Object.values((await publicationExport(nPub,a)).sections).flat().flatMap(r=>[r?.owner,r?.supervisor]);
+  assert.ok((await fields(nAnswers)).includes('You')&&!(await fields(nAnswers)).includes('Owner'),'combined: the buyer is You');
+  assert.ok((await fields({...nAnswers,buyer_family:'functional'})).includes('Owner'),'for a department lead, Owner is someone else and stays');}
+ {const coach=async(pub,kind)=>{const r=await exportResponse(pub,cAnswers,kind,{preparedFor:'Brightline Studio'});assert.equal(r.status,200,kind);return Buffer.from(readStoredZip(new Uint8Array(await r.arrayBuffer())).get('SETUP-GUIDE-PROMPT.md')).toString('utf8');};
+  const note=/A week-1 step that is about the household rather than the business/;
+  const marked=structuredClone(cPub.export_json.sections),row=marked['First five weeks'].find(r=>String(r.week)==='1');
+  row.actions='Step 1: Copy the client chats into the studio project. Step 2: Make a second browser profile for home (pause) (personal). Step 3: Add the invoice tracker. Step 4: Book the Sunday digest on the home calendar (personal).';
+  const mReport=attachFinancialModel(renderStructure({version:cDoc.version,sections:marked}),cAnswers,{draft:true}),mDigest=await hash(mReport);
+  const mPub={...cPub,report:mReport,report_sha256:mDigest,export_json:{...cPub.export_json,report_sha256:mDigest,sections:marked}};
+  const studio=await coach(mPub,'handoff-zip'),home=await coach(mPub,'kit-personal');
+  assert.deepEqual([...studio.matchAll(/- Step W1\.(\d+):/g)].map(m=>m[1]),['1','3'],'studio coach walks only studio steps');
+  assert.deepEqual([...home.matchAll(/- Step W1\.(\d+):/g)].map(m=>m[1]),['2','4'],'household coach walks the household steps');
+  assert.doesNotMatch(home,/\(personal\)/,'the marker is not read out as part of the step');
+  assert.match(home,/pause where a step ends with "\(pause\)"/,'a marked step keeps its pause');
+  assert.doesNotMatch(studio,note,'a marked plan needs no note');
+  // A plan written before the marker: the studio coach is told to leave household steps.
+  assert.match(await coach(cPub,'handoff-zip'),note);assert.doesNotMatch(await coach(cPub,'kit-personal'),note);
+  // ...and with no mark, the household coach sets up each household workflow from its own file, never the studio ones.
+  {const own=/- Step W\d+: Set up this household workflow[^\n]*Files: `workflows\/W\d+-/;assert.match(await coach(cPub,'kit-personal'),own);assert.doesNotMatch(await coach(cPub,'handoff-zip'),own);assert.doesNotMatch(home,own,'a marked plan walks its own week-1 steps');}
+  assert.match(finishPrompt([],'combined','2026-12-29'),/end each step that is for the household, not the business, with "\(personal\)"/);
+  assert.doesNotMatch(finishPrompt([],'solo','2026-12-29'),/\(personal\)/);}
  // The hard check goes red on a leak: a personal workflow id, a household bill, a household answer key.
  const cData=await publicationExport(cPub,cAnswers);
  for(const [what,file] of [['workflow',`See ${pid} for the Sunday digest.`],['bill','Pay Memphis Light Gas and Water on the 3rd.'],['answer','{"i_bills":["x"]}']])

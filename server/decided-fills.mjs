@@ -9,7 +9,7 @@
 // What a fill cannot settle (free prose that says otherwise) is still found: decidedFindings, and the review step.
 import {need} from './funnel.mjs';
 import {planDates,weekLabel,longDate,decidedHolidays,planBlackouts,checkDay,moveCheckDates,TOGETHER,workingDayBefore} from './plan-facts.mjs';
-import {tokenPriceFor} from './decided-facts.mjs';
+import {tokenPriceFor,openAutomaticTexts} from './decided-facts.mjs';
 import {LEGAL_GATES} from './legal-gate.mjs';
 import {FIRST_WEEKS,ROADMAP,QUICK_WINS,SITUATION,UNPLANNED,SUGGESTED,planHours} from './assessment-structure.mjs';
 import {voiceFinding} from './assessment-qa.mjs';
@@ -323,7 +323,7 @@ export function applyOrder(x){
 }
 export function applyFills(sections,decided){
  applyOrder(sections);
- const c=fillContext(decided);if(!c)return sections;
+ const c=fillContext(decided);if(!c)return sections; openAutomaticTexts(sections,decided.decisions);
  // 408 later item 7: one copy of the paste rule. With sheet rows, code writes the record's redaction_rule from them, so the
  // record, the founder's note and the printed page say the same words.
  if(sheetRows(decided.decisions).length&&c.stated)decided.decisions.stated_redaction_rule=c.stated;

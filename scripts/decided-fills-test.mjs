@@ -20,7 +20,7 @@ import {intakeAnswers,priceListEvidence} from './free-run-v7.mjs';
 
 const wf=(i,x={})=>({workflow_id:'W'+i,owner:'Owner',approver:'Owner',cutoff:'every Monday by 10:00',canonical_fields:['Client','Date'],canonical_files:['Weekly log'],setup_hours:2,go_live_week:3,baseline_week:2,baseline_how:'The owner times the week in the Weekly log.',hours_now:4,hours_freed:3,client_text_tool:'ChatGPT Business',other_ai_tools:[],output_unit:'one reply per email',aim:{metric:'share of items closed on time',where:'Weekly log, Status column',read_week:8},messages:[],access:[],sheet:null,...x,tool_data:x.tool_data??[x.client_text_tool??'ChatGPT Business',...(x.other_ai_tools??[])].filter(t=>!/^none$/i.test(t)).map(tool=>({tool,classes:[]}))});
 const seat={tool:'ChatGPT Business',count:5,for:'the finance analysts',already_paid:false,evidence_id:'E1',unit_usd_month:20};
-const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-14',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'},{topic:'If a Google Workspace or Coupler.io quote is above what is left',rule:'Buy no seat and keep the step by hand until the next review.'}],workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats:seats.map(s=>({...s})),hours_pool:{...pool,fact_quote:''}}});
+const make=(n,{w=()=>({}),lane=()=>'business',pool={business:4*n,personal:null},seats=[seat],data={customer_text:'approved'},checker}={})=>({today:'2026-12-13',data,planned:Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),name:'Job '+(i+1),lane:lane(i+1),...(checker?{checker}:{})})),decisions:{c5_approver:'Owner',redaction_rule:'Remove card and bank numbers before pasting.',folder_access_rule:'The five seat holders, confirmed in week 1.',plan_rules:[{topic:'pass bar',rule:'A run passes when all 5 of 5 test rows match.'},{topic:'If a Google Workspace or Coupler.io quote is above what is left',rule:'Buy no seat and keep the step by hand until the next review.'}],workflows:Array.from({length:n},(_,i)=>wf(i+1,w(i+1))),seats:seats.map(s=>({...s})),hours_pool:{...pool,fact_quote:''}}});
 const blank=n=>{const s={};for(const f of FILLS){s[f.section]??=f.section==='Executive summary'?[{}]:f.section==='First five weeks'?[1,2,3,4,5].map(k=>({week:String(k),hours:'1'})):f.section==='30/60/90 roadmap'?['30','60','90'].flatMap(window=>Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1),window}))):Array.from({length:n},(_,i)=>({workflow_id:'W'+(i+1)}));for(const r of s[f.section])r[f.field]??='Wrong 99.';}return s;};
 const P='Prioritized opportunities',S='Security and permissions',C='Cost assumptions';
 
@@ -367,10 +367,10 @@ console.log('Cost carriers: every decided purchase reaches a cost field; quote t
 
 // A check never falls on a weekend or a holiday: it moves to the next working day, and a date the writer put in its own
 // words moves with it. Week one here is 14 December 2026, so day 90 is Saturday 13 March 2027.
-{const dates=planDates('2026-12-14'),on=(n,d=dates,b=[])=>longDate(checkDay(n,d,b).t);
+{const dates=planDates('2026-12-13'),on=(n,d=dates,b=[])=>longDate(checkDay(n,d,b).t);
  assert.equal(on(30),'Tuesday 12 January 2027','a working day stays');
  assert.equal(on(90),'Monday 15 March 2027','a Saturday check moves to Monday');
- assert.equal(on(90,planDates('2027-03-01')),'Tuesday 1 June 2027','the Monday after is Memorial Day');
+ assert.equal(on(90,planDates('2027-02-28')),'Tuesday 1 June 2027','the Monday after is Memorial Day');
  const moved=moveCheckDates({x:['By day 90 (Saturday 13 March 2027) the log is current.','Day 90, 13 March: the owner signs.','The sale ran on 13 March.']},dates);
  assert.deepEqual(moved.x,['By day 90 (Monday 15 March 2027) the log is current.','Day 90, Monday 15 March: the owner signs.','The sale ran on 13 March.'],'only a date tied to the check moves');}
 // Two checks a busy period puts on one date are one check: one sentence, one row per workflow.
