@@ -71,14 +71,21 @@ export const capLine=money=>money.id==='suggest'?'You have not set a monthly spe
 const AIS={Claude:{page:'https://claude.com/pricing',app:'https://claude.ai',own:/^claude_(pro|team|enterprise)$/,named:/\bClaude\b(?! API)/},
  ChatGPT:{page:'https://openai.com/chatgpt/pricing/',app:'https://chatgpt.com',own:/^chatgpt_(plus|business|enterprise)$/,named:/\bChatGPT\b/},
  Gemini:{page:'https://gemini.google.com',app:'https://gemini.google.com',own:/^gemini_workspace$/,named:/\bGemini\b/},
- Copilot:{page:'https://copilot.microsoft.com',app:'https://copilot.microsoft.com',own:/^copilot$/,named:/(?<!GitHub )\bCopilot\b/}};
+ Copilot:{page:'https://copilot.microsoft.com',app:'https://m365.cloud.microsoft',own:/^copilot$/,named:/(?<!GitHub )\bCopilot\b/},
+ Grok:{page:'https://grok.com',app:'https://grok.com',own:/^grok/,named:/\bGrok\b/},
+ 'Amazon Bedrock':{page:'https://aws.amazon.com/bedrock/',app:'https://console.aws.amazon.com/bedrock/',own:/^bedrock$/,named:/\bBedrock\b/}};
 const PRICED_AI=/\b(?:ChatGPT (?:Business|Plus|Team|Pro|Enterprise)|Claude (?:Pro|Max|Team|Enterprise)|Google Workspace with Gemini|Microsoft 365 Copilot)\b/;
 // One AI for the whole kit, so its top can never disagree with its workflows: the plan the Blueprint prices, else the
 // one its workflows run on (one the buyer owns first), else one they own, else Claude.
 function aiOf(a,inside,{newTools=[],workflowTools=[]}={}){
  const c8=Array.isArray(a.c8)?a.c8:[],owns=n=>c8.some(x=>AIS[n].own.test(x));
  const owned=Object.keys(AIS).find(owns),mine=n=>({name:n,page:AIS[n].app,app:AIS[n].app,claude:n==='Claude',have:true});
- if(inside)return owned?mine(owned):{name:'your company\'s approved AI',page:'',claude:false,have:true};
+ // An inside buyer's kit names the AI the plan runs on (29 Dec 2026: a Copilot-only health system was sent to ChatGPT,
+ // Claude and Gemini guides), else the one they own, else their company's approved AI.
+ // A platform that hosts other makers' models (Bedrock runs Claude, Copilot runs OpenAI's) is the one the buyer opens, so it wins.
+ const HOSTS=['Amazon Bedrock','Copilot'];
+ const ran=Object.keys(AIS).filter(n=>workflowTools.some(t=>AIS[n].named.test(t))).sort((x,y)=>HOSTS.includes(y)-HOSTS.includes(x)||owns(y)-owns(x))[0];
+ if(inside)return ran?mine(ran):owned?mine(owned):{name:'your company\'s approved AI',page:'',claude:false,have:true};
  const priced=newTools.map(t=>({usd:t.usd_month,what:String(t.product),name:String(t.product).match(PRICED_AI)?.[0]})).filter(t=>t.name).sort((x,y)=>y.usd-x.usd)[0];
  if(priced){
   const family=Object.keys(AIS).find(n=>AIS[n].named.test(priced.name));
@@ -231,7 +238,7 @@ export function gatherItems(f,{dashboard=false,costRows=[]}={}){
  else if(mail)Object.assign(items.find(i=>i.key==='ai'),{rule:`Do not connect it to your email, calendar or files. ${f.inbox.why}`});
  if(usesGitHub(f)||(dashboard&&!f.inside&&!f.phone))add('github','A GitHub account','holds your private files','https://github.com/signup',10,'Free plan');
  if(dashboard&&!f.inside&&!f.phone){
-  add('cloudflare','A Cloudflare account','runs your private dashboard page','https://dash.cloudflare.com/sign-up',10,'Free plan; it may ask for a card');
+  add('cloudflare','A Cloudflare account (or Vercel, if you already use it)','runs your private dashboard page','https://dash.cloudflare.com/sign-up',10,'Free plan; it may ask for a card');
   if(homePick(f.a)?.home==='new_domain'&&!f.zero)add('domain','A web address of your own','your dashboard and site live on it','https://domains.cloudflare.com',10,'About $10 a year');
  }
  if(f.sells&&!f.inside){
@@ -313,7 +320,7 @@ function rows(f,{dashboard}){
  if(f.site&&!f.inside&&!f.personal){
   if(f.phone)changed('Your website',hasSite(f.a)?'Keep your current site builder':'A site builder with a phone app and a free plan','you work from a phone or tablet');
   else if(f.a.site_works==='brings_work')changed('Your website','Keep your current site builder','you told us your site already brings in work');
-  else kept('Your website','Cloudflare Pages. Free plan','fast, free to host, and your AI can update it');
+  else kept('Your website','Cloudflare Pages. Free plan (Vercel works too; its free Hobby plan is for personal projects, so a business uses Vercel Pro)','fast, free to host, and your AI can update it');
  }
  if(f.sells&&!f.inside){
   const t=payTool(f);

@@ -46,7 +46,15 @@ export const VENDOR_DOCS={checked:'2026-12-11',sources:{
  cursor_download:'https://cursor.com/download',
  cursor_rename:'https://cursor.com/grok-4-5',
  // Cursor's own rules page; it redirects to the renamed docs (opened and loaded 12 Dec 2026).
- cursor_rules:'https://cursor.com/docs/context/rules'}};
+ cursor_rules:'https://cursor.com/docs/context/rules',
+ // Added 29 Dec 2026 (her ask: "list the major ai"): Microsoft's, AWS's and xAI's own pages, read that day.
+ copilot_notebooks:'https://support.microsoft.com/en-us/microsoft-365-copilot/get-started-with-microsoft-365-copilot-notebooks',
+ copilot_instructions:'https://support.microsoft.com/en-us/microsoft-365-copilot/provide-custom-instructions-for-your-microsoft-365-copilot-notebook',
+ copilot_license:'https://support.microsoft.com/en-us/microsoft-365-copilot/how-copilot-chat-works-with-and-without-a-microsoft-365-copilot-license',
+ bedrock_access:'https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html',
+ bedrock_playgrounds:'https://docs.aws.amazon.com/bedrock/latest/userguide/playgrounds.html',
+ grok_projects:'https://grok.com/project'},
+ read_on:Object.fromEntries(['copilot_notebooks','copilot_instructions','copilot_license','bedrock_access','bedrock_playgrounds','grok_projects'].map(k=>[k,'2026-12-29']))};
 const CHECKED=new Date(VENDOR_DOCS.checked+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
 export const ONE_FILE='everything-in-one.txt';
 // The three setup modes (frozen v7 design PD156). Every setup guide ships all three, the buyer's recommended mode first.
@@ -121,6 +129,8 @@ export function dashboardFiles(rec,answers={},lane=''){
 // The per-tool guides of the AI system kit, in their mode folders (the nine vendor paths checked on VENDOR_DOCS.checked).
 export const SETUP_PATHS=[
  ['web/chatgpt','web','ChatGPT in a browser','about 10 minutes'],['web/claude','web','Claude in a browser','about 10 minutes'],['web/gemini','web','Gemini in a browser','about 10 minutes'],
+ ['web/copilot','web','Microsoft 365 Copilot in a browser','about 10 minutes'],['web/grok','web','Grok in a browser','about 10 minutes'],
+ ['web/bedrock','web','Amazon Bedrock in the AWS console','about 15 minutes'],['web/any-ai','web','Any other AI','about 10 minutes'],
  ['desktop/chatgpt','desktop','ChatGPT desktop app (Mac or Windows)','about 15 minutes'],['desktop/claude','desktop','Claude desktop app (Mac or Windows)','about 15 minutes'],
  ['terminal-mode/claude-code','terminal','Claude Code in a terminal','about 20 minutes'],['terminal-mode/gemini-cli','terminal','Gemini CLI or Antigravity CLI in a terminal','about 20 minutes'],
  ['terminal-mode/codex-cli','terminal','Codex CLI in a terminal','about 20 minutes'],['terminal-mode/cursor','terminal','Cursor (desktop editor)','about 20 minutes']];
@@ -153,7 +163,9 @@ export function firstSteps(action,decisions){
  return {steps,dated:rest!==before};
 }
 const steps=list=>list.map((s,i)=>`${i+1}. ${s}`).join('\n');
-const sources=keys=>`Steps checked against the vendors' own help pages on ${CHECKED}:\n${keys.map(k=>`- ${VENDOR_DOCS.sources[k]}`).join('\n')}\nMenus change. If a button is not where a step says, look for the same word nearby, or use another guide in ${AI}/.`;
+// A guide added later carries the day its pages were read (VENDOR_DOCS.read_on), never the first batch's date.
+const dayOf=k=>new Date((VENDOR_DOCS.read_on?.[k]||VENDOR_DOCS.checked)+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+const sources=keys=>`Steps checked against the vendors' own help pages on ${dayOf(keys[0])}:\n${keys.map(k=>`- ${VENDOR_DOCS.sources[k]}`).join('\n')}\nMenus change. If a button is not where a step says, look for the same word nearby, or use another guide in ${AI}/.`;
 const safetyBlock=()=>`**Safety lines for terminal mode. Keep them in front of you:**\n\n${TERMINAL_SAFETY.map(l=>`- ${l}`).join('\n')}`;
 
 function guides(p){
@@ -167,7 +179,7 @@ function guides(p){
  const cd=`In the terminal, go into that folder. Mac or Linux: cd ~/Documents/${p.folder}/${AI} — Windows PowerShell: cd $HOME\\Documents\\${p.folder}\\${AI}`;
  const firstPrompt=`Type your first prompt: "${first} Read ${ONE_FILE} and ../START-HERE.md first, then follow the three steps in START-HERE.md." It asks a few setup questions first. Nothing is sent, bought or connected without ${p.solo?'your':"the Approver's"} yes.`;
  const g=(file,who,needs,list,keys,extra='')=>{const [,mode,title,time]=SETUP_PATHS.find(x=>x[0]===file);
-  return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode)}${extra?`\n\n${extra}`:''}\n\n---\n\n${sources(keys)}\n`];};
+  return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode)}${extra?`\n\n${extra}`:''}${keys.length?`\n\n---\n\n${sources(keys)}`:''}\n`];};
  return Object.fromEntries([
   g('web/chatgpt','For you if you already use ChatGPT at chatgpt.com.','a ChatGPT account. A project holds 5 files on Free, 25 on Go and Plus, 40 on Business and Enterprise; you add 1.',[
    unzip,`Go to chatgpt.com and sign in${who}.`,
@@ -192,6 +204,33 @@ function guides(p){
    `On the project's main page, click **+** and add ${AI}/${ONE_FILE}.`,
    `Start a chat in the project and send: "${first}"`,
    `Then follow the three steps in START-HERE.md.`],['claude_projects']),
+  g('web/copilot','For you if your company uses Microsoft 365 Copilot or Copilot Chat on your work account.','a Microsoft 365 work account with Copilot Chat or a Microsoft 365 Copilot license, and OneDrive or SharePoint. Microsoft is renaming Notebooks to Workspaces in December 2026, so you may see either name.',[
+   unzip,`Go to m365.cloud.microsoft and sign in with your work account${who}.`,
+   'Select **Notebooks** in the left navigation (it may say **Workspaces**), then **All notebooks**, then **New notebook**.',
+   `Name it "${label}". Under **Add content to References**, select **Upload** and add ${AI}/${ONE_FILE}. Select **Create**.`,
+   `Open the notebook, select **More options** (...) at the top right, then **Instructions**. Open ${AI}/AGENTS.md, copy all of it, paste it in and select **Save**.`,
+   `Start a chat in the notebook and send: "${first}"`,
+   `Then follow the three steps in START-HERE.md.`],['copilot_notebooks','copilot_instructions','copilot_license']),
+  g('web/grok','For you if you use Grok at grok.com.','a Grok account.',[
+   unzip,`Go to grok.com and sign in${who}.`,
+   `Open **Projects** (grok.com/project) and start a new project. Name it "${label}".`,
+   `Upload ${AI}/${ONE_FILE} to the project.`,
+   `If the project has a box for instructions, open ${AI}/AGENTS.md, copy all of it and paste it there. If it has none, paste it as your first message in the project.`,
+   `Start a chat in the project and send: "${first}"`,
+   `Then follow the three steps in START-HERE.md.`],['grok_projects']),
+  g('web/bedrock','For you if your company runs AI through Amazon Bedrock on AWS. Your AWS administrator may need to give you access first.','a login to your company\'s AWS account with Amazon Bedrock access. Some models ask for a one-time use-case form the first time they are used; your administrator can fill it in.',[
+   unzip,'Sign in to the AWS console with your work login and open **Amazon Bedrock**.',
+   'Select **Model catalog**, choose the model your company approved and open it in the playground.',
+   `Open ${AI}/AGENTS.md, copy all of it and paste it in as the system prompt, or as your first message if there is no system prompt box. Then attach ${AI}/${ONE_FILE} if the playground offers it, or paste its text.`,
+   `Send: "${first}"`,
+   'The playground does not keep your setup between sessions, so keep AGENTS.md and the one file where you can paste them again, or ask your administrator for a saved app built on Bedrock.',
+   `Then follow the three steps in START-HERE.md.`],['bedrock_access','bedrock_playgrounds']),
+  g('web/any-ai','For any other AI your company approves, or one you choose. This kit works in any AI that takes a file or long instructions.','an account with that AI.',[
+   unzip,'Open the AI and look for a place that keeps standing instructions and files. It is often called a project, notebook, workspace, gem or custom assistant.',
+   `Open ${AI}/AGENTS.md, copy all of it and paste it into that place's instructions. If there is no instructions box, paste it as your first message.`,
+   `Add ${AI}/${ONE_FILE} as a file. If the AI takes no files, paste the file's text.`,
+   `Send: "${first}"`,
+   `Then follow the three steps in START-HERE.md.`],[]),
   g('desktop/claude','For you if you prefer an app on your Mac or Windows computer. It signs in to the same Claude account as the website.','a Claude account. Mac: macOS 13 (Ventura) or later. Windows: Windows 10 or later.',[
    `Make the project first in a browser: follow steps 1 to 6 of ${AI}/web/claude.md.`,
    'Go to claude.ai/download, choose the Mac or Windows version and click **Download**.',
@@ -244,7 +283,12 @@ function modeGuide(title,intro,rec,sections){
  return [`# ${title}`,intro,'## Choose how you\'ll set up',table,
   ...order.map(id=>`${MODE_HEADING[id]}${id===rec.mode?' (recommended for you)':''}\n\n${id==='terminal'?safetyBlock()+'\n\n':''}${sections[id]}${itNote(rec,id)}`)].join('\n\n')+'\n';
 }
-const toolList=mode=>SETUP_PATHS.filter(x=>x[1]===mode).map(([f,,t,m])=>`- ${t}: open ${AI}/${f}.md (${m})`).join('\n');
+// The buyer's AI first (her ask 29 Dec 2026: every kit lists the major AIs and works with any of them; never a gate).
+export const AI_GUIDE={Claude:'web/claude',ChatGPT:'web/chatgpt',Gemini:'web/gemini',Copilot:'web/copilot',Grok:'web/grok','Amazon Bedrock':'web/bedrock'};
+export const guideFor=ai=>AI_GUIDE[Object.keys(AI_GUIDE).find(n=>new RegExp(`\\b${n}\\b`).test(String(ai?.name||'')))]||'web/any-ai';
+const toolList=(mode,ai=null,inside=false)=>{const mine=mode==='web'&&ai?guideFor(ai):null;
+ const rows=SETUP_PATHS.filter(x=>x[1]===mode).sort((x,y)=>(y[0]===mine)-(x[0]===mine));
+ return rows.map(([f,,t,m])=>`- ${t}${f===mine?' (recommended for you)':inside?' (only if your company approves it)':''}: open ${AI}/${f}.md (${m})`).join('\n');};
 
 // The terminal agent prompt (PD156): the buyer pastes it into their terminal agent, which runs one guide's steps with the
 // buyer approving every command. Same questions as the click-only coach (PD157).
@@ -428,8 +472,8 @@ export function handoffZipFiles(approved,stored={},{preparedFor='',lane='',decis
  const startRow=p.roadmapRows.find(r=>r.workflow_id===p.start),startName=p.names[p.start];
  const files={};
  for(const [name,text] of Object.entries(guides({start:p.start,startName,solo:p.v.solo,company:p.company,folder,lane})))files[`${AI}/${name}.md`]=text;
- files[`${AI}/SETUP.md`]=modeGuide('Set up your AI system',`Your AI system is the rules file, skills and prompts in this folder, loaded into the AI you use. Pick one tool in the mode you choose; every tool reads the same rules.${rec.inside?' Use only the AI your company has approved.':''}`,rec,{
-  web:`Nothing to install. Pick your AI:\n\n${toolList('web')}`,
+ files[`${AI}/SETUP.md`]=modeGuide('Set up your AI system',`Your AI system is the rules file, skills and prompts in this folder, loaded into the AI you use. Pick one tool in the mode you choose; every tool reads the same rules. This kit works with any AI you choose.${rec.inside?' Use the one your company approves.':''}`,rec,{
+  web:`Nothing to install. Pick your AI:\n\n${toolList('web',setup.ai,!!rec.inside)}`,
   desktop:`Install the app once, then use it like the website. Pick your AI:\n\n${toolList('desktop')}`,
   terminal:`Your AI agent can do the setup for you from ${AI}/terminal-mode/SETUP-PROMPT.md while you approve each step. Pick your tool:\n\n${toolList('terminal')}`});
  files[`${AI}/terminal-mode/SETUP-PROMPT.md`]=setupPrompt(p,`${AI}/SETUP.md (your AI system)`);

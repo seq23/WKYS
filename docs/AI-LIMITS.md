@@ -1254,6 +1254,11 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 
 - Last part of this step, only if PLAN.md says a computer stays on{}: switch night shift on with me, unless every open item waits on me
 
+### `server/handoff-zip.mjs` · toolList
+why: a company buyer may only use the AI their company approves; the kit lists every major AI, puts theirs first, and labels the rest so the kit never sends staff to an unapproved tool | decided: 2026-12-29 | verdict: keep
+
+- (only if your company approves it)
+
 ### `server/handoff-zip.mjs` · coachPrompt
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-27 | verdict: keep
 
