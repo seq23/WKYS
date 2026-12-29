@@ -1,8 +1,8 @@
 // Founder emails must be readable from the subject alone: did money move, is it real, must she act (her words 26 Dec 2026).
-// Everything here is decided from stored facts (order row, Stripe session mode, payment event, review flags),
-// never from the words of the event. A fact that cannot be read is never guessed into SALE or TEST.
+// Everything here is decided from stored facts (order row, Stripe session mode, payment event, review flags) and, for
+// a dispute, Stripe's own status for it; never from the words of the event. A fact that cannot be read is never guessed.
 import {isLocalAcceptance,sessionIdMatches} from './checkout-mode.mjs';
-import {rest,uuid} from './funnel.mjs';
+import {remote,rest,uuid} from './funnel.mjs';
 import {offerFacts as F} from '../assets/offer-facts.js';
 
 const CONSOLE='https://wekeepyouspry.com/founder';
@@ -164,14 +164,51 @@ const threadRoot=order=>({References:threadId(order)});
 const threadReply=order=>({'In-Reply-To':threadId(order),References:threadId(order)});
 
 const EXPIRED='checkout.session.expired';
-function moneyMail(env,{order,contact,exception,history=[],related=null}){
- const what=exception.event_type,buyer=String(contact?.email||'').toLowerCase();
+const testEvent=(env,{order,contact,exception})=>isLocalAcceptance(env)||/@example\.invalid$/.test(String(contact?.email||'').toLowerCase())||sessionIdMatches(exception.provider_object,false)||sessionIdMatches(order?.stripe_session,false);
+
+// The event name cannot tell an early bank inquiry (nothing held) from a dispute (Stripe has taken the money); only
+// the dispute's status can: https://docs.stripe.com/disputes/how-disputes-work
+async function stripeDispute(env,id){
+ if(!env.SPRY_STRIPE_SECRET||!/^(dp|du)_[A-Za-z0-9]+$/.test(id||''))throw new Error('STRIPE_DISPUTE_UNREAD');
+ const d=await remote('https://api.stripe.com/v1/disputes/'+id,{headers:{Authorization:'Bearer '+env.SPRY_STRIPE_SECRET}});
+ if(d?.id!==id||typeof d.status!=='string')throw new Error('STRIPE_DISPUTE_UNREAD');
+ return {status:d.status,amount:d.amount};
+}
+
+// Every line about held money comes from the status read above. An unread or unexpected status claims neither way.
+function disputeMail({problem,what,dispute,closed,charge,order,refunded}){
+ const status=dispute?.status,part=order&&Number.isInteger(dispute?.amount)&&dispute.amount<order.amount?money(dispute.amount):'';
+ const refundNote=refunded?' A refund is also on record, so check Stripe before you refund anything.':'';
+ const noSecond=' If it becomes a dispute, Stripe takes the money then: do not count on a second alert from here, watch Stripe, Disputes.';
+ const asking='their bank is asking about '+charge;
+ // With a refund on record the money is not simply "taken", so no inquiry line opens with a yes.
+ const taken=refunded?'It was taken, and a refund is on record (Stripe shows how much). Nothing':'Yes, and nothing',free=taken+' is held back by this inquiry: ';
+ // Stripe can take a fee of its own on a dispute, and usually keeps it: https://docs.stripe.com/disputes/how-disputes-work
+ const fee=' Stripe may also have taken a dispute fee.',held='holding '+(part?part+' of it':'it')+' back';
+ if(status==='warning_needs_response')return problem(asking,free+'their bank is only asking for information. It is not a dispute.','Open Stripe, Transactions, and answer before the deadline shown there'+(refunded?'.':', or refund the charge in full.')+noSecond);
+ if(status==='warning_under_review')return problem(asking,free+'it is not a dispute. Their bank is reviewing the answer.','Nothing to send now. Check it in Stripe, Transactions.'+noSecond);
+ if(status==='warning_closed')return problem('the bank inquiry on '+charge+' is closed',taken+' was held back by this inquiry: it closed without becoming a dispute.','Nothing to do for it.');
+ const disputed='they disputed '+charge;
+ if(status==='needs_response')return problem(disputed,'Yes, and their bank is '+held+'.'+fee+refundNote,'Open Stripe, Disputes, and answer before the deadline shown there.');
+ if(status==='under_review')return problem(disputed,'Yes, and their bank is '+held+' while it decides.'+fee+refundNote,'An answer is in. Nothing to send now; check Stripe, Disputes, for the result.');
+ if(status==='appeal_needs_response')return problem('the dispute on '+charge+' is on appeal and needs your answer','Yes, and their bank is '+held+'.'+fee+refundNote,'Open Stripe, Disputes, and read the appeal before the deadline shown there. Appealing costs a fee that is not returned. If it goes to arbitration, the card network can add fees of more than $600, usually charged to the side that loses. Not answering loses the dispute.');
+ if(status==='appeal_under_review')return problem('the dispute on '+charge+' is on appeal','Yes, and their bank is '+held+' while the appeal is decided.'+fee+refundNote,'Nothing to send now; check Stripe, Disputes, for the result.');
+ if(status==='prevented')return problem('the dispute on '+charge+' did not become a chargeback',...(refunded?['It was taken, and a refund is on record (Stripe shows how much).','Open Stripe, Transactions, and check how much was refunded before you refund anything more.']:['Not known from here. Stripe shows whether it was refunded to them or you still have it.','Open Stripe, Transactions, and check for a refund.']));
+ if(status==='won')return problem('you won the dispute on '+charge,'Yes. Their bank decided for you and returns the disputed money. A dispute fee, if Stripe took one, usually does not come back.'+refundNote,'Nothing to do for it.');
+ if(status==='lost')return problem('you lost the dispute on '+charge,'It was taken, and the disputed money'+(part?' ('+part+')':'')+' has gone back to them.'+fee+refundNote,'Stop any work you do not owe them, and check the amount in Stripe, Disputes.');
+ if(what==='charge.dispute.closed')return problem('the dispute on '+charge+' is closed','Stripe shows whether you kept it or lost it.','Open Stripe, Disputes, and check the result.');
+ if(closed)return problem(disputed,'This dispute has since closed. Stripe shows whether you kept the money or lost it.','Open Stripe, Disputes, and check the result.');
+ return problem('their bank is querying or disputing '+charge,'Not known from here. Stripe shows whether their bank is holding the money.','Open Stripe, check Disputes and Transactions, and answer before any deadline shown there.');
+}
+
+function moneyMail(env,{order,contact,exception,history=[],related=null,dispute=null}){
+ const what=exception.event_type;
  // An older page, or an order not read, says nothing about the buyer: they may have paid on another page.
  const current=[order,related].some(o=>!!o?.stripe_session&&o.stripe_session===exception.provider_object);
  // An expired checkout page took no money, whatever else is on the order: never a mail (28 Dec 2026). A payment, hold,
  // refund or dispute sends its own event. A record that cannot be read never gets here: founderFacts throws.
  if(what===EXPIRED)return {quiet:true};
- const mode=isLocalAcceptance(env)||/@example\.invalid$/.test(buyer)||sessionIdMatches(exception.provider_object,false)||sessionIdMatches(order?.stripe_session,false)?'test':'live';
+ const mode=testEvent(env,{order,contact,exception})?'test':'live';
  const amount=order?money(order.amount):'the payment',item=order?product(order):'checkout';
  // Named without claiming how much moved: a refund or dispute can be for part of the order.
  const charge=order?'a '+amount+' charge':'a charge',ref=order?'their '+amount+' '+item+' order':'a payment';
@@ -187,14 +224,16 @@ function moneyMail(env,{order,contact,exception,history=[],related=null}){
   if(!current)return problem('one payment try failed — look in Stripe ('+item+')','Not by this attempt. '+unchecked,'Look in Stripe before you follow up.');
   return problem('their payment did not go through ('+item+')','No. Nothing was collected.','Nothing today. Follow up if you want the sale.');
  }
- if(what==='charge.refunded')return problem('a refund on '+ref,'It was taken and has been sent back (fully or partly; Stripe shows which).','Check the refund in Stripe and stop any work you do not owe them.');
- if(what==='charge.dispute.created')return closedSince(history,exception)?problem('they disputed '+charge,'This dispute has since closed. Stripe shows whether you kept the money or lost it.','Open Stripe, Disputes, and check the result.'):problem('they disputed '+charge,'Yes, and their bank is holding it back.'+(seen('charge.refunded')?' A refund is also on record, so check Stripe before you refund anything.':''),'Open Stripe, Disputes, and answer before the deadline shown there.');
- if(what==='charge.dispute.closed')return problem('the dispute on '+charge+' is closed','Stripe shows whether you kept it or lost it.','Open Stripe, Disputes, and check the result.');
+ if(what==='charge.refunded'){
+  const also=seen('charge.dispute.created')||seen('charge.dispute.closed');
+  return problem('a refund on '+ref,'It was taken and has been sent back (fully or partly; Stripe shows which).'+(also?' A dispute or bank inquiry is also on record.':''),'Check the refund '+(also?'and Stripe, Disputes,':'in Stripe')+' and stop any work you do not owe them.');
+ }
+ if(what==='charge.dispute.created'||what==='charge.dispute.closed')return disputeMail({problem,what,dispute,closed:closedSince(history,exception),charge,order,refunded:seen('charge.refunded')});
  if(what==='checkout.rotation_paid_hold'||what==='checkout.canceled_paid_hold'){
   const where=what==='checkout.canceled_paid_hold'?'they paid for a canceled order':'they paid on an old checkout page';
   const refunded=seen('charge.refunded'),disputed=seen('charge.dispute.created')||seen('charge.dispute.closed');
   if(!refunded&&!disputed)return problem(where+' and the money is on hold','Yes.','Open Stripe and either refund it or honor the order.');
-  const also=[refunded&&'a refund',disputed&&'a dispute'].filter(Boolean).join(' and ');
+  const also=[refunded&&'a refund',disputed&&'a dispute or bank inquiry'].filter(Boolean).join(' and ');
   return problem(where+', and '+also+(refunded&&disputed?' are':' is')+' also on this order','Yes. '+also[0].toUpperCase()+also.slice(1)+(refunded&&disputed?' are':' is')+' also on record.',(disputed?'Open Stripe, check Disputes,':'Open Stripe')+' and see what is still held before you refund anything.');
  }
  // The buyer is held at "we are checking your payment" while the record is open: the mail says how that ends.
@@ -273,6 +312,11 @@ export async function founderVerdict(env,call,{category,target,orderId,clientId,
  catch(error){
   if(attempts<3)throw error;
   return unreadVerdict(category,label);
+ }
+ // A test event never reads Stripe. After two failed reads the alert goes out saying it could not tell.
+ if(category===MONEY&&/^charge\.dispute\./.test(facts.exception?.event_type||'')&&!testEvent(env,facts)){
+  try{facts.dispute=await stripeDispute(env,facts.exception.provider_object);}
+  catch(error){if(attempts<3)throw error;}
  }
  return founderMail(env,{category,facts,owners,label});
 }
