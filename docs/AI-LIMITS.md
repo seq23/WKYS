@@ -1152,9 +1152,9 @@ why: one decision record across the whole document, and buyer data safety | deci
 - week 1 plans {} hours, but the decided setup is {} hours across the workflows: all configuration is done in the one setup in week 1; later weeks hold use, review and tuning only.
 
 ### `server/decided-fills.mjs` · kindsLine
-why: fill-in lines must match the decided record | decided: 2026-12-16 | verdict: keep
+why: fill-in lines must match the decided record | decided: 2026-12-29 | verdict: keep
 
-- {} receives only these kinds of information from your data rules: {}.
+- {} receives only these kinds of information, and only where a task needs one, as your data rules allow: {}.
 
 ### `server/decided-fills.mjs` · notAllowed
 why: one data rule per workflow, decided by code from the buyer's answer and the receiving tool's plan, so no step pastes rows the rules keep out (buyer read, 27 Dec 2026) | decided: 2026-12-27 | verdict: keep
@@ -1242,6 +1242,11 @@ why: customer kit safety: no passwords in chat, no paying or deleting without a 
 - If it says it cannot see the Blueprint, it did not start inside the {} folder: go into that folder and start it again.
 - If it says it cannot see the Blueprint, the file did not upload: repeat the upload step.
 - In the sidebar, click **Customize** (if you do not see it, click **More** first), then click **Skills** at the top.
+
+### `server/handoff-zip.mjs` · guides
+why: Amazon Bedrock takes at most five attached documents of 4.5 MB or less each, so a long kit file may be refused; the step names the one file to add instead | decided: 2026-12-29 | verdict: keep
+
+- It is a long file: if the playground will not take it, add only the file in the workflows folder for the task you are doing.
 
 ### `server/handoff-zip.mjs` · setupPrompt
 why: customer kit safety: no passwords in chat, no paying or deleting without a yes | decided: 2026-12-27 | verdict: keep
