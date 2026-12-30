@@ -262,7 +262,8 @@ assert.match(DECIDED_RULE,/ONE NUMBER RULE: each workflow has exactly one number
 {const d={workflows:[{workflow_id:'W1',go_live_week:3}]},f=t=>decidedFindings({'Prioritized opportunities':[{workflow_id:'W1',outcome:t}]},{decisions:d}).filter(x=>/puts go-live/.test(x.issue));
  assert.equal(f('Aim: missed appointments since go-live at Time log, read in week 8. Go-live is week 3.').length,0,'a measure week after go-live is not a go-live week');
  assert.equal(f('Month-end (week 6): go-lives stay on schedule.').length,0,'a holiday row is not a go-live week');
- for(const t of ['Go-live is week 5.','Before go-live in week 5, test it.','W1 goes live in week 5.','The week 5 go-live.'])assert.equal(f(t).length,1,t);}
+ assert.equal(f('Live from week 3; send it Monday.').length,0,'the decided week is fine');
+ for(const t of ['Go-live is week 5.','Before go-live in week 5, test it.','W1 goes live in week 5.','The week 5 go-live.','Live from week 5; send it Monday.'])assert.equal(f(t).length,1,t);}
  assert.ok(sharedPrompt('2026-12-16').includes('Martin Luther King Jr. Day (id mlk) on Monday 18 January 2027 (week 5)'),'the shared call is told the holiday');
  assert.match(DECIDED_RULE,/PLAN RULES: .*uses that rule's own words/,'every writer call carries the plan rules');
  assert.match(DECIDED_CHECK,/ONE finding under Global, naming the rule's topic and the exact heading of every section/,'the checker files one finding naming every section');}

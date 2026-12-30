@@ -103,3 +103,15 @@ console.log('BLUEPRINT_BUYER_VOICE_PASS volumes: handoff not reprinted, no propo
    for(const c of tab.cells||[])if(c.f){const x=c.f.startsWith('=')?c.f:'='+c.f;same(x,design.use+' '+x);same(c.ref+' '+x,c.ref);formulas++;}}}
  assert.ok(formulas>50,'the designs carry formulas: '+formulas);
  console.log('FORMULAS_NEVER_CITED_PASS '+formulas+' formulas');}
+
+// Paid division read 29 Dec 2026: the buyer's own answer "Microsoft 365 / E3" printed as "Microsoft 365 / source 1" in the
+// handoff and kit, and "comes with E3" became "comes with source 1". The buyer's words are never a citation.
+{const {buyerSourceCitations:cite}=await import('../server/buyer-voice.mjs');
+ const {citeIds}=await import('../assets/blueprint-view.js');
+ const m=new Map([['E1',2],['E3',1]]),words={quotes:['Microsoft 365 / E3'],buyerIds:new Set(['E3'])};
+ assert.equal(citeIds('Daily software: SAP; Microsoft 365 / E3; Power BI',m,words),'Daily software: SAP; Microsoft 365 / E3; Power BI','the buyer quote is kept whole');
+ assert.equal(citeIds('Copilot Chat comes with E3; Corporate IT confirms E3 includes it',m,words),'Copilot Chat comes with E3; Corporate IT confirms E3 includes it','a bare E-number the buyer wrote is their licence');
+ assert.equal(citeIds('Seat price (E3) and listed in E1',m,words),'Seat price (source 1) and listed in source 2','citation shapes still cite');
+ assert.equal(citeIds('Copilot Chat comes with E3',m),'Copilot Chat comes with source 1','with no buyer words nothing changes');
+ assert.equal(cite('Microsoft 365 / E3','Intake evidence (tools): Microsoft 365 / E3\n'),'Microsoft 365 / E3','the report supplies the buyer words');
+ console.log('buyer words never cite passes');}

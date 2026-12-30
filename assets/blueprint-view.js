@@ -195,7 +195,7 @@ const listText=(ids,map)=>{const ns=[...new Set(ids.map(i=>map.get(i)).filter(Bo
  return !ns.length?'':ns.length===1?'source '+ns[0]:'sources '+ns.slice(0,-1).join(', ')+' and '+ns.at(-1);};
 const eids=s=>s.match(/E[1-9]\d?/g)||[];
 // License SKUs like "Microsoft 365 E3", "Office 365 E5", or "E5 licensing/plan/agreement/seat" are product names, never evidence IDs.
-const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s+E[1-9]\d?|(?<=\b(?:included|covered|licensed)\s+(?:on|under|with|in)\s+)E[35]|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?|skus?)\b))\b/gi;
+const SKU=/\b(?:(?:(?:Microsoft|Office)\s+365|(?:M|O)365)\s*(?:\/\s*)?E[1-9]\d?|(?<=\b(?:included|covered|licensed)\s+(?:on|under|with|in)\s+)E[35]|E[1-9]\d?(?=\s+(?:licen[cs](?:e|es|ing)|plans?|tiers?|agreements?|tenants?|subscriptions?|seats?|users?|skus?)\b))\b/gi;
 // Spreadsheet cells and ranges ("E2:E1000", "$E2", "=E2") are never evidence IDs: a kit step read "select source 2:E1000".
 // A cell reference is never a source id (hostile read 15 Dec 2026: "TODAY()-E2" became "TODAY()-source 2"): after an operator or a
 // function's open paren or a comma with no space, as in formulas; around a colon range; after the word cell; or where the
@@ -237,8 +237,13 @@ function sheetCells(text,formulas){
  return [...text.matchAll(/\bE[1-9]\d?\b/g)].filter(m=>!cited.some(([a,z])=>m.index>=a&&m.index<z)).map(m=>[m.index,m.index+m[0].length]);
 }
 // Formulas and cell references, all found on the untouched text, then set aside as one piece each.
-function setAside(text,kept){
+// The buyer's own words are never a citation (paid division read 29 Dec 2026: the intake answer "Microsoft 365 / E3"
+// printed as "Microsoft 365 / source 1" 18 times): every intake quote the report carries is set aside whole, wherever it
+// is printed, and an E-number the buyer wrote is their product name, so a bare one in prose stays as written. Citations
+// keep their own shapes: "(E3)", "source E3", "per E3".
+function setAside(text,kept,quotes=[]){
  const spans=formulaSpans(text);
+ for(const q of quotes)for(let i=text.indexOf(q);i>=0;i=text.indexOf(q,i+q.length))spans.push([i,i+q.length]);
  spans.push(...sheetCells(text,spans));
  for(const re of [SKU,CELL])for(const m of text.matchAll(re))spans.push([m.index,m.index+m[0].length]);
  spans.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
@@ -248,16 +253,25 @@ function setAside(text,kept){
   out+=text.slice(at,from)+`\u0000KEPT${kept.push(text.slice(from,to))-1}\u0000`;at=to;}
  return out+text.slice(at);
 }
-export function citeIds(text,map){
+// The buyer's own quoted words in a report ("Intake evidence (key): …") that hold an E-number, longest first, and those
+// E-numbers: what setAside keeps whole and citeIds leaves as the buyer wrote them.
+let lastWords={report:null,words:null};
+export function buyerWords(report){
+ if(lastWords.report===report)return lastWords.words;
+ const quotes=typeof report==='string'?[...new Set([...report.matchAll(/^Intake evidence \([a-z0-9_]+\): (.+)$/gm)].map(m=>m[1].trim()).filter(q=>EANY.test(q)))]:[];
+ const words={quotes:quotes.sort((a,b)=>b.length-a.length),buyerIds:new Set(quotes.flatMap(q=>q.match(/\bE[1-9]\d?\b/g)))};
+ lastWords={report,words};return words;
+}
+export function citeIds(text,map,{quotes=[],buyerIds=new Set()}={}){
  if(typeof text!=='string'||!EANY.test(text))return text;
  const kept=[];
- const masked=setAside(text,kept);
+ const masked=setAside(text,kept,quotes);
  if(!EANY.test(masked))return text;
  let out=masked.replace(ESOURCE_WORD,(all,list)=>listText(eids(list),map)||'a vendor page');
  out=out.replace(/\s*\(([^()]*)\)/g,(all,inner)=>{if(!EANY.test(inner))return all;const kept=eids(inner).some(i=>map.has(i));
   return kept?all.replace(ELIST,m=>listText(eids(m),map)||'a vendor page'):'';});
  out=out.replace(EPREP,(all,list)=>{const t=listText(eids(list),map);return t?all.replace(list,t):'';});
- out=out.replace(ELIST,(m,at,whole)=>{const t=listText(eids(m),map)||'a vendor page';const start=at===0||/[.!?:]\s*$/.test(whole.slice(0,at));return start?t.charAt(0).toUpperCase()+t.slice(1):t;});
+ out=out.replace(ELIST,(m,at,whole)=>{if(eids(m).every(i=>buyerIds.has(i)))return m;const t=listText(eids(m),map)||'a vendor page';const start=at===0||/[.!?:]\s*$/.test(whole.slice(0,at));return start?t.charAt(0).toUpperCase()+t.slice(1):t;});
  // Tidy the prose first, then put the formulas and names back, so they come out byte for byte.
  return out.replace(/ {2,}/g,' ').replace(/ +([.,;:])/g,'$1').replace(/\u0000KEPT(\d+)\u0000/g,(_,i)=>kept[Number(i)]);
 }
@@ -371,8 +385,9 @@ function ownerNoteBox(note){
 // Returns the laid-out Blueprint, or null when the text is not in the known shape (the caller then shows it plain).
 export function renderBlueprint(text,{ownerNotes=''}={}){
  const parsed=parseBlueprint(text);if(!parsed)return null;
+ const words=buyerWords(text);
  // Display only: an evidence ID left inside a sentence reads as its source number (the PDF does the same with citeDeep).
- for(const s of parsed.sections)for(const r of s.records){for(const f of r.fields)f.value=citeIds(f.value,parsed.sourceIds||new Map());r.unknowns=r.unknowns.map(u=>citeIds(u,parsed.sourceIds||new Map()));}
+ for(const s of parsed.sections)for(const r of s.records){for(const f of r.fields)f.value=citeIds(f.value,parsed.sourceIds||new Map(),words);r.unknowns=r.unknowns.map(u=>citeIds(u,parsed.sourceIds||new Map(),words));}
  const note=typeof ownerNotes==='string'?ownerNotes.trim():'';
  const root=el('div','bp');
  const toc=el('nav','bp-toc');toc.setAttribute('aria-label','Blueprint contents');toc.append(el('p','bp-toc-title','Contents'));

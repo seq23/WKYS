@@ -1,7 +1,7 @@
 // Buyer-facing wording shared by the Blueprint PDF, the optional proposal and the AI handoff (fresh buyer read of a paid
 // TEST run, 6 Dec 2026: "Hours your team gets back" to a one-person bookkeeper; "seat listed in E3" beside an appendix
 // that numbers its sources 1, 2, ...). Display only: the stored, hashed report keeps its text and evidence IDs.
-import {parseBlueprint,citeIds,maskLicenseSkus,formulaSpans,OTHER_COLUMN} from '../assets/blueprint-view.js';
+import {parseBlueprint,citeIds,buyerWords,maskLicenseSkus,formulaSpans,OTHER_COLUMN} from '../assets/blueprint-view.js';
 export {maskLicenseSkus};
 
 // One person, from the intake only: the role answer is Solopreneur or a personal-automation buyer, or the "who helps"
@@ -31,7 +31,7 @@ function sourceNumbers(report,firstStepEarly){
 // the text belongs to.
 export function buyerSourceCitations(text,report,{firstStepEarly=true}={}){
  if(typeof text!=='string'||!/\bE[1-9]\d?\b/.test(text))return text;
- return citeIds(text,sourceNumbers(report,firstStepEarly));
+ return citeIds(text,sourceNumbers(report,firstStepEarly),buyerWords(report));
 }
 // Every string inside parsed Blueprint sections, in place.
 export function citeDeep(value,report){

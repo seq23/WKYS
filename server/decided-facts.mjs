@@ -471,7 +471,8 @@ export function decidedFindings(sections={},{decisions=null,ventures=null,data=n
    if(m[2]||Math.abs(Number(m[1])-sh)>1e-9)add(s.section,`${s.id} ${s.field} says "${m[0]}", but the plan decided ${sh} setup hours for ${s.id}: use the decided figure.`,true);}
   // Only go-live stated as the week ("Go-live is week 3", "goes live in week 3", "week 3 go-live"): a measure week after it
   // ("since go-live at Time log, read in week 8") or a holiday row ("(week 6): go-lives stay on schedule") is not one (18 Dec 2026).
-  for(const m of withoutCode(s.text,hs).matchAll(/\bgo(?:es)?[- ]live(?::|(?:\s+(?:is|in|on|starts|happens))+)\s+(?:in\s+)?week (\d)\b|\bweek (\d)\s+go[- ]live\b/gi)){const k=Number(m[1]||m[2]);
+  // "Live from week 4" is one too (paid division read 29 Dec 2026: week 4 beside the week-5 date Monday 1 February).
+  for(const m of withoutCode(s.text,hs).matchAll(/\bgo(?:es)?[- ]live(?::|(?:\s+(?:is|in|on|starts|happens))+)\s+(?:in\s+)?week (\d)\b|\bweek (\d)\s+go[- ]live\b|\blive from week (\d)\b/gi)){const k=Number(m[1]||m[2]||m[3]);
    if(k!==num(w.go_live_week))add(s.section,`${s.id} ${s.field} puts go-live in week ${k}, but the plan decided week ${num(w.go_live_week)} for ${s.id}: use the decided week.`,true);}
   const fields=PATH_FIELDS[s.section];
   if(fields?.includes(s.field)){const allowed=[w.client_text_tool,...arr(w.other_ai_tools)].map(str).filter(t=>t&&!isNone(t));
