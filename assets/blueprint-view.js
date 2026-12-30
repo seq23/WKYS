@@ -255,9 +255,9 @@ function setAside(text,kept,quotes=[]){
 }
 // The buyer's own quoted words in a report ("Intake evidence (key): …") that hold an E-number, longest first, and those
 // E-numbers: what setAside keeps whole and citeIds leaves as the buyer wrote them.
-let lastWords={report:null,words:null};
+let lastWords={report:undefined,words:null};
 export function buyerWords(report){
- if(lastWords.report===report)return lastWords.words;
+ if(lastWords.words&&lastWords.report===report)return lastWords.words;
  const quotes=typeof report==='string'?[...new Set([...report.matchAll(/^Intake evidence \([a-z0-9_]+\): (.+)$/gm)].map(m=>m[1].trim()).filter(q=>EANY.test(q)))]:[];
  const words={quotes:quotes.sort((a,b)=>b.length-a.length),buyerIds:new Set(quotes.flatMap(q=>q.match(/\bE[1-9]\d?\b/g)))};
  lastWords={report,words};return words;
