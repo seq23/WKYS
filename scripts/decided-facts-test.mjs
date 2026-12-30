@@ -87,7 +87,8 @@ for(const s of [DECIDED_RULE,DECIDED_CHECK])assert.match(s,/mask, redact or anon
 {const d=k=>({workflows:[{workflow_id:'W1',messages:[{name:'Pack ready',to:'Portco CFO',kind:k}]}]});
  assert.match(messageFindings({},d('staff'))[0].issue,/then who sends it and when:$/,'a staff note says who sends it');
  assert.match(messageFindings({},d('client'))[0].issue,/sent only after the Approver's yes:$/,'a client message waits for the yes');
- assert.match(DECIDED_RULE,/for a staff note or a reminder that goes out on its own, who sends it and when/);}
+ assert.match(DECIDED_RULE,/for a staff note or a reminder that goes out on its own, who sends it and when/);
+ assert.match(DECIDED_RULE,/stand-ins included, is someone who can already open it, and edit it if they enter anything, under the Folder access rule/);}
 assert.match(bad(d=>{d.workflows[0].setup_hours='4 to 6';}),/one number/,'a range of setup hours is refused');
 assert.match(bad(d=>{d.workflows[1].go_live_week=7;}),/go_live_week/,'a go-live outside the five weeks is refused');
 // One baseline, decided once (trial of 14 Dec 2026: week 1 and the roadmap gave two baseline days).

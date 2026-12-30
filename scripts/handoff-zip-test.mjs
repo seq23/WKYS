@@ -72,6 +72,10 @@ for(const [n,b] of entries){const t=Buffer.from(b).toString('utf8');assert.ok(!/
 assert.equal(SETUP_PATHS.length,13); // 29 Dec 2026: Copilot, Grok, Amazon Bedrock and any other AI added
 for(const id of ids){const f=[...entries.keys()].find(n=>n.startsWith(`workflows/${id}-`)&&n.endsWith('.md'));assert.ok(f,'workflow file missing: '+id);
  const t=get(f);assert.match(t,/## Done-test/);assert.match(t,/## Steps, settings and prompts/);
+ // The kit holds no practice cases, so every workflow file says who writes them (the division kit of 28 Dec 2026).
+ assert.match(t,/ask your AI to write them first: as many as the step says/);
+ // A fallback that names a person without edit access has a way through that widens nobody's access.
+ assert.match(t,/## Stepping in for someone\n\nIf a step asks you to enter figures or give a yes and you cannot open or edit the file it names/);
  const accept=doc.sections['Acceptance and rollback'].find(r=>r.workflow_id===id);if(accept)assert.ok(t.includes(String(accept.test).slice(0,30)),id+' file lacks its acceptance test');}
 assert.deepEqual(JSON.parse(get('your-answers.json')),answers,'your-answers.json is the buyer\'s own answers');
 
@@ -119,6 +123,7 @@ assert.equal(TERMINAL_SAFETY.length,4);
 const start=get('START-HERE.md');assert.match(start,/## Day 1: start here/);assert.match(start,/Mac:.*Windows:.*Chromebook:/s,'unzip steps per device when the device is not known');
 assert.ok(start.indexOf('Turn off training')<start.indexOf('Attach START-HERE.md'),'training off before any file is attached');
 const coach=get('SETUP-GUIDE-PROMPT.md');for(const q of [/how much time/i,/which computer/i,/sign off/i])assert.match(coach,q);
+assert.match(coach,/write them first, as many as the step names/);
 // K4 (hostile read 15 Dec 2026): the coach walks the Blueprint's own week-1 steps; no generic safety-app step, no settings step citing a file without them, no day-1 "first win" before the build.
 assert.doesNotMatch(coach,/authenticator|Step 0b|Your first win|training and memory off|pause after steps 2, 4 and 6|done looks like|If this fails/,'generic coach step back');
 assert.match(coach,/- Step W1\.1: Your Blueprint's week-1 step 1, as written: Week 1: run the /,'week-1 step not carried verbatim');
