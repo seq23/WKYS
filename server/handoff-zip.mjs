@@ -175,7 +175,7 @@ function guides(p){
  // account, or the logging question) comes before the first paste here too (paid owner read 29 Dec 2026: the guide pasted first).
  const SAFE_FIRST='Before you paste or attach anything, do step 2 of Day 1 in START-HERE.md: it is the one safety step for your setup.';
  const g=(file,who,needs,list,keys,extra='')=>{const [,mode,title,time]=SETUP_PATHS.find(x=>x[0]===file);
-  return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(mode==='terminal'?list:[list[0],SAFE_FIRST,...list.slice(1)])}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode,file)}${extra?`\n\n${extra}`:''}${keys.length?`\n\n---\n\n${sources(keys)}`:''}\n`];};
+  return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(mode==='web'?[list[0],SAFE_FIRST,...list.slice(1)]:list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode,file)}${extra?`\n\n${extra}`:''}${keys.length?`\n\n---\n\n${sources(keys)}`:''}\n`];};
  return Object.fromEntries([
   g('web/chatgpt','For you if you already use ChatGPT at chatgpt.com.','a ChatGPT account. A project holds 5 files on Free, 25 on Go and Plus, 40 on Business and Enterprise; you add 1.',[
    unzip,`Go to chatgpt.com and sign in${who}.`,
@@ -186,7 +186,7 @@ function guides(p){
    `Start a new chat inside the project and send: "${first}"`,
    `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['chatgpt_projects']),
   g('desktop/chatgpt','For you if you prefer an app on your Mac or Windows computer. The app uses the same ChatGPT account and projects as the website.','a ChatGPT account. Mac: macOS 14 or later (Apple silicon or Intel). Windows: Windows 10 or later.',[
-   `Make the project first in a browser: follow steps 1 to 6 of ${AI}/web/chatgpt.md. Projects you already have appear in the app under **Projects**.`,
+   `Make the project first in a browser: follow steps 1 to 7 of ${AI}/web/chatgpt.md. Projects you already have appear in the app under **Projects**.`,
    'Download the app from chatgpt.com/download, open the file and install it.',
    'Open the app and sign in with the same ChatGPT account.',
    'Select **ChatGPT** from the menu, then **Chat** from the toggle.',
@@ -230,7 +230,7 @@ function guides(p){
    `Send: "${first}"`,
    `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],[]),
   g('desktop/claude','For you if you prefer an app on your Mac or Windows computer. It signs in to the same Claude account as the website.','a Claude account. Mac: macOS 13 (Ventura) or later. Windows: Windows 10 or later.',[
-   `Make the project first in a browser: follow steps 1 to 6 of ${AI}/web/claude.md.`,
+   `Make the project first in a browser: follow steps 1 to 7 of ${AI}/web/claude.md.`,
    'Go to claude.ai/download, choose the Mac or Windows version and click **Download**.',
    'Open the downloaded file to install. Launch Claude from Applications (Mac) or the Start menu (Windows).',
    'Sign in with the same account you used for the project.',

@@ -405,3 +405,15 @@ console.log('handoff-zip-test: ok');
   }
   assert.match(day1,/Where a setup guide was checked against a vendor's own help pages, it lists them, with the date, at its end\./,fam+': no single check date over guides checked on different days');}}
 console.log('handoff-zip-test: major AIs ok');
+
+// Review 29 Dec 2026: a step added to the web guides pushed the upload past the desktop guides' "steps 1 to 6", so a desktop
+// buyer's project had no Blueprint. The last step a desktop guide sends the buyer to is the web guide's upload.
+for(const app of ['chatgpt','claude']){
+ const desk=built.files[`your-ai-system/desktop/${app}.md`],web=built.files[`your-ai-system/web/${app}.md`];
+ if(!desk||!web)continue;
+ const n=Number(/follow steps 1 to (\d+) of your-ai-system\/web\//.exec(desk)?.[1]);
+ const step=new RegExp(`^${n}\\. (.+)$`,'m').exec(web)?.[1]||'';
+ assert.match(step,/everything-in-one\.txt/,`desktop ${app}: step ${n} of the web guide is the upload`);
+ assert.ok(!new RegExp(`^${n+1}\\. .*everything-in-one\\.txt`,'m').test(web),`desktop ${app}: nothing after step ${n} is the upload`);
+}
+console.log('desktop guides reach the upload step');
