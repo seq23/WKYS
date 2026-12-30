@@ -171,8 +171,11 @@ function guides(p){
  // A setup guide already starts the AI, so it sends the buyer to Day 0 and past Day 1's own start (paid technology read
  // 29 Dec 2026: "follow the three steps" sat beside a Day 1 of six steps and a second way to start).
  const firstPrompt=`Type your first prompt: "${first} Read ${ONE_FILE} and ../START-HERE.md first, then follow START-HERE.md, Day 0 first." It asks a few setup questions first. Nothing is sent, bought or connected without ${p.solo?'your':"the Approver's"} yes.`;
+ // A web or desktop guide starts the AI itself, so START-HERE's Day 1 safety step (step 2: training and memory off, the work
+ // account, or the logging question) comes before the first paste here too (paid owner read 29 Dec 2026: the guide pasted first).
+ const SAFE_FIRST='Before you paste or attach anything, do step 2 of Day 1 in START-HERE.md: it is the one safety step for your setup.';
  const g=(file,who,needs,list,keys,extra='')=>{const [,mode,title,time]=SETUP_PATHS.find(x=>x[0]===file);
-  return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(list)}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode,file)}${extra?`\n\n${extra}`:''}${keys.length?`\n\n---\n\n${sources(keys)}`:''}\n`];};
+  return [file,`# Set up: ${title}\n\n${mode==='terminal'?safetyBlock()+'\n\n':''}${who}\n\n**You need:** ${needs}\n\n**Time:** ${time} to your first result.\n\n## Steps\n\n${steps(mode==='terminal'?list:[list[0],SAFE_FIRST,...list.slice(1)])}\n\n## ${check.split('. ')[0]}\n\n${check.slice(check.indexOf('. ')+2)} ${fix(mode,file)}${extra?`\n\n${extra}`:''}${keys.length?`\n\n---\n\n${sources(keys)}`:''}\n`];};
  return Object.fromEntries([
   g('web/chatgpt','For you if you already use ChatGPT at chatgpt.com.','a ChatGPT account. A project holds 5 files on Free, 25 on Go and Plus, 40 on Business and Enterprise; you add 1.',[
    unzip,`Go to chatgpt.com and sign in${who}.`,
@@ -181,14 +184,14 @@ function guides(p){
    `Open ${AI}/chatgpt-instructions.txt, copy all of it, and paste it into the **Instructions** field.`,
    `Upload ${AI}/${ONE_FILE} to the project's files.`,
    `Start a new chat inside the project and send: "${first}"`,
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],['chatgpt_projects']),
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['chatgpt_projects']),
   g('desktop/chatgpt','For you if you prefer an app on your Mac or Windows computer. The app uses the same ChatGPT account and projects as the website.','a ChatGPT account. Mac: macOS 14 or later (Apple silicon or Intel). Windows: Windows 10 or later.',[
    `Make the project first in a browser: follow steps 1 to 6 of ${AI}/web/chatgpt.md. Projects you already have appear in the app under **Projects**.`,
    'Download the app from chatgpt.com/download, open the file and install it.',
    'Open the app and sign in with the same ChatGPT account.',
    'Select **ChatGPT** from the menu, then **Chat** from the toggle.',
    `Under **Projects**, open "${label}" and choose **Chat**. Send: "${first}"`,
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],['chatgpt_desktop','chatgpt_mac']),
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['chatgpt_desktop','chatgpt_mac']),
   g('web/claude','For you if you use Claude at claude.ai.','a Claude account. Projects are on every plan; the free plan allows up to five projects.',[
    unzip,`Go to claude.ai and sign in${who}.`,
    'Move your pointer to the left edge to open the sidebar and select **Projects** (or go to claude.ai/projects).',
@@ -196,21 +199,21 @@ function guides(p){
    `Click **Set project instructions**. Open ${AI}/CLAUDE.md, copy all of it, paste it in and click **Save instructions**.`,
    `On the project's main page, click **+** and add ${AI}/${ONE_FILE}.`,
    `Start a chat in the project and send: "${first}"`,
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],['claude_projects']),
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['claude_projects']),
   g('web/copilot','For you if your company uses Microsoft 365 Copilot or Copilot Chat on your work account.','a Microsoft 365 work account with Copilot Chat or a Microsoft 365 Copilot license, and OneDrive or SharePoint. Microsoft is renaming Notebooks to Workspaces in December 2026, so you may see either name.',[
    unzip,`Go to m365.cloud.microsoft and sign in with your work account${who}.`,
    'Select **Notebooks** in the left navigation (it may say **Workspaces**), then **All notebooks**, then **New notebook**.',
    `Name it "${label}". Under **Add content to References**, select **Upload** and add ${AI}/${ONE_FILE}. Select **Create**.`,
    `Open the notebook, select **More options** (...) at the top right, then **Instructions**. Open ${AI}/AGENTS.md, copy all of it, paste it in and select **Save**.`,
    `Start a chat in the notebook and send: "${first}"`,
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],['copilot_notebooks','copilot_instructions','copilot_license']),
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['copilot_notebooks','copilot_instructions','copilot_license']),
   g('web/grok','For you if you use Grok at grok.com.','a Grok account.',[
    unzip,`Go to grok.com and sign in${who}.`,
    `Open **Projects** (grok.com/project) and start a new project. Name it "${label}".`,
    `Upload ${AI}/${ONE_FILE} to the project.`,
    `If the project has a box for instructions, open ${AI}/AGENTS.md, copy all of it and paste it there. If it has none, paste it as your first message in the project.`,
    `Start a chat in the project and send: "${first}"`,
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],['grok_projects']),
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['grok_projects']),
   g('web/bedrock','For you if your company runs AI through Amazon Bedrock on AWS. Your AWS administrator may need to give you access first.','a login to your company\'s AWS account with Amazon Bedrock access. Some models ask for a one-time use-case form the first time they are used; your administrator can fill it in.',[
    unzip,'Sign in to the AWS console with your work login and open **Amazon Bedrock**.',
    'Check that the Region selected in the AWS console is one your company approved for this data.',
@@ -219,20 +222,20 @@ function guides(p){
    `Open ${AI}/AGENTS.md, copy all of it and paste it in as the system prompt, or as your first message if there is no system prompt box. Then open ${AI}/${ONE_FILE}, copy all of it and paste it into the chat. Paste it, do not attach it: one Bedrock chat takes five documents in total, and Day 1 uses all five. If the text is too long to paste, paste only the file in the workflows folder for the task you are doing.`,
    `Send: "${first}"`,
    'The playground does not keep your setup between sessions, so keep AGENTS.md and the one file where you can paste them again, or ask your administrator for a saved app built on Bedrock.',
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],['bedrock_access','bedrock_playgrounds','bedrock_logging','bedrock_documents','bedrock_regions']),
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['bedrock_access','bedrock_playgrounds','bedrock_logging','bedrock_documents','bedrock_regions']),
   g('web/any-ai','For any other AI your company approves, or one you choose. This kit works in any AI that takes a file or long instructions.','an account with that AI.',[
    unzip,'Open the AI and look for a place that keeps standing instructions and files. It is often called a project, notebook, workspace, gem or custom assistant.',
    `Open ${AI}/AGENTS.md, copy all of it and paste it into that place's instructions. If there is no instructions box, paste it as your first message.`,
    `Add ${AI}/${ONE_FILE} as a file. If the AI takes no files, paste the file's text.`,
    `Send: "${first}"`,
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],[]),
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],[]),
   g('desktop/claude','For you if you prefer an app on your Mac or Windows computer. It signs in to the same Claude account as the website.','a Claude account. Mac: macOS 13 (Ventura) or later. Windows: Windows 10 or later.',[
    `Make the project first in a browser: follow steps 1 to 6 of ${AI}/web/claude.md.`,
    'Go to claude.ai/download, choose the Mac or Windows version and click **Download**.',
    'Open the downloaded file to install. Launch Claude from Applications (Mac) or the Start menu (Windows).',
    'Sign in with the same account you used for the project.',
    `Open the "${label}" project and start a chat in it. Send: "${first}" If the project does not show in the app, use it on claude.ai in your browser: it is the same account.`,
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],['claude_desktop','claude_projects']),
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['claude_desktop','claude_projects']),
   g('terminal-mode/claude-code','For you, or the person who builds for you, if you want Claude to make real files (templates, checklists, small scripts) in a folder on your computer.','a Claude Pro, Max, Team or Enterprise plan, or a Console account (the free plan does not include Claude Code). Mac: macOS 13 or later. Windows: Windows 10 (1809) or later.',[
    'Open a terminal. Mac: the Terminal app. Windows: PowerShell. New to terminals? Anthropic\'s guide: code.claude.com/docs/en/terminal-guide',
    'Install Claude Code. Mac, Linux or WSL: curl -fsSL https://claude.ai/install.sh | bash — Windows PowerShell: irm https://claude.ai/install.ps1 | iex — Windows CMD: curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd',
@@ -247,7 +250,7 @@ function guides(p){
    'In the sidebar, click **Customize** (if you do not see it, click **More** first), then click **Skills** at the top.',
    `Click **Create**, then **Upload**. Select the folder ${AI}/skills/gemini-skill (it holds SKILL.md and the Blueprint file). Click **Open**, then **Upload**, review the skill and click **Create**.`,
    `In a new chat, type / (or @) and select the skill spry-ai-blueprint. Then send: "${first}"`,
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],['gemini_skills','gemini_transition','gemini_gems'],
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['gemini_skills','gemini_transition','gemini_gems'],
    `## Work account that still has Gems (until March 2027)\n\n${steps(['On gemini.google.com, open **Settings**, then select **Gems**, then click **New Gem**.',`Name it, then paste all of ${AI}/gemini-gem.txt into the instructions.`,`Under **Knowledge**, click **Add files** and add ${AI}/${ONE_FILE}.`,`Click **Save**, open the Gem and send: "${first}"`])}`),
   g('terminal-mode/gemini-cli','Google has two terminal tools. **Gemini CLI** is now for Gemini Code Assist Standard or Enterprise licenses (Google Cloud). Personal Google accounts on Free, Google AI Pro or Ultra moved to **Antigravity CLI** on 18 June 2026. Pick the one your plan uses.','a terminal (Mac: Terminal; Windows: PowerShell) and the Google plan named above.',[
    folder,
@@ -269,7 +272,7 @@ function guides(p){
    `In Cursor, open the ${AI} folder.`,
    `Cursor reads AGENTS.md from the top of the folder, so your setup is already in place. Optional: to make it an always-on project rule, the same text is in ${AI}/skills/cursor/.cursor/rules/spry-blueprint.mdc; copy the .cursor folder to the top of any project you want it in (the folder name starts with a dot, so your file browser may hide it).`,
    `Open Cursor's agent chat and send: "${first} Read ${ONE_FILE} and ../START-HERE.md first, then follow START-HERE.md, Day 0 first."`,
-   `Then do Day 0 in START-HERE.md. Your AI is already started, so skip Day 1's download, attach and paste steps and answer its questions.`],['cursor_rename','cursor_download','cursor_rules'])]);
+   `Then do steps 1 and 2 of Day 0 in START-HERE.md. Your AI is already started, so skip Day 0 step 3 and the rest of Day 1, and answer its questions. When it asks for INTERVIEW-ME.md, GATHER-FIRST.md or SETUP-GUIDE-PROMPT.md, paste that file in from your kit folder.`],['cursor_rename','cursor_download','cursor_rules'])]);
 }
 
 // One setup guide in all three modes, the recommended one first (PD156). sections: {web, desktop, terminal} bodies.
@@ -596,7 +599,7 @@ return `## ${id} — ${p.names[id]}\n\n${legal?`- ${legal}\n`:''}- Owner: ${p.ac
   '## Nothing gets left behind',
   `${OPEN_WORK} is your one list of what is not finished. Your AI reads it at the start of a chat, says what is still open, and adds anything it skips (the rule is called SHIP READY and is already in your rules files). Ask "what's left?" any time. ${platformOf(rec,setup.ai)==='Amazon Bedrock'?`Using the Bedrock playground? It keeps nothing between sessions: when your AI prints a newer list, save it over ${OPEN_WORK} and paste it into your next chat.`:platformOf(rec,setup.ai)==='Copilot'?`Using your Copilot notebook? Keep ${OPEN_WORK} in its References; when your AI prints a newer list, replace the file with it, or paste the list into your next chat.`:`Using a chat app? Add ${OPEN_WORK} to your project's files; when your AI prints a newer list, replace the file with it, or paste the list into your next chat.`} You can say "leave that out" and it is not raised again. Nothing on the list is sent, bought, deleted or made live without ${p.v.solo?'your':"the Approver's"} yes.`,
   '## Reference',
-  `The three steps above are all you need to start. Everything else in this folder waits until a step names it.${onPhone(answers)?` The desktop-app and terminal steps in ${AI}/ are for a computer: skip them on your phone.`:''}`,
+  `The steps above are all you need to start. Everything else in this folder waits until a step names it.${onPhone(answers)?` The desktop-app and terminal steps in ${AI}/ are for a computer: skip them on your phone.`:''}`,
   [onPhone(answers)?`- ${AI}/ — your AI system: the web steps, the rules files, skills and prompts.`:`- ${AI}/ — your AI system: SETUP.md (three modes), a guide per tool, the rules files, skills and prompts.`,
    `- ${OPEN_WORK} — your one list of what is not finished yet.`,
    ...(dashboard?['- dashboard/ — your private dashboard page and its setup guide, in three modes.']:[]),

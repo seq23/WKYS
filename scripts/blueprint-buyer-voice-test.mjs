@@ -114,4 +114,5 @@ console.log('BLUEPRINT_BUYER_VOICE_PASS volumes: handoff not reprinted, no propo
  assert.equal(citeIds('Seat price (E3) and listed in E1',m,words),'Seat price (source 1) and listed in source 2','citation shapes still cite');
  assert.equal(citeIds('Copilot Chat comes with E3',m),'Copilot Chat comes with source 1','with no buyer words nothing changes');
  assert.equal(cite('Microsoft 365 / E3','Intake evidence (tools): Microsoft 365 / E3\n'),'Microsoft 365 / E3','the report supplies the buyer words');
+ assert.equal(citeIds('Copilot Chat is on Microsoft 365 (E3) today (E1)',m),'Copilot Chat is on Microsoft 365 (E3) today (source 2)','a licence in brackets is a licence');
  console.log('buyer words never cite passes');}
