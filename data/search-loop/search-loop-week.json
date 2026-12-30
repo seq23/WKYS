@@ -2,13 +2,13 @@
   "schema": "search-loop-week-v1",
   "week": "2026-W53",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-29T10:20:04.828Z",
+  "generated_at": "2026-12-30T10:19:42.569Z",
   "state": "off",
   "published": 0,
   "indexed": 0,
   "pace": 0,
   "ai_visitors": 0,
-  "ai_bot_hits": 269,
+  "ai_bot_hits": 556,
   "conversions": "not read: no conversion source configured for this site (form fills / checkouts)",
   "wins": 0,
   "undone": 0,
@@ -16,14 +16,15 @@
   "held_by_cap": 0,
   "redirected": [],
   "cap": {
-    "max_live_pages": 42,
+    "max_live_pages": 74,
     "live": 0,
-    "room": 42,
-    "why": "up from 38 to 42: Google impressions 1184 in the last 28 days beat 0 in the 28 before"
+    "room": 74,
+    "why": "up from 42 to 74: her blitz ask (29 Dec 2026): 32 Semrush and Blue Ocean fan-out pages across all 7 clusters selling /blueprint; the site may lift a page limit for a blitz, the quality bar does not move"
   },
   "notes": [
     "Search loop is switched off (mode=off)",
-    "Search Console measurement run. No publishing, discovery, or indexing submissions ran."
+    "Search Console measurement run. No publishing, discovery, or indexing submissions ran.",
+    "Sitewide sitemap coverage (snapshot 2026-12-30): 106/205 indexed; 47 discovered; 1 crawled-not-indexed; 51 unknown. Weekly indexed counts only Search Loop-managed pages."
   ],
   "lanes": {
     "ratio": {
@@ -68,12 +69,48 @@
     "queued": []
   },
   "seeds": {
-    "configured": 10,
+    "configured": 23,
     "built": [],
     "strengthened": [],
     "answered_by": [],
     "refused": [],
     "queued": [
+      {
+        "query": "google workspace gemini vs chatgpt business for a small team",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "microsoft 365 copilot vs claude team for finance and operations",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "how to use ai with xero or quickbooks for month end close",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "how to use ai with jobber for plumbing and hvac estimates",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "cheapest calendly and jotform alternative on your own domain",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "before you cancel wix or webflow what to move first",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "how to stop employees from pasting client data into personal chatgpt",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "how to use ai to organize school emails and family calendars safely",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "how to use ai for order entry and quoting in wholesale distribution",
+        "reason": "FIND has not read this seed yet"
+      },
       {
         "query": "what should a small business ai assessment deliver",
         "reason": "FIND has not read this seed yet"
@@ -113,8 +150,24 @@
       {
         "query": "ai intake calls and paperwork for bail bond agency privacy compliance",
         "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "is a paid ai readiness assessment worth it for a small business",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "ai answering service and paperwork automation setup for bail bond agency",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "ai implementation firm for small holding company with multiple businesses",
+        "reason": "FIND has not read this seed yet"
+      },
+      {
+        "query": "hire full time ai person or outside firm for hvac and plumbing roll up",
+        "reason": "FIND has not read this seed yet"
       }
     ]
   },
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/52499674192"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/52729519844"
 }
