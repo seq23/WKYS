@@ -185,7 +185,7 @@ export const safetyLines=f=>f.sides.map(([side,level])=>`${SIDE_NAMES[side]}: ${
 const recordsLine=f=>f.inside?'Regulated and personal records stay only in my company\'s approved tools.':f.phone?'Regulated and personal records stay only in tools approved for them.':'Regulated and personal records stay on my computer or in approved tools.';
 export const alwaysOn=f=>[`Nothing is sent, posted, paid, deleted or filed without ${oneBuyer(f.family,f.a)?'my yes':"the Approver's yes"}.`,
  'Never ask me for a password, code, card number or key in this chat. Secrets go in my password manager or in the tool\'s own secret store.',
- 'Never go over the spend cap written in PLAN.md, and never switch on auto-reload. Anything over it is held, not suggested.',
+ 'Never go over the monthly spend cap we set (until one is set, buy nothing new), and never switch on auto-reload. Anything over it is held, not suggested.',
  recordsLine(f)];
 // What night shift needs depends on the AI (29 Dec 2026). A Copilot scheduled prompt runs with no computer left on,
 // and Grok has no scheduled way at all, so neither waits for, records or asks about "a computer stays on".

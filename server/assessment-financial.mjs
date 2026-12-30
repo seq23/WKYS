@@ -38,8 +38,9 @@ const END='--- END SPRY FINANCIAL MODEL ---';
 // Wording 6 (class G, 16 Dec 2026): wording 5 plus, when a quote is still open inside the budget, what the priced items
 // commit, what is left for the quote and what happens to a quote above it. Wording 5 is kept only so stored blocks verify.
 // Wording 7 (PE buyer read, 27 Dec 2026): the monthly value of capacity is printed exactly, not rounded to dollars with ".00".
-export const FINANCIAL_WORDING=8;
-export const FINANCIAL_WORDINGS=Object.freeze([8,7,6,5,4,3,2,1]);
+// Wording 9 (PE buyer read, 29 Dec 2026): an estimated task says which answer was "Not sure".
+export const FINANCIAL_WORDING=9;
+export const FINANCIAL_WORDINGS=Object.freeze([9,8,7,6,5,4,3,2,1]);
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2});
 const money=cents=>usd.format(cents/100);
 const decimal=n=>(n/100).toFixed(2);
@@ -259,7 +260,7 @@ function costsAndCapacity(answers,m,wording=FINANCIAL_WORDING){
   // labelled national median; each is said as such, never as the buyer's own figure.
   const fromPlan=planned&&answers.finance_hours_from_plan==='yes',note=Object.values(ROLE_MEDIANS).find(r=>r.label===answers.finance_hourly_note)?.label;
   const value=note?`at ${money(rate)} an hour (you answered Not sure, so this uses the ${note})`:`at your hourly value of ${money(rate)}`;
-  lines.push(`${planned?'Hours a week the planned workflows free (Prioritized opportunities)':'Hours a week you said AI could help with'}: ${hrs(weekly)}${fromPlan?' (the plan\'s own estimates, because you were not sure of the minutes; '+(wording>=8?'the plan measures them in its first weeks':'week 1 measures them')+')':''}. To stay conservative this plan counts ${b.realization_percent}% of them: ${hrs(month)} a month, worth ${money(wording>=7?Math.round(b.annual_capacity_value_cents/12):Math.round(b.annual_capacity_value_cents/1200)*100)} a month of capacity ${value}; it is time, not cash.`);
+  lines.push(`${planned?'Hours a week the planned workflows free (Prioritized opportunities)':'Hours a week you said AI could help with'}: ${hrs(weekly)}${fromPlan?' (the plan\'s own estimates, because '+(wording>=9?'you answered Not sure on the minutes for at least one task':'you were not sure of the minutes')+'; '+(wording>=8?'the plan measures them in its first weeks':'week 1 measures them')+')':''}. To stay conservative this plan counts ${b.realization_percent}% of them: ${hrs(month)} a month, worth ${money(wording>=7?Math.round(b.annual_capacity_value_cents/12):Math.round(b.annual_capacity_value_cents/1200)*100)} a month of capacity ${value}; it is time, not cash.`);
   const setup=priced?m.plan_setup_cents:i.finance_setup_usd,monthly=priced?m.plan_recurring_cents:i.finance_recurring_usd;
   // Quote-only items (design v7, p1b): named beside the total as priced on request (line-sets vendor_quote_only_total), never a figure.
   const notCounting=quotes?', '+quoteItems(quotes).map(q=>q.endsWith(BILLED_BY_USE)?'not counting '+q.slice(0,-BILLED_BY_USE.length)+', billed by use':line('vendor_quote_only_total').replace('[Vendor]',q)).join('; '):'';

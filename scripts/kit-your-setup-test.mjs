@@ -143,6 +143,10 @@ const phoneRegulated=setupFacts({device:'phone',c7b:['hipaa']},{});
 assert.equal(phoneRegulated.phone,true,'premise');
 assert.match(alwaysOn(phoneRegulated).at(-1),/approved for them/);
 assert.ok(!/computer/i.test(alwaysOn(phoneRegulated).at(-1)));
+// The spend cap line points at no file the kit does not create, and says what to do before a cap exists.
+const capRule=alwaysOn(phoneRegulated).find(x=>/spend cap/.test(x));
+assert.doesNotMatch(capRule,/PLAN\.md/);
+assert.match(capRule,/until one is set, buy nothing new/);
 const phoneBuild=part(pickSection(bought,phoneRegulated),'BUILD');
 assert.match(phoneBuild,/scheduled tasks in your AI plan/,'a phone-only owner builds in the AI plan');
 assert.doesNotMatch(phoneBuild,/your own computer/);

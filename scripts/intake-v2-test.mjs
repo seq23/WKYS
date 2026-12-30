@@ -309,6 +309,8 @@ assert.match(readFileSync(new URL('../assets/intake-v2-form.js',import.meta.url)
  const rt=I.retickRecipients({c1:'owner',c1b:'staffing',c5:['customer_messages','spending']});assert.deepEqual(rt.c5.sort(),['msg_candidates','msg_clients','msg_suppliers','spending'].sort(),'picking the industry splits the customer approval');
  assert.ok(I.normalizeIntakeV2({...own,c5:[]}).c5.includes('pay_change'),'a caller cannot drop the payment-detail approval');
  assert.ok(I.approvalsOf({c5:I.NOT_SURE}).includes('pay_change')&&I.ALL_FIELDS.get('c5').locked.includes('pay_change'));
+ {const x=I.approvalsOf({c1:'individual',c5:['customer_messages']});
+  assert.ok(!x.includes('customer_messages'),'a generic tick is never printed as a raw id: '+x);assert.ok(x.length>1);}
  // The three-choice data rule.
  const c7a=I.ALL_FIELDS.get('c7a');assert.deepEqual(I.DATA_CHOICES.map(x=>x.id),['never','approved','fine']);
  assert.equal(c7a.prefill('owner').passwords,'never');assert.equal(c7a.prefill('pe').fund_lp,'never');assert.equal(c7a.prefill('pe').company_financials,'approved');

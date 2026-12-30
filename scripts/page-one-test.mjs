@@ -55,6 +55,8 @@ assert.equal(hc.role_hours_week,5,'only the csr card counts (a free-text who nev
 // P2e every-unit cap: home services states no call volume, so tile 1 is hours only, with the reason kept for the page.
 assert.equal(hc.units,null);assert.equal(hc.line,null);assert.match(hc.volume_note,/never counts more than you handle today/);
 assert.doesNotMatch(pageOneFacts({answers:hvac}).tiles.tile1,/more booked calls/);assert.equal(pageOneFacts({answers:hvac}).tiles.volume_note,hc.volume_note);
+// Hours back are what the plan aims for, never a promise the buyer already has them.
+assert.match(pageOneFacts({answers:hvac}).tiles.tile1,/is the aim, to put toward /);
 // A role-limited pack with a stated volume converts only the capacity role's freed hours, capped at what it handles today.
 const pma={c1:'owner',c1b:'property_mgmt',pm_managers:'2',pm_doors:'500_2000',time_back:['grow'],wf:[card('calls',{freq_n:60,minutes:'5',who_role:'property_manager'}),card('quotes',{freq_n:10,minutes:'30',who:'PM'})]};
 const pc=capacity(pma,rankCards(pma));
