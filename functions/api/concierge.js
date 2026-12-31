@@ -7,7 +7,7 @@ import {takeCall,recordSpend,countReading,neuronsUsed,alexConfigured,ANSWER_MODE
 import {APPROVAL_LINE,FACT_AMOUNTS,ALEX_LINK_PATHS,AGENCY_LINE,chatGrid} from '../../server/alex-facts.mjs';
 import {alexSystem,GUIDE_PATHS} from '../../server/alex-prompt.mjs';
 import {readySay,mentions,READY,READY_MAX_CHARS,readyByWords,namesDearerOffer} from '../../server/alex-ready.mjs';
-import {weighsPrice,askReading,readMessages,parseRead,OFFERS,READ_MAX_TOKENS} from '../../server/concierge-read.mjs';
+import {weighsPrice,noPitch,askReading,readMessages,parseRead,OFFERS,READ_MAX_TOKENS} from '../../server/concierge-read.mjs';
 import {alertAlexDown,alertAllowanceUsed,alertAnswerHeld,alertSpendStop} from '../../server/concierge-alert.mjs';
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers});
@@ -277,7 +277,9 @@ export async function onRequestPost({request,env,waitUntil}){
   const sensitiveNow=insight.route==='human_review',wanted=(heard||identifyAlexSignals(line)).delivery;
   const handsOn=wanted==='custom'||wanted==='done_for_you'&&!declined.includes('transformation');
   const dearer=declined.length&&!handsOn?OFFERS.slice(OFFERS.indexOf(declined[0])+1).filter(o=>!settled.reopened.includes(o)):[];
-  const quiet=askedPrice?declined:OFFERS.filter(o=>sensitiveNow||declined.includes(o)||dearer.includes(o));
+  // "Skip the sales pitch": nothing paid in this one answer, unless the same line asks a price or about an offer.
+  const pitchless=noPitch(line)&&!askedPrice&&!asksAbout(line).length&&!sensitiveNow;
+  const quiet=askedPrice?declined:OFFERS.filter(o=>pitchless||sensitiveNow||declined.includes(o)||dearer.includes(o));
   // The fixed words answer only the line that is itself sensitive: with no reading of it (or one that missed what the words caught) it is treated as
   // judging a person, the stricter of the two. A later line after it keeps the offers and tools away but gets an answer, not the same sentence again.
   const about=heard?.about||(identifyAlexSignals(line).risk?'people':null),say=about&&PERSON_FIRST[about];
@@ -296,7 +298,7 @@ export async function onRequestPost({request,env,waitUntil}){
   // A decision about a person gets no guide, tool or sales context: the small model built an offer of help out of it (27 Dec 2026, tenants to approve).
   const base=alexSystem([...(noPrice?OFFERS:quiet),...(sensitiveNow&&!askedPrice?['tools']:[])])
    +(sensitiveNow&&!askedPrice?'':`\nSelf-reported sales context (not verified): route=${insight.route}; scope=${fit.scope||'unknown'}; delivery=${fit.delivery||'unknown'}; role=${fit.role||'unknown'}. The route is not approval and must not override safety constraints.`)
-   +turnNotes({declined:quiet.length===OFFERS.length&&declined.length&&!sensitiveNow?quiet:declined,now:declined.filter(o=>!before.includes(o)),money:Boolean(heard?.money)&&!aboutOpen,sensitive:about||(sensitiveNow?'earlier':null),asked:askedPrice})
+   +(pitchless?'\nFOR THIS VISITOR NOW: They asked for no sales talk. Answer the question itself, with your honest view and no paid offer. End with one free next step: a free guide that fits, or our free AI tools at /free-ai-tools.':turnNotes({declined:quiet.length===OFFERS.length&&declined.length&&!sensitiveNow?quiet:declined,now:declined.filter(o=>!before.includes(o)),money:Boolean(heard?.money)&&!aboutOpen,sensitive:about||(sensitiveNow?'earlier':null),asked:askedPrice}))
    +(weighing?`\nThey are weighing the price. In one short sentence say whether it fits what they told you, then one with ${offerFacts.assessment.display}, paid once, and /blueprint. A grid comparing it with a typical agency assessment shows under your answer, so list nothing from it.`
     :askedPrice&&!quiet.length?`\nWith the Blueprint price, add: "${AGENCY_LINE}" and link /agency-ai-assessment-vs-ai-blueprint.`:'');
   // 3. The answer. If it breaks a rule, ONE more call (counted against the same budget) with the broken rule named. Never a canned answer.
