@@ -139,7 +139,7 @@ export function createAdvisorConversation(policy=sharedSalesPolicy,send=fetch){
  if(version!==epoch){policy.recommend(q);return {ok:false,error:'stale'};}
  const read=res?.ok&&data?.ok===true?data.read:null,suggested=policy.recommend(q,read),prefs=policy.preferences(),insight=discovery.update(q,read);
  const offer=insight.route==='human_review'?null:prefs.rejected.includes(insight.offer)?null:insight.offer||suggested;
- if(res?.ok&&data?.ok===true&&typeof data.answer==='string'&&data.answer.trim()&&allowsAdvice(data.answer,prefs)){turn.a=data.answer;return {ok:true,answer:data.answer,offer,insight};}
+ if(res?.ok&&data?.ok===true&&typeof data.answer==='string'&&data.answer.trim()&&allowsAdvice(data.answer,prefs)){turn.a=data.answer;return {ok:true,answer:data.answer,offer,insight,grid:data.grid};}
  return {ok:false,error:!res?'network':typeof data?.error==='string'?data.error:'http_'+res.status,offer,insight};
  }};}};
 }

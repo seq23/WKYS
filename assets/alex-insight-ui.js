@@ -26,3 +26,17 @@ export function showAlexInsight(container,insight,prefs, surface='widget'){
  const disclaimer=document.createElement('small');disclaimer.textContent='A first guess from what you typed. No scope, eligibility, budget, quote or outcome is verified here.';
  box.append(disclaimer);
 }
+// The agency grid under an answer about whether it is worth it. The rows come with the answer, from site/comparison-grid.mjs, and are set as text only.
+export function showAlexGrid(container,grid,after=null){
+ if(!Array.isArray(grid?.rows)||!Array.isArray(grid.columns))return;
+ const make=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x;};
+ const box=make('div');box.className='alex-grid';
+ const table=make('table'),head=make('thead'),top=make('tr'),body=make('tbody');table.setAttribute('aria-label',grid.columns.filter(Boolean).join(' compared with '));
+ for(const c of grid.columns){const th=make(c?'th':'td',c);if(c)th.setAttribute('scope','col');top.append(th);}
+ head.append(top);
+ for(const r of grid.rows){const tr=make('tr');r.forEach((c,i)=>{const cell=make(i?'td':'th',c);if(!i)cell.setAttribute('scope','row');tr.append(cell);});body.append(tr);}
+ table.append(head,body);
+ const more=make('a',grid.more);more.href=/^\/[a-z0-9-]+$/.test(grid.href)?grid.href:'/blueprint';
+ box.append(table,more,make('small',grid.note));
+ if(after)after.after(box);else container.replaceChildren(box);
+}

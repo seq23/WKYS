@@ -6,13 +6,18 @@
 // Transformation or the Partnership never gets one: these are about the Blueprint.
 // A line gets one in two ways: it is one of the wordings below, letter for letter (no model call at all), or the reading of the line says it asks just that.
 import {offerFacts} from '../assets/offer-facts.js';
-import {usd,REFUND_DOLLARS,REFUND_FEE_DOLLARS,REFUND_CANCEL_HOURS,APPROVAL_LINE} from './alex-facts.mjs';
+import {AGENCY_LINE,usd,REFUND_DOLLARS,REFUND_FEE_DOLLARS,REFUND_CANCEL_HOURS,APPROVAL_LINE} from './alex-facts.mjs';
 const {assessment,install,engagement}=offerFacts;
 export const READY=Object.freeze({
  contents:{firstOnly:true,means:'what they get in the Blueprint',asks:['what do i get for $1,500','what do i get','what is in the blueprint','what is the blueprint','whats in the blueprint','what do i actually get'],
   say:'A written plan for your business with a one-page summary up front, up to 15 of your everyday tasks laid out step by step, and the emails and prompts already finished. You also get files you upload once, so your own ChatGPT, Claude or Gemini knows your business. You set it up yourself. See inside at /sample-blueprint.'},
  price:{firstOnly:true,means:'what it costs, naming no offer, size or need',asks:['how much is it','how much does it cost','what does it cost','how much','price','pricing','what are your prices','what does this cost'],
-  say:`The Blueprint is ${assessment.display}, paid once: a plan you set up yourself. If you'd rather we set it up for you, that's the Transformation, ${install.display}, for projects we agree on first. Custom work across teams or companies is the Partnership, ${engagement.display}. You can buy the Blueprint at /blueprint, or compare all three at /solutions.`},
+  say:`The Blueprint is ${assessment.display}, paid once: a plan you set up yourself. ${AGENCY_LINE}: see the /agency-ai-assessment-vs-ai-blueprint. If you'd rather we set it up for you, that's the Transformation, ${install.display}, for projects we agree on first. Custom work is the Partnership, ${engagement.display}. Buy the Blueprint at /blueprint, or compare all three at /solutions.`},
+ // These two are shown with the agency grid under them (server/alex-facts.mjs chatGrid).
+ worth:{firstOnly:true,means:'if it is worth the price',asks:['is it worth it','is it really worth it','is the blueprint worth it','is it worth the money','is it worth the price','is it worth $1,500','is the blueprint worth $1,500','why is it so expensive','why does it cost $1,500','why should i pay $1,500','isnt $1,500 a lot'],
+  say:`Yes, if several tasks eat your week: you pay ${assessment.display} once, and the emails, prompts and steps come finished. For one small problem, a free guide is enough. Here's how it compares with a typical agency assessment. You can buy it at /blueprint.`},
+ compare:{means:'us or an agency or consultant',asks:['why not hire an agency','why not just hire an agency','why not hire a consultant','why not just hire a consultant','how do you compare to an agency','how do you compare to agencies','how do you compare with an agency','how are you different from an agency','how is this different from an agency','how do you compare','how are you different','what makes you different'],
+  say:`An agency usually hands you a report and quotes the build separately. The Blueprint hands you the plan and the tools to set it up yourself, for ${assessment.display}, paid once. Here they are side by side. You can buy it at /blueprint.`},
  start:{means:'how to buy or get started',asks:['how do i buy','how do i start','how do i get started','where do i buy it','how do i sign up','i want to buy it','how do i order'],
   say:"Go to /blueprint and buy it online, no call needed. Then you answer our questions in writing, about 45 minutes, and it saves as you go. We aim to have your Blueprint ready 72 hours after that; that's our target, not a guarantee."},
  refund:{firstOnly:true,means:'refunds or cancelling, naming no offer',asks:['what is your refund policy','can i get a refund','do you give refunds','is it refundable','refund policy','can i get my money back'],
@@ -54,6 +59,16 @@ export const READY=Object.freeze({
 });
 // Once they have told him about their week, the closing question ("What do you do over and over every week?") would ask it again, so it is left off.
 export const readySay=(key,later)=>later?READY[key].say.replace(/(?<=[.!?]) [^.!?]*\?$/,''):READY[key].say;
+// The reading names a topic, and the line has to mention it too. Live, 30 Dec 2026: "Skip the sales pitch, just tell me how you would think about AI across a
+// portfolio" was read as "why not ChatGPT" and got that ready answer. A line that fails this still goes to the model, so nothing is lost but a cached reply.
+const SAYS={contents:/\b(?:get|end up|receive|deliver|includ|inside|contain|come with|in (?:it|the blueprint)|what is (?:it|the blueprint))/i,price:/\$|\b(?:cost|pric|charge|how much|pay|fee|rates?\b)/i,
+ worth:/\$|\b(?:worth|expensive|pric|steep|a lot|cost|pay)/i,compare:/\b(?:agenc|consult|compar|differ|instead)/i,start:/\b(?:buy|start|begin|sign|order|purchas|next step)/i,
+ refund:/\b(?:refund|money back|cancel|return)/i,results:/\b(?:result|review|testimonial|customer|client|used|case stud|proof|success)/i,made:/\b(?:who|written|writes?|made|makes?|produc|ai)\b/i,
+ privacy:/\b(?:privat|privacy|data|information|secur|safe|confidential|sell)/i,sample:/\b(?:sample|example|preview|see)/i,timing:/\b(?:long|fast|soon|when|quick|time|days?|turnaround)/i,
+ call:/\b(?:call|meeting|talk|zoom|phone)/i,chatgpt:/\b(?:chat ?gpt|gpt|gemini|claude|copilot)/i,human:/\b(?:human|person|real|bot|robot|ai)\b/i,workflows:/\b(?:workflow|task|automat|plate|do for)/i,
+ agents:/\bagents?\b/i,dashboard:/\bdashboards?\b/i,parent:/\b(?:parents?|moms?|dads?|kids?|famil|household|home|child)/i,ventures:/\b(?:businesses|companies|ventures|startups|more than one)/i,
+ solo:/\b(?:solo|alone|by myself|one[- ](?:person|man|woman)|just me|freelanc|on my own)/i,department:/\b(?:department|team|division)/i,who:/\b(?:who|for me|right for|fit|kind of)\b/i};
+export const mentions=(key,line)=>Boolean(SAYS[key]?.test(line));
 export const READY_KEYS=Object.freeze(Object.keys(READY));
 // Someone who wants an agent or a dashboard for one named task gets the model, with the same facts in his instructions.
 // A longer line nearly always says something about the visitor, and then it deserves an answer about them.

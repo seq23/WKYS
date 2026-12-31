@@ -33,7 +33,7 @@ export const MAX_INPUT_BYTES=20500;
 export const MAX_OUTPUT_TOKENS=220;
 export const WORST_CALL_NEURONS=Math.ceil(neuronsFor(ANSWER_MODEL,MAX_INPUT_BYTES/3,MAX_OUTPUT_TOKENS));
 // The reading call: its own prompt plus one line of at most 500 characters (2,000 bytes at the very worst).
-export const READ_INPUT_BYTES=5900;
+export const READ_INPUT_BYTES=6100;
 export const READ_WORST_NEURONS=Math.ceil(neuronsFor(READ_MODEL,READ_INPUT_BYTES/3,READ_MAX_TOKENS));
 export const WORST_QUESTION_NEURONS=WORST_CALL_NEURONS+READ_WORST_NEURONS;
 // How often the reading may be missing (last two days, at least this many read) before the health check says so.

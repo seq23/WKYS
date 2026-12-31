@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {onRequestPost,answerProblem,answerText,wordCount,WORD_LIMIT} from '../functions/api/concierge.js';
 import {EXAMPLES,GUIDE_PATHS,alexSystem,guidesText} from '../server/alex-prompt.mjs';
-import {parseRead,handlesRecords,readSystem} from '../server/concierge-read.mjs';
+import {parseRead,handlesRecords,weighsPrice,readSystem} from '../server/concierge-read.mjs';
 import {ANSWER_MODEL,MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
 import {createSalesPolicy,createAdvisorConversation,declinedAfter,asksAbout,alexHeldText} from '../assets/concierge-sales.js';
 import {linkAlexPaths} from '../assets/alex-links.js';
@@ -156,7 +156,9 @@ assert.equal(answerText({choices:[{message:{content:' hi '}}]}),'hi');assert.equ
 // 8. When both tries break a rule the visitor is told that, not that Alex is down.
 {const c=chat({answers:['Our customers have saved hours.']});const r=await c.say('Has it paid off for anybody in my line of work?');assert.deepEqual([r.ok,r.error],[false,'answer_rejected']);assert.match(alexHeldText,/another way/);}
 // 9. Ready answers ("u can also have some cached answers"): each passes his rules, costs nothing on its exact wording, and never replaces an answer about them.
-import {READY,readySay,READY_KEYS,READY_MAX_CHARS,readyByWords} from '../server/alex-ready.mjs';
+import {AGENCY_RANGE,emailRows} from '../site/comparison-grid.mjs';
+import {chatGrid} from '../server/alex-facts.mjs';
+import {READY,readySay,mentions,READY_KEYS,READY_MAX_CHARS,readyByWords} from '../server/alex-ready.mjs';
 import {ALEX_QUESTION} from './live-endpoints-check.mjs';
 for(const k of READY_KEYS){assert.equal(answerProblem(READY[k].say),'',k);assert.ok(wordCount(READY[k].say)<=WORD_LIMIT,k+' '+wordCount(READY[k].say));for(const a of READY[k].asks)assert.equal(readyByWords(a+'?'),k,a);}
 assert.equal(new Set(READY_KEYS.flatMap(k=>READY[k].asks)).size,READY_KEYS.flatMap(k=>READY[k].asks).length,'no wording has two answers');
@@ -179,6 +181,19 @@ for(const k of ['workflows','agents','dashboard','parent','ventures','solo','dep
  assert.deepEqual(c.seen[0].messages.slice(1).map(m=>m.content),["I'm a busy parent",READY.parent.say,'Mostly the sports calendars, three kids in five teams.'],'the next answer is about them, with the ready one in view');}
 assert.ok(ALEX_QUESTION.length>READY_MAX_CHARS&&!readyByWords(ALEX_QUESTION),'the live check asks something only the model can answer');
 {const c=chat({readings:[meant({common:'refund'})],answers:['That is in its own agreement.']});assert.equal((await c.post({questions:['Can I get a refund on the Transformation?']})).answer,'That is in its own agreement.','the ready answers are about the Blueprint only');}
+// 9a. The agency grid is the answer to "is it worth it" (the owner, 30 Dec 2026): the grid's own rows, price first, and never for someone who said no.
+{const rows=chatGrid().rows,own=emailRows();assert.equal(rows.length,own.length);assert.deepEqual(rows[0],['Price',AGENCY_RANGE,'$1,500, once']);
+ for(const r of own)assert.ok(rows.some(x=>x[0]===r.label&&x[1]===r.agency&&x[2]===r.blueprint),r.label);
+ for(const q of ['Is it worth it?','Why not just hire an agency?','How do you compare to agencies?']){const r=await chat({answers:['x']}).post({questions:[q]});assert.equal(r.ready,true,q);assert.deepEqual(r.grid,chatGrid(),q);}
+ const price=await chat({answers:['x']}).post({questions:['How much is it?']});assert.equal(price.grid,undefined,'a plain price gets the price and one line');assert.match(price.answer,/^The Blueprint is \$1,500.*Agencies typically charge \$10,000 to \$35,000/);
+ // About their own business the model answers, with the grid under it.
+ const worth=['We are a 6 person HVAC shop and estimates go quiet.','$1,500 feels like a lot for a document. Is it really worth it?'];
+ const c=chat({answers:['Yes, since estimates and calls both slip: $1,500 once. Buy it at /blueprint.']});const r=await c.post({questions:worth,answers:['Start with the estimates.']});assert.equal(r.status,200);assert.deepEqual(r.grid,chatGrid());assert.match(c.seen[0].messages[0].content,/A grid comparing it with a typical agency assessment/);
+ const no=await chat({answers:['Then a free guide is the way to go.']}).post({questions:['Is the partnership worth it compared to an agency?'],before:['blueprint','transformation','partnership'],rejected:['blueprint','transformation','partnership']});assert.equal(no.grid,undefined);
+ for(const line of ['We miss calls all day at my shop','I am a consultant. What would you do for me?','What do I get?'])assert.equal(weighsPrice(line),false,line);
+ // A topic the reading names has to be in the line.
+ const lost=await chat({readings:[meant({common:'chatgpt'})],answers:['Start where the companies share a problem.']}).post({questions:['Skip the sales pitch, just tell me how you would think about AI across a portfolio']});assert.equal(lost.answer,'Start where the companies share a problem.');
+ assert.deepEqual(READY_KEYS.filter(k=>!READY[k].asks.some(a=>mentions(k,a))),[]);}
 // 9b. One question never outlasts the page (20 seconds): slow calls share what is left. Time is faked, so this takes no time.
 {const {TURN_MS}=await import('../functions/api/concierge.js');assert.ok(TURN_MS<=18000);
  const real=Date.now,realSet=globalThis.setTimeout;let clock=real();Date.now=()=>clock;let calls=0;
@@ -195,11 +210,12 @@ for(const line of ['Can you stop talking about the Blueprint?','Can we skip the 
 // 9e. With one offer turned down, no other fact names it.
 assert.doesNotMatch(alexSystem(['transformation','partnership']).replace(/HARD LIMITS[\s\S]*?FACTS/,''),/that is the Transformation|do the setup for them/);
 // 10. The "which option fits" box is one closed line under the answer until they open it, and stays as they left it.
-import {showAlexInsight} from '../assets/alex-insight-ui.js';
+import {showAlexInsight,showAlexGrid} from '../assets/alex-insight-ui.js';
 import {createAlexDiscovery} from '../assets/alex-intelligence.js';
-{const el=tag=>({tag,kids:[],dataset:{},set textContent(t){this.text=t;},get textContent(){return this.text??this.kids.map(k=>k.textContent).join(' ');},append(...x){this.kids.push(...x);},replaceChildren(...x){this.kids=x;},querySelector(q){return this.kids.find(k=>k.tag===q)||null;}});
+{const el=tag=>({tag,kids:[],dataset:{},setAttribute(){},set textContent(t){this.text=t;},get textContent(){return this.text??this.kids.map(k=>k.textContent).join(' ');},append(...x){this.kids.push(...x);},replaceChildren(...x){this.kids=x;},querySelector(q){return this.kids.find(k=>k.tag===q)||null;}});
  globalThis.document={createElement:el};const panel=el('section'),prefs={rejected:[]},insight=createAlexDiscovery().update('Hi!');
  showAlexInsight(panel,insight,prefs);assert.equal(panel.kids.length,1);const box=panel.kids[0];assert.equal(box.tag,'details');assert.equal(box.open,false,'closed by default');
  assert.equal(box.kids[0].tag,'summary');assert.equal(box.kids[0].text,'Which option fits you?');assert.match(box.textContent,/No scope, eligibility, budget, quote or outcome is verified here\./);assert.doesNotMatch(box.textContent,/hero|preliminary|delivery path/i);
- box.open=true;showAlexInsight(panel,insight,prefs);assert.equal(panel.kids[0].open,true,'left open if they opened it');delete globalThis.document;}
+ box.open=true;showAlexInsight(panel,insight,prefs);assert.equal(panel.kids[0].open,true,'left open if they opened it');
+ const g=el('div');showAlexGrid(g,chatGrid());assert.match(g.textContent,/Typical agency Our Blueprint Price \$10,000–\$35,000 \$1,500, once/);const none=el('div');showAlexGrid(none,undefined);assert.equal(none.kids.length,0);delete globalThis.document;}
 console.log('alex answers checks passed');

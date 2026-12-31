@@ -1,4 +1,4 @@
-import {showAlexInsight} from './alex-insight-ui.js';
+import {showAlexInsight,showAlexGrid} from './alex-insight-ui.js';
 import {linkAlexPaths} from './alex-links.js';
 import {sharedSalesPolicy,advisorOfferLink,salesLinks,allowsAdvice,createAdvisorConversation,neutralAdvice,syncOfferVisibility,alexDownText,alexFailText} from './concierge-sales.js';
 export {presalesAnswer} from './concierge-sales.js';
@@ -7,7 +7,7 @@ if(typeof document!=='undefined'){
  const topic=document.getElementById('presales-topic'),answer=document.getElementById('presales-answer');
  const form=document.getElementById('presales-question-form'),question=document.getElementById('presales-question');
  if(form&&question&&answer){
-  let busy=false;let latestInsight=null;const insightPanel=document.createElement('div');insightPanel.className='alex-insight inline-alex-insight';insightPanel.hidden=true;answer.after(insightPanel);
+  let busy=false;let latestInsight=null;const insightPanel=document.createElement('div');insightPanel.className='alex-insight inline-alex-insight';insightPanel.hidden=true;answer.after(insightPanel);const gridBox=document.createElement('div');answer.after(gridBox);
   const offerLink=document.createElement("a");offerLink.hidden=true;answer.after(offerLink);
   const section=document.getElementById('presales-concierge');
   const sync=prefs=>{if(section)syncOfferVisibility(section,prefs);if(!allowsAdvice(answer.textContent,prefs))answer.textContent=neutralAdvice;if(latestInsight)showAlexInsight(insightPanel,latestInsight,prefs,'inline');};
@@ -22,9 +22,9 @@ if(typeof document!=='undefined'){
    const turn=session.start(q);if(!turn)return;
    if(turn.blocked){answer.textContent=turn.text;latestInsight=null;insightPanel.hidden=true;insightPanel.replaceChildren();offerLink.hidden=true;delete offerLink.dataset.alexOffer;return;}
    showOffer(null);
-   answer.textContent='Alex is thinking…';
+   gridBox.replaceChildren();answer.textContent='Alex is thinking…';
    busy=true;buttons.forEach(b=>b.disabled=true);
-   try{const r=await turn.remote(true);if(r.error==='stale')return;fit(r);answer.textContent=r.ok?r.answer:alexFailText(r);}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);linkAlexPaths(answer);}
+   try{const r=await turn.remote(true);if(r.error==='stale')return;fit(r);if(r.ok&&r.grid)showAlexGrid(gridBox,r.grid);answer.textContent=r.ok?r.answer:alexFailText(r);}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);linkAlexPaths(answer);}
 
   });
   if(topic)topic.addEventListener('change',()=>{session.clearRemote();insightPanel.hidden=true;latestInsight=null;showOffer(null);answer.textContent=topic.value?session.topic(topic.value):'';});
