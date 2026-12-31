@@ -63,11 +63,11 @@ export function identifyAlexSignals(text){
  return {role,scope,objective,delivery:explicitNoBuild&&delivery==='done_for_you'?null:delivery,timeline,authority,risk,complexity,request};
 }
 const NEXT=Object.freeze({
- scope:'Is this for one business, a department, a division, a specific AI initiative, a portfolio company, personal use, or several ventures?',
- objective:'Which workflow or business outcome would you most like to improve? A general, non-sensitive description is enough.',
- delivery:'Would you prefer to implement from a professional plan yourself, or have SPRY build and hand over the agreed system?',
- authority:'Are you the project sponsor, or would another decision-maker or procurement team need to approve the work?',
- timeline:'Is this exploratory, a near-term priority, or tied to an external deadline?'
+ scope:'Is this for one business, one department, several companies, or just for you?',
+ objective:'Which job would you most like off your plate? A few general words are enough.',
+ delivery:'Would you rather set it up yourself from a plan, or have us set it up for you?',
+ authority:'Is this your call, or does someone else need to approve it?',
+ timeline:'Are you just looking, or is there a date you need this by?'
 });
 const scopeLabels=ALEX_SCOPES;
 const objectives=Object.freeze({customer_support:'customer support',finance:'finance operations',revenue:'sales and revenue operations',people:'people operations',knowledge:'knowledge/document retrieval',workflow:'workflow automation'});
@@ -88,13 +88,13 @@ export function createAlexDiscovery(){
    const known=['scope','objective','delivery','authority','timeline'].filter(k=>state[k]);
    const missing=['scope','objective','delivery','authority','timeline'].find(k=>!state[k]);
    const questionToAsk=count<=10&&missing?NEXT[missing]:null;
-   const summary=[state.scope&&scopeLabels[state.scope],state.objective&&objectives[state.objective],state.delivery==='self_service'?'self-implementation':state.delivery==='done_for_you'?'done-for-you':state.delivery==='custom'?'custom delivery':null].filter(Boolean).join(' · ');
-   const explanation=needs==='human_review'?'This may involve a sensitive or regulated decision. It needs human scoping before any implementation recommendation.':
-    needs==='partnership_review'?'A broader or customized scope may call for Partnership review. The starting price is public; an exact quote requires human-approved scope and pricing.':
-    needs==='transformation_review'?'A bounded done-for-you build may fit Transformation, but feasibility, authorization, dependencies, cost and written scope must be checked first. A Blueprint purchase is not required.':
-    needs==='blueprint'?'The standalone Blueprint is a professional implementation plan you can use yourself. It is not a prerequisite for an implementation inquiry.':
-    'The Blueprint is the hero planning offer; you can also inquire directly about done-for-you Transformation or custom Partnership. Tell me your scope and preferred delivery path to narrow the options.';
-   return Object.freeze({route:needs,offer:recommendation,summary:summary||'Scope and delivery preference not established',explanation,
+   const summary=[state.scope&&scopeLabels[state.scope],state.objective&&objectives[state.objective],state.delivery==='self_service'?'set up yourself':state.delivery==='done_for_you'?'set up for you':state.delivery==='custom'?'custom work':null].filter(Boolean).join(' · ');
+   const explanation=needs==='human_review'?'This may involve a sensitive or regulated decision. It needs human scoping: a person here looks at it before we suggest anything.':
+    needs==='partnership_review'?'Work across several teams or companies may fit the Partnership. The starting price is public; an exact quote requires human-approved scope and pricing.':
+    needs==='transformation_review'?'If you want us to set it up, the Transformation may fit. A person checks what is possible, the cost and a written scope first. A Blueprint purchase is not required.':
+    needs==='blueprint'?'The standalone Blueprint may fit: a written plan you set up yourself. It is not required before asking us to do the work.':
+    'Three ways to work with us: the Blueprint is a plan you set up yourself, the Transformation is where we set it up for you, and the Partnership is custom work across teams or companies.';
+   return Object.freeze({route:needs,offer:recommendation,summary:summary||'Not enough to go on yet',explanation,
     question:questionToAsk,observedFields:known.length,role:state.role?ALEX_ROLES[state.role]:null,
     ownerApprovalRequired:needs!=='blueprint',eligibilityConfirmed:false,customQuoteCents:null,version:'alex-p1.6-v1'});
   },

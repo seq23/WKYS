@@ -3,31 +3,38 @@
 // so every limit is a D1 table row. One atomic upsert per count keeps each limit exact: the count only
 // rises while it is under the limit, and a call that cannot be counted is refused, never allowed.
 // Her ruling 22 Dec 2026: Alex may use the Workers Paid plan past the free allowance and stops for the rest of the calendar month when his
-// PAID use reaches $5. There is NO daily cap on total replies (her words 22 Dec 2026: "real buyers should not be capped anymore"): a visitor's question is two
-// model calls (the reading of the line, server/concierge-read.mjs, then the answer), 29 neurons worst case and about 16 as measured, so $5 is 15,000 to
-// 28,000 extra questions a month, and the $5 stop is the one total stop. Price source, read 22 Dec 2026: https://developers.cloudflare.com/workers-ai/platform/pricing/
-// ("$0.011 per 1,000 Neurons" above the free allocation of 10,000 Neurons per day on Workers Paid; llama-3.1-8b-instruct-fp8-fast costs
-// 4,119 neurons per million input tokens and 34,868 per million output tokens).
+// PAID use reaches $5. There is NO daily cap on total replies (her words 22 Dec 2026: "real buyers should not be capped anymore"), and the $5 stop is
+// the one total stop. A visitor's question is two model calls: the reading of the line (server/concierge-read.mjs), then the answer.
+// Dec 30, 2026: the answer moved from the 8B model to Gemma 4 26B, with fuller instructions. An ordinary question now uses about 50 neurons (it was about
+// 11), about 1/20 of a cent, so $5 is about 9,000 paid questions a month. 82 is the most one reading and one answer can use; a second try adds up to 69,
+// and the backup model, used at most once a question, up to about 230, so the very worst single question is about 380 (0.4 of a cent).
+// Prices, read 30 Dec 2026 at https://developers.cloudflare.com/workers-ai/platform/pricing/ ("$0.011 per 1,000 Neurons" above the free allocation of
+// 10,000 Neurons per day on Workers Paid), are per model in NEURONS below.
 // What counts as paid: the free 10,000 a day is shared by the whole account, and the nightly question-page job (own tier
 // ceiling 9,000) uses up to 9,000 of it, so Alex is always owed the last 1,000. Every neuron Alex uses past 1,000 in a UTC day is counted as paid:
 // an upper bound (on a day the question pages use less, Alex's real paid use is lower), so the $5 stop can only come early, never late.
 // Limits that keep one abuser from spending the $5 (per visitor, never alarm mail per hit):
 //  - 8 questions a minute per IP: a person reads an answer before asking again, so no buyer reaches it; a script does at once.
 //  - 300 questions a day per IP: abuse only, logged (ALEX_IP_DAILY_ABUSE). A long real conversation is 10 to 20 questions, so no buyer, and no
-//    office sharing one address, reaches it. One IP can therefore use at most 300 replies (under 10 cents) a day.
-//  - a conversation is at most 3 questions of 500 characters per request, 6,600 bytes into the model (below).
-// An answer call is capped at MAX_INPUT_BYTES in (3 bytes a token, a safe overcount for English: 2,200 tokens) and MAX_OUTPUT_TOKENS out:
-// 9.1 + 7.7 = 17 neurons worst case. The reading call is capped at READ_INPUT_BYTES in and READ_MAX_TOKENS out: 12 neurons worst case.
-// Both run on llama-3.1-8b-instruct-fp8-fast, so one price covers them. Reaching a limit never turns into a canned answer.
-import {READ_MAX_TOKENS} from './concierge-read.mjs';
+//    office sharing one address, reaches it. One IP can therefore use at most 300 answer tries a day: about 15 cents of ordinary questions, about 90 if every one went as badly as it can.
+//  - a conversation is at most 3 questions of 500 characters and his own last 2 answers per request, 20,500 bytes into the model (below).
+// An answer call is capped at MAX_INPUT_BYTES in (3 bytes a token, a safe overcount for English) and MAX_OUTPUT_TOKENS out: 63 + 6 = 69 neurons worst
+// case on the answer model. The backup model is dearer and runs only when the answer model errors, is late or says nothing; what it used is counted at its
+// own price. The reading call is capped at READ_INPUT_BYTES in and READ_MAX_TOKENS out: 13 neurons worst case. Reaching a limit never turns into a canned answer.
+import {READ_MAX_TOKENS,READ_MODEL} from './concierge-read.mjs';
+export const ANSWER_MODEL='@cf/google/gemma-4-26b-a4b-it';
+export const BACKUP_MODEL='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+// Neurons per million tokens, [in, out].
+export const NEURONS=Object.freeze({[READ_MODEL]:[4119,34868],[ANSWER_MODEL]:[9091,27273],[BACKUP_MODEL]:[26668,204805]});
+const neuronsFor=(model,tokensIn,tokensOut)=>{const [i,o]=NEURONS[model];return tokensIn*i/1e6+tokensOut*o/1e6;};
 export const ACCOUNT_FREE_NEURONS=10000;
 export const SEARCH_LOOP_CEILING_NEURONS=9000;
-export const MAX_INPUT_BYTES=6600;
+export const MAX_INPUT_BYTES=20500;
 export const MAX_OUTPUT_TOKENS=220;
-export const WORST_CALL_NEURONS=Math.ceil(MAX_INPUT_BYTES/3*4119/1e6+MAX_OUTPUT_TOKENS*34868/1e6);
+export const WORST_CALL_NEURONS=Math.ceil(neuronsFor(ANSWER_MODEL,MAX_INPUT_BYTES/3,MAX_OUTPUT_TOKENS));
 // The reading call: its own prompt plus one line of at most 500 characters (2,000 bytes at the very worst).
-export const READ_INPUT_BYTES=4500;
-export const READ_WORST_NEURONS=Math.ceil(READ_INPUT_BYTES/3*4119/1e6+READ_MAX_TOKENS*34868/1e6);
+export const READ_INPUT_BYTES=5400;
+export const READ_WORST_NEURONS=Math.ceil(neuronsFor(READ_MODEL,READ_INPUT_BYTES/3,READ_MAX_TOKENS));
 export const WORST_QUESTION_NEURONS=WORST_CALL_NEURONS+READ_WORST_NEURONS;
 // How often the reading may be missing (last two days, at least this many read) before the health check says so.
 export const READ_CHECK_MIN=10;
@@ -60,10 +67,10 @@ async function monthSpend(db,day){
  return paidDollars(results);
 }
 // Neurons one call used: the model's own token counts when it reports them, else an overcount from the bytes (3 per token). Never below 1.
-export function neuronsUsed(usage,inBytes,outChars){
+export function neuronsUsed(usage,inBytes,outChars,model=READ_MODEL){
  const pin=Number.isFinite(usage?.prompt_tokens)&&usage.prompt_tokens>=0?usage.prompt_tokens:Math.ceil(inBytes/3);
  const pout=Number.isFinite(usage?.completion_tokens)&&usage.completion_tokens>=0?usage.completion_tokens:Math.ceil(outChars/3);
- return Math.max(1,Math.ceil(pin*4119/1e6+pout*34868/1e6));
+ return Math.max(1,Math.ceil(neuronsFor(model,pin,pout)));
 }
 // Add what a call used to today's count (the month's paid use is read from these rows). Never throws: false means it could not be written.
 export async function recordSpend(env,neurons,now=new Date()){

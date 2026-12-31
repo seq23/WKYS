@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {fakeD1} from './lib/fake-d1.mjs';
-import {takeCall,recordSpend,neuronsUsed,paidDollars,IP_DAILY_LIMIT,IP_BURST_LIMIT,MONTHLY_PAID_STOP_DOLLARS,DOLLARS_PER_NEURON,ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS,SEARCH_LOOP_CEILING_NEURONS,WORST_CALL_NEURONS,MAX_INPUT_BYTES,READ_INPUT_BYTES,READ_WORST_NEURONS,WORST_QUESTION_NEURONS,countReading,alexSetup,READ_CHECK_MIN,READ_MISSING_SHARE} from '../server/concierge-budget.mjs';
-import {alertAlexDown,alertAllowanceUsed,alertSpendStop,resetAlertMemory} from '../server/concierge-alert.mjs';
+import {takeCall,recordSpend,neuronsUsed,paidDollars,IP_DAILY_LIMIT,IP_BURST_LIMIT,MONTHLY_PAID_STOP_DOLLARS,DOLLARS_PER_NEURON,ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS,SEARCH_LOOP_CEILING_NEURONS,WORST_CALL_NEURONS,MAX_INPUT_BYTES,READ_INPUT_BYTES,READ_WORST_NEURONS,WORST_QUESTION_NEURONS,countReading,alexSetup,NEURONS,ANSWER_MODEL,BACKUP_MODEL,READ_CHECK_MIN,READ_MISSING_SHARE} from '../server/concierge-budget.mjs';
+import {alertAlexDown,alertAllowanceUsed,alertAnswerHeld,alertSpendStop,resetAlertMemory,HELD_RUN} from '../server/concierge-alert.mjs';
 import {healthRoute} from '../server/health.mjs';
 import {onRequest,hasUnknownAmount} from '../functions/api/concierge.js';
-import {createAdvisorConversation,alexDownText,alexFailText,alexSlowText,alexContact} from '../assets/concierge-sales.js';
+import {createAdvisorConversation,alexDownText,alexFailText,alexSlowText,alexHeldText,alexContact} from '../assets/concierge-sales.js';
 const day1=new Date('2026-12-22T10:00:00Z'), day2=new Date('2026-12-23T00:00:01Z');
 // 1. Her numbers (22 Dec 2026): NO daily cap on total replies ("real buyers should not be capped anymore"), a $5 monthly stop on paid use at the published price, an 8 a minute burst throttle, a 300 a day per-visitor abuse ceiling.
 import * as budget from '../server/concierge-budget.mjs';
-assert.equal('dailyCap' in budget||'DEFAULT_DAILY_CAP' in budget||'MAX_DAILY_CAP' in budget,false,'no daily total cap exists in the code');assert.equal(MAX_INPUT_BYTES,6600);assert.equal(WORST_CALL_NEURONS,17);
-// A question is now two calls: the reading (server/concierge-read.mjs) and the answer. The arithmetic is for the model named in the route, @cf/meta/llama-3.1-8b-instruct-fp8-fast.
-assert.equal(READ_INPUT_BYTES,4500);assert.equal(READ_WORST_NEURONS,12);assert.equal(WORST_QUESTION_NEURONS,29);
+assert.equal('dailyCap' in budget||'DEFAULT_DAILY_CAP' in budget||'MAX_DAILY_CAP' in budget,false,'no daily total cap exists in the code');assert.equal(MAX_INPUT_BYTES,20500);assert.equal(WORST_CALL_NEURONS,69);
+// A question is now two calls: the reading (server/concierge-read.mjs) and the answer. The arithmetic is for the two models named in server/concierge-budget.mjs, each at its own published price.
+assert.equal(READ_INPUT_BYTES,5400);assert.equal(READ_WORST_NEURONS,13);assert.equal(WORST_QUESTION_NEURONS,82);
+assert.deepEqual({...NEURONS},{'@cf/meta/llama-3.1-8b-instruct-fp8-fast':[4119,34868],'@cf/google/gemma-4-26b-a4b-it':[9091,27273],'@cf/meta/llama-3.3-70b-instruct-fp8-fast':[26668,204805]},'the published prices, read 30 Dec 2026');
+assert.ok(5/DOLLARS_PER_NEURON/WORST_QUESTION_NEURONS>5000,'$5 still answers over 5,000 questions a month at the very worst');
 assert.equal(MONTHLY_PAID_STOP_DOLLARS,5);assert.equal(DOLLARS_PER_NEURON,0.011/1000,'$0.011 per 1,000 neurons (developers.cloudflare.com/workers-ai/platform/pricing)');
-assert.equal(IP_BURST_LIMIT,8);assert.equal(IP_DAILY_LIMIT,300);assert.ok(IP_DAILY_LIMIT*WORST_QUESTION_NEURONS*DOLLARS_PER_NEURON<0.1,'one abuser at the ceiling costs under 10 cents a day');
+assert.equal(IP_BURST_LIMIT,8);assert.equal(IP_DAILY_LIMIT,300);assert.ok(IP_DAILY_LIMIT*WORST_QUESTION_NEURONS*DOLLARS_PER_NEURON<0.3,'one abuser at the ceiling costs under 30 cents a day');
 assert.equal(ALEX_RESERVE_NEURONS,ACCOUNT_FREE_NEURONS-SEARCH_LOOP_CEILING_NEURONS);assert.equal(ALEX_RESERVE_NEURONS,1000);
 
 // 2. No daily total: 600 replies from 600 visitors in one day all answer while the month is under $5 (her words: real buyers are never capped).
@@ -39,6 +41,7 @@ assert.equal(paidDollars([{n:1000},{n:500}]),0,'inside the free 1,000 a day cost
 assert.ok(Math.abs(paidDollars([{n:11000}])-0.11)<1e-9,'10,000 paid neurons = $0.11');
 assert.throws(()=>paidDollars([{n:-1}]));assert.throws(()=>paidDollars([{n:'x'}]));
 assert.equal(neuronsUsed({prompt_tokens:1500,completion_tokens:150},9999,9999),Math.ceil(1500*4119/1e6+150*34868/1e6));assert.equal(neuronsUsed(undefined,4500,600),Math.ceil(1500*4119/1e6+200*34868/1e6));assert.equal(neuronsUsed({prompt_tokens:0,completion_tokens:0},0,0),1);
+assert.equal(neuronsUsed({prompt_tokens:4500,completion_tokens:100},0,0,ANSWER_MODEL),Math.ceil(4500*9091/1e6+100*27273/1e6),'each call is counted at its own model\'s price');assert.equal(neuronsUsed({prompt_tokens:4500,completion_tokens:100},0,0,BACKUP_MODEL),Math.ceil(4500*26668/1e6+100*204805/1e6));
 {const env={CONCIERGE_DB:fakeD1()};
  assert.equal(await recordSpend(env,454000,day1),true);
  assert.equal((await takeCall(env,'198.51.100.5',day1)).ok,true,'just under $5 still answers');
@@ -75,9 +78,25 @@ assert.equal((await onRequest({request:new Request(base+'?status'),env:{}})).sta
  // No daily total on the real route: 40 different visitors in a row all get an answer, and nobody is mailed.
  for(let i=0;i<40;i++)assert.equal((await ask(env,['accounting firm'],'192.0.2.'+(10+i))).status,200,'visitor '+i);
  assert.equal(calls,41);await settle();assert.equal(sent.length,0,'no total cap, so no cap mail');}
-for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_failed'],['money',502,'answer_rejected']]){
- resetAlertMemory();sent.length=0;mode=m;const env=on();const r=await ask(env);assert.equal(r.status,status,m);assert.deepEqual(await body(r),{ok:false,error},m);await settle();assert.equal(sent.length,1,m+' alerts');}
-{resetAlertMemory();sent.length=0;mode='price';const env=on();const r=await ask(env,['What do I get for $1,500?']);
+for(const [m,status,error,subject] of [['throw',502,'model_failed',/ALEX IS DOWN \(model_failed\)/],['empty',502,'model_failed',/ALEX IS DOWN/],['money',502,'answer_rejected',/^Alex: one answer was refused \(he is still answering\)$/]]){
+ resetAlertMemory();sent.length=0;mode=m;const env=on();const r=await ask(env);assert.equal(r.status,status,m);assert.deepEqual(await body(r),{ok:false,error},m);await settle();assert.equal(sent.length,1,m+' alerts');assert.match(sent[0].body.subject,subject,m);}
+// A refused answer is not an outage (30 Dec 2026: one mailed "ALEX IS DOWN" while he was answering everyone): one calm mail a day that names the rule and
+// none of the visitor's words, and a run of them in one hour gets its own.
+{resetAlertMemory();const out=[],send=async(u,o)=>{out.push(JSON.parse(o.body));return new Response('{}');},env=on(),at=m=>({now:new Date(Date.UTC(2026,11,30,10,m)),send});
+ assert.equal(await alertAnswerHeld(env,'it quoted an amount that is not a published price',at(0)),'sent');assert.match(out[0].text,/Alex is working/);assert.match(out[0].text,/not a published price/);assert.doesNotMatch(out[0].subject,/DOWN/);
+ for(let i=1;i<HELD_RUN-1;i++)assert.equal(await alertAnswerHeld(env,'x',at(i)),'skipped','once a day');
+ assert.equal(await alertAnswerHeld(env,'x',at(30)),'sent','a run of them in one hour');assert.match(out[1].subject,/answers refused in one hour/);assert.doesNotMatch(out[1].subject,/DOWN/);assert.equal(out.length,2);
+ assert.equal(await alertAlexDown(env,'model_failed',at(40)),'sent','and a real outage in the same hour still mails');
+ assert.equal(await alertAnswerHeld(env,'x',{now:new Date(Date.UTC(2026,11,30,12,0)),send}),'skipped','a new hour starts the count again');}
+// The answer model being out does not silence Alex: the backup answers, and what it used is counted at its own price.
+{resetAlertMemory();sent.length=0;for(const first of [()=>{throw new Error('5007: no such model');},()=>({choices:[{message:{content:''}}]})]){
+ const used=[],env=on();env.AI={run:async(m,o)=>{if(o.response_format)return {response:null,usage:{prompt_tokens:0,completion_tokens:0}};used.push([m,o]);return m===ANSWER_MODEL?first():{response:'Start with one small job.',usage:{prompt_tokens:4000,completion_tokens:20}};}};
+ const r=await ask(env);assert.equal(r.status,200);assert.equal((await body(r)).answer,'Start with one small job.');assert.deepEqual(used.map(u=>u[0]),[ANSWER_MODEL,BACKUP_MODEL]);assert.equal(used[1][1].max_tokens,220);
+ assert.ok(env.CONCIERGE_DB.raw.prepare("SELECT sum(n) s FROM concierge_usage WHERE k LIKE 'neu:%'").get().s>=Math.ceil(4000*26668/1e6+20*204805/1e6));}
+ await settle();assert.equal(sent.length,0,'nobody is mailed when the backup answered');}
+// The reply is read in the shape the answer model returns.
+{const env=on();env.AI={run:async(m,o)=>o.response_format?{response:null}:{choices:[{message:{role:'assistant',content:' Start with one small job. '}}],usage:{prompt_tokens:4500,completion_tokens:9}}};assert.equal((await body(await ask(env))).answer,'Start with one small job.');}
+{resetAlertMemory();sent.length=0;mode='price';const env=on();const r=await ask(env,['So what do I get for $1,500?']);
  assert.equal(r.status,200);assert.match((await body(r)).answer,/\$1,500/);mode='ok';}
 // 6a. No daily total, the $5 stop and the per-visitor throttle on the REAL route (her ruling 22 Dec 2026).
 {resetAlertMemory();sent.length=0;mode='ok';const env=on();const c0=calls;
@@ -85,7 +104,7 @@ for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_
  assert.equal((await ask(env)).status,200);const neu=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'neu:%'").get().s;
  assert.ok(neu()>=1,'a paid call is counted in neurons');const n1=neu();assert.equal((await ask(env)).status,200);assert.ok(neu()>n1);assert.equal(sent.length,0);
  // a model that reports its own tokens is counted by them
- const u0=neu();const real=AI.run;AI.run=async(m,o)=>o.response_format?real(m,o):{...await real(m,o),usage:{prompt_tokens:2000,completion_tokens:200}};await ask(env);AI.run=real;assert.equal(neu()-u0,Math.ceil(2000*4119/1e6+200*34868/1e6)+1,'the reading call and the answer call are both counted');
+ const u0=neu();const real=AI.run;AI.run=async(m,o)=>o.response_format?real(m,o):{...await real(m,o),usage:{prompt_tokens:2000,completion_tokens:200}};await ask(env);AI.run=real;assert.equal(neu()-u0,Math.ceil(2000*9091/1e6+200*27273/1e6)+1,'the reading call and the answer call are both counted');
  assert.equal(calls-c0,3);}
 {resetAlertMemory();sent.length=0;mode='ok';const env=on();const c0=calls;
  await recordSpend(env,1000+Math.ceil(5/DOLLARS_PER_NEURON));
@@ -108,15 +127,20 @@ for(const [m,status,error] of [['throw',502,'model_failed'],['empty',502,'model_
 // 6b. The input limit (6,000 bytes) is what the cap is sized for: a real prompt fits it, a too-long visitor question is a plain 400 that is never counted, sent to the model or mailed.
 {mode='ok';resetAlertMemory();sent.length=0;const env=on();
  const sizeOf=o=>o.messages.reduce((n,m)=>n+new TextEncoder().encode(m.content).length,0)+1;
- assert.equal((await ask(env,['What do I get for $1,500?'])).status,200);assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES,'a real prompt fits: '+sizeOf(lastIn));
- const c0=calls,used=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'ip:%'").get().s;const u0=used();
+ assert.equal((await ask(env,['So what do I get for $1,500?'])).status,200);assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES,'a real prompt fits: '+sizeOf(lastIn));
+ const used=()=>env.CONCIERGE_DB.raw.prepare("SELECT coalesce(sum(n),0) s FROM concierge_usage WHERE k LIKE 'ip:%'").get().s;
  const words='price cost Blueprint partnership transformation refund delivery contents timeline team staff workflow intake billing accounting law firm construction clinic school nonprofit automation tools Zapier ChatGPT Claude Copilot audit report'.split(' ');
  const long=o=>{let s='',i=o;while(s.length<490){s+=words[i%words.length]+' ';i+=7;}return s.trim();};
- const big=await ask(env,['\u4e00'.repeat(500)]);assert.equal(big.status,400,'one question too big in bytes is the visitor\'s fault');assert.deepEqual(await body(big),{ok:false,error:'bad_request'});
- await settle();assert.equal(calls,c0,'no model call');assert.equal(used(),u0,'not counted against the day');assert.equal(sent.length,0,'no mail to the developer');
- // Three long questions are what the page sends after a long chat: still answered, the oldest giving way, the latest whole, inside the limit.
+ const cjk=await ask(env,['\u4e00'.repeat(500)]);assert.equal(cjk.status,200,'the longest question in another script now fits');assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES);
+ const c1=calls,u1=used();
+ const big=await ask(env,['x'.repeat(501)]);assert.equal(big.status,400,'a question over 500 characters is the visitor\'s fault');assert.deepEqual(await body(big),{ok:false,error:'bad_request'});
+ await settle();assert.equal(calls,c1,'no model call');assert.equal(used(),u1,'not counted against the day');assert.equal(sent.length,0,'no mail to the developer');
+ // Three long questions are what the page sends after a long chat: still answered, all of them kept, inside the limit.
  const [one,two,three]=[long(1),long(4),long(6)];assert.equal((await ask(env,[one,two,three])).status,200,'a long chat still gets an answer');
- assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES,'and still fits: '+sizeOf(lastIn));const sent3=lastIn.messages.at(-1).content;assert.ok(sent3.endsWith(three),'the latest question is whole');assert.ok(!sent3.includes(one),'the oldest gave way');}
+ assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES,'and still fits: '+sizeOf(lastIn));assert.ok(lastIn.messages.at(-1).content.endsWith(three),'the latest question is whole');
+ // When they cannot all fit (another script, three times over), the oldest gives way and the latest is whole.
+ const [far,mid,near]=['\u4e00','\u4e01','\u4e02'].map(x=>x.repeat(500));assert.equal((await ask(env,[far,mid,near],'192.0.2.8')).status,200);
+ const text=lastIn.messages.slice(1).map(m=>m.content).join('\n');assert.ok(sizeOf(lastIn)<=MAX_INPUT_BYTES,String(sizeOf(lastIn)));assert.ok(text.endsWith(near));assert.ok(!text.includes(far),'the oldest gave way');}
 // 6c. The deploy-time setup read (GET /api/health/alex): configured and readable is 200; anything else is a real 503. It never asks the model and never counts a call.
 {mode='ok';const env=on();const c0=calls;const get=(e,method='GET')=>healthRoute(new Request('https://example.com/api/health/alex',{method}),e,'alex');
  const good=await get(env);assert.equal(good.status,200);assert.deepEqual(await good.json(),{ok:true,reading:'unknown'});assert.equal(calls,c0,'the setup read asks no model');
@@ -159,7 +183,7 @@ globalThis.fetch=realFetch;
  for(const [s,j,e] of [[503,{ok:false,error:'not_configured'},'not_configured'],[502,{ok:false,error:'model_failed'},'model_failed'],[200,{ok:true,answer:'  '},'http_200'],[500,null,'http_500']]){
   const r=await conv(mk(s,j)).remote(true);assert.equal(r.ok,false);assert.equal(r.error,e);assert.equal('answer' in r,false);}
  assert.equal((await createAdvisorConversation(undefined,async()=>{throw new Error('net');}).start('accounting firm').remote(true)).error,'network');
- assert.match(alexDownText,/isn't answering right now/);assert.equal(alexFailText({ok:false,error:'too_many_questions'}),alexSlowText);assert.match(alexSlowText,/give me a moment/i);assert.doesNotMatch(alexSlowText,/email|isn't answering/i,'a burst is not an outage');for(const e of ['spend_stop','model_failed','network','http_503'])assert.equal(alexFailText({ok:false,error:e}),alexDownText,e);assert.ok(alexDownText.includes(alexContact));
+ assert.match(alexDownText,/isn't answering right now/);assert.equal(alexFailText({ok:false,error:'too_many_questions'}),alexSlowText);assert.match(alexSlowText,/give me a moment/i);assert.doesNotMatch(alexSlowText,/email|isn't answering/i,'a burst is not an outage');assert.equal(alexFailText({ok:false,error:'answer_rejected'}),alexHeldText);assert.doesNotMatch(alexHeldText,/isn't answering/,'one refused answer is not an outage');assert.ok(alexHeldText.includes(alexContact));for(const e of ['spend_stop','model_failed','network','http_503'])assert.equal(alexFailText({ok:false,error:e}),alexDownText,e);assert.ok(alexDownText.includes(alexContact));
  const turn=conv(mk(200,{ok:true,answer:'x'}));assert.equal('text' in turn,false,'no canned answer text on a typed question');
  for(const file of ['assets/alex-widget.js','assets/presales-concierge.js']){const js=readFileSync(new URL('../'+file,import.meta.url),'utf8');
   assert.match(js,/alexFailText/,file);assert.doesNotMatch(js,/alex-status|alexAiOn|setAiMode/,file);

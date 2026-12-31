@@ -7,7 +7,7 @@ if(typeof document!=='undefined'){
  const topic=document.getElementById('presales-topic'),answer=document.getElementById('presales-answer');
  const form=document.getElementById('presales-question-form'),question=document.getElementById('presales-question');
  if(form&&question&&answer){
-  let busy=false;let latestInsight=null;const insightPanel=document.createElement('div');insightPanel.className='alex-insight inline-alex-insight';insightPanel.hidden=true;insightPanel.setAttribute('aria-live','polite');answer.after(insightPanel);
+  let busy=false;let latestInsight=null;const insightPanel=document.createElement('div');insightPanel.className='alex-insight inline-alex-insight';insightPanel.hidden=true;answer.after(insightPanel);
   const offerLink=document.createElement("a");offerLink.hidden=true;answer.after(offerLink);
   const section=document.getElementById('presales-concierge');
   const sync=prefs=>{if(section)syncOfferVisibility(section,prefs);if(!allowsAdvice(answer.textContent,prefs))answer.textContent=neutralAdvice;if(latestInsight)showAlexInsight(insightPanel,latestInsight,prefs,'inline');};
