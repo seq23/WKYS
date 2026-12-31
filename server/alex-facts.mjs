@@ -4,6 +4,7 @@
 // facts below are the words of /refund-policy and /privacy; scripts/alex-facts-test.mjs fails the build when either page stops saying them.
 import {offerFacts,refundFacts} from '../assets/offer-facts.js';
 import {line} from './line-sets.mjs';
+import {AGENCY_RANGE,GRID_SLUG,GRID_SOURCE_NOTE,gridRows,emailRows,BUY_HREF} from '../site/comparison-grid.mjs';
 export {ALEX_LINK_PATHS} from '../assets/alex-links.js';
 export const REFUND_CANCEL_HOURS=refundFacts.cancelHours;
 export const REFUND_FEE_DOLLARS=refundFacts.feeDollars;
@@ -11,7 +12,14 @@ export const usd=n=>'$'+n.toLocaleString('en-US');
 export const REFUND_DOLLARS=refundFacts.amountDollars;
 // The published refund amounts Alex may quote besides the prices (each one a fact of /refund-policy).
 export const AI_PLAN_COST='$20 to $30';
-export const FACT_AMOUNTS=()=>[usd(REFUND_DOLLARS),usd(REFUND_FEE_DOLLARS),AI_PLAN_COST,'about $20 a month'];
+// What agencies publish for an assessment, in the grid's own figures (site/comparison-grid.mjs), written out for a sentence.
+export const AGENCY_PRICES=AGENCY_RANGE.split('–');
+export const AGENCY_LINE=`Agencies typically charge ${AGENCY_PRICES.join(' to ')} for an AI assessment`;
+// The agency grid as the chat shows it (the owner, 30 Dec 2026: "the is it worth it questions need the grid comparison"): the grid's own short rows, the price
+// first because that is what they asked about, and a link to the full one.
+export const chatGrid=()=>{const rows=emailRows().map(r=>[r.label,r.agency,r.blueprint]),price=rows.pop();
+ return {columns:['','Typical agency','Our Blueprint'],rows:[price,...rows],more:`See all ${gridRows().length} rows and the sources`,href:'/'+GRID_SLUG,note:GRID_SOURCE_NOTE,buy:BUY_HREF};};
+export const FACT_AMOUNTS=()=>[...AGENCY_PRICES,usd(REFUND_DOLLARS),usd(REFUND_FEE_DOLLARS),AI_PLAN_COST,'about $20 a month'];
 export const APPROVAL_LINE=line('email_assessment_welcome');
 // What is true about the doubts buyers raise most (Dec 30, 2026: asked "why not just use ChatGPT", "is it worth it", "I am not technical" and "what
 // results have customers gotten", Alex dodged each one and invented results). Every line is on /blueprint, /sample-blueprint or /solutions already.

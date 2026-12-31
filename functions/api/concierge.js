@@ -4,10 +4,10 @@ import {offerFacts} from '../../assets/offer-facts.js';
 import {declinedAfter,asksForPrice,asksAbout,alexContact} from '../../assets/concierge-sales.js';
 import {createAlexDiscovery,identifyAlexSignals} from '../../assets/alex-intelligence.js';
 import {takeCall,recordSpend,countReading,neuronsUsed,alexConfigured,ANSWER_MODEL,BACKUP_MODEL,MAX_INPUT_BYTES,MAX_OUTPUT_TOKENS,MONTHLY_PAID_STOP_DOLLARS} from '../../server/concierge-budget.mjs';
-import {APPROVAL_LINE,FACT_AMOUNTS,ALEX_LINK_PATHS} from '../../server/alex-facts.mjs';
+import {APPROVAL_LINE,FACT_AMOUNTS,ALEX_LINK_PATHS,AGENCY_LINE,chatGrid} from '../../server/alex-facts.mjs';
 import {alexSystem,GUIDE_PATHS} from '../../server/alex-prompt.mjs';
-import {readySay,READY,READY_MAX_CHARS,readyByWords,namesDearerOffer} from '../../server/alex-ready.mjs';
-import {askReading,readMessages,parseRead,OFFERS,READ_MAX_TOKENS} from '../../server/concierge-read.mjs';
+import {readySay,mentions,READY,READY_MAX_CHARS,readyByWords,namesDearerOffer} from '../../server/alex-ready.mjs';
+import {weighsPrice,askReading,readMessages,parseRead,OFFERS,READ_MAX_TOKENS} from '../../server/concierge-read.mjs';
 import {alertAlexDown,alertAllowanceUsed,alertAnswerHeld,alertSpendStop} from '../../server/concierge-alert.mjs';
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const reply=(status,body)=>new Response(JSON.stringify(body),{status,headers});
@@ -232,8 +232,10 @@ export async function onRequestPost({request,env,waitUntil}){
   // A question nearly everyone asks has a ready answer (server/alex-ready.mjs), unless it names something this visitor turned down or he has said it already.
   const readyAnswer=(key,closed)=>{const a=key&&line.length<=READY_MAX_CHARS&&!namesDearerOffer(line)&&!(READY[key].firstOnly&&b.questions.length>1)?readySay(key,b.questions.length>1):'';return a&&!said.includes(a)&&!answerProblem(a,closed)?a:'';};
   // Its exact wording needs no model at all: instant, and nothing is counted or spent.
+  // "Is it worth it", a doubt about the price, or us against an agency: the answer is one or two sentences and the agency grid (the owner, 30 Dec 2026).
+  const gridWith=key=>['worth','compare'].includes(key)?{grid:chatGrid()}:{};
   const known=readyAnswer(readyByWords(line),[...new Set([...before,...rejected])]);
-  if(known)return reply(200,{ok:true,answer:known,ready:true});
+  if(known)return reply(200,{ok:true,answer:known,ready:true,...gridWith(readyByWords(line))});
   // A visitor who asks too fast or too much gets the honest line and NO mail (one abuser must not be able to fill the developer's inbox);
   // a burst (8 a minute) is told to wait a moment; the month's $5 stop is Alex's own limit and is mailed once a day. There is no daily cap on total replies.
   const refuse=r=>{
@@ -282,12 +284,15 @@ export async function onRequestPost({request,env,waitUntil}){
   // A question that names an open offer or its price ("$1,500 feels like a lot, is it worth it?") may be answered with that price.
   const aboutOpen=asksAbout(line).some(o=>!quiet.includes(o));
   const noPrice=!askedPrice&&!aboutOpen&&(quiet.length===OFFERS.length||Boolean(heard?.money&&declined.length));
+  const weighing=!sensitiveNow&&!noPrice&&!quiet.includes('blueprint')&&(['worth','compare'].includes(heard?.common)&&mentions(heard.common,line)||weighsPrice(line)),grid=weighing?{grid:chatGrid()}:{};
   // The reading says the line asks just one of the common questions, in words of its own: the ready answer, with no second call.
-  if(!sensitiveNow&&!noPrice){const a=readyAnswer(heard?.common,quiet);if(a)return reply(200,{ok:true,answer:a,read,ready:true});}
+  if(!sensitiveNow&&!noPrice){const a=heard?.common&&mentions(heard.common,line)?readyAnswer(heard.common,quiet):'';if(a)return reply(200,{ok:true,answer:a,read,ready:true,...grid});}
   // A decision about a person gets no guide, tool or sales context: the small model built an offer of help out of it (27 Dec 2026, tenants to approve).
   const base=alexSystem([...(noPrice?OFFERS:quiet),...(sensitiveNow&&!askedPrice?['tools']:[])])
    +(sensitiveNow&&!askedPrice?'':`\nSelf-reported sales context (not verified): route=${insight.route}; scope=${fit.scope||'unknown'}; delivery=${fit.delivery||'unknown'}; role=${fit.role||'unknown'}. The route is not approval and must not override safety constraints.`)
-   +turnNotes({declined:quiet.length===OFFERS.length&&declined.length&&!sensitiveNow?quiet:declined,now:declined.filter(o=>!before.includes(o)),money:Boolean(heard?.money)&&!aboutOpen,sensitive:about||(sensitiveNow?'earlier':null),asked:askedPrice});
+   +turnNotes({declined:quiet.length===OFFERS.length&&declined.length&&!sensitiveNow?quiet:declined,now:declined.filter(o=>!before.includes(o)),money:Boolean(heard?.money)&&!aboutOpen,sensitive:about||(sensitiveNow?'earlier':null),asked:askedPrice})
+   +(weighing?`\nThey are weighing the price. Say in one or two sentences whether it fits what they told you, name the ${offerFacts.assessment.display}, paid once, and link /blueprint. A grid comparing it with a typical agency assessment shows under your answer, so list nothing from it.`
+    :askedPrice&&!quiet.length?`\nWith the Blueprint price, add: "${AGENCY_LINE}" and link /agency-ai-assessment-vs-ai-blueprint.`:'');
   // 3. The answer. If it breaks a rule, ONE more call (counted against the same budget) with the broken rule named. Never a canned answer.
   let answer='',extra='',why='',model=ANSWER_MODEL;
   for(let attempt=0;attempt<2;attempt++){
@@ -318,7 +323,7 @@ export async function onRequestPost({request,env,waitUntil}){
    why=answerProblem(answer,quiet,{noPrice,theirs});
    // On the last try a sentence that pitches or prices what they turned down is cut out rather than losing the whole answer: what is left is still the model's own words.
    if(why&&(attempt||model===BACKUP_MODEL||left()<MIN_LEFT_MS)){const clean=sentencesOf(answer).filter(s=>allowsAdvice(s,{rejected:quiet})&&!claimsHistory(s)&&!(noPrice&&hasPrice(s))&&!hidesPrices(s)).join(' ');if(wordCount(clean)>=8&&!answerProblem(clean,quiet,{noPrice,theirs})){answer=clean;why='';}}
-   if(!why)return reply(200,{ok:true,answer,read});
+   if(!why)return reply(200,{ok:true,answer,read,...grid});
    extra=`\nYour previous answer was refused (${why}${why==='it recommended a declined offer'?': '+quiet.join(', '):''}). Answer again, in under 60 words, without that.`;
   }
   // Both tries broke a rule. Alex is up, so this is not an outage: a calm note names the rule, and only a run of them counts as one (server/concierge-alert.mjs).

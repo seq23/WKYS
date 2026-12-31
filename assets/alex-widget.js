@@ -1,4 +1,4 @@
-import {showAlexInsight} from './alex-insight-ui.js';
+import {showAlexInsight,showAlexGrid} from './alex-insight-ui.js';
 import {linkAlexPaths} from './alex-links.js';
 import {sharedSalesPolicy,salesLinks,opening,advisorOfferLink,allowsAdvice,syncOfferVisibility,createAdvisorConversation,alexFailText} from './concierge-sales.js';
 const root=document.querySelector('[data-alex-widget]');
@@ -23,6 +23,6 @@ else if(root){
   input.value='';if(turn.blocked){message('advisor',turn.text);return;}
   message('visitor',q);const p=message('advisor','Alex is thinking…');
   busy=true;buttons.forEach(b=>b.disabled=true);
-  try{const r=await turn.remote(true);if(r.ok){p.textContent=r.answer;linkAlexPaths(p);}else if(r.error!=='stale'){p.textContent=alexFailText(r);p.parentElement.classList.add('alex-error');}else p.parentElement.remove();fit(r,p);}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+  try{const r=await turn.remote(true);if(r.ok){p.textContent=r.answer;linkAlexPaths(p);}else if(r.error!=='stale'){p.textContent=alexFailText(r);p.parentElement.classList.add('alex-error');}else p.parentElement.remove();fit(r,p);if(r.ok&&r.grid){showAlexGrid(p.parentElement,r.grid,p);log.scrollTop=p.parentElement.offsetTop-log.offsetTop-6;}}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
  });
 }
