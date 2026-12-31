@@ -3,6 +3,10 @@
   "why": "ae898325 (4 Dec 2026) is the owner's 497f15ee Direct Upload source (34a3d7c: 2 Dec remediation zip + Ask Alex hotfix) with one change she approved that day: the refund policy heading no longer names the test code (\"yes and yes\"). 497f15ee before that was her last Direct Upload; it is the design and copy target.",
   "allowChanged": [
     {
+      "path": "/assets/alex-insight-ui.js",
+      "why": "Ask Alex: the box under his answers starts as one closed line, \"Which option fits you?\" (WKYS #440, owner's ask 30 Dec 2026: \"maybe it should be collapsed by default\")."
+    },
+    {
       "path": "/assets/acquisition-attribution.js",
       "why": "ChatGPT discovery remediation (WKYS #436, 29 Dec 2026): recognize ChatGPT referrals and preserve safe public directory landing attribution; reject private paths and unrecognized inputs. Existing pages, forms, prices and other live-parity checks are unchanged."
     },
@@ -1302,10 +1306,6 @@
     {
       "path": "/assets/blueprint-contents.js",
       "why": "Alex prompt input: the public Blueprint sections, imported by functions/api/concierge.js (WKYS #308 review fix, 22 Dec 2026); no page loads it."
-    },
-    {
-      "path": "/assets/alex-insight-ui.js",
-      "why": "Ask Alex: the box under his answers starts as one closed line, \"Which option fits you?\" (WKYS #440, owner's ask 30 Dec 2026: \"maybe it should be collapsed by default\")."
     },
     {
       "path": "/assets/alex-links.js",
