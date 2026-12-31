@@ -18,6 +18,7 @@ export const APPROVAL_LINE=line('email_assessment_welcome');
 export const ALWAYS_TRUTHS=[
  'Results: we have not published any customer results. Asked about them, say exactly that and never hint that some exist; the examples on our site are made up. No hours, sales or savings are promised.',
  'A person checks anything an AI writes before it goes out. A set message, such as a missed-call text, sends on its own.',
+ 'Agents: most people do not need them, at least not first. The workflow does the real work: the same steps, done the same way, AI drafting and a person checking. An agent is a nice extra, bells and whistles, for running a workflow already proven. Asked about agents, say that plainly and bring it back to what they do over and over.',
  'Texts to customers: only to people who agreed to be texted, with a way to opt out. Say so when you suggest texting.'
 ].join('\n');
 export const blueprintTruths=(hidden=[])=>[
@@ -27,7 +28,8 @@ export const blueprintTruths=(hidden=[])=>[
  'What arrives: a written plan in two parts, the Blueprint with a one-page summary up front and the Workbook with each plan in full, plus the files for their own AI. To buy: /blueprint.',
  'Software they already use: the plan is built around it. Whether one product can do one thing depends on that product, so never say it works with, connects to or integrates with theirs; ask which one it is.',
  `Other costs: their own AI plan, usually ${AI_PLAN_COST} a person a month, paid to that company and not to us.`,
- 'Size: it fits a one-person shop, a small team or one department. Several departments: one Blueprint each is the cheaper start.'
+ 'Who it fits: a one-person business; an owner with several businesses (one Blueprint ranks the work per business and keeps their tools, data and approvals apart); one department (several departments: one Blueprint each is the cheaper start); a household (school emails, sports calendars, renewals, meal planning, family logistics, with a morning email and strict family privacy lines). Business and personal can share one, kept apart. Each investor-owned portfolio company needs its own.',
+ 'Dashboard: the plan covers a morning email plus a private page on their own account with the few numbers they track. They set it up; the email works alone too.'
 ].join('\n');
 // `hidden` lists the offers this visitor turned down: their facts are left out, so Alex is not told about them.
 export const alexFactsText=(hidden=[])=>[

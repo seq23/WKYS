@@ -6,7 +6,7 @@
 // PAID use reaches $5. There is NO daily cap on total replies (her words 22 Dec 2026: "real buyers should not be capped anymore"), and the $5 stop is
 // the one total stop. A visitor's question is two model calls: the reading of the line (server/concierge-read.mjs), then the answer.
 // Dec 30, 2026: the answer moved from the 8B model to Gemma 4 26B, with fuller instructions. An ordinary question now uses about 50 neurons (it was about
-// 11), about 1/20 of a cent, so $5 is about 9,000 paid questions a month. 82 is the most one reading and one answer can use; a second try adds up to 69,
+// 11), about 1/20 of a cent, so $5 is about 9,000 paid questions a month. 83 is the most one reading and one answer can use; a second try adds up to 69,
 // and the backup model, used at most once a question, up to about 230, so the very worst single question is about 380 (0.4 of a cent).
 // Prices, read 30 Dec 2026 at https://developers.cloudflare.com/workers-ai/platform/pricing/ ("$0.011 per 1,000 Neurons" above the free allocation of
 // 10,000 Neurons per day on Workers Paid), are per model in NEURONS below.
@@ -20,7 +20,7 @@
 //  - a conversation is at most 3 questions of 500 characters and his own last 2 answers per request, 20,500 bytes into the model (below).
 // An answer call is capped at MAX_INPUT_BYTES in (3 bytes a token, a safe overcount for English) and MAX_OUTPUT_TOKENS out: 63 + 6 = 69 neurons worst
 // case on the answer model. The backup model is dearer and runs only when the answer model errors, is late or says nothing; what it used is counted at its
-// own price. The reading call is capped at READ_INPUT_BYTES in and READ_MAX_TOKENS out: 13 neurons worst case. Reaching a limit never turns into a canned answer.
+// own price. The reading call is capped at READ_INPUT_BYTES in and READ_MAX_TOKENS out: 14 neurons worst case. Reaching a limit never turns into a canned answer.
 import {READ_MAX_TOKENS,READ_MODEL} from './concierge-read.mjs';
 export const ANSWER_MODEL='@cf/google/gemma-4-26b-a4b-it';
 export const BACKUP_MODEL='@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -33,7 +33,7 @@ export const MAX_INPUT_BYTES=20500;
 export const MAX_OUTPUT_TOKENS=220;
 export const WORST_CALL_NEURONS=Math.ceil(neuronsFor(ANSWER_MODEL,MAX_INPUT_BYTES/3,MAX_OUTPUT_TOKENS));
 // The reading call: its own prompt plus one line of at most 500 characters (2,000 bytes at the very worst).
-export const READ_INPUT_BYTES=5400;
+export const READ_INPUT_BYTES=5900;
 export const READ_WORST_NEURONS=Math.ceil(neuronsFor(READ_MODEL,READ_INPUT_BYTES/3,READ_MAX_TOKENS));
 export const WORST_QUESTION_NEURONS=WORST_CALL_NEURONS+READ_WORST_NEURONS;
 // How often the reading may be missing (last two days, at least this many read) before the health check says so.

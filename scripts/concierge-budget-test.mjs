@@ -11,7 +11,7 @@ const day1=new Date('2026-12-22T10:00:00Z'), day2=new Date('2026-12-23T00:00:01Z
 import * as budget from '../server/concierge-budget.mjs';
 assert.equal('dailyCap' in budget||'DEFAULT_DAILY_CAP' in budget||'MAX_DAILY_CAP' in budget,false,'no daily total cap exists in the code');assert.equal(MAX_INPUT_BYTES,20500);assert.equal(WORST_CALL_NEURONS,69);
 // A question is now two calls: the reading (server/concierge-read.mjs) and the answer. The arithmetic is for the two models named in server/concierge-budget.mjs, each at its own published price.
-assert.equal(READ_INPUT_BYTES,5400);assert.equal(READ_WORST_NEURONS,13);assert.equal(WORST_QUESTION_NEURONS,82);
+assert.equal(READ_INPUT_BYTES,5900);assert.equal(READ_WORST_NEURONS,14);assert.equal(WORST_QUESTION_NEURONS,83);
 assert.deepEqual({...NEURONS},{'@cf/meta/llama-3.1-8b-instruct-fp8-fast':[4119,34868],'@cf/google/gemma-4-26b-a4b-it':[9091,27273],'@cf/meta/llama-3.3-70b-instruct-fp8-fast':[26668,204805]},'the published prices, read 30 Dec 2026');
 assert.ok(5/DOLLARS_PER_NEURON/WORST_QUESTION_NEURONS>5000,'$5 still answers over 5,000 questions a month at the very worst');
 assert.equal(MONTHLY_PAID_STOP_DOLLARS,5);assert.equal(DOLLARS_PER_NEURON,0.011/1000,'$0.011 per 1,000 neurons (developers.cloudflare.com/workers-ai/platform/pricing)');

@@ -160,6 +160,12 @@ assert.equal(new Set(READY_KEYS.flatMap(k=>READY[k].asks)).size,READY_KEYS.flatM
  x=await one('what do I get?',{},{before:['blueprint'],rejected:['blueprint']});assert.equal(x.r.answer,'Start with the calls.','a turned-down offer is not described');
  x=await one('nah, not for me',{common:'price',stance:'turning_down',turns_down:[{offer:'all',words:'not for me'}]});assert.notEqual(x.r.ready,true);
  x=await one('hi',{common:'free_money'});assert.equal(x.r.answer,'Start with the calls.');}
+// By buyer, and on agents: "agents are not needed and its mostly workflows ... agents are bells and whistles" (Dec 30, 2026).
+for(const [q,k] of [["I'm a busy parent",'parent'],["I'm a solopreneur with multiple businesses",'ventures'],['Which workflows can you take off my plate?','workflows'],['Do I need AI agents?','agents'],['What is the dashboard?','dashboard']])assert.equal(readyByWords(q),k,q);
+assert.match(READY.agents.say,/don't need agents/);assert.match(READY.agents.say,/bells and whistles/);assert.match(alexSystem([]),/Agents: most people do not need them/);
+for(const k of ['workflows','agents','dashboard','parent','ventures','solo','department','who'])assert.match(READY[k].say,/\?$/,k+' ends on a question about them');
+{const c=chat({answers:['Start with the plumbing calls.']});assert.equal((await c.say("I'm a busy parent")).answer,READY.parent.say);assert.equal((await c.say('Mostly the sports calendars, three kids in five teams.')).answer,'Start with the plumbing calls.');
+ assert.deepEqual(c.seen[0].messages.slice(1).map(m=>m.content),["I'm a busy parent",READY.parent.say,'Mostly the sports calendars, three kids in five teams.'],'the next answer is about them, with the ready one in view');}
 assert.ok(ALEX_QUESTION.length>READY_MAX_CHARS&&!readyByWords(ALEX_QUESTION),'the live check asks something only the model can answer');
 {const c=chat({readings:[meant({common:'refund'})],answers:['That is in its own agreement.']});assert.equal((await c.post({questions:['Can I get a refund on the Transformation?']})).answer,'That is in its own agreement.','the ready answers are about the Blueprint only');}
 // 9b. One question never outlasts the page (20 seconds): slow calls share what is left. Time is faked, so this takes no time.

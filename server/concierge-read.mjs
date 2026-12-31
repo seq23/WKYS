@@ -37,7 +37,7 @@ delivery: done_for_you = they ask US to do it ("just do it for me", "we need han
 scope: who it is for if the line says, else unknown.
 sensitive: people = a choice or write-up about a person (hiring, firing, screening applicants, approving tenants, who gets a loan, performance warnings, diagnosis); patients = patient records; records = legal, tax or financial records; else none. A type of business alone is none.
 ready: true if they ask the price, what to buy, or how to start.
-common: only if the line asks just this and says nothing about their own business, trade, tools or problem: ${readyMeanings()}. Else none.`;
+common: only if the line asks just this and names no trade, tool, task or problem of their own: ${readyMeanings()}. Else none.`;
 
 export const readMessages=(line,context)=>[{role:'system',content:readSystem(context)},{role:'user',content:line}];
 
