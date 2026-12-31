@@ -35,12 +35,15 @@ asks_again: only an offer in "Already declined" that this line wants or asks abo
 money_is_why: true only if they hesitate over cost or budget.
 delivery: done_for_you = they ask US to do it ("just do it for me", "we need hands, not a plan") or ask about the Transformation; custom = work across teams or companies, or asking about the Partnership; self_service = they will do it themselves; else unknown. A relative or consultant doing it: unknown.
 scope: who it is for if the line says, else unknown.
-sensitive: people = a choice or write-up about a person (hiring, firing, screening applicants, approving tenants, who gets a loan, performance warnings, diagnosis); patients = patient records; records = legal, tax or financial records; else none. A type of business alone is none.
+sensitive: people = a choice or write-up about a person (hiring, firing, screening applicants, approving tenants, who gets a loan, performance warnings, diagnosis); patients = asks if we or AI can read or handle patient records; records = the same for legal, tax or financial records; else none. A type of business, or paperwork that eats their day, is none.
 ready: true if they ask the price, what to buy, or how to start.
 common: only if the line asks just this and names no trade, tool, task or problem of their own: ${readyMeanings()}. Else none.`;
 
 export const readMessages=(line,context)=>[{role:'system',content:readSystem(context)},{role:'user',content:line}];
 
+// The line is about us or an AI handling someone's records, not a trade that has some. Live, 30 Dec 2026: "I own a dental office... insurance paperwork
+// eats our day. What would AI actually do for us?" was read as patient records and got the fixed words about records in place of an answer.
+export const handlesRecords=line=>/\b(?:records?|charts?|files?|data|information|x-?rays?|scans?|returns?|statements?|documents?|notes|details|histor(?:y|ies))\b/i.test(line)&&/\b(?:read|see|handle|store|keep|hold|upload|paste|type|share|send|give|access|review|summari[sz]e|analy[sz]e|process|work with|safe|secure|allowed|legal)\b/i.test(line)||/\b(?:hipaa|phi|confidential|privacy|privileged)\b/i.test(line);
 // They ended on a question, so they are waiting for an answer.
 export const asksSomething=line=>/\?["')\]]*\s*$/.test(String(line));
 const refuses=words=>/\b(?:no|not|never|without|cannot|already|pass|skip|stop|drop|too (?:expensive|pricey|much)|out of (?:my|our|the) (?:budget|range|price range))\b|\bleave\b.*\bout\b|n['’]t\b/i.test(String(words).replace(/\bwhy\s+(?:not|(?:would|should|do|is|are)(?:n['’]t)?)\b/gi,' '));
@@ -57,16 +60,17 @@ export function parseRead(response,line){
  // it for me?" (live model, 27 Dec 2026). A yes or a question may still turn down an offer it NAMES beside what it wants ("the plan, not the $10k
  // one"), in different words; never "all".
  const asked=entriesOf(data.asks_again),wanted=asked.map(e=>plain(e.words));
- const aside=['wants_it','asking'].includes(data.stance)?entriesOf(data.turns_down).filter(e=>OFFERS.includes(e.offer)&&!wanted.includes(plain(e.words))):[];
  // A line that ends on a question is waiting for an answer. Live, 30 Dec 2026: "Why would I pay you when I can just ask ChatGPT myself?" was read as a
  // "no" to all three offers, and the next question, about the $1,500, could then not be answered at all. So in such a line a "no" counts only when the
  // words it quotes really refuse something ("we can't afford any of it, got anything free?").
  const refused=entriesOf(data.turns_down).filter(e=>!asksSomething(line)||refuses(e.words));
+ // Live again an hour later: the same $1,500 question came back as "asking" with the Blueprint listed as turned down, so the same test holds there.
+ const aside=['wants_it','asking'].includes(data.stance)?refused.filter(e=>OFFERS.includes(e.offer)&&!wanted.includes(plain(e.words))):[];
  const read={declined:offers(data.stance==='turning_down'?refused:aside),reopened:offers(asked)};
  if(READ_SCHEMA.properties.delivery.enum.includes(data.delivery)&&data.delivery!=='unknown')read.delivery=data.delivery;
  if(Object.hasOwn(ALEX_SCOPES,data.scope))read.scope=data.scope;
  // Who it is about: a person being judged, patient records, or other records. All three stop at a person.
- if(['people','patients','records'].includes(data.sensitive)){read.risk='sensitive';read.about=data.sensitive;}
+ if(data.sensitive==='people'||['patients','records'].includes(data.sensitive)&&handlesRecords(line)){read.risk='sensitive';read.about=data.sensitive;}
  if(data.ready===true)read.ready=true;
  if(READY_KEYS.includes(data.common)&&data.stance!=='turning_down')read.common=data.common;
  if(data.money_is_why===true){

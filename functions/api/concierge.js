@@ -6,7 +6,7 @@ import {createAlexDiscovery,identifyAlexSignals} from '../../assets/alex-intelli
 import {takeCall,recordSpend,countReading,neuronsUsed,alexConfigured,ANSWER_MODEL,BACKUP_MODEL,MAX_INPUT_BYTES,MAX_OUTPUT_TOKENS,MONTHLY_PAID_STOP_DOLLARS} from '../../server/concierge-budget.mjs';
 import {APPROVAL_LINE,FACT_AMOUNTS,ALEX_LINK_PATHS} from '../../server/alex-facts.mjs';
 import {alexSystem,GUIDE_PATHS} from '../../server/alex-prompt.mjs';
-import {READY,READY_MAX_CHARS,readyByWords,namesDearerOffer} from '../../server/alex-ready.mjs';
+import {readySay,READY,READY_MAX_CHARS,readyByWords,namesDearerOffer} from '../../server/alex-ready.mjs';
 import {askReading,readMessages,parseRead,OFFERS,READ_MAX_TOKENS} from '../../server/concierge-read.mjs';
 import {alertAlexDown,alertAllowanceUsed,alertAnswerHeld,alertSpendStop} from '../../server/concierge-alert.mjs';
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
@@ -230,7 +230,7 @@ export async function onRequestPost({request,env,waitUntil}){
   const ip=request.headers.get('CF-Connecting-IP');
   if(!ip)return fail(400,'bad_request');
   // A question nearly everyone asks has a ready answer (server/alex-ready.mjs), unless it names something this visitor turned down or he has said it already.
-  const readyAnswer=(key,closed)=>{const a=key&&line.length<=READY_MAX_CHARS&&!namesDearerOffer(line)&&!(READY[key].firstOnly&&b.questions.length>1)?READY[key].say:'';return a&&!said.includes(a)&&!answerProblem(a,closed)?a:'';};
+  const readyAnswer=(key,closed)=>{const a=key&&line.length<=READY_MAX_CHARS&&!namesDearerOffer(line)&&!(READY[key].firstOnly&&b.questions.length>1)?readySay(key,b.questions.length>1):'';return a&&!said.includes(a)&&!answerProblem(a,closed)?a:'';};
   // Its exact wording needs no model at all: instant, and nothing is counted or spent.
   const known=readyAnswer(readyByWords(line),[...new Set([...before,...rejected])]);
   if(known)return reply(200,{ok:true,answer:known,ready:true});

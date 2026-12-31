@@ -9,7 +9,7 @@ export function linkAlexPaths(el){
   if(m.index>last)parts.push(document.createTextNode(text.slice(last,m.index)));
   const a=document.createElement('a');a.href=m[1];
   // A guide reads as its name, not as an address.
-  a.textContent=m[1].startsWith('/directory/')?m[1].split('/')[2].replace(/-/g,' '):m[1];parts.push(a);last=m.index+m[1].length;
+  a.textContent=m[1].startsWith('/directory/')?m[1].split('/')[2].replace(/-/g,' ').replace(/\b(?:ai|pi|hvac|crm|hr|cpa|faq|roi)\b/g,x=>x.toUpperCase()):m[1];parts.push(a);last=m.index+m[1].length;
  }
  if(!parts.length)return el;
  if(last<text.length)parts.push(document.createTextNode(text.slice(last)));
