@@ -20,13 +20,13 @@ if(typeof document!=='undefined'){
    event.preventDefault();const q=question.value.trim();if(!q||busy)return;
    question.value='';if(topic)topic.value='';
    const turn=session.start(q);if(!turn)return;
-   if(turn.blocked){answer.textContent=turn.text;latestInsight=null;insightPanel.hidden=true;insightPanel.replaceChildren();offerLink.hidden=true;delete offerLink.dataset.alexOffer;return;}
+   if(turn.blocked){gridBox.replaceChildren();answer.textContent=turn.text;latestInsight=null;insightPanel.hidden=true;insightPanel.replaceChildren();offerLink.hidden=true;delete offerLink.dataset.alexOffer;return;}
    showOffer(null);
    gridBox.replaceChildren();answer.textContent='Alex is thinking…';
    busy=true;buttons.forEach(b=>b.disabled=true);
    try{const r=await turn.remote(true);if(r.error==='stale')return;fit(r);if(r.ok&&r.grid)showAlexGrid(gridBox,r.grid);answer.textContent=r.ok?r.answer:alexFailText(r);}catch{answer.textContent=alexDownText;}finally{busy=false;buttons.forEach(b=>b.disabled=false);linkAlexPaths(answer);}
 
   });
-  if(topic)topic.addEventListener('change',()=>{session.clearRemote();insightPanel.hidden=true;latestInsight=null;showOffer(null);answer.textContent=topic.value?session.topic(topic.value):'';});
+  if(topic)topic.addEventListener('change',()=>{session.clearRemote();gridBox.replaceChildren();insightPanel.hidden=true;latestInsight=null;showOffer(null);answer.textContent=topic.value?session.topic(topic.value):'';});
  }
 }
