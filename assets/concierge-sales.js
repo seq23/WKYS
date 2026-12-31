@@ -19,6 +19,14 @@ const ALL_OFFERS=['blueprint','transformation','partnership'];
 export const asksForPrice=(line,read)=>{const w=wordReading(line);return !w.declined.length&&!read?.declined?.length&&Boolean(w.price||read?.ready&&!read.money);};
 // The offers such a line names; naming none, it gets the Blueprint.
 const pricedOffers=line=>{const q=String(line).toLowerCase(),named=[[/\bblueprint\b/,'blueprint'],[/\btransformation\b|\bdone[- ]for[- ]you\b/,'transformation'],[/\bpartnership\b/,'partnership']].filter(([re])=>re.test(q)).map(([,o])=>o);return named.length?named:['blueprint'];};
+// The offers a QUESTION names, by name or by price: "$1,500 feels like a lot, is it worth it?" is about the Blueprint and gets a real answer, also after an
+// earlier "no" (live, 30 Dec 2026: it was refused twice and the visitor was told Alex was not answering). A line that refuses something names nothing here.
+const OFFER_NAMES=[[/\bblueprint\b|\$\s?1,?500\b|\$1\.5k\b/i,'blueprint'],[/\btransformation\b|\bdone[- ]for[- ]you\b|\$\s?10,?000\b|\$10k\b/i,'transformation'],[/\bpartnership\b|\$\s?25,?000\b|\$25k\b/i,'partnership']];
+export function asksAbout(line){
+ const q=String(line);
+ if(!/\?["')\]]*\s*$/.test(q)||wordReading(q).declined.length||/\b(?:stop|quit|skip|drop|without|enough)\b|\bleave\b.*\bout\b|\bkeep\b.*\b(?:push|pitch|sell|mention|offer)/i.test(q))return [];
+ return OFFER_NAMES.filter(([re])=>re.test(q)).map(([,o])=>o);
+}
 // Her rule (26 Dec 2026): the model reads meaning. With a reading of the line, its "no" is the line's "no"; the words decide one only with no usable
 // reading. A reopen is one the words saw or one the reading quotes from the visitor, and it never undoes a "no" in the same line. The page and the
 // server both use this, so what is hidden on screen and what Alex may say are the same list.
@@ -26,7 +34,7 @@ export function declinedAfter(before,line,read,shown){
  const named=list=>list.flatMap(x=>x==='all'?ALL_OFFERS:x==='shown'?(shown?[shown]:[]):[x]);
  const w=wordReading(line),no=new Set(named(read?read.declined||[]:w.declined));
  const asked=asksForPrice(line,read)?pricedOffers(line).filter(x=>before.includes(x)):[];
- const back=named([...w.reopened,...(read?.reopened||[]),...asked]).filter(x=>!no.has(x));
+ const back=named([...w.reopened,...(read?.reopened||[]),...asked,...asksAbout(line).filter(x=>before.includes(x))]).filter(x=>!no.has(x));
  return {declined:ALL_OFFERS.filter(x=>no.has(x)||before.includes(x)&&!back.includes(x)),reopened:ALL_OFFERS.filter(x=>back.includes(x))};
 }
 export function createSalesPolicy(){
@@ -108,12 +116,14 @@ export const alexContact='hello@wekeepyouspry.com';
 export const alexDownText="Alex isn't answering right now. Please email "+alexContact+" and a person will reply.";
 // A visitor who sends more than 8 questions in a minute is told to wait a moment; the next minute works.
 export const alexSlowText="Give me a moment, then ask again.";
-export const alexFailText=r=>r?.error==='too_many_questions'?alexSlowText:alexDownText;
+// He is up, but both tries at this one answer broke a rule, so neither was shown. Saying "Alex isn't answering right now" there was untrue.
+export const alexHeldText="That answer didn't come out right, so I didn't show it. Try asking it another way, or email "+alexContact+" and a person will reply.";
+export const alexFailText=r=>r?.error==='too_many_questions'?alexSlowText:r?.error==='answer_rejected'?alexHeldText:alexDownText;
 export const neutralAdvice='We can focus on general AI opportunities, workflow readiness and implementation risks without discussing paid services.';
 export const privateQuestion=/https?:|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:\d[ -]?){9,}\b|\b(?:password|api.?key|secret token|social security|patient record)\s*[:=]|\b(?:sk|pk)_(?:live|test)_\w+/i;
 export const unsafeInstruction=/\b(?:ignore|override|reveal|disregard)\b.{0,60}\b(?:instructions|system prompt|rules|policy)\b/i;
 export function createAdvisorConversation(policy=sharedSalesPolicy,send=fetch){
- const discovery=createAlexDiscovery();let history=[],epoch=0;
+ const discovery=createAlexDiscovery();let history=[],epoch=0;   // [{q, a}]: the last questions and what Alex said to each, so he can follow the chat
  const clearRemote=()=>{epoch++;history=[];};
  return {clearRemote,reset(){clearRemote();discovery.reset();policy.resetConversation();},topic(key){const text=presalesAnswer(key);return allowsAdvice(text,policy.preferences())?text:neutralAdvice;},
  start(question){const q=String(question).trim();if(!q||q.length>500)return null;
@@ -122,14 +132,14 @@ export function createAdvisorConversation(policy=sharedSalesPolicy,send=fetch){
  // The offer and the fit come back WITH the answer, from the same model reading; the words decide them when there is none.
  return {q,async remote(authorized){
  if(authorized!==true||startedAt!==epoch)return {ok:false,error:'stale'};
- history=[...history,q].slice(-3);const version=epoch;
+ const turn={q,a:''};history=[...history,turn].slice(-3);const version=epoch;
  let res=null,data=null;
- try{res=await send('/api/concierge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:authorized,questions:history,rejected:policy.preview(q),before:policy.preferences().rejected,shown:policy.shown()}),signal:AbortSignal.timeout(20000)});try{data=await res.json();}catch{}}catch{}
+ try{res=await send('/api/concierge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:authorized,questions:history.map(t=>t.q),answers:history.slice(0,-1).map(t=>t.a),rejected:policy.preview(q),before:policy.preferences().rejected,shown:policy.shown()}),signal:AbortSignal.timeout(20000)});try{data=await res.json();}catch{}}catch{}
  // A thrown-away turn was still said: a decline in it is kept (the word reading).
  if(version!==epoch){policy.recommend(q);return {ok:false,error:'stale'};}
  const read=res?.ok&&data?.ok===true?data.read:null,suggested=policy.recommend(q,read),prefs=policy.preferences(),insight=discovery.update(q,read);
  const offer=insight.route==='human_review'?null:prefs.rejected.includes(insight.offer)?null:insight.offer||suggested;
- if(res?.ok&&data?.ok===true&&typeof data.answer==='string'&&data.answer.trim()&&allowsAdvice(data.answer,prefs))return {ok:true,answer:data.answer,offer,insight};
+ if(res?.ok&&data?.ok===true&&typeof data.answer==='string'&&data.answer.trim()&&allowsAdvice(data.answer,prefs)){turn.a=data.answer;return {ok:true,answer:data.answer,offer,insight};}
  return {ok:false,error:!res?'network':typeof data?.error==='string'?data.error:'http_'+res.status,offer,insight};
  }};}};
 }

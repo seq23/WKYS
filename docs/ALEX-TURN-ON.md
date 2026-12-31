@@ -1,6 +1,15 @@
 # Alex's typed answers: ON, no daily cap, hard stop at $5 a month, no fallback
 
-Alex is on in production (her order 22 Dec 2026: "alex should be switched on and working"). He has no canned fallback (her ruling 22 Dec 2026: "there should be no fucking fallback it either works or not"): `POST /api/concierge` returns the model's answer, or a real error status (`{"ok":false,"error":"<code>"}`: 400 bad request, 429 `too_many_questions` or `spend_stop`, 502 `model_failed` or `answer_rejected`, 503 `not_configured` or `budget_unreadable`). The widget then says "Alex isn't answering right now" with the contact email, and never pretends to answer.
+Alex is on in production (her order 22 Dec 2026: "alex should be switched on and working"). He has no canned fallback (her ruling 22 Dec 2026: "there should be no fucking fallback it either works or not"): `POST /api/concierge` returns the model's answer, or a real error status (`{"ok":false,"error":"<code>"}`: 400 bad request, 429 `too_many_questions` or `spend_stop`, 502 `model_failed` or `answer_rejected`, 503 `not_configured` or `budget_unreadable`). The widget then says "Alex isn't answering right now" with the contact email (for `answer_rejected`: that this one answer did not come out right), and never pretends to answer.
+
+## What changed on 30 Dec 2026 ("his responses are super basic")
+
+- **Instructions** (`server/alex-prompt.mjs`): he answers the question first, about the visitor's own work, and knows the site's free guides. Before, he recited the Blueprint's contents.
+- **Model**: `@cf/google/gemma-4-26b-a4b-it` answers; `@cf/meta/llama-3.3-70b-instruct-fp8-fast` steps in once a question if it errors, is late or says nothing. The small 8B model still does the separate reading of what the line meant. To go back, change `ANSWER_MODEL` in `server/concierge-budget.mjs` and give it its price in `NEURONS`.
+- **Memory**: the page sends his own last two answers with the visitor's questions, so he can follow the chat. One is used only if it would pass as an answer of his.
+- **Ready answers** (`server/alex-ready.mjs`, "u can also have some cached answers"): the questions nearly everyone asks have an answer written by hand, instant and free. They are not a fallback: anything about the visitor's own business goes to the model, and if the model is out the visitor is told so. The live check asks a question no ready answer covers.
+- **A refused answer is not an outage**: when both tries break a rule the visitor is asked to put it another way, and the mail says "Alex: one answer was refused (he is still answering)", once a day. Five in an hour send "needs a look". "ALEX IS DOWN" is kept for him really being down.
+- **Cost**: about 50 neurons an ordinary question (about 11 before). His own free 1,000 a day covers about 20; after that about 1/20 of a cent each, so $5 is about 9,000 more a month.
 
 Every failure that is Alex's, not the visitor's (503, 502), emails the developer (`SPRY_URGENT_ALERT_TO`, through Resend) at most once an hour; the $5 monthly stop emails once a day (`server/concierge-alert.mjs`). A visitor's own bad request or per-visitor limit never mails anyone.
 

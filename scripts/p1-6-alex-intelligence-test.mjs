@@ -60,7 +60,7 @@ assert.equal(turn.error,'network');
 assert.equal(turn.insight.route,'transformation_review');assert.equal(turn.offer,'transformation');
 assert.match(turn.insight.explanation,/eligibility|scope|feasibility/i);
 assert.equal((await session.start('patient records').remote(true)).offer,null);
-session.reset();assert.equal((await session.start('Just a question').remote(true)).insight.summary,'Scope and delivery preference not established');
+session.reset();assert.equal((await session.start('Just a question').remote(true)).insight.summary,'Not enough to go on yet');
 const declined=createSalesPolicy();const declinedSession=createAdvisorConversation(declined,down);
 await declinedSession.start('No sales pitches').remote(true);assert.equal((await declinedSession.start('I want a custom Partnership').remote(true)).offer,null);
 const afterDecline=await declinedSession.start('For our department').remote(true);assert.equal(afterDecline.offer,null);assert.equal(afterDecline.answer,undefined);

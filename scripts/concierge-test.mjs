@@ -105,7 +105,7 @@ commonPolicy.reset();
 // What the visitor MEANT (her words 26 Dec 2026: "intent, not word lists"). The last line is read on its own JSON call, then the answer is written.
 // The live model is scored by scripts/alex-read-check.mjs; these cases prove what the code does with a reading, a bad one, and none.
 import {READ_MODEL,READ_SCHEMA,READ_MAX_TOKENS,parseRead,readSystem} from '../server/concierge-read.mjs';
-import {MAX_INPUT_BYTES,READ_INPUT_BYTES,MAX_OUTPUT_TOKENS} from '../server/concierge-budget.mjs';
+import {MAX_INPUT_BYTES,READ_INPUT_BYTES,MAX_OUTPUT_TOKENS,ANSWER_MODEL} from '../server/concierge-budget.mjs';
 const bytes=s=>new TextEncoder().encode(s).length;
 const SAID='Start by listing where your team retypes the same details.';
 const meant=read=>({meaning:'what they meant',stance:'turning_down',turns_down:[],asks_again:[],money_is_why:false,delivery:'unknown',scope:'unknown',sensitive:'none',ready:false,...read});
@@ -153,7 +153,7 @@ for(const [buyer,before,line,read,byModel,byWords] of BUYERS){
  const [read,answer]=c.calls;
  assert.equal(read.model,READ_MODEL);assert.deepEqual(read.response_format,{type:'json_schema',json_schema:READ_SCHEMA});
  assert.equal(read.max_tokens,READ_MAX_TOKENS);assert.equal(read.temperature,0);assert.equal(read.messages[1].content,'hello there');
- assert.equal(answer.max_tokens,MAX_OUTPUT_TOKENS);assert.ok(!answer.response_format);
+ assert.equal(answer.model,ANSWER_MODEL);assert.equal(answer.max_completion_tokens,MAX_OUTPUT_TOKENS);assert.deepEqual(answer.chat_template_kwargs,{enable_thinking:false});assert.ok(!answer.response_format);
  assert.ok(bytes(readSystem({shown:'transformation',declined:['blueprint','transformation','partnership']}))+500*4<=READ_INPUT_BYTES,'the longest line fits the reading');}
 
 // With no usable reading the words' "no" stands, on the server and on the page.
@@ -240,11 +240,11 @@ for(const [about,line,words] of [['people','Can it tell me which tenants to appr
 {const c=chat({readings:[null],answers:[TOOL,PERSON]});const r=await c.ask(['Can you handle patient records?']);
  assert.equal(r.answer,PERSON,'a tool claim is refused');assert.equal(c.answered().length,2);
  assert.match(c.prompt(0),/Say only: "That is a call a person has to make/,'the first try is given the words');
- assert.doesNotMatch(c.prompt(0),/\$1,500|\$10,000|\$25,000|Free next step:|Educational context:\n[a-z]|Self-reported sales context/);}
+ assert.doesNotMatch(c.prompt(0),/\$1,500|\$10,000|\$25,000|Free next step:|FREE GUIDES|Visitor: |Self-reported sales context/);}
 // A "no" on the same line does not bring the free-tools next step back.
 {const c=chat({readings:[null],answers:[PERSON]});await c.ask(['No thanks to the Blueprint, can you handle patient records?']);
  assert.equal(c.prompt().split('FOR THIS VISITOR NOW: ')[1],`Say only: "${PERSON}"`,'the words are the only note');
- assert.match(c.prompt(),/Educational context:\n\nFOR THIS VISITOR NOW/,'no educational context');}
+ assert.doesNotMatch(c.prompt(),/FREE GUIDES|Visitor: /,'no guide and no example');}
 // An offer of help with the decision is never shown (live model, 27 Dec 2026: "We can help you identify which tenants to approve").
 const HELP='We can help you identify which tenants to approve by analyzing your access reviews. A person needs to look at it too.';
 {const c=chat({readings:[null],answers:[HELP,HELP]});const r=await c.ask(['Can you make a credit decision for us?']);
@@ -264,7 +264,7 @@ for(const past of [PAST,'We have worked with many dental offices like yours.','O
 {const c=chat({readings:[meant({})],answers:[PAST+' '+REST,PAST+' '+REST]});const r=await c.ask(["We're a dental office, would this work for us?"]);
  assert.equal(r.answer,REST,'the claim sentence is cut on the last try');}
 // The next line after it is answered, not stonewalled with the same words; offers, tools and sales context stay away.
-for(const readings of [[meant({})],[null]]){const c=chat({readings,answers:[SAID]});const r=await c.ask(['Can you handle patient records?','What is your refund policy?']);
+for(const readings of [[meant({})],[null]]){const c=chat({readings,answers:[SAID]});const r=await c.ask(['Can you handle patient records?','And what is your refund policy?']);
  assert.equal(r.answer,SAID);const p=c.prompt();assert.match(p,/Earlier they raised a sensitive or regulated matter/);
  assert.doesNotMatch(p,/Say only: "(That is a call|Someone on our team)|free AI tools page|Self-reported sales context|Transformation \(\$/);}
 // A price they ask for is still given.

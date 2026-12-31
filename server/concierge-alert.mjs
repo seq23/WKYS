@@ -27,8 +27,23 @@ async function tell(env,{kind,win,subject,text,send}){
  }catch{console.error('ALEX_ALERT_ERROR');return 'failed';}
 }
 export async function alertAlexDown(env,code,{now=new Date(),send=fetch}={}){
- const text=`Alex is not answering buyers on wekeepyouspry.com.\n\nReason code: ${code}\nTime (UTC): ${now.toISOString()}\n\nBuyers see "Alex isn't answering right now" with the contact email. There is no fallback answer. You get this email at most once an hour.\n\nWhat each code means:\n- not_configured: the Pages project lost the Workers AI binding, the CONCIERGE_DB binding or a SPRY_CONCIERGE_* setting.\n- budget_unreadable: the call-count database could not be read.\n- model_failed: Workers AI returned an error or nothing.\n- answer_rejected: the safety filter refused the model's answer.\n\nThe deploy's live check (scripts/live-endpoints-check.mjs, workflow Alex live check) turns main red on the same failures.`;
+ const text=`Alex is not answering buyers on wekeepyouspry.com.\n\nReason code: ${code}\nTime (UTC): ${now.toISOString()}\n\nBuyers see "Alex isn't answering right now" with the contact email. There is no fallback answer. You get this email at most once an hour.\n\nWhat each code means:\n- not_configured: the Pages project lost the Workers AI binding, the CONCIERGE_DB binding or a SPRY_CONCIERGE_* setting.\n- budget_unreadable: the call-count database could not be read.\n- model_failed: Workers AI returned an error or nothing.\n- spend_unreadable: what an answer cost could not be written down.\n\nThe deploy's live check (scripts/live-endpoints-check.mjs, workflow Alex live check) turns main red on the same failures.`;
  return tell(env,{kind:'hour',win:now.toISOString().slice(0,13),subject:'ALEX IS DOWN ('+code+') on wekeepyouspry.com',text,send});
+}
+// One answer broke a rule twice and was not shown. Alex is up, so this never says he is down (30 Dec 2026: one refused answer mailed "ALEX IS DOWN" while
+// he was answering everyone). One calm mail a day; HELD_RUN of them in one hour means something is wrong with the model or a rule, and gets its own mail,
+// which never uses up the hourly "ALEX IS DOWN". No visitor's words are in either.
+export const HELD_RUN=5;
+export async function alertAnswerHeld(env,rule,{now=new Date(),send=fetch}={}){
+ const hour=now.toISOString().slice(0,13);let held=1;
+ try{
+  const db=env?.CONCIERGE_DB;
+  if(db?.prepare){await db.prepare('CREATE TABLE IF NOT EXISTS concierge_usage(k TEXT PRIMARY KEY,n INTEGER NOT NULL,day TEXT NOT NULL)').run();
+   held=(await db.prepare('INSERT INTO concierge_usage(k,n,day) VALUES(?1,1,?2) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n').bind('held:'+hour,hour.slice(0,10)).first())?.n??1;}
+ }catch{}
+ if(held>=HELD_RUN)return tell(env,{kind:'heldrun',win:hour,subject:`Alex: ${HELD_RUN} answers refused in one hour (needs a look)`,text:`Alex is up, but ${HELD_RUN} or more of his answers broke a rule twice in the last hour, so those visitors got no answer.\n\nThe latest rule: ${rule}\nTime (UTC): ${now.toISOString()}\n\nA rule may be refusing good answers, or the model may have changed. You get this at most once an hour.`,send});
+ const text=`Alex is working. One of his answers broke a rule twice, so it was not shown and the visitor was asked to put the question another way.\n\nThe rule: ${rule}\nTime (UTC): ${now.toISOString()}\n\nThere is nothing to do. You get this at most once a day. If ${HELD_RUN} answers are refused within an hour you get a separate email.`;
+ return tell(env,{kind:'held',win:hour.slice(0,10),subject:'Alex: one answer was refused (he is still answering)',text,send});
 }
 // Workers AI itself said the account's free daily allowance is used up. Nothing is broken and nobody can fix it before 00:00 UTC,
 // so this is one calm mail a day, never the hourly "ALEX IS DOWN".

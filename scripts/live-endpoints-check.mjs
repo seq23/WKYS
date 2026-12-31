@@ -10,7 +10,8 @@
 // "enabled:false" on an availability route is the owner's pause, a real answer; "error", "fallback" and non-2xx are failures.
 import {pathToFileURL} from 'node:url';
 const ORIGIN=/^https:\/\/(wekeepyouspry\.com|[a-z0-9-]+\.wkys-ejt\.pages\.dev)$/;
-export const ALEX_QUESTION='What do I get for $1,500?';
+// About a business of its own, and over the length a ready answer covers (server/alex-ready.mjs), so only the model can answer it: a ready answer proves nothing.
+export const ALEX_QUESTION='I own a small bakery and the phone rings all morning with cake orders while I am baking. What would you fix first?';
 export const READS=Object.freeze(['/api/scheduling','/api/funnel/terms?kind=assessment','/api/funnel/sample-followup/availability','/api/funnel/diagnostic-reuse-availability','/api/funnel/corporate-request/availability']);
 const wait0=ms=>new Promise(r=>setTimeout(r,ms));
 async function json(res){try{return await res.json();}catch{return undefined;}}
@@ -37,7 +38,7 @@ export async function main(argv=process.argv.slice(2),{fetcher=fetch,log=console
   const b=await json(res);
   // The ACCOUNT's free AI allowance is used up (Workers AI 429): nothing is broken and nothing can be proven until 00:00 UTC. Never a pass, never retried.
   if(res.status===429&&b?.error==='ai_allowance_used'){alexWhy=null;notTested=true;break;}
-  if(res.status===200&&b?.ok===true&&b.fallback!==true&&typeof b.answer==='string'&&b.answer.trim().length>=20){log(`ALEX_LIVE OK answered ${b.answer.trim().length} characters`);alexWhy=null;break;}
+  if(res.status===200&&b?.ok===true&&b.fallback!==true&&b.ready!==true&&typeof b.answer==='string'&&b.answer.trim().length>=20){log(`ALEX_LIVE OK answered ${b.answer.trim().length} characters`);alexWhy=null;break;}
   alexWhy='ALEX_HTTP_'+res.status+(typeof b?.error==='string'&&/^[a-z_]{3,30}$/.test(b.error)?' '+b.error:'')+(b?.fallback===true?' FALLBACK':'')+(res.status===200&&b?.ok===true?' EMPTY_ANSWER':'');
  }
  if(alexWhy)stops.push(['ALEX_NOT_ANSWERING',alexWhy+' ('+origin+(noModel?'/api/health/alex)':'/api/concierge)')]);
