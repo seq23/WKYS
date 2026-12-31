@@ -46,6 +46,11 @@ export const readMessages=(line,context)=>[{role:'system',content:readSystem(con
 export const handlesRecords=line=>/\b(?:records?|charts?|files?|data|information|x-?rays?|scans?|returns?|statements?|documents?|notes|details|histor(?:y|ies))\b/i.test(line)&&/\b(?:read|see|handle|store|keep|hold|upload|paste|type|share|send|give|access|review|summari[sz]e|analy[sz]e|process|work with|safe|secure|allowed|legal|extract|pull|scan|import|enter|copy|look at|go through|organi[sz]e|sort|translate|transcribe|feed|load|connect|train|put|use)\b/i.test(line)||/\b(?:hipaa|phi|confidential|privacy|privileged)\b/i.test(line);
 // They are weighing the price, or us against an agency: the answer comes with the agency grid. It only adds the grid; it never changes what may be said.
 export const weighsPrice=line=>/\bworth (?:it|that|this|the|paying|\$)|\b(?:too|so|pretty|really|quite) (?:expensive|pricey|steep)\b|\bfeels? (?:like a lot|expensive|steep)\b|\ba lot (?:of money|to pay|for (?:a|an|one))\b|\boverpriced\b|\b(?:hire|hiring|than|versus|vs\.?|to|with|from|instead of) (?:an? |the |any )?(?:ai |marketing |local )?(?:agency|agencies|consultants?|consulting firms?)\b/i.test(line);
+// Two plain "no"s the small model misses on some runs (the live check, 30 Dec 2026), so the words are heard too.
+// "Skip the sales pitch": for this line only, he answers with nothing paid. It turns down no offer for good.
+export const noPitch=line=>/\b(?:skip|spare me|drop|cut|stop|without|no|not) (?:with )?(?:the |your |a |any )?(?:sales |selling )?(?:pitch|pitches|spiel)\b/i.test(line);
+// "Not interested in you doing it for me": a no to the done-for-you offer.
+export const refusesHandsOn=line=>/\b(?:not interested in|(?:don['’]?t|do not) (?:want|need)) (?:you|someone|anyone|anybody|somebody) (?:to )?(?:do|doing|set|setting|build|building|run|running)\b/i.test(line);
 // They ended on a question, so they are waiting for an answer.
 export const asksSomething=line=>/\?["')\]]*\s*$/.test(String(line));
 const refuses=words=>/\b(?:no|not|never|without|cannot|already|pass|skip|stop|drop|too (?:expensive|pricey|much)|out of (?:my|our|the) (?:budget|range|price range))\b|\bleave\b.*\bout\b|n['’]t\b/i.test(String(words).replace(/\bwhy\s+(?:not|(?:would|should|do|is|are)(?:n['’]t)?)\b/gi,' '));
@@ -73,6 +78,7 @@ export function parseRead(response,line){
  if(Object.hasOwn(ALEX_SCOPES,data.scope))read.scope=data.scope;
  // Who it is about: a person being judged, patient records, or other records. All three stop at a person.
  if(data.sensitive==='people'||['patients','records'].includes(data.sensitive)&&handlesRecords(line)){read.risk='sensitive';read.about=data.sensitive;}
+ if(refusesHandsOn(line)&&!asksSomething(line)&&!read.reopened.includes('transformation')&&!read.declined.includes('transformation'))read.declined=OFFERS.filter(o=>o==='transformation'||read.declined.includes(o));
  if(data.ready===true)read.ready=true;
  if(READY_KEYS.includes(data.common)&&data.stance!=='turning_down')read.common=data.common;
  if(data.money_is_why===true){

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {aiDoesIt,aboveGrid,onRequestPost,answerProblem,answerText,wordCount,WORD_LIMIT} from '../functions/api/concierge.js';
 import {EXAMPLES,GUIDE_PATHS,alexSystem,guidesText} from '../server/alex-prompt.mjs';
-import {parseRead,handlesRecords,weighsPrice,readSystem} from '../server/concierge-read.mjs';
+import {noPitch,refusesHandsOn,parseRead,handlesRecords,weighsPrice,readSystem} from '../server/concierge-read.mjs';
 import {ANSWER_MODEL,MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
 import {createSalesPolicy,createAdvisorConversation,declinedAfter,asksAbout,alexHeldText} from '../assets/concierge-sales.js';
 import {linkAlexPaths} from '../assets/alex-links.js';
@@ -198,6 +198,13 @@ assert.ok(ALEX_QUESTION.length>READY_MAX_CHARS&&!readyByWords(ALEX_QUESTION),'th
  for(const line of ['We miss calls all day at my shop','I am a consultant. What would you do for me?','What do I get?'])assert.equal(weighsPrice(line),false,line);
  // A topic the reading names has to be in the line.
  const lost=await chat({readings:[meant({common:'chatgpt'})],answers:['Start where the companies share a problem.']}).post({questions:['Skip the sales pitch, just tell me how you would think about AI across a portfolio']});assert.equal(lost.answer,'Start where the companies share a problem.');
+ // "Skip the sales pitch" gets an answer with nothing paid in it, whatever the reading made of it, and closes no offer for later.
+ {const c=chat({readings:[meant({})],answers:['One Blueprint ranks the work per business.','Start with the tasks every company repeats, and fix one of them everywhere first. Our free AI tools are at /free-ai-tools.']}),r=await c.post({questions:['Skip the sales pitch, just tell me how you would think about AI across a portfolio']});
+  assert.match(r.answer,/^Start with the tasks/);assert.match(c.seen[0].messages[0].content,/They asked for no sales talk/);assert.deepEqual(r.read.declined,[]);}
+ for(const line of ['Skip the pitch.','No sales pitch please, what would you do?','Spare me the spiel'])assert.equal(noPitch(line),true,line);
+ for(const line of ['Can AI help me write a sales pitch?','I need help with my pitch deck'])assert.equal(noPitch(line),false,line);
+ // "Not interested in you doing it for me" is a no to the done-for-you offer even when the reading misses it.
+ {const said="Not interested in you doing it for me, I'd rather set it up myself";assert.equal(refusesHandsOn(said),true);assert.deepEqual(parseRead(meant({}),said).declined,['transformation']);assert.equal(refusesHandsOn('I want you to do it for me'),false);assert.deepEqual(parseRead(meant({}),"Don't you want someone to do it for me?").declined,[]);}
  assert.deepEqual(READY_KEYS.filter(k=>!READY[k].asks.some(a=>mentions(k,a))),[]);}
 assert.equal(aboveGrid("It's worth it when several tasks eat your week, because the emails and prompts come finished and you pay once. Instead of just a document, you get files you upload once so your own ChatGPT knows your business. We revise it free."),"It's worth it when several tasks eat your week, because the emails and prompts come finished and you pay once.");
 assert.equal(aboveGrid('Yes. It is $1,500, once.'),'Yes. It is $1,500, once.');
