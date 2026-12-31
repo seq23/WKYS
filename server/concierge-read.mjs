@@ -78,7 +78,7 @@ export function parseRead(response,line){
  if(Object.hasOwn(ALEX_SCOPES,data.scope))read.scope=data.scope;
  // Who it is about: a person being judged, patient records, or other records. All three stop at a person.
  if(data.sensitive==='people'||['patients','records'].includes(data.sensitive)&&handlesRecords(line)){read.risk='sensitive';read.about=data.sensitive;}
- if(refusesHandsOn(line)&&!asksSomething(line)&&!read.reopened.includes('transformation')&&!read.declined.includes('transformation'))read.declined=OFFERS.filter(o=>o==='transformation'||read.declined.includes(o));
+ if(refusesHandsOn(line)&&!asksSomething(line)&&!read.reopened.includes('transformation')&&!read.declined.includes('transformation')&&!read.declined.includes('all'))read.declined=[...read.declined,'transformation'];
  if(data.ready===true)read.ready=true;
  if(READY_KEYS.includes(data.common)&&data.stance!=='turning_down')read.common=data.common;
  if(data.money_is_why===true){
