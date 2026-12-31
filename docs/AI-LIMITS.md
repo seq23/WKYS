@@ -2157,6 +2157,7 @@ why: the household kit keeps its own data rules in place of business statutes: a
 | `server/alex-ready.mjs` | readySay | 1 | leaves off a ready answer's closing question once the chat is under way | no | structure | keep | 2026-12-30 |
 | `assets/alex-links.js` | linkAlexPaths | 1 | writes AI, PI and the like in capitals when a guide's address is shown as its name | no | structure | keep | 2026-12-30 |
 | `server/concierge-read.mjs` | refuses | 2 | whether the words the READING MODEL quoted for a "no" really refuse, used only on a line that ends on a question (a challenge was read as a no to everything, live 30 Dec 2026) | yes: `server/concierge-read.mjs` askReading | meaning | keep | 2026-12-30 |
+| `functions/api/concierge.js` | aiDoesIt | 1 | an answer in which Alex says he would do their work himself; it names the AI instead, and no answer is refused for it | no | safety | keep | 2026-12-30 |
 | `functions/api/concierge.js` | hasUnknownAmount | 1 | an answer's own price is only a published one; a visitor's own figure may be repeated away from our offers | no | safety | keep | 2026-12-30 |
 | `functions/api/concierge.js` | aiMakesIt | 1 | an answer that says AI writes the Blueprint (what makingVerb held, without refusing "your AI drafts the reply") | no | safety | keep | 2026-12-30 |
 | `functions/api/concierge.js` | historyClaims | 3 | an answer that claims or hints at past customers or their results (we have published none); replaces claimsHistory, which missed "our customers have reported" | no | safety | keep | 2026-12-30 |

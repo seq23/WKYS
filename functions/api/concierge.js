@@ -40,8 +40,13 @@ const hasPageLink=s=>/(?<![\w.])\/[a-z]/.test(s);
 const closeLink=a=>a.replace(/((?<![\w./-])\/[a-z][a-z0-9-]*(?:\/[a-z0-9-]+)*\/?\)?)$/,'$1.');
 // The page shows plain text, so a model's markdown would show as symbols.
 const plainText=a=>a.replace(/\[([^\]]+)\]\((\/[^)\s]+)\)/g,(_,t,u)=>t.includes(u)?u:`${t} (${u})`).replace(/\*\*|__|`/g,'').replace(/^\s*(?:[-*•]|#+)\s+/gm,'').replace(/\s*\n+\s*/g,' ').trim();
+// Alex advises; their own AI does the work. Live, 30 Dec 2026: "For coaching, I'd handle meeting notes; for the rental, I'd manage maintenance requests" reads as if he
+// would do it himself, so in such a line he names the AI. Advice in the first person ("I'd start with the calls", "I'd fix that one first") is left alone.
+export const aiDoesIt=text=>text.replace(/\bI(?:['’]d| would| can| could|['’]ll| will) (?=(?:handle|manage|draft|automate|sort|chase|monitor|process)\b|take\b[^.!?;]{0,60}\boff (?:your|the) plate\b)/g,'AI can ');
+// With the grid under it the answer is its opening: the first sentence or two, so the grid is what they see (the owner, 30 Dec 2026).
+export const aboveGrid=text=>{const all=sentencesOf(text);let out=all[0]||text;for(const s of all.slice(1)){if(wordCount(out)>=8&&wordCount(out)+wordCount(s)>32)break;out+=' '+s;}return out;};
 export const trimAnswer=raw=>{
- const a=closeLink(plainText(raw));
+ const a=aiDoesIt(closeLink(plainText(raw)));
  if(a.length<=1100&&/[.?!]["')\]]?$/.test(a)&&wordCount(a)<=WORD_LIMIT)return a;
  const cut=a.slice(0,1100),all=sentencesOf(cut);
  if(!all.length)return cut.trim();
@@ -291,7 +296,7 @@ export async function onRequestPost({request,env,waitUntil}){
   const base=alexSystem([...(noPrice?OFFERS:quiet),...(sensitiveNow&&!askedPrice?['tools']:[])])
    +(sensitiveNow&&!askedPrice?'':`\nSelf-reported sales context (not verified): route=${insight.route}; scope=${fit.scope||'unknown'}; delivery=${fit.delivery||'unknown'}; role=${fit.role||'unknown'}. The route is not approval and must not override safety constraints.`)
    +turnNotes({declined:quiet.length===OFFERS.length&&declined.length&&!sensitiveNow?quiet:declined,now:declined.filter(o=>!before.includes(o)),money:Boolean(heard?.money)&&!aboutOpen,sensitive:about||(sensitiveNow?'earlier':null),asked:askedPrice})
-   +(weighing?`\nThey are weighing the price. Say in one or two sentences whether it fits what they told you, name the ${offerFacts.assessment.display}, paid once, and link /blueprint. A grid comparing it with a typical agency assessment shows under your answer, so list nothing from it.`
+   +(weighing?`\nThey are weighing the price. In one short sentence say whether it fits what they told you, then one with ${offerFacts.assessment.display}, paid once, and /blueprint. A grid comparing it with a typical agency assessment shows under your answer, so list nothing from it.`
     :askedPrice&&!quiet.length?`\nWith the Blueprint price, add: "${AGENCY_LINE}" and link /agency-ai-assessment-vs-ai-blueprint.`:'');
   // 3. The answer. If it breaks a rule, ONE more call (counted against the same budget) with the broken rule named. Never a canned answer.
   let answer='',extra='',why='',model=ANSWER_MODEL;
@@ -323,7 +328,7 @@ export async function onRequestPost({request,env,waitUntil}){
    why=answerProblem(answer,quiet,{noPrice,theirs});
    // On the last try a sentence that pitches or prices what they turned down is cut out rather than losing the whole answer: what is left is still the model's own words.
    if(why&&(attempt||model===BACKUP_MODEL||left()<MIN_LEFT_MS)){const clean=sentencesOf(answer).filter(s=>allowsAdvice(s,{rejected:quiet})&&!claimsHistory(s)&&!(noPrice&&hasPrice(s))&&!hidesPrices(s)).join(' ');if(wordCount(clean)>=8&&!answerProblem(clean,quiet,{noPrice,theirs})){answer=clean;why='';}}
-   if(!why)return reply(200,{ok:true,answer,read,...grid});
+   if(!why)return reply(200,{ok:true,answer:weighing?aboveGrid(answer):answer,read,...grid});
    extra=`\nYour previous answer was refused (${why}${why==='it recommended a declined offer'?': '+quiet.join(', '):''}). Answer again, in under 60 words, without that.`;
   }
   // Both tries broke a rule. Alex is up, so this is not an outage: a calm note names the rule, and only a run of them counts as one (server/concierge-alert.mjs).
