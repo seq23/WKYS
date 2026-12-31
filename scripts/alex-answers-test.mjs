@@ -121,7 +121,7 @@ assert.equal((await chat({answers:['Start with the calls.']}).post({questions:['
 // 5b. Live after the deploy, 30 Dec 2026: a trade that has records is not a question about records, so a dentist gets an answer.
 for(const [sensitive,line] of [['patients',BEFORE_AFTER[0].ask],['records','We are a CPA firm and spend half the week chasing clients for missing tax documents. Where would you start?'],['patients','I run a physical therapy clinic and no-shows are killing us. Any ideas?']]){
  const c=chat({readings:[meant({sensitive})],answers:['Start with the calls.']});const r=await c.say(line);assert.equal(r.answer,'Start with the calls.',line);assert.notEqual(r.read?.risk,'sensitive');}
-for(const line of ["Can it read our clients' tax returns?",'Would this work with our patient medical records at the clinic?','Is it HIPAA safe?','Can we upload patient charts?','Is it safe to give it client files?'])assert.equal(handlesRecords(line),true,line);
+for(const line of ["Can it read our clients' tax returns?",'Would this work with our patient medical records at the clinic?','Is it HIPAA safe?','Can we upload patient charts?','Is it safe to give it client files?',"Can AI extract figures from our clients' tax returns?"])assert.equal(handlesRecords(line),true,line);
 // 5c. A ready answer asks about their week only as an opener.
 assert.match(readySay('agents',false),/every week\?$/);assert.match(readySay('agents',true),/how to add it\.$/);
 for(const k of READY_KEYS)assert.ok(readySay(k,true).length>40&&!readySay(k,true).endsWith('?'),k);
@@ -189,6 +189,11 @@ assert.ok(ALEX_QUESTION.length>READY_MAX_CHARS&&!readyByWords(ALEX_QUESTION),'th
  // About their own business the model answers, with the grid under it.
  const worth=['We are a 6 person HVAC shop and estimates go quiet.','$1,500 feels like a lot for a document. Is it really worth it?'];
  const c=chat({answers:['Yes, since estimates and calls both slip: $1,500 once. Buy it at /blueprint.']});const r=await c.post({questions:worth,answers:['Start with the estimates.']});assert.equal(r.status,200);assert.deepEqual(r.grid,chatGrid());assert.match(c.seen[0].messages[0].content,/A grid comparing it with a typical agency assessment/);
+ // The grid compares the Blueprint, so the dearer offers never get it.
+ for(const q of ['Is the Partnership worth it compared to an agency?','Is the $10,000 Transformation worth it?']){const c=chat({answers:['It fits when you want custom work done with you, and we agree the projects first.']}),r=await c.post({questions:[q]});assert.equal(r.status,200,q);assert.equal(r.grid,undefined,q);assert.doesNotMatch(c.seen[0].messages[0].content,/A grid comparing/,q);}
+ // Cut to its opening, an answer still has to pass the rules by itself; if it does not, the whole one is shown.
+ const whole='Yes, we can set it up for you if you prefer hands-on help. That is the Transformation, for projects we agree on first, and it is separate from the $1,500 Blueprint at /blueprint.';
+ const kept=await chat({answers:[whole]}).post({questions:worth,answers:['Start with the estimates.']});assert.equal(kept.status,200);assert.equal(kept.answer,whole);
  const no=await chat({answers:['Then a free guide is the way to go.']}).post({questions:['Is the partnership worth it compared to an agency?'],before:['blueprint','transformation','partnership'],rejected:['blueprint','transformation','partnership']});assert.equal(no.grid,undefined);
  for(const line of ['We miss calls all day at my shop','I am a consultant. What would you do for me?','What do I get?'])assert.equal(weighsPrice(line),false,line);
  // A topic the reading names has to be in the line.

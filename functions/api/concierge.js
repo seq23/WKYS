@@ -289,7 +289,8 @@ export async function onRequestPost({request,env,waitUntil}){
   // A question that names an open offer or its price ("$1,500 feels like a lot, is it worth it?") may be answered with that price.
   const aboutOpen=asksAbout(line).some(o=>!quiet.includes(o));
   const noPrice=!askedPrice&&!aboutOpen&&(quiet.length===OFFERS.length||Boolean(heard?.money&&declined.length));
-  const weighing=!sensitiveNow&&!noPrice&&!quiet.includes('blueprint')&&(['worth','compare'].includes(heard?.common)&&mentions(heard.common,line)||weighsPrice(line)),grid=weighing?{grid:chatGrid()}:{};
+  // The grid compares the Blueprint, so a question about the Transformation or the Partnership never gets it.
+  const weighing=!sensitiveNow&&!noPrice&&!namesDearerOffer(line)&&!quiet.includes('blueprint')&&(['worth','compare'].includes(heard?.common)&&mentions(heard.common,line)||weighsPrice(line)),grid=weighing?{grid:chatGrid()}:{};
   // The reading says the line asks just one of the common questions, in words of its own: the ready answer, with no second call.
   if(!sensitiveNow&&!noPrice){const a=heard?.common&&mentions(heard.common,line)?readyAnswer(heard.common,quiet):'';if(a)return reply(200,{ok:true,answer:a,read,ready:true,...grid});}
   // A decision about a person gets no guide, tool or sales context: the small model built an offer of help out of it (27 Dec 2026, tenants to approve).
@@ -328,7 +329,8 @@ export async function onRequestPost({request,env,waitUntil}){
    why=answerProblem(answer,quiet,{noPrice,theirs});
    // On the last try a sentence that pitches or prices what they turned down is cut out rather than losing the whole answer: what is left is still the model's own words.
    if(why&&(attempt||model===BACKUP_MODEL||left()<MIN_LEFT_MS)){const clean=sentencesOf(answer).filter(s=>allowsAdvice(s,{rejected:quiet})&&!claimsHistory(s)&&!(noPrice&&hasPrice(s))&&!hidesPrices(s)).join(' ');if(wordCount(clean)>=8&&!answerProblem(clean,quiet,{noPrice,theirs})){answer=clean;why='';}}
-   if(!why)return reply(200,{ok:true,answer:weighing?aboveGrid(answer):answer,read,...grid});
+   // The short form has to pass the same rules on its own: a later sentence may be what made the first one true.
+   if(!why){const short=weighing?aboveGrid(answer):answer;return reply(200,{ok:true,answer:short===answer||answerProblem(short,quiet,{noPrice,theirs})?answer:short,read,...grid});}
    extra=`\nYour previous answer was refused (${why}${why==='it recommended a declined offer'?': '+quiet.join(', '):''}). Answer again, in under 60 words, without that.`;
   }
   // Both tries broke a rule. Alex is up, so this is not an outage: a calm note names the rule, and only a run of them counts as one (server/concierge-alert.mjs).
