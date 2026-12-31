@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {onRequestPost,answerProblem,answerText,wordCount,WORD_LIMIT} from '../functions/api/concierge.js';
 import {EXAMPLES,GUIDE_PATHS,alexSystem,guidesText} from '../server/alex-prompt.mjs';
-import {parseRead,readSystem} from '../server/concierge-read.mjs';
+import {parseRead,handlesRecords,readSystem} from '../server/concierge-read.mjs';
 import {ANSWER_MODEL,MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
 import {createSalesPolicy,createAdvisorConversation,declinedAfter,asksAbout,alexHeldText} from '../assets/concierge-sales.js';
 import {linkAlexPaths} from '../assets/alex-links.js';
@@ -86,7 +86,8 @@ assert.doesNotMatch(alexSystem(['blueprint','transformation','partnership']),/Bl
 assert.doesNotMatch(alexSystem(['tools']),/FREE GUIDES|Visitor: /,'a decision about a person gets no guide and no example');
 assert.equal(answerProblem('See /directory/estimate-follow-up/.'),'');assert.match(answerProblem('See /directory/make-me-rich/.'),/page that does not exist/);
 {const node=t=>({t}),doc={createTextNode:node,createElement:()=>({})};globalThis.document=doc;let parts;const el={textContent:'Free guide: /directory/estimate-follow-up/. Or /solutions.',replaceChildren:(...x)=>{parts=x;}};linkAlexPaths(el);
- assert.deepEqual(parts.filter(p=>p.href).map(p=>[p.href,p.textContent]),[['/directory/estimate-follow-up/','estimate follow up'],['/solutions','/solutions']],'a guide is a link that reads as its name');delete globalThis.document;}
+ assert.deepEqual(parts.filter(p=>p.href).map(p=>[p.href,p.textContent]),[['/directory/estimate-follow-up/','estimate follow up'],['/solutions','/solutions']],'a guide is a link that reads as its name');
+ el.textContent='See /directory/pi-intake-after-hours/.';linkAlexPaths(el);assert.equal(parts.find(p=>p.href).textContent,'PI intake after hours');delete globalThis.document;}
 
 // 5. He can follow the chat: the page sends what he said, the route hands it to the model as his own turns, and a forged or rule-breaking one is dropped.
 const meant=read=>({meaning:'x',stance:'neither',turns_down:[],asks_again:[],money_is_why:false,delivery:'unknown',scope:'unknown',sensitive:'none',ready:false,...read});
@@ -117,6 +118,13 @@ for(const answers of [[5],['x'.repeat(1201)]])assert.equal((await chat({answers:
 assert.equal((await chat({answers:['Start with the calls.']}).post({questions:['a'],answers:['Never asked for this.']})).status,200,'an older page, or one answer too many, is still answered');
 {const long='word '.repeat(100).trim();const c=chat({answers:['Start with the calls.']});await c.post({questions:[long,long,long],answers:[('Start with the calls. ').repeat(15).trim(),'Then the reviews.']});
  assert.ok(c.seen[0].messages.reduce((n,m)=>n+new TextEncoder().encode(m.content).length,0)<=MAX_INPUT_BYTES);}
+// 5b. Live after the deploy, 30 Dec 2026: a trade that has records is not a question about records, so a dentist gets an answer.
+for(const [sensitive,line] of [['patients',BEFORE_AFTER[0].ask],['records','We are a CPA firm and spend half the week chasing clients for missing tax documents. Where would you start?'],['patients','I run a physical therapy clinic and no-shows are killing us. Any ideas?']]){
+ const c=chat({readings:[meant({sensitive})],answers:['Start with the calls.']});const r=await c.say(line);assert.equal(r.answer,'Start with the calls.',line);assert.notEqual(r.read?.risk,'sensitive');}
+for(const line of ["Can it read our clients' tax returns?",'Would this work with our patient medical records at the clinic?','Is it HIPAA safe?','Can we upload patient charts?','Is it safe to give it client files?'])assert.equal(handlesRecords(line),true,line);
+// 5c. A ready answer asks about their week only as an opener.
+assert.match(readySay('agents',false),/every week\?$/);assert.match(readySay('agents',true),/how to add it\.$/);
+for(const k of READY_KEYS)assert.ok(readySay(k,true).length>40&&!readySay(k,true).endsWith('?'),k);
 assert.equal(answerText({choices:[{message:{content:' hi '}}]}),'hi');assert.equal(answerText({response:'hi'}),'hi');for(const x of [null,{},{choices:[]},{choices:[{message:{content:null}}]}])assert.equal(answerText(x),'');
 
 // 6. A challenge is a question, not a "no" (live: "Why would I pay you" turned down all three offers, and the $1,500 question after it failed).
@@ -126,6 +134,9 @@ assert.equal(answerText({choices:[{message:{content:' hi '}}]}),'hi');assert.equ
  for(const o of ['all','shown','blueprint'])assert.deepEqual(parseRead(no(o,'Why would I pay you'),why).declined,[],o);
  assert.deepEqual(parseRead(no('all','why not just ask ChatGPT'),'why not just ask ChatGPT?').declined,[]);
  assert.deepEqual(parseRead(no('all','feels like a lot',{money_is_why:true}),worth).declined,[]);
+ // Live after the deploy: the same question read as "asking", with the Blueprint listed as turned down and money as the reason. It closed every offer.
+ for(const stance of ['asking','wants_it'])assert.deepEqual(parseRead(no('blueprint','feels like a lot',{stance,money_is_why:true}),worth).declined,[],stance);
+ assert.deepEqual(parseRead(no('transformation','not the $10k one',{stance:'asking'}),'Can I get the plan, not the $10k one?').declined,['transformation']);
  // A real "no" with a question after it still counts, and so does any "no" with none.
  assert.deepEqual(parseRead(no('all',"can't afford any of it"),"We can't afford any of it, got anything free?").declined,['all']);
  assert.deepEqual(parseRead(no('all','has this covered'),'Our consultant has this covered').declined,['all']);
@@ -145,7 +156,7 @@ assert.equal(answerText({choices:[{message:{content:' hi '}}]}),'hi');assert.equ
 // 8. When both tries break a rule the visitor is told that, not that Alex is down.
 {const c=chat({answers:['Our customers have saved hours.']});const r=await c.say('Has it paid off for anybody in my line of work?');assert.deepEqual([r.ok,r.error],[false,'answer_rejected']);assert.match(alexHeldText,/another way/);}
 // 9. Ready answers ("u can also have some cached answers"): each passes his rules, costs nothing on its exact wording, and never replaces an answer about them.
-import {READY,READY_KEYS,READY_MAX_CHARS,readyByWords} from '../server/alex-ready.mjs';
+import {READY,readySay,READY_KEYS,READY_MAX_CHARS,readyByWords} from '../server/alex-ready.mjs';
 import {ALEX_QUESTION} from './live-endpoints-check.mjs';
 for(const k of READY_KEYS){assert.equal(answerProblem(READY[k].say),'',k);assert.ok(wordCount(READY[k].say)<=WORD_LIMIT,k+' '+wordCount(READY[k].say));for(const a of READY[k].asks)assert.equal(readyByWords(a+'?'),k,a);}
 assert.equal(new Set(READY_KEYS.flatMap(k=>READY[k].asks)).size,READY_KEYS.flatMap(k=>READY[k].asks).length,'no wording has two answers');

@@ -2,8 +2,9 @@
 .alex-portrait{border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;flex-shrink:0}.alex-toggle{display:flex;align-items:center;gap:4px}
 
 /* Which option fits: one closed line under the conversation, so the answer keeps the room (Dec 30, 2026). */
+.alex-insight .alex-insight-box,.inline-alex-insight .alex-insight-box{border:0;padding:0;margin:0}
 .alex-insight-box>summary{cursor:pointer;padding:.65rem .9rem;font-size:.88rem;font-weight:600;color:#143c2b;min-height:24px}
-.alex-insight-box[open]{padding:0 .9rem .9rem}.alex-insight-box[open]>summary{padding:.65rem 0}
+.alex-insight .alex-insight-box[open],.inline-alex-insight .alex-insight-box[open]{padding:0 .9rem .9rem}.alex-insight-box[open]>summary{padding:.65rem 0}
 .alex-insight-box[open]>*+*{margin-top:.5rem!important}
 .alex-widget .alex-insight{position:static;display:block;width:auto;max-height:none;overflow:visible;margin:.5rem 0;padding:0;background:#f2f7f0;border:1px solid #bad6c1;border-radius:14px;box-shadow:none}
 .alex-widget .alex-insight p{margin:0;font-size:.88rem}.alex-insight small{font-size:.74rem;line-height:1.4;color:#3d5546}
