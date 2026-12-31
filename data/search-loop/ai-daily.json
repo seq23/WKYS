@@ -155,6 +155,22 @@
           "Claude-User": 54
         }
       }
+    },
+    "2026-12-31": {
+      "ai_visitors": {
+        "total": 0,
+        "by_engine": {},
+        "by_path": {},
+        "source": "web-analytics"
+      },
+      "ai_bot_hits": {
+        "total": 96,
+        "by_bot": {
+          "GPTBot (OpenAI training)": 34,
+          "OAI-SearchBot (ChatGPT search)": 7,
+          "Claude-User": 55
+        }
+      }
     }
   }
 }
