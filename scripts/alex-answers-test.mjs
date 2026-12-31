@@ -3,7 +3,7 @@
 // include, took a challenge for a "no" to everything, and could then not say what $1,500 buys. The model is a stand-in here; no live call is made.
 // The AFTER answers were written by hand as the standard to aim for. They are not recordings of the new model.
 import assert from 'node:assert/strict';
-import {onRequestPost,answerProblem,answerText,wordCount,WORD_LIMIT} from '../functions/api/concierge.js';
+import {aiDoesIt,aboveGrid,onRequestPost,answerProblem,answerText,wordCount,WORD_LIMIT} from '../functions/api/concierge.js';
 import {EXAMPLES,GUIDE_PATHS,alexSystem,guidesText} from '../server/alex-prompt.mjs';
 import {parseRead,handlesRecords,weighsPrice,readSystem} from '../server/concierge-read.mjs';
 import {ANSWER_MODEL,MAX_INPUT_BYTES} from '../server/concierge-budget.mjs';
@@ -194,6 +194,11 @@ assert.ok(ALEX_QUESTION.length>READY_MAX_CHARS&&!readyByWords(ALEX_QUESTION),'th
  // A topic the reading names has to be in the line.
  const lost=await chat({readings:[meant({common:'chatgpt'})],answers:['Start where the companies share a problem.']}).post({questions:['Skip the sales pitch, just tell me how you would think about AI across a portfolio']});assert.equal(lost.answer,'Start where the companies share a problem.');
  assert.deepEqual(READY_KEYS.filter(k=>!READY[k].asks.some(a=>mentions(k,a))),[]);}
+assert.equal(aboveGrid("It's worth it when several tasks eat your week, because the emails and prompts come finished and you pay once. Instead of just a document, you get files you upload once so your own ChatGPT knows your business. We revise it free."),"It's worth it when several tasks eat your week, because the emails and prompts come finished and you pay once.");
+assert.equal(aboveGrid('Yes. It is $1,500, once.'),'Yes. It is $1,500, once.');
+// 9a2. He never says he does their work himself (live, 30 Dec 2026).
+assert.equal(aiDoesIt("I can take the repetitive tasks off your plate. For coaching, I'd handle meeting notes; for the shop, I'd draft product descriptions."),'AI can take the repetitive tasks off your plate. For coaching, AI can handle meeting notes; for the shop, AI can draft product descriptions.');
+for(const same of ["I'd fix that one first.","I'd start with an inbox triage system.","I'd take the calls first.","I can't share how a Blueprint is produced."])assert.equal(aiDoesIt(same),same);
 // 9b. One question never outlasts the page (20 seconds): slow calls share what is left. Time is faked, so this takes no time.
 {const {TURN_MS}=await import('../functions/api/concierge.js');assert.ok(TURN_MS<=18000);
  const real=Date.now,realSet=globalThis.setTimeout;let clock=real();Date.now=()=>clock;let calls=0;
