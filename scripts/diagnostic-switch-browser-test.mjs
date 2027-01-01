@@ -57,7 +57,7 @@ async function toolPage(width,scheme){
  return {ctx,page};
 }
 // Every free tool that asks the two scope questions. Neither may answer itself.
-const SCOPED=['ai-time-savings-audit','ai-readiness-assessment','ai-roi-calculator','build-your-ai-team','ai-ecosystem-builder','industry-ai-audit'];
+const SCOPED=['ai-time-savings-audit','ai-readiness-assessment','ai-roi-calculator','build-your-ai-team','ai-ecosystem-builder','industry-ai-opportunity-audit'];
 async function scopeQuestions(width,scheme){
  for(const slug of SCOPED){
   const tag=` ${slug} @${width}/${scheme}`;
@@ -65,6 +65,9 @@ async function scopeQuestions(width,scheme){
   const scope=page.locator('#diagnostic-form select[name=audience_scope]'),role=page.locator('#diagnostic-form select[name=audience_buyer]');
   const results=()=>page.locator('#diagnostic-result h2').count(),submit=()=>page.click('#diagnostic-form button[type=submit]');
   await scope.waitFor();
+  // A tool that estimates tasks gets one ticked first, so only these two questions stand between the visitor and a result.
+  const task=page.locator('#diagnostic-form input[name=task]').first();
+  if(await task.count()){await page.locator('#diagnostic-form details summary').first().click();await task.check();}
   for(const [name,box] of [['scope',scope],['role',role]]){
    assert.equal(await box.inputValue(),'','the '+name+' question opens unanswered'+tag);
    assert.equal(await box.evaluate(e=>e.selectedOptions[0].textContent),'Choose one','and says so'+tag);
