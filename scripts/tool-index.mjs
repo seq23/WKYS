@@ -288,7 +288,7 @@ export async function refresh(index,{today=todayUTC(),load=fetchPage}={}){
  const judge=async(name,row,checks)=>{
   const got=await Promise.all(checks.map(async([url,quotes])=>({url,quotes,...await page(url,quotes)})));
   const gone=got.find(g=>g.text&&g.status<400&&!g.quotes.every(q=>pageHas(g.text,q)));
-  if(gone){changed.push(`${name}: ${gone.url}`);return;}
+  if(gone){changed.push(`${name}: ${gone.url}${gone.via?` (read by ${gone.via}, ${gone.text.length} characters)`:''}`);return;}
   const no=got.find(g=>!g.text||!(g.status<400));
   if(no){unread.push(`${name}: ${no.url} (${no.status||no.error||'no text'})`);return;}
   if(row.quote_only&&got.some(g=>shownFigures(g.text).some(x=>!(row.other_figures||[]).includes(x)))){changed.push(`${name}: the page now shows a price, ${got[0].url}`);return;}

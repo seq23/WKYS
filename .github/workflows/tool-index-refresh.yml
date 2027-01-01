@@ -4,7 +4,10 @@ name: Monthly Tool Index Refresh
 # data/tool-index.json). A row is re-dated only
 # when every quoted word is still on the page; a changed or unread page keeps its old date, and a row older than 45
 # days prints a warning. The new dates arrive as a pull request for a person to merge: nothing changes what buyers get
-# until then. GitHub starts no CI on a pull request this workflow opens, so this job runs the index test itself.
+# until then. GitHub starts no CI on a pull request this workflow opens: whoever lands it closes
+# and reopens it once, which starts the checks.
+# Estimates are fine (owner, 1 January 2027): a price that is close, or that moves between visits, is left as it is.
+# Nobody re-reads vendor pages by hand or opens a repair over one; the next monthly run picks it up.
 on:
   schedule:
     # The 1st of each month at 14:17 UTC (08:17 Central in winter, 09:17 in summer). Runs only from the default branch.
@@ -55,7 +58,7 @@ jobs:
           today=$(date -u +%F)
           branch="tool-index-refresh/$today-$GITHUB_RUN_ID"
           body="$RUNNER_TEMP/refresh-report.md"
-          printf '\nOnly check dates change. This pull request gets no CI of its own; the run that opened it ran the index test.\n\nForms: none — no form page or server path\nOutcome: rows carry a new check date — check: gh api repos/%s/contents/data/tool-index.json --jq .size — expect: >= 1 — by: same day\n' "$GITHUB_REPOSITORY" >> "$body"
+          printf '\nOnly check dates change. The run that opened this ran the index test. GitHub starts no checks on a pull request a workflow opens: close and reopen this one once to start them.\n\nReview class: none — only public check dates move, no customer data or price changes\nForms: none — no form page or server path\nOutcome: rows carry a new check date — check: gh api repos/%s/contents/data/tool-index.json --jq .size — expect: >= 1 — by: same day\n' "$GITHUB_REPOSITORY" >> "$body"
           git switch -c "$branch"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
