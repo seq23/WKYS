@@ -25,10 +25,10 @@ permissions:
 
 jobs:
   journeys:
-    uses: seq23/seq-bin/.github/workflows/journeys.yml@9a04aa60172de55eafd0f597ec614bbf4fbcfc0c
+    uses: seq23/seq-bin/.github/workflows/journeys.yml@cb5695faa95aee09ed82d40bb981ba00437e49d0
     with:
       config: journeys.json
-      tool_ref: 9a04aa60172de55eafd0f597ec614bbf4fbcfc0c
+      tool_ref: cb5695faa95aee09ed82d40bb981ba00437e49d0
       timeout_minutes: 75
       parts: '["phone","tablet","desktop","small"]' # one job per screen size, side by side: one job took 34 minutes
       dead_ends: true
