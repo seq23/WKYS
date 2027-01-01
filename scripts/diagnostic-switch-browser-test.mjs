@@ -67,7 +67,12 @@ async function scopeQuestions(width,scheme){
   await scope.waitFor();
   // A tool that estimates tasks gets one ticked first, so only these two questions stand between the visitor and a result.
   const task=page.locator('#diagnostic-form input[name=task]').first();
-  if(await task.count()){await page.locator('#diagnostic-form details summary').first().click();await task.check();}
+  if(await task.count()){
+   await page.locator('#diagnostic-form details summary').first().click();await task.check();
+   // The browser's focus ring sits around a field; it must not cut the label above it.
+   const gap=await page.locator('#diagnostic-form input[type=number]:visible').first().evaluate(e=>{const r=document.createRange();r.selectNodeContents(e.closest('label').firstChild);return e.getBoundingClientRect().top-r.getBoundingClientRect().bottom;});
+   assert.ok(gap>=6,'a field label clears the focus ring, gap '+gap+'px'+tag);
+  }
   for(const [name,box] of [['scope',scope],['role',role]]){
    assert.equal(await box.inputValue(),'','the '+name+' question opens unanswered'+tag);
    assert.equal(await box.evaluate(e=>e.selectedOptions[0].textContent),'Choose one','and says so'+tag);
