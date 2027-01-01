@@ -309,19 +309,19 @@
     {
       "id": "owner-free-time-audit",
       "site": "wkys-pr",
-      "who": "The owner of a small firm, on a phone at 9 PM, trying the free time audit on the one job they retype every week",
+      "who": "The owner of a small firm, on a phone at 9 PM, trying the free time audit on the one job they redo all week",
       "must": true,
       "steps": [
         { "go": "/ai-time-savings-audit" },
         { "see": "Choose one" },
         { "select": { "Which scope do you want to improve?": "One business" } },
         { "select": { "What is your role?": "Owner / CEO" } },
-        { "tap": "Operations" },
-        { "tap": "checkbox=Copy data between tools" },
+        { "tap": "Communication" },
+        { "tap": "checkbox=Draft email replies" },
         { "fill": { "Minutes each": "6" } },
         { "fill": { "Times per week": "40" } },
         { "tap": "Generate my results" },
-        { "see": "2.2 modeled hours recovered per week" },
+        { "see": "1.5 modeled hours recovered per week" },
         { "see": "Scope: One business; role: Owner / CEO." }
       ]
     }
