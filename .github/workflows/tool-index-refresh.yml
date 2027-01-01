@@ -6,6 +6,8 @@ name: Monthly Tool Index Refresh
 # days prints a warning. The new dates arrive as a pull request for a person to merge: nothing changes what buyers get
 # until then. GitHub starts no CI on a pull request this workflow opens: whoever lands it closes
 # and reopens it once, which starts the checks.
+# Estimates are fine (owner, 1 January 2027): a price that is close, or that moves between visits, is left as it is.
+# Nobody re-reads vendor pages by hand or opens a repair over one; the next monthly run picks it up.
 on:
   schedule:
     # The 1st of each month at 14:17 UTC (08:17 Central in winter, 09:17 in summer). Runs only from the default branch.
