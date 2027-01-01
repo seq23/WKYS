@@ -2,13 +2,13 @@
   "schema": "search-loop-week-v1",
   "week": "2026-W53",
   "site": "wekeepyouspry.com",
-  "generated_at": "2026-12-31T10:19:38.289Z",
+  "generated_at": "2027-01-01T10:19:41.236Z",
   "state": "off",
   "published": 0,
   "indexed": 0,
   "pace": 0,
   "ai_visitors": 0,
-  "ai_bot_hits": 652,
+  "ai_bot_hits": 656,
   "conversions": "not read: no conversion source configured for this site (form fills / checkouts)",
   "wins": 0,
   "undone": 0,
@@ -24,7 +24,7 @@
   "notes": [
     "Search loop is switched off (mode=off)",
     "Search Console measurement run. No publishing, discovery, or indexing submissions ran.",
-    "Sitewide sitemap coverage (snapshot 2026-12-31): 106/205 indexed; 44 discovered; 1 crawled-not-indexed; 54 unknown. Weekly indexed counts only Search Loop-managed pages."
+    "Sitewide sitemap coverage (snapshot 2027-01-01): 106/205 indexed; 45 discovered; 1 crawled-not-indexed; 53 unknown. Weekly indexed counts only Search Loop-managed pages."
   ],
   "lanes": {
     "ratio": {
@@ -169,5 +169,5 @@
       }
     ]
   },
-  "run_url": "https://github.com/seq23/WKYS/actions/runs/52946880993"
+  "run_url": "https://github.com/seq23/WKYS/actions/runs/53124744022"
 }

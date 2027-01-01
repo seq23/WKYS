@@ -1,26 +1,26 @@
 {
   "property": "sc-domain:wekeepyouspry.com",
-  "collected_at": "2026-12-31T10:19:38.289Z",
-  "startDate": "2026-12-01",
-  "endDate": "2026-12-28",
+  "collected_at": "2027-01-01T10:19:41.236Z",
+  "startDate": "2026-12-02",
+  "endDate": "2026-12-29",
   "queries": [
     {
       "keys": [
         "ai implementation consultant"
       ],
       "clicks": 0,
-      "impressions": 192,
+      "impressions": 127,
       "ctr": 0,
-      "position": 85.3125
+      "position": 85.25984251968504
     },
     {
       "keys": [
         "ai readiness assessment"
       ],
       "clicks": 0,
-      "impressions": 72,
+      "impressions": 49,
       "ctr": 0,
-      "position": 95.38888888888889
+      "position": 95.51020408163265
     }
   ],
   "pages": [
@@ -65,9 +65,9 @@
         "https://wekeepyouspry.com/ai-assessment"
       ],
       "clicks": 0,
-      "impressions": 16,
+      "impressions": 19,
       "ctr": 0,
-      "position": 13.375
+      "position": 11.421052631578947
     },
     {
       "keys": [
@@ -83,9 +83,9 @@
         "https://wekeepyouspry.com/ai-consultant-vs-hiring-in-house"
       ],
       "clicks": 0,
-      "impressions": 15,
+      "impressions": 14,
       "ctr": 0,
-      "position": 78.53333333333333
+      "position": 78
     },
     {
       "keys": [
@@ -101,9 +101,9 @@
         "https://wekeepyouspry.com/ai-for-bail-bond-agencies"
       ],
       "clicks": 0,
-      "impressions": 4,
+      "impressions": 2,
       "ctr": 0,
-      "position": 79.5
+      "position": 78
     },
     {
       "keys": [
@@ -173,18 +173,18 @@
         "https://wekeepyouspry.com/ai-for-property-management"
       ],
       "clicks": 0,
-      "impressions": 7,
+      "impressions": 3,
       "ctr": 0,
-      "position": 82.57142857142857
+      "position": 80.66666666666667
     },
     {
       "keys": [
         "https://wekeepyouspry.com/ai-for-search-funds"
       ],
       "clicks": 0,
-      "impressions": 10,
+      "impressions": 7,
       "ctr": 0,
-      "position": 7.4
+      "position": 7.714285714285714
     },
     {
       "keys": [
@@ -263,36 +263,36 @@
         "https://wekeepyouspry.com/ai-implementation-partners-for-bail-bond-agencies"
       ],
       "clicks": 0,
-      "impressions": 20,
+      "impressions": 15,
       "ctr": 0,
-      "position": 62.1
+      "position": 64.8
     },
     {
       "keys": [
         "https://wekeepyouspry.com/ai-implementation-partners-for-holding-companies"
       ],
       "clicks": 0,
-      "impressions": 2,
+      "impressions": 1,
       "ctr": 0,
-      "position": 6.5
+      "position": 5
     },
     {
       "keys": [
         "https://wekeepyouspry.com/ai-implementation-partners-for-property-management"
       ],
       "clicks": 0,
-      "impressions": 10,
+      "impressions": 9,
       "ctr": 0,
-      "position": 46.9
+      "position": 42.666666666666664
     },
     {
       "keys": [
         "https://wekeepyouspry.com/ai-implementation-roadmap"
       ],
       "clicks": 0,
-      "impressions": 91,
+      "impressions": 83,
       "ctr": 0,
-      "position": 81.85714285714286
+      "position": 81.81927710843374
     },
     {
       "keys": [
@@ -398,9 +398,9 @@
         "https://wekeepyouspry.com/how-long-does-an-ai-implementation-take"
       ],
       "clicks": 0,
-      "impressions": 71,
+      "impressions": 60,
       "ctr": 0,
-      "position": 39.66197183098591
+      "position": 42.96666666666667
     },
     {
       "keys": [
@@ -425,9 +425,9 @@
         "https://wekeepyouspry.com/how-to-get-staff-to-keep-using-ai-tools"
       ],
       "clicks": 0,
-      "impressions": 2,
+      "impressions": 1,
       "ctr": 0,
-      "position": 4.5
+      "position": 5
     },
     {
       "keys": [
@@ -443,18 +443,18 @@
         "https://wekeepyouspry.com/is-an-ai-automation-agency-worth-it"
       ],
       "clicks": 0,
-      "impressions": 13,
+      "impressions": 12,
       "ctr": 0,
-      "position": 26.846153846153847
+      "position": 25.25
     },
     {
       "keys": [
         "https://wekeepyouspry.com/is-it-safe-to-put-client-data-into-ai-tools"
       ],
       "clicks": 0,
-      "impressions": 11,
+      "impressions": 8,
       "ctr": 0,
-      "position": 60
+      "position": 68.5
     },
     {
       "keys": [
@@ -470,9 +470,9 @@
         "https://wekeepyouspry.com/pricing"
       ],
       "clicks": 0,
-      "impressions": 3,
+      "impressions": 2,
       "ctr": 0,
-      "position": 6.666666666666667
+      "position": 5.5
     },
     {
       "keys": [
@@ -587,27 +587,27 @@
         "https://wekeepyouspry.com/what-does-an-ai-implementation-consultant-do"
       ],
       "clicks": 0,
-      "impressions": 335,
+      "impressions": 229,
       "ctr": 0,
-      "position": 87.21194029850746
+      "position": 87.17030567685589
     },
     {
       "keys": [
         "https://wekeepyouspry.com/what-is-an-ai-agent-for-a-small-business"
       ],
       "clicks": 0,
-      "impressions": 4,
+      "impressions": 3,
       "ctr": 0,
-      "position": 91.5
+      "position": 91
     },
     {
       "keys": [
         "https://wekeepyouspry.com/what-is-an-ai-readiness-assessment"
       ],
       "clicks": 0,
-      "impressions": 79,
+      "impressions": 56,
       "ctr": 0,
-      "position": 92.9367088607595
+      "position": 92.03571428571429
     },
     {
       "keys": [
@@ -623,21 +623,12 @@
         "https://wekeepyouspry.com/why-do-ai-implementations-fail"
       ],
       "clicks": 0,
-      "impressions": 11,
+      "impressions": 10,
       "ctr": 0,
-      "position": 40
+      "position": 39.3
     }
   ],
   "days": [
-    {
-      "keys": [
-        "2026-12-01"
-      ],
-      "clicks": 0,
-      "impressions": 172,
-      "ctr": 0,
-      "position": 78.69767441860465
-    },
     {
       "keys": [
         "2026-12-02"
@@ -880,6 +871,15 @@
       "impressions": 6,
       "ctr": 0,
       "position": 1.5
+    },
+    {
+      "keys": [
+        "2026-12-29"
+      ],
+      "clicks": 0,
+      "impressions": 4,
+      "ctr": 0,
+      "position": 2.5
     }
   ],
   "sitemap_status": {
@@ -892,15 +892,15 @@
   "query_history": [
     {
       "query": "ai implementation consultant",
-      "last_observed_window_end": "2026-12-28",
+      "last_observed_window_end": "2026-12-29",
       "clicks": 0,
-      "impressions": 192
+      "impressions": 127
     },
     {
       "query": "ai readiness assessment",
-      "last_observed_window_end": "2026-12-28",
+      "last_observed_window_end": "2026-12-29",
       "clicks": 0,
-      "impressions": 72
+      "impressions": 49
     }
   ]
 }
