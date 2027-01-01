@@ -2,6 +2,8 @@
 // The saved-priorities switches (SPRY_DIAGNOSTIC_*) as a person meets them, in real Chromium at 320 and 390 px, light and
 // dark: the free tool page saves a code and cancels it, and the buyer's workspace shows import, withdraw and the privacy
 // request. The built public/ tool page and the real client.html are served; only /api is stubbed (no model, no network).
+// Also: on every free tool the scope and role questions open unanswered, so a business owner is never handed a
+// "Personal life" result they did not pick.
 // Run `npm run build` first. Set DIAGNOSTIC_SHOTS=<folder> to keep the screenshots.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -54,7 +56,40 @@ async function toolPage(width,scheme){
  await page.locator('#diagnostic-save').waitFor({state:'visible'});
  return {ctx,page};
 }
+// Every free tool that asks the two scope questions. Neither may answer itself.
+const SCOPED=['ai-time-savings-audit','ai-readiness-assessment','ai-roi-calculator','build-your-ai-team','ai-ecosystem-builder','industry-ai-audit'];
+async function scopeQuestions(width,scheme){
+ for(const slug of SCOPED){
+  const tag=` ${slug} @${width}/${scheme}`;
+  const {ctx,page}=await open('/'+slug,width,scheme);
+  const scope=page.locator('#diagnostic-form select[name=audience_scope]'),role=page.locator('#diagnostic-form select[name=audience_buyer]');
+  const results=()=>page.locator('#diagnostic-result h2').count(),submit=()=>page.click('#diagnostic-form button[type=submit]');
+  await scope.waitFor();
+  for(const [name,box] of [['scope',scope],['role',role]]){
+   assert.equal(await box.inputValue(),'','the '+name+' question opens unanswered'+tag);
+   assert.equal(await box.evaluate(e=>e.selectedOptions[0].textContent),'Choose one','and says so'+tag);
+  }
+  // Skipping both, then only one, gives no result.
+  await submit();assert.equal(await results(),0,'no result with both skipped'+tag);
+  await scope.selectOption('business');await submit();assert.equal(await results(),0,'no result with the role skipped'+tag);
+  await scope.selectOption('');await role.selectOption({label:'Owner / CEO'});await submit();
+  assert.equal(await results(),0,'no result with the scope skipped'+tag);
+  // Choosing both gives the result for what was chosen, and the choice stays on the form.
+  await scope.selectOption('business');await submit();
+  await page.getByText('Scope: One business; role: Owner / CEO.').first().waitFor({timeout:5000}).catch(()=>assert.fail('the result does not name the chosen scope and role'+tag));
+  assert.equal(await scope.inputValue(),'business','the chosen scope stays'+tag);
+  assert.ok(await fits(page),'no sideways scroll'+tag);
+  // Leaving and coming back never turns into an answer the visitor did not give.
+  await page.goto(at+'/tools',{waitUntil:'networkidle'});await page.goBack({waitUntil:'networkidle'});await scope.waitFor();
+  assert.ok(['','business'].includes(await scope.inputValue()),'going back keeps the choice or asks again'+tag);
+  if(SHOTS&&slug==='ai-time-savings-audit'){await page.reload({waitUntil:'networkidle'});await scope.waitFor();await shot(page.locator('#diagnostic-form'),`scope-${width}-${scheme}`);}
+  scopeWalked++;await ctx.close();
+ }
+}
+let scopeWalked=0;
 try{
+ for(const [width,scheme] of [[320,'light'],[390,'dark']]) await scopeQuestions(width,scheme);
+ assert.equal(scopeWalked,SCOPED.length*2,'every scoped tool was walked at both widths');
  for(const [width,scheme] of [[320,'light'],[390,'dark']]){
   const tag=` @${width}/${scheme}`;
   // Switches off: nothing about saving or cancelling a code is on the page.
