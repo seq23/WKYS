@@ -11,7 +11,10 @@ const root=fileURLToPath(new URL('../public/',import.meta.url));
 const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json','.xml':'application/xml','.txt':'text/plain; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.ico':'image/x-icon','.pdf':'application/pdf','.woff2':'font/woff2'};
 const stubs={
   '/api/funnel/terms':{required:true,checkout_enabled:true,terms:{id:'00000000-0000-0000-0000-000000000000',version:0,body:'TEST agreement text (pull request walk)'}},
-  '/api/scheduling':{}
+  '/api/scheduling':{},
+  // The free tool pages ask these two on load; both answer what the live site answers.
+  '/api/funnel/sample-followup/availability':{enabled:true},
+  '/api/funnel/diagnostic-reuse-availability':{enabled:true,revocation_enabled:true}
 };
 const headers={};
 for(const line of readFileSync(join(root,'_headers'),'utf8').split(/\n\s*\n|\n(?=\S)/)[0].split('\n').slice(1)){
