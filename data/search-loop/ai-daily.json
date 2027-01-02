@@ -188,6 +188,26 @@
           "Claude-User": 3
         }
       }
+    },
+    "2027-01-02": {
+      "ai_visitors": {
+        "total": 0,
+        "by_engine": {},
+        "by_path": {},
+        "source": "web-analytics"
+      },
+      "ai_bot_hits": {
+        "total": 102,
+        "by_bot": {
+          "GPTBot (OpenAI training)": 25,
+          "ClaudeBot": 64,
+          "OAI-SearchBot (ChatGPT search)": 4,
+          "PerplexityBot": 4,
+          "Bytespider": 3,
+          "Claude-User": 1,
+          "Perplexity-User": 1
+        }
+      }
     }
   }
 }
