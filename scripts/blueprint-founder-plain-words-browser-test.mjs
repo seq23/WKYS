@@ -83,6 +83,9 @@ try{
   assert.match(await page.innerText('.cockpit-qa-notes'),/Plan tracker/,'the notes stay when the panel reloads, and Approve is open with them there');
   await page.reload();await page.waitForSelector('.cockpit-qa-notes',{timeout:8000});assert.match(await page.innerText('.cockpit-qa-notes'),/TEST two pages word a week differently\./,'and after a page reload');
   const over=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);assert.ok(over<=1,'no sideways scroll at '+width+' ('+over+' px over)');
+  // A wider font than this machine's (GitHub's, an older phone's) must fit too.
+  await page.addStyleTag({content:'input,select,textarea,button{font-family:"Courier New",monospace!important}'});
+  const wide=await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth);assert.ok(wide<=1,'no sideways scroll at '+width+' in a wider font ('+wide+' px over)');
   assert.deepEqual(errs,[]);
   if(process.env.SHOT_DIR){await page.screenshot({path:`${process.env.SHOT_DIR}/founder-${width}-${scheme}.png`,fullPage:false});if(width===390)console.log(shown.slice(0,1800));}
   await page.close();
