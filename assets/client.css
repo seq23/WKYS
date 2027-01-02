@@ -159,7 +159,9 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .cockpit-schedule-controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;padding-top:10px;border-top:1px solid var(--line)}
 .cockpit-inline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
 .cockpit-hrs-input{width:76px;margin-top:0;padding:8px}
-.cockpit-schedule-controls input[type=datetime-local]{width:auto;margin-top:0;padding:8px 10px;font-size:13px}
+/* A wide field never widens its card: on a 320 px phone the date box pushed the whole page sideways. */
+.cockpit-main>*{min-width:0}.cockpit-schedule-controls .cockpit-inline{max-width:100%}
+.cockpit-schedule-controls input[type=datetime-local]{width:auto;max-width:100%;min-width:0;margin-top:0;padding:8px 10px;font-size:13px}
 .cockpit-check-inline{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:500;cursor:pointer}
 .cockpit-check-inline input[type=checkbox]{width:auto;margin:0}
 .cockpit-sla-warn:not(:empty){margin-top:10px;padding:10px 12px;border-radius:8px;background:#fcf3da;border-left:3px solid #c9971c;color:#5c3d06;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
@@ -457,4 +459,6 @@ details.bp-read-here>.bp,details.bp-read-here>.bp-delivery-bar{margin-left:16px;
 
 .optin-hint{display:block;font-size:.85em;opacity:.8;margin-top:2px}
 /* Safari ignores the height of its own dropdown (21px): draw the box and the arrow ourselves, readable on light and dark. */
-select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;box-sizing:border-box;min-height:44px;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23718078' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;box-sizing:border-box;min-height:44px;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23718078' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;text-overflow:ellipsis}
+/* iPhone Safari zooms the page in when a field's text is under 16px. */
+@media (max-width:900px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
