@@ -456,3 +456,5 @@ details.bp-read-here>.bp,details.bp-read-here>.bp-delivery-bar{margin-left:16px;
 .cockpit-autorev-switch{margin:10px 0;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fffefa;color:#14251e}.cockpit-autorev-switch summary{cursor:pointer;font-weight:600}.cockpit-autorev-switch input[type=text]{width:100%;max-width:100%;margin:8px 0;min-height:44px}.cockpit-autorev-switch label{display:flex;gap:8px;align-items:flex-start;margin:8px 0}.cockpit-autorev-switch .muted{color:#56665a}
 
 .optin-hint{display:block;font-size:.85em;opacity:.8;margin-top:2px}
+/* Safari ignores the height of its own dropdown (21px): draw the box and the arrow ourselves, readable on light and dark. */
+select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;box-sizing:border-box;min-height:44px;padding-right:38px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23718078' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
