@@ -148,6 +148,12 @@ try{
    assert.equal(posts.filter(p=>p.path==='/api/funnel/assessment/diagnostic-privacy-request').length,1);
    assert.ok(await fits(page),'no sideways scroll'+tag);await ctx.close();}
  }
+ // Safari ignores a height on its own dropdown, so every kind of page draws its own box and arrow.
+ for(const path of ['/ai-time-savings-audit','/ai-for-bail-bond-agencies','/ai-for-home-service-companies','/blueprint']){
+   const ctx=await browser.newContext({viewport:{width:390,height:844}}),page=await ctx.newPage();await page.goto(at+path);await page.waitForSelector('select',{state:'attached'});
+   const looks=await page.$$eval('select',all=>all.map(e=>{const c=getComputedStyle(e);return [e.name||e.id||'select',c.appearance,c.backgroundImage.startsWith('url('),parseFloat(c.minHeight)>=44];}));
+   for(const [name,...look] of looks)assert.deepEqual(look,['none',true,true],name+' on '+path+' is drawn by us, arrow and height included');
+   await ctx.close();}
  assert.deepEqual(errors,[],'no page errors');
  console.log('DIAGNOSTIC_SWITCH_BROWSER_PASS save and cancel a code, import, withdraw, privacy request at 320 light and 390 dark');
 }finally{await browser.close();server.close();}
