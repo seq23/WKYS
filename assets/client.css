@@ -159,7 +159,7 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .cockpit-schedule-controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;padding-top:10px;border-top:1px solid var(--line)}
 .cockpit-inline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
 .cockpit-hrs-input{width:76px;margin-top:0;padding:8px}
-.cockpit-schedule-controls input[type=datetime-local]{width:auto;margin-top:0;padding:8px 10px;font-size:13px}
+.cockpit-schedule-controls input[type=datetime-local]{width:auto;max-width:100%;min-width:0;margin-top:0;padding:8px 10px;font-size:13px}
 .cockpit-check-inline{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:500;cursor:pointer}
 .cockpit-check-inline input[type=checkbox]{width:auto;margin:0}
 .cockpit-sla-warn:not(:empty){margin-top:10px;padding:10px 12px;border-radius:8px;background:#fcf3da;border-left:3px solid #c9971c;color:#5c3d06;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
