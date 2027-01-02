@@ -6,6 +6,8 @@
 .pdfp-pages{list-style:none;margin:0;padding:0}
 .pdfp-open{display:grid;gap:2.2rem;max-width:760px;margin:0 auto}
 .pdfp-page figure{margin:0}
+/* Opened page text wraps inside a phone; one long unbroken word used to push the page sideways. */
+.pdfp-page{min-width:0}.pdfp-text{overflow-wrap:anywhere}
 .pdfp-page img{display:block;width:100%;height:auto;background:#fff;box-shadow:0 1px 2px rgba(20,37,30,.12),0 8px 28px rgba(20,37,30,.10)}
 .pdfp-page figcaption{display:flex;flex-wrap:wrap;gap:.2rem .6rem;align-items:baseline;margin-top:.7rem;font-size:15px;font-weight:700;color:var(--forest)}
 .pdfp-page figcaption span{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}

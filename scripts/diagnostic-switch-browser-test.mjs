@@ -149,11 +149,14 @@ try{
    assert.ok(await fits(page),'no sideways scroll'+tag);await ctx.close();}
  }
  // Safari ignores a height on its own dropdown, so every kind of page draws its own box and arrow.
- for(const path of ['/ai-time-savings-audit','/ai-for-bail-bond-agencies','/ai-for-home-service-companies','/blueprint']){
+ for(const path of ['/ai-time-savings-audit','/ai-for-bail-bond-agencies','/ai-for-home-service-companies','/blueprint','/assessment-start','/directory']){
    const ctx=await browser.newContext({viewport:{width:390,height:844}}),page=await ctx.newPage();await page.goto(at+path);await page.waitForSelector('select',{state:'attached'});
-   const looks=await page.$$eval('select',all=>all.map(e=>{const c=getComputedStyle(e);return [e.name||e.id||'select',c.appearance,c.backgroundImage.startsWith('url('),parseFloat(c.minHeight)>=44];}));
-   for(const [name,...look] of looks)assert.deepEqual(look,['none',true,true],name+' on '+path+' is drawn by us, arrow and height included');
+   const looks=await page.$$eval('select',all=>all.map(e=>{const c=getComputedStyle(e);return [e.name||e.id||'select',c.appearance,c.backgroundImage.startsWith('url('),parseFloat(c.minHeight)>=44,parseFloat(c.fontSize)>=16];}));
+   for(const [name,...look] of looks)assert.deepEqual(look,['none',true,true,true],name+' on '+path+' is drawn by us, arrow, height and a text size a phone does not zoom');
    await ctx.close();}
+ {const ctx=await browser.newContext({viewport:{width:390,height:844}}),page=await ctx.newPage();await page.goto(at+'/sample-blueprint-manufacturing');
+  const opened=await page.$$eval('details.pdfp-text',all=>{for(const d of all)d.open=true;return all.length;});assert.ok(opened>0,'the sample has page text to open');
+  assert.ok(await fits(page),'the sample with every page\'s text open does not scroll sideways');await ctx.close();}
  assert.deepEqual(errors,[],'no page errors');
  console.log('DIAGNOSTIC_SWITCH_BROWSER_PASS save and cancel a code, import, withdraw, privacy request at 320 light and 390 dark');
 }finally{await browser.close();server.close();}
