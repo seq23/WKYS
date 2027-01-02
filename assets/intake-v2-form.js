@@ -48,10 +48,12 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  const setBadge=(s,t)=>{badge.className='autosave-badge is-'+s;badge.textContent=t;};
  // A question's hint shows only while it is being answered. Folded on the press of the next tap, it moves the page under the
  // finger and Safari drops the tap (it has no scroll anchoring), so the hint stays until the tap has landed.
- let heldHint=null,heldTimer=null;
- const letGo=()=>{clearTimeout(heldTimer);heldHint?.classList.remove('is-held');heldHint=null;};
- wrap.addEventListener('mousedown',()=>{letGo();heldHint=document.activeElement?.closest?.('.iv2-q')||null;heldHint?.classList.add('is-held');heldTimer=setTimeout(letGo,1000);},true);
- wrap.addEventListener('click',()=>{setTimeout(letGo,0);},true);
+ // The pressed control is remembered too: Safari gives a tapped button no focus, and the page must stay still under the finger.
+ let heldHint=null,heldTimer=null,pressed=null;
+ const letGo=()=>{clearTimeout(heldTimer);const p=pressed?.isConnected?pressed:null,top=p?.getBoundingClientRect().top;heldHint?.classList.remove('is-held');heldHint=pressed=null;
+  const dy=p?p.getBoundingClientRect().top-top:0;if(dy)window.scrollBy(0,dy);};
+ wrap.addEventListener('mousedown',e=>{letGo();heldHint=document.activeElement?.closest?.('.iv2-q')||null;heldHint?.classList.add('is-held');heldTimer=setTimeout(letGo,1000);pressed=e.target.closest('label')?.control||e.target.closest('[data-fk],button,a');},true);
+ wrap.addEventListener('click',()=>{clearTimeout(heldTimer);setTimeout(letGo,0);},true);
  function changed(structural){
   retickRecipients(v);
   if(structural)redraw();else refreshLive();
@@ -363,7 +365,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  function draw(){if(showErrors)invalid=new Set(missingIntakeV2(v).map(([r])=>r));drawAbout();drawPack();drawWf();drawMoney();drawEnd();drawReview();refreshLiveText();if(trade){const b=trade.badge();tradeBadge.textContent=b;tradeBadge.hidden=!b;}coach?.refreshQuestions();drawSteps();}
  // A pick, add or remove redraws the form; focus comes back to the same control at the same place on screen.
  function redraw(){
-  const a=document.activeElement,k=a&&wrap.contains(a)?a.dataset.fk:undefined,scope=k!==undefined?a.closest('[data-field],[data-wf],[data-sec]'):null;
+  const a=pressed?.isConnected&&pressed.dataset.fk!==undefined?pressed:document.activeElement,k=a&&wrap.contains(a)?a.dataset.fk:undefined,scope=k!==undefined?a.closest('[data-field],[data-wf],[data-sec]'):null;
   const key=scope?{sel:scope.dataset.field!==undefined?`[data-field="${CSS.escape(scope.dataset.field)}"]`:scope.dataset.wf!==undefined?`[data-wf="${CSS.escape(scope.dataset.wf)}"]`:`[data-sec="${scope.dataset.sec}"]`,sec:a.closest('[data-sec]')?.dataset.sec,k,top:a.getBoundingClientRect().top}:null;
   const want=nextFocus;nextFocus=null;
   draw();
@@ -409,7 +411,7 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  // The server names a field by its code; the buyer reads the question instead.
  function named(m){const k=/^([a-z][a-z0-9_]*)(?:\[\d+\](?:\.\w+)?)?: /.exec(m||''),f=k&&ALL_FIELDS.get(k[1]);return f?`${fieldLabel(f,typeOf(v))}: ${m.slice(k[0].length)}`:m;}
  save.addEventListener('click',()=>write(false));submit.addEventListener('click',()=>write(true));
- function cleanup(){clearTimeout(timer);clearTimeout(reviewTimer);trade?.cleanup();window.removeEventListener('beforeunload',onUnload);document.removeEventListener('visibilitychange',onHide);}
+ function cleanup(){clearTimeout(timer);clearTimeout(heldTimer);clearTimeout(reviewTimer);trade?.cleanup();window.removeEventListener('beforeunload',onUnload);document.removeEventListener('visibilitychange',onHide);}
 
  const layout=el('div',null,'intake-layout');
  const coach=coachFactory?coachFactory({

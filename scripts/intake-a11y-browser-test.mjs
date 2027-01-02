@@ -181,6 +181,31 @@ try{
   await page.close();
  }
 
+ // 6b. A tap right after typing leaves the tapped control where the finger is, and a slow press still lands. Safari neither
+ // holds the page still nor focuses a tapped button, so both are made true here.
+ for(const width of [320,390]){
+  const page=await open(width,{c1:'owner'});
+  await page.addStyleTag({content:'*{overflow-anchor:none!important}'});
+  await page.evaluate(()=>document.addEventListener('mousedown',e=>{if(e.target.closest('button,label,input[type=checkbox]')){e.preventDefault();document.activeElement?.blur();}}));
+  for(const [what,pick] of [['a choice','.iv2-chips button:not([disabled])'],['Not sure','input[data-fk="notsure"]:not(:checked)'],['a text box','input[data-fk="in"]:not([disabled])']])for(const hold of [0,1300]){
+   const at=await page.evaluate(pick=>{
+    for(const q of document.querySelectorAll('.iv2-q')){const typed=q.querySelector('textarea:not([disabled]),input[data-fk="in"]:not([disabled])');
+     if(!typed||!q.querySelector(':scope > .iv2-why + .iv2-reminder')||q.getBoundingClientRect().top+scrollY<1200)continue;
+     const next=[...document.querySelectorAll(pick)].find(n=>n.offsetHeight&&!q.contains(n)&&q.compareDocumentPosition(n)&4&&n.closest('[data-field]'));if(!next)continue;
+     typed.focus();next.scrollIntoView({block:'center'});window.clicks=0;document.addEventListener('click',e=>{if(e.target===next||next.contains(e.target))window.clicks++;},{capture:true,once:true});
+     window.next=next;return {sel:`[data-field="${next.closest('[data-field]').dataset.field}"] [data-fk="${next.dataset.fk}"]`};}
+    return null;},pick);
+   assert.ok(at,`${what}: a text question with a hint above it`);
+   await page.keyboard.type('1');
+   Object.assign(at,await page.evaluate(()=>{const n=window.next;n.scrollIntoView({block:'center'});const r=n.getBoundingClientRect(),x=r.left+Math.min(10,r.width/2),y=r.top+r.height/2,hit=document.elementFromPoint(x,y);return {x,y,top:r.top,hit:n.isConnected&&(n===hit||n.contains(hit)),saw:hit?.outerHTML.slice(0,90)};}));
+   assert.ok(at.hit,`${what}: ${at.sel} can be tapped, saw ${at.saw}`);
+   await page.mouse.move(at.x,at.y);await page.mouse.down();if(hold)await page.waitForTimeout(hold);await page.mouse.up();await page.waitForTimeout(80);
+   assert.equal(await page.evaluate(()=>window.clicks),1,`${width}px, ${what}, held ${hold} ms: the tap lands`);
+   const moved=Math.round(await topOf(page,at.sel)-at.top);assert.ok(Math.abs(moved)<=2,`${width}px, ${what}, held ${hold} ms: the page stays still, moved ${moved} px`);
+  }
+  assert.equal(await page.$('.is-held'),null,'no hint is left open');assert.deepEqual(page.errors,[],'no script error');
+  await page.close();ok();
+ }
  // 7. Multi-venture: the venture questions are named groups.
  {const page=await open(390,{c1:'multi_venture'});
   for(const id of ['mv1','mv2','mv4_separate']){const name=await page.$eval(`[data-field="${id}"] [aria-labelledby]`,g=>document.getElementById(g.getAttribute('aria-labelledby')).textContent.trim());assert.ok(name.length>5,`${id} is named: ${name}`);}
