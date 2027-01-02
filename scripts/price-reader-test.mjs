@@ -31,7 +31,8 @@ const FORMATS=[
 ];
 assert.ok(FORMATS.length>=10);
 
-const now=Date.parse('2026-12-26T12:00:00Z'),checked=new Date(now-60_000).toISOString();
+// The real clock: the research path re-reads its 7-day cache on it, so rows on a fixed date expire.
+const now=Date.now(),checked=new Date(now-60_000).toISOString();
 const rowFor=async(product,page)=>{const evidence='Public vendor page about plans and features for small teams. '.repeat(3)+'\n'+page;return {product,source_url:catalog[product],checked_at:checked,evidence_hash:await hash(evidence),evidence};};
 const rows=[];for(const f of FORMATS)rows.push(await rowFor(f.product,f.page));
 
