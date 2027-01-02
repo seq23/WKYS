@@ -53,8 +53,8 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  const letGo=()=>{const p=pressed?.isConnected?pressed:null,top=p?.getBoundingClientRect().top;heldHint?.classList.remove('is-held');heldHint=pressed=null;
   const dy=p?p.getBoundingClientRect().top-top:0;if(dy)window.scrollBy(0,dy);};
  wrap.addEventListener('mousedown',e=>{letGo();heldHint=document.activeElement?.closest?.('.iv2-q')||null;heldHint?.classList.add('is-held');pressed=e.target.closest('label')?.control||e.target.closest('[data-fk],button,a,summary');},true);
- // Let go once the finger is up and its click has run.
- const onUp=()=>{setTimeout(letGo,0);};window.addEventListener('mouseup',onUp,true);
+ // Let go once the finger is up and its click has run. A key goes by the keyboard's own focus: a right press may never send its mouseup.
+ const onUp=()=>{setTimeout(letGo,0);};window.addEventListener('mouseup',onUp,true);wrap.addEventListener('keydown',letGo,true);
  function changed(structural){
   retickRecipients(v);
   if(structural)redraw();else refreshLive();

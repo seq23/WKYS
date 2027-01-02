@@ -118,6 +118,10 @@ try{
   assert.notEqual(await page.$eval(sel,b=>b.getAttribute('aria-pressed')),pressed,'the press counted');
   assert.ok(Math.abs(await topOf(page,sel)-before)<=2,`${width}px: the chip stays where it was on screen`);
   assert.ok(await page.evaluate(()=>scrollY)>y0-5&&y0>1000,`${width}px: no jump to the top`);
+  // A right press whose mouseup never comes (the browser's own menu took it) never pulls the next key's focus away.
+  await page.$eval('[data-field="c10"] [data-fk="add"]',n=>n.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,button:2})));
+  await page.focus(sel);await page.keyboard.press('Space');const g=await focusOf(page);
+  assert.deepEqual([g.field,g.fk],[target.field,target.fk],`${width}px: after a right press the key keeps its own focus, saw ${JSON.stringify(g)}`);
   ok();
   // a single pick (radio group): Enter picks and focus stays; arrows move focus without picking
   const radio=await page.$$eval('[role=radiogroup].iv2-chips',gs=>gs.map(g=>({field:g.closest('[data-field]').dataset.field,top:g.getBoundingClientRect().top+scrollY,n:g.querySelectorAll('[role=radio]').length})).filter(g=>g.top>1500&&g.n>2&&!g.field.startsWith('wf.'))[0]);
