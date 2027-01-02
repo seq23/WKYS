@@ -166,6 +166,8 @@ try{
   assert.equal(await page.$(`[data-field="${firstRef}"].is-invalid`),null,`${firstRef}: the mark clears once answered`);
   ok();
 
+  // Safari does not hold the page still when an answer above is saved, so a tap right after typing must still land.
+  await page.addStyleTag({content:'*{overflow-anchor:none!important}'});
   // 6. Adding a workflow puts focus in the new card; removing one puts it on the next card or the add button.
   await page.click('[data-field="wf"]');
   const w1=await focusOf(page);assert.ok(w1.wf&&w1.field?.startsWith(`wf.${w1.wf}.`),`focus is in the new card, saw ${JSON.stringify(w1)}`);

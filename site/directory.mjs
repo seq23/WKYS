@@ -107,7 +107,7 @@ export function hubBody() {
 <p class="dir-lead">Free one-page guides to the everyday jobs AI can take off your plate: answering missed calls, writing up notes, chasing paperwork. Each one says what it does, the steps, the tools and what to watch out for. Most need no tech skills at all.</p></section>
 <section class="dir-browse" aria-label="Browse the directory">
 <div class="dir-types" role="group" aria-label="Choose a type">${kindButtons}</div>
-<div class="dir-tools-row"><label class="dir-search"><span class="sr">Search</span><input type="search" data-filter-text placeholder="Search: missed calls, invoices, reviews…" autocomplete="off"></label>
+<div class="dir-tools-row"><label class="dir-search"><span class="sr">Search</span><input type="search" data-filter-text placeholder="Try: missed calls, invoices" autocomplete="off"></label>
 <label class="dir-ind">Your industry <select data-filter-ind>${indOptions}</select></label></div>
 <p class="dir-suggest-link">Can't find your task? <a href="#suggest">Suggest a workflow</a></p>
 <section class="dir-start" aria-labelledby="dir-start-h"><div><p class="dir-label" id="dir-start-h">New to AI? Start here</p><p>Never set up an AI tool before? Read the <a href="${START_PATH}">five-step start-here guide</a>, then try one of these. Each takes an afternoon or less.</p></div>

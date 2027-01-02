@@ -46,6 +46,12 @@ export function renderIntakeV2(root,{answers,revision:rev0,isCurrent,request,tra
  const status=el('p',null,'intake-status');status.setAttribute('role','status');
  const isDirty=()=>JSON.stringify(v)!==saved;
  const setBadge=(s,t)=>{badge.className='autosave-badge is-'+s;badge.textContent=t;};
+ // A question's hint shows only while it is being answered. Folded on the press of the next tap, it moves the page under the
+ // finger and Safari drops the tap (it has no scroll anchoring), so the hint stays until the tap has landed.
+ let heldHint=null,heldTimer=null;
+ const letGo=()=>{clearTimeout(heldTimer);heldHint?.classList.remove('is-held');heldHint=null;};
+ wrap.addEventListener('mousedown',()=>{letGo();heldHint=document.activeElement?.closest?.('.iv2-q')||null;heldHint?.classList.add('is-held');heldTimer=setTimeout(letGo,1000);},true);
+ wrap.addEventListener('click',()=>{setTimeout(letGo,0);},true);
  function changed(structural){
   retickRecipients(v);
   if(structural)redraw();else refreshLive();

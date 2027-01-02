@@ -159,6 +159,8 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .cockpit-schedule-controls{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;padding-top:10px;border-top:1px solid var(--line)}
 .cockpit-inline{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}
 .cockpit-hrs-input{width:76px;margin-top:0;padding:8px}
+/* Raw records wrap inside the screen, and a long price label breaks onto a second line. */
+#blueprint-cockpit-panel pre{white-space:pre-wrap;overflow-wrap:anywhere}.cockpit-proposal-tier .cockpit-pill{white-space:normal}
 /* A wide field never widens its card: on a 320 px phone the date box pushed the whole page sideways. */
 .cockpit-main>*{min-width:0}.cockpit-schedule-controls .cockpit-inline{max-width:100%}
 .cockpit-schedule-controls input[type=datetime-local]{width:auto;max-width:100%;min-width:0;margin-top:0;padding:8px 10px;font-size:13px}
@@ -433,7 +435,7 @@ main:has(#workspace:not([hidden])){max-width:1360px}
 .iv2-step-label{display:none}
 #assessment-panel .is-current .iv2-step-label{display:inline}
 #assessment-panel .iv2-all{min-height:32px;padding:2px 4px;border:0;background:none;color:var(--muted);font-size:13px;font-weight:500;text-decoration:underline}
-.iv2-q:not(:focus-within)>.iv2-why:has(+.iv2-reminder),.iv2-q:not(:focus-within)>.iv2-why+.iv2-reminder{display:none}
+.iv2-q:not(:focus-within):not(.is-held)>.iv2-why:has(+.iv2-reminder),.iv2-q:not(:focus-within):not(.is-held)>.iv2-why+.iv2-reminder{display:none}
 @media(max-width:760px){#assessment-panel .is-current .iv2-step-label{display:none}.iv2-step.is-current{flex:0 0 auto}.iv2-rail{justify-content:space-between}}
 @media(max-width:760px){.iv2-step,.iv2-step.is-current{flex:1 1 0;min-width:0}#assessment-panel .iv2-step-btn{justify-content:center;padding:6px 0}.iv2-rail{gap:4px}}.iv2-head{margin:0 0 18px;padding:10px 0 8px}
 /* Founder walk items 47-49: short portal page. Downloads, the change ask, then the Blueprint folded under "Read it here". */
