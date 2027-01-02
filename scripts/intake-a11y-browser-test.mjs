@@ -203,6 +203,16 @@ try{
    assert.equal(await page.evaluate(()=>window.clicks),1,`${width}px, ${what}, held ${hold} ms: the tap lands`);
    const moved=Math.round(await topOf(page,at.sel)-at.top);assert.ok(Math.abs(moved)<=2,`${width}px, ${what}, held ${hold} ms: the page stays still, moved ${moved} px`);
   }
+  // "Not sure" over filled rows takes the rows away above it: the box stays under the finger, quick or slow.
+  for(const hold of [0,1300]){
+   for(let i=0;i<3;i++){await page.click('[data-field="c10"] [data-fk="add"]');await page.keyboard.type('TEST tool');}
+   const sel='[data-field="c10"] [data-fk="notsure"]';await page.$eval(sel,n=>n.scrollIntoView({block:'center'}));
+   const b=await page.$eval(sel,n=>{const r=n.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,top:r.top};});
+   await page.mouse.move(b.x,b.y);await page.mouse.down();if(hold)await page.waitForTimeout(hold);await page.mouse.up();await page.waitForTimeout(80);
+   assert.equal(await page.$eval(sel,n=>n.checked),true,`${width}px, Not sure over rows, held ${hold} ms: the tap lands`);
+   const moved=Math.round(await topOf(page,sel)-b.top);assert.ok(Math.abs(moved)<=2,`${width}px, Not sure over rows, held ${hold} ms: the page stays still, moved ${moved} px`);
+   await page.click(sel);
+  }
   assert.equal(await page.$('.is-held'),null,'no hint is left open');assert.deepEqual(page.errors,[],'no script error');
   await page.close();ok();
  }
