@@ -316,6 +316,7 @@
         { "see": "Choose one" },
         { "select": { "Which scope do you want to improve?": "One business" } },
         { "select": { "What is your role?": "Owner / CEO" } },
+        { "select": { "Current AI experience": "Starting out" } },
         { "tap": "Communication" },
         { "tap": "checkbox=Draft email replies" },
         { "fill": { "Minutes each": "6" } },

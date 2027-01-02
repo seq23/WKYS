@@ -77,9 +77,17 @@ async function scopeQuestions(width,scheme){
    assert.equal(await box.inputValue(),'','the '+name+' question opens unanswered'+tag);
    assert.equal(await box.evaluate(e=>e.selectedOptions[0].textContent),'Choose one','and says so'+tag);
   }
-  // Skipping both, then only one, gives no result.
+  // Every other question opens unanswered too, is easy to tap, and is answered here so only these two stand in the way.
+  for(const other of await page.locator('#diagnostic-form select').all()){
+   const name=await other.getAttribute('name');
+   assert.equal(await other.inputValue(),'',name+' opens unanswered'+tag);
+   assert.ok((await other.boundingBox()).height>=44,name+' is at least 44 px tall'+tag);
+   if(!name.startsWith('audience_')) await other.selectOption({index:1});
+  }
+  // Skipping both, then only one, gives no result, and the visitor is taken to the question they missed.
   await submit();assert.equal(await results(),0,'no result with both skipped'+tag);
   await scope.selectOption('business');await submit();assert.equal(await results(),0,'no result with the role skipped'+tag);
+  assert.equal(await page.evaluate(()=>document.activeElement.name),'audience_buyer','the missed question has the focus'+tag);
   await scope.selectOption('');await role.selectOption({label:'Owner / CEO'});await submit();
   assert.equal(await results(),0,'no result with the scope skipped'+tag);
   // Choosing both gives the result for what was chosen, and the choice stays on the form.
